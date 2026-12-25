@@ -2,72 +2,132 @@
 
 Cloudflare は HTML と静的ファイルのリクエストごとに、その時点で有効な Worker とアセットを選ぶ。旧版と新版が混在する時間に備え、両版の `/_next/static/` を持つ旧コードの **bridge** を先に配信し、同じ静的ファイルを持つ新コードの **next** に切り替える。 [Cloudflare のバージョン混在](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)
 
-## 成果物を準備する
+## 公開する
 
-1. `bunx wrangler deployments status --name luster-testnet` で現在 100% の version ID を確認する。配信担当者がその ID と一緒に保存した `dist/client` と `dist/server` を、アクセス制限された成果物置き場から取得する。既に bridge へ切り戻している場合は、その bridge の `dist` を使う。
-2. 取得元の配信記録と保存時のチェックサムを照合する。コミットから再ビルドするとビルド UUID とチャンク名が変わる。公開ページに現れる URL も配布済みファイルの一部に限られる。配信に使った `dist` を特定できない場合は、配信担当者が元の成果物を回収できるまで停止する。
-3. 新版の確認済みコミットから一度だけビルドし、同じチェックアウトで成果物を準備する。
+公開を担当するmacOSまたはLinuxの環境で、リポジトリと依存を準備する。GitHub CLIとWranglerには、対象のCIを読める認証とWorkerの配信・非公開sourcemap登録に必要な認証を設定する。Wranglerはログイン済みの認証と標準の環境変数を使える。PlaywrightのChromiumとWebKitも準備する。
 
-```sh
-set -e
-previous=/path/to/archived/dist
-rollout=.local/rollouts/lus-119
-bun run deploy:dry
-bun run deploy "$previous" "$rollout"
-for stage in bridge next; do
-  bunx wrangler deploy --config "$rollout/$stage/dist/server/wrangler.json" --dry-run
-done
-```
-
-準備コマンドは `dist` を複製し、双方の配布物にハッシュ付きチャンク・CSS・Worker スクリプト・音声（`media/*.m4a`）と、ビルド ID で名前空間を分けたマニフェストを入れる。同じ URL に異なるバイト列があれば停止する。知らない種類のファイルが `/_next/static/` にあっても停止する。新しい種類のファイルを足す変更は、必須 CI の `build` が同じコマンドで止める。`scripts/stage-deploy.ts` の `buildAsset` と、下の Playwright の `contentTypes` に種類を足す。Bridge は保存した旧 Worker を新しい入口から呼び出す。両 Worker とも配布物にない `/_next/static/` を空の `404 no-store` で返す。`assets.json` に両入力のパスと SHA-256 を記録し、next にそのビルドの非公開 sourcemap を同梱する。元の `dist` やリモートには書き込まない。
-
-両ステージをそれぞれ `bunx wrangler dev --local --config "$rollout/<stage>/dist/server/wrangler.json" --port <port>` で起動する。URL を渡すと Playwright が、両ステージの欠落 JS・map と和集合の全アセットの MIME・内容を照合する。
+| 環境変数                   | 設定                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LUSTER_RELEASE_STORE`     | 閲覧を制限した、永続するフォルダーの絶対パス。公開・切り戻し・印の操作はすべて同じ保管場所を使う。排他ロックが機能するローカルファイルシステムに置く。                                                                                                                                                                                                                          |
+| `LUSTER_RELEASE_OBSERVERS` | 観測地点のJSON配列。各要素に記録用の `name`、期待するCF-Rayの拠点コード `colo` を指定する。別拠点で読む場合は `ssh` にSSHの接続先を指定する。接続先にNode.js 24以上が必要。端末から読む地点では `ssh` を省く。1地点以上を指定し、全地点で照合する。                                                                                                                             |
+| `LUSTER_RELEASE_HEAVY`     | 任意。受け取ったコマンドと引数を実行するラッパーの実行ファイル。依存のインストール、ビルド、ローカル確認、公開中の版の画面確認にだけ使う。順番は最長60分待ち、処理時間の上限は、順番が来てコマンドが始まってから数える。ラッパーは同じ端末でコマンドを動かし、出力と終了コードを返し、SIGTERMを受けたら中の処理を止める。公開のコマンド全体は重い処理用のラッパーの外から呼ぶ。 |
 
 ```sh
-ROLLOUT_DIR="$rollout" BRIDGE_URL=http://localhost:5221 NEXT_URL=http://localhost:5222 \
-  BASE_URL=http://localhost:5222 bunx playwright test deployment-stages.spec.ts --project=desktop-chromium
+bun run release --target
+bun run release
+bun run release <40桁SHA> --page /変更画面
+bun run release --dry-run <40桁SHA>
 ```
 
-## Home がアップロードして切り替える
+公開するのは、次をすべて満たす一番新しいコミット。新しさは時刻ではなく、対象ブランチの履歴の順で決める。
 
-最初にインデックスの D1 を準備する。`bun run db:prepare --remote` はマイグレーションの適用、足りない列の追加、Worker が使う全テーブルと列の確認を行い、どれかが失敗すると終了コード 1 を返す。その場合は配信に進まない。準備は既存の行を変えないので、bridge の旧 Worker もそのまま動く。
+- 対象ブランチの履歴に含まれる。
+- そのコミット自身のpushで動いた `check.yml` が成功し、`check` ジョブも成功している。取り消し、失敗、実行中、実行なしのコミットは選ばない。
+- 公開中のコミットより新しい。
 
-次に、配信する版が読む vars、secret、binding の名前がそろうことを確かめる。`bun scripts/check-worker-names.ts "$rollout/next/dist/server/wrangler.json"` は、設定ファイルの名前と、公開中の Worker の secret の名前だけを読み、足りない名前があれば終了コード 1 を返す。その場合は配信に進まない。
+CIの完了は待たない。先頭の検査が実行中なら、その前の合格したコミットを公開する。該当するコミットがなければ、理由と未公開のPRを表示して終了12を返す。公開中のコミットが先頭なら成功で終了する。SHAを渡すと、選ばれたコミットと一致する時だけ公開し、違えば終了12を返す。前の版へ戻す時は[中断と切り戻し](#中断と切り戻し)の手順を使う。
 
-同じ配信中は同一の成果物と version ID を使う。`rollout_id` は配信記録と共通の一意な名前にする。次のアップロードは Worker バージョンを作成し、トラフィックの配分は後のコマンドで変更する。
+別の公開が動いていれば最長6時間待ち、終わった後に対象を選ぶ。印を待った後も選び直す。選んだ後に先頭が進んでも、選んだコミットの公開を続ける。記録と出力には、今回公開したPRと、選んだコミットより後の未公開のPRを分けて残す。
+
+自動実行は `--target` の出力を読み、そのブランチに向いたPRのマージ後、pushの `check.yml` が終わった時に `bun run release` を呼ぶ。対象をmainに移す時は[公開元の定義](../scripts/release/process.ts)の `targetBranch` を変更する。外部の自動実行が固定のcheckout先を指定していればmainに更新し、mainへのpushで `.github/workflows/check.yml` の `check` ジョブが動くようにする。保管場所と印は引き続き同じものを使う。
+
+1. Cloudflareで現在100%の版を調べ、そのIDで保管した `dist` のSHA-256を照合する。公開中のコミットが対象ブランチの履歴にあることを確認し、公開するコミットを選ぶ。
+2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前やbindingの設定に差分があれば、その名前を表示して止まる。varsは公開中の版の値とも比べるので、公開中の版だけで `QUOTE_BUYERS` などを変えている時も止まる。値は表示しない。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。bridgeは保管した前の版の設定で動くため、保管した版のvarsの値が公開中の版と違う時は、承認しても止まる。必要なリモートD1の準備は[担当者が別途行う](#公開の前後に担当者が行うこと)。計測の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は承認なしで追加できる。どちらかが[wrangler.jsonc](../wrangler.jsonc)にない、または空なら、足りない名前を表示して止まる。次の版が使うR2バケットがすべてあることも読み取りで確かめ、なければ名前を表示して止まる。版の登録ではバケットなどを自動で作らない。
+3. 独立したcheckoutで公開用のビルドを1回行う。旧コードに両版の静的ファイルを持たせたbridge、新コードに同じ静的ファイルを持たせたnext、nextから `QUOTE_BUYERS` を外したstopを作る。bridgeには計測の2つの値をnextから写し、3版とも値がそろっていることを確認する。ローカルのWorkersでファイルの共存、在庫、主要な画面とログインのメール入力を確認する。これと並行してbridge、next、stopを順にアップロードして読み直し、[公開中の版の画面](#画面の失敗を前の版と比べる)と[非公開sourcemap](#sourcemapの登録)も処理する。タグは `<rollout_id>-bridge`、`<rollout_id>-next`、`<rollout_id>-stop`。
+4. ローカルと公開中の版の確認が通ったら、配分と最後の登録版が開始時のままで、選んだコミットが対象ブランチの履歴に残っていることを読み直す。bridgeを100%にし、配分を読み直して全観測地点で[配信された内容を照合する](#観測地点で読むもの)。合わないものは最長120秒読み直す。nextも同じ手順で確認し、計測の2つの値がページに入っていることと、ChromiumのPC 1440とスマホ390で主要画面と、繰り返し指定できる `--page` の画面を確認する。画面の確認では計測フレームとGoogleへの通信を止め、GA4に記録を送らない。
+5. 版ID、配分、公開したPRと未公開のPR、各段の時刻と結果、順番が来た時刻、マージからの経過時間を保管場所内の `runs/<rollout_id>/release.json` に記録する。同じフォルダーに画面の画像を置き、実際に登録した `dist` と照合表を版IDごとに `versions/` に保管する。登録が途中で止まった場合、次の実行は新しいIDで3版を登録する。公開の成功後に不要なcheckoutとdistを片付ける。公開中の版とその切り戻し先・stop、直近10回の公開、未完了の記録に必要なdistと、各公開の記録・画像は残す。
+
+`--dry-run` は事前確認・ビルド・ローカル確認に加え、現在の公開版に対して画面確認2回と、切り戻し後と同じ観測地点の照合を行う。最後に段階ごとの実行時間を表示し、ラッパーの順番を待った時間は「待ち」として分ける。Cloudflareの配分、バージョン、sourcemap、D1へ書き込まない。書き込みがないので、公開を保留する印を待たない。固定PRプレビューは[別の手順](PR-PREVIEW.md)で確認する。
+
+### 公開の前後に担当者が行うこと
+
+次の作業はコマンドに含まれない。
+
+- 公開Proofを追加する配信は、専用R2バケット `luster-ecvrf-proofs`、Web、精算Workerの順に行う。バケット作成の指示を受けて専用バケットを用意し、Webの公開を始める前に `bunx wrangler r2 bucket info luster-ecvrf-proofs` が成功することを確かめる。存在しない時は終了コード1 (R2 APIのエラー10006) になる。
+- D1のマイグレーションがある時は、公開の前に `bun run db:prepare --remote` を実行する。マイグレーションの適用、足りない列の追加、Workerが使う全テーブルと列の確認を行い、どれかが失敗すると終了コード1を返す。その場合は公開に進まない。準備は既存の行を変えないので、公開中のWorkerもそのまま動く。
+- 公開Proofの対象になっている既存11件すべてをWebの `/ecvrf-proofs/` 経路から取得できることを公開ホストで確かめてから、精算Workerの `CLOSE_TICKETS` を有効にする。
+- 手で版を登録する時も、コマンドと同じように `wrangler versions upload` に `--no-experimental-provision` を付け、Wranglerがバケットなどを自動で作らないようにする。[Cloudflareのリソース自動作成](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)
+
+### 画面の失敗を前の版と比べる
+
+依存のインストールやビルドと並行して、公開中の版に公開後と同じ画面確認を2回行い、見つかった失敗をすべて記録する。この確認が最後まで動かない時と、次の「必ず戻す」失敗が公開中の版にある時は、切り替えずに終了9を返す。`--page` の画面が公開中の版でまだ404なら、その画面だけ飛ばす。
+
+| 公開後の失敗 | 扱い                                                                                                                                                                   |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 必ず戻す     | 画面の表示と操作、ログイン、計測の2つの値、購入・署名・ログイン・受付のAPI、配信ファイルの不一致、画像・フォント・音声以外の読み込みの失敗、どちらにも分けられないもの |
+| 比べる       | それ以外のconsole.errorとpageerror、画像・フォント・音声の読み込みの失敗。公開中の版にない失敗が1件でもあれば戻す                                                      |
+| 数えない     | 自分のサイトの `/cdn-cgi/` で始まる応答と、そのconsole.error。Cloudflareが加える通信なので記録だけ残す。ページ自体が `/cdn-cgi/` へ移動した時は表示の失敗として扱う    |
+
+ブラウザー、画面の幅、手順、種類、宛先のホストとパス、伏せ字にした文言がすべて同じ時だけ、公開中の版にもあった失敗とみなす。コインの番号とファイル名のhashの違いは無視する。同じ失敗は件数を数え、公開中の版の2回の確認の多い方より増えていれば、新しい失敗として戻す。
+
+すべてが前からある失敗なら、新しい版を100%のまま残し、失敗の一覧と両方の版の結果を表示して終了14 (判断待ち) を返す。次の公開と新しい印は、判断が済むまで理由を表示して止まる。問題がなければ次のコマンドで合格にし、戻すなら `bun run release --restore` を実行する。
 
 ```sh
-bun run maps:upload --remote "$rollout/next"
-bunx wrangler versions upload --config "$rollout/bridge/dist/server/wrangler.json" --tag "$rollout_id-bridge"
-bunx wrangler versions upload --config "$rollout/next/dist/server/wrangler.json" --tag "$rollout_id-next"
+bun run release --accept <公開の記録のID> --by "<担当者>" --reason "<理由>"
 ```
 
-続けて、[見積もりを急いで止める](#見積もりを急いで止める)ための **stop** を登録する。stop は next の複製から `QUOTE_BUYERS` だけを外した版で、画面と索引は next と同じに動き、見積もりだけを断る。前の配信の stop に切り替えると画面も前の版に戻るため、配信のたびに作り直す。
+### sourcemapの登録
+
+ビルドの直後に始め、版の登録や切り替えと並行して進める。切り替えはこの登録を待たないので、切り替えた直後のエラーの記録には元の行番号が付かないことがある。
+
+公開の成功は登録が終わってから表示する。失敗か時間切れの時は1回やり直す。2回とも失敗しても公開は戻さず、「sourcemapは未登録」と、残したファイルから登録するコマンドを表示する。公開したコミットのリポジトリで実行し、登録できたら表示されたフォルダーを削除する。切り戻す時は登録を止める。
+
+### 観測地点で読むもの
+
+各地点では次のものだけを読む。全ファイルのSHA-256は、ローカル確認とアップロード前に照合する。
+
+- 直前の版から変わったファイルと増えたファイル。bridgeとnextは公開前の版と比べ、切り戻し後は戻した版と直前の版を比べる。
+- 直前の版にだけあったファイル。404になることを確かめる。
+- 古いタブが使うファイル、両版に共通のファイル、存在しないパスの見本。
+- 画面確認と同じページのHTML。200の `text/html` で、その版の静的ファイルだけを読み込むことを確かめる。
+
+直前の版のファイル表がない時は、配信する全ファイルを読む。
+
+### 最初の成果物を取り込む
 
 ```sh
-cp -R "$rollout/next" "$rollout/stop"
-jq 'del(.vars.QUOTE_BUYERS)' "$rollout/next/dist/server/wrangler.json" > "$rollout/stop/dist/server/wrangler.json"
-bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json" --tag "$rollout_id-stop"
+bun run release --import <版ID> <40桁SHA> <distのフォルダー> <SHA-256照合表>
 ```
 
-- next のすぐ後に登録する。secret は最後に登録した版から引き継がれる。
-- `--keep-vars` は付けない。付けると、外した `QUOTE_BUYERS` が残る。
-- `bunx wrangler versions view "$stop_id" --name luster-testnet` の Vars に `QUOTE_BUYERS` がなく、ほかの設定と secret の名前が next と同じことを確かめる。
-- `bunx wrangler versions deploy --name luster-testnet --version-tag "$rollout_id-stop@100%" --yes --dry-run` で、stop をタグから選べることを確かめる。配分は変わらない。
-- 登録し直す時は、毎回新しい `rollout_id` で bridge、next、stop の3つをそろえる。同じタグの版が2つあると、`--version-tag` は失敗する。
-- `wrangler versions secret put` は、最後に登録した版、ふつうは stop をもとに新しい版を作る。その版は配信せず、続けて新しい `rollout_id` で3つを登録し直す。変えた secret は、登録し直した版に引き継がれる。
+配信中の100%の版IDと、版のmessageに記録されたcommitのSHAを確認する。渡した `dist` の全ファイルを保存時のSHA-256に照合する。照合表には `dist` からの相対パス、または旧配信の `rollout/next/dist/` などで始まるパスを使える。旧配信の照合表に `assets.json` が含まれる場合、そのファイルも照合する。成果物が見つからない場合は配信時のファイルを回収する。再ビルドするとビルドIDとチャンクが変わる。
 
-1. 3つの version ID を記録する。直前の version ID がまだ 100% であることを照合し、`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。この段階では HTML は旧版のままなので、切替伝播中も既存のページが使うアセットを両方の Worker が持つ。
-2. Bridge の 100% 配信を確認し、切替がエッジに伝播する時間を置く。`assets.json` で選んだ旧版専用・新版専用の JS や CSS を公開ホストの複数の観測地点から取得し、200、正しい Content-Type、記録した SHA-256 を確認する。新版専用 URL がどこかで取れない間は次へ進まない。
-3. `bunx wrangler versions deploy --name luster-testnet "$next_id@100%"` を実行し、公開ホストで旧版・新版両方のアセットと画面を再確認する。現在の version ID、コミット、実際にアップロードした `dist` のチェックサムと成果物を保存する。
+### 公開を保留する
 
-この手順は既存 Worker のバージョン配分を操作する。ルート、DNS、Cron とストレージの構成変更は別途扱う。
+```sh
+bun run release --hold --reason "<理由>" --by "<担当者>"
+bun run release --holds
+bun run release --unhold <印のID>
+```
 
-## 再開と切り戻し
+各担当者が自分の印を外し、すべて外れるまで新しい公開は待つ。印を付ける時点で配分の切り替えが進行中なら、本番確認または切り戻し確認が終わるまで待つ。未完了の記録があれば、先に `--restore` で切り戻しを確認する。印は自動で消えず、3時間を過ぎると古い印として理由と経過時間を表示する。保管場所内の印と出力には担当者と理由が残る。
 
-- 中断後は `wrangler deployments status` と `wrangler versions list` で配分・version ID・タグを照合する。すでに作ったバージョンはその ID で再利用する。マップ登録は保存した next で再実行できる。ローカル準備の中断で残った `.tmp-*` は配信に使わず、同じ入力で準備し直す。
-- Next に切り替えた後の切り戻し先は、この配信の `bridge_id`。`bunx wrangler versions deploy --name luster-testnet "$bridge_id@100%"` を実行する。すでに開いている新版ページの遅延読み込みも bridge が返す。
-- 次回も実際に配信中の `dist` を入力にする。以前の配信から引き継いだアセットも残る。古いアセットの整理を行う場合は、対象ページの保持期間と切り戻し先を確認して別の配信にする。
+## 中断と切り戻し
+
+切り替え前に現在100%の版IDを記録する。切り替え後に失敗した時やSIGINT・SIGTERM・SIGHUPを受けた時は、記録した元の版へ戻し、配分、全観測地点と主要画面を確認する。主要画面に公開前からある失敗だけが残る時は、切り戻しの確認を完了とする。通信が切れて配分を読み書きできない時は、5分間繰り返す。計測の値がない版へも戻せる。配信時点の元の版に戻すため、すでに開いていた新版ページは再読み込みが必要になる場合がある。親が強制終了しても配分の書き込みが終わるまで子プロセスがロックを持つ。応答が途切れたCloudflareの要求がサーバー側で遅れて反映される可能性は残る。
+
+SIGKILLや電源断のあと、配分変更前の記録で元の版が100%と確認できれば、新しい公開はその記録を閉じて進む。配分変更を始めた未完了の記録には次のコマンドを実行する。印が付いていても実行できる。元の版と、この公開が切り替えたbridge・next以外の配分を見つけた場合は、配分を上書きせずに表示する。
+
+```sh
+bun run release --restore
+```
+
+別の担当者が記録にない版へ切り替えた場合、`--restore` と `--hold` は止まる。復旧担当者は、先に切り替えた担当者と復旧先を確認する。保管場所の未完了の `release.json` にある元の版 (`previous`) か、その公開の `versions.bridge`、`versions.next` のいずれかのIDを選び、手動で100%に戻す。急停止中の場合は、急停止を解除する判断を先に確認する。
+
+```sh
+bunx wrangler versions deploy --name luster-testnet "<記録にある版ID>@100%" --yes
+bunx wrangler deployments status --name luster-testnet
+bun run release --restore
+```
+
+| 終了 | 意味                                                                              |
+| ---- | --------------------------------------------------------------------------------- |
+| 0    | 成功。公開済み、dry runまたは印の操作も含む。                                     |
+| 9    | 配分変更を始めずに停止。途中まで登録した版が残ることがある。                      |
+| 10   | 元の版への切り戻しと確認が完了した。                                              |
+| 11   | 切り戻しの確認または記録が完了しなかった。最後に読み取れた配分を担当者に伝える。  |
+| 12   | 公開できる新しいコミットがない。または、渡したSHAが対象と違う。何も書き込まない。 |
+| 13   | 印を待つ先行実行に公開を引き継いだ。先行実行が対象を選び直す。                    |
+| 14   | 新しい版が100%で、公開前からある画面の失敗だけが残る。担当者の判断を待つ。        |
 
 ## 見積もりを急いで止める
 
@@ -86,28 +146,52 @@ bunx wrangler versions upload --config "$rollout/stop/dist/server/wrangler.json"
    - `matches multiple versions` で失敗したら、`bunx wrangler versions list --name luster-testnet` で同じタグの版のうち最後に登録した stop の ID を選び、`bunx wrangler versions deploy --name luster-testnet "$stop_id@100%" --yes` を実行する。
    - `No deployable version found` で失敗したら、stop は登録されていない。版を作り直さず、すぐに 4 へ進んで精算の Worker を止める。新しい受け付けはそれだけで止まる。
 
-3. もう一度 `deployments status` で stop が 100% であることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
+3. もう一度 `deployments status` で stop が 100% であることを確かめる。公開の実行中に止めた時は、少し待ってから再度読み、stopが100%のままであることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
 
    ```sh
+   request_id_bytes=8  # timed-only にする前の版では 16
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
      -H 'content-type: application/json' \
-     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex 16)\"}"
+     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
 4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
+   有効な許可リストがある版では、ヘッダーなしの要求は精算の状態によらず`stopped`を返す。
+   試験者の公開アドレスを指定して精算の状態を確かめる。
+
+   ```sh
+   buyer='<許可リストに入っている試験者の公開アドレス>'
+   curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status
+   ```
 
 2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
 
 ### 戻す
 
 1. 精算の Worker を contracts の手順で再開し、`/api/gacha/status` が `{"state":"open"}` を返すことを確かめる。
+   有効な許可リストがある版では、止める手順4と同じ`curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を使う。
 2. 控えたタグの版に戻す。
 
    ```sh
    bunx wrangler versions deploy --name luster-testnet --version-tag "<控えたタグ>@100%" --yes
    ```
 
-3. `deployments status` で配分を確かめ、止める時と同じ要求を1回送る。`200` と `"state":"signed"` が返れば戻っている。使わない予約が1件でき、約2分で消える。
+3. `deployments status`で配分を確かめる。許可リストの版へ戻した場合は、試験者の公開アドレスで
+   `curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を送り、`open`を確かめる。
+   次に見積もりの要求を1回送る。`timed-only`の版へ戻した時は`openssl rand -hex 8`、
+   それより前の版へ戻した時は`openssl rand -hex 16`を使う。`200`と`"state":"signed"`が返れば戻っている。
+   使わない予約が1件でき、約2分で消える。
+
+   ```sh
+   buyer='11111111111111111111111111111111' # 許可リストの版では試験者の公開アドレス
+   request_id_bytes=8  # timed-only にする前の版へ戻した時は 16
+   curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
+     -H 'content-type: application/json' \
+     --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
+   ```
+
+試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開で`DRAW_RENT_RETURN=1`にした後は、
+緊急停止中もその設定を保ち、費用、返金、Proofに保管料の説明を出す。
 
 ### 止めた後に起きること
 

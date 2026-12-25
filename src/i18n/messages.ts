@@ -1,5 +1,7 @@
+import { errorMessages } from "./error-messages"
 import type { Locale } from "./preferences"
 const messages = {
+  ...errorMessages,
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   Open: ["開封する", "拆包", "열기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
@@ -121,7 +123,8 @@ const messages = {
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
   "{1} all time": ["全期間 {1}", "全部时间 {1}", "전체 기간 {1}"],
-  "in {1}": ["{1}間", "{1}内", "{1}간"],
+  "in 7D": ["7日間", "7天内", "7일간"],
+  "in 30D": ["30日間", "30天内", "30일간"],
   Up: ["上昇", "上涨", "상승"],
   Down: ["下落", "下跌", "하락"],
   "Price history, {1}: latest {2}, low {3}, high {4}, gacha value {5}.": [
@@ -135,6 +138,7 @@ const messages = {
     "无法加载数据。请检查网络连接后重试。",
     "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요.",
   ],
+  "Coin not found": ["コインが見つかりません", "找不到该硬币", "코인을 찾을 수 없습니다"],
   "market price": ["市場価格", "市场价格", "시장가"],
   "This page could not load. Reload it; the site may be updating.": [
     "ページを読み込めませんでした。再読み込みしてください。",
@@ -296,6 +300,32 @@ const messages = {
     "未扣除抽取费用",
     "대금은 결제되지 않았습니다",
   ],
+  "The purchase didn’t go through.": [
+    "購入は成立しませんでした。",
+    "购买未成立。",
+    "구매가 성립되지 않았습니다.",
+  ],
+  "The purchase didn’t go through. You can draw again.": [
+    "購入は成立しませんでした。もう一度引けます。",
+    "购买未成立。可以再次抽取。",
+    "구매가 성립되지 않았습니다. 다시 뽑을 수 있습니다.",
+  ],
+  "Your wallet didn’t respond, so we stopped the purchase.": [
+    "ウォレットから返事がなかったため、購入をやめました。",
+    "钱包没有响应，已停止购买。",
+    "지갑이 응답하지 않아 구매를 중단했습니다.",
+  ],
+  "Your wallet didn’t respond, so we stopped the purchase. You can draw again.": [
+    "ウォレットから返事がなかったため、購入をやめました。もう一度引けます。",
+    "钱包没有响应，已停止购买。可以再次抽取。",
+    "지갑이 응답하지 않아 구매를 중단했습니다. 다시 뽑을 수 있습니다.",
+  ],
+  "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).":
+    [
+      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでログインできます (別の口座になります)。",
+      "Luster 运行在 Solana Devnet 上。如果钱包提示 SOL 余额不足，请将钱包切换到 Devnet。如果钱包无法切换，可以改用邮箱登录（将使用另一个账户）。",
+      "Luster는 Solana Devnet에서 작동합니다. 지갑에 SOL 잔액 부족이 표시되면 지갑을 Devnet으로 전환하세요. 전환할 수 없다면 이메일로 로그인할 수 있습니다(별도의 계정을 사용합니다).",
+    ],
   "A network fee may have been charged.": [
     "ネットワーク手数料がかかった場合があります。",
     "可能已产生网络手续费。",
@@ -307,6 +337,42 @@ const messages = {
     "未扣除抽取费用。",
     "대금은 결제되지 않았습니다.",
   ],
+  "Purchase confirmed. Result unavailable.": [
+    "購入済み・結果を確認できません",
+    "购买已确认，结果暂不可查。",
+    "구매가 확인되었습니다. 결과를 확인할 수 없습니다.",
+  ],
+  "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
+  "This page is out of date": ["画面が古くなっています", "此页面已过时", "페이지가 오래되었습니다"],
+  "No payment was made.": ["代金は支払われていません。", "尚未支付款项。", "결제되지 않았습니다."],
+  "Draws are paused because the network clock is behind.": [
+    "ネットワークの時計に遅れがあるため、抽選を一時停止しています。",
+    "网络时钟暂时落后，抽取已暂停。",
+    "네트워크 시간이 늦어 뽑기를 일시 중지했습니다.",
+  ],
+  "Checking draw proof…": ["抽選の証明を確認中…", "正在核对抽取证明…", "뽑기 증명 확인 중…"],
+  "Proof not verified. History unavailable": [
+    "取引履歴を読めず、証明を検証できません",
+    "无法读取交易历史，无法验证证明",
+    "거래 기록을 읽을 수 없어 증명 검증 불가",
+  ],
+  "Draw proof doesn’t match the purchase": [
+    "抽選の証明が購入記録と一致しません",
+    "抽取证明与购买记录不符",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다",
+  ],
+  "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
+    [
+      "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
+      "抽取未能按时完成。本次抽取所用的账户关闭后，将退还账户租金。您无需进行任何操作。网络手续费不退还。",
+      "제시간에 추첨이 끝나지 않았습니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 별도의 조작은 필요하지 않습니다. 네트워크 수수료는 반환되지 않습니다.",
+    ],
+  "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out.":
+    [
+      "期限内に抽選が終わらない場合は、代金を返金します。保管料は、この抽選用のアカウントが閉じられた後に戻ります。ネットワーク手数料は戻りません。Lusterが結果を知った後に処理を止めた可能性は、この証明では否定できません。",
+      "如果抽取未能按时完成，将退还价款。本次抽取所用的账户关闭后，将退还账户租金。网络手续费不退还。Luster 有可能在得知结果后停止处理，证明无法排除这种情况。",
+      "추첨이 제시간에 완료되지 않으면 대금이 환불됩니다. 이 추첨용 계정이 닫힌 뒤 계정 보관료가 반환됩니다. 네트워크 수수료는 반환되지 않습니다. Luster가 결과를 안 뒤 처리를 중단했을 가능성을 이 증명으로 배제할 수 없습니다.",
+    ],
   "We can’t confirm the result yet": [
     "結果をまだ確認できません",
     "暂时无法确认结果",
@@ -333,6 +399,7 @@ const messages = {
     "抽取未能按时完成，正在退还 {1} SOL。",
     "제시간에 추첨이 끝나지 않아 {1} SOL을 환불하고 있습니다.",
   ],
+  "+ Network costs": ["+ ネットワーク費用", "+ 网络费用", "+ 네트워크 비용"],
   "+ Network costs (non-refundable)": [
     "+ ネットワーク費用(返金なし)",
     "+ 网络费用(不退还)",
@@ -366,11 +433,6 @@ const messages = {
     "区块值不一致",
     "블록 값이 일치하지 않습니다",
   ],
-  "Block value doesn’t match. This result can’t be confirmed.": [
-    "ブロックの値が一致しません。この結果は確認できません。",
-    "区块值不一致，无法确认此结果。",
-    "블록 값이 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
-  ],
   "The draw was calculated with the value that doesn’t match": [
     "抽選の計算には、一致しなかった値が使われています",
     "抽取计算使用了不一致的值",
@@ -395,7 +457,6 @@ const messages = {
   Previous: ["前へ", "上一页", "이전"],
   Next: ["次へ", "下一页", "다음"],
   "One moment.": ["しばらくお待ちください。", "请稍候。", "잠시만 기다려 주세요."],
-  Reload: ["再読み込み", "重新加载", "새로고침"],
   Connected: ["接続済み", "已连接", "연결됨"],
   Connect: ["接続", "连接", "연결"],
   Disconnect: ["切断", "断开", "연결 해제"],
@@ -470,10 +531,10 @@ const messages = {
     "로그인하면 추첨 기록을 볼 수 있습니다",
   ],
   "Not signed in": ["未ログイン", "未登录", "로그아웃 상태"],
-  "Sign in with email or a Solana wallet.": [
-    "メールまたは Solana ウォレットでログインしてください。",
-    "使用邮箱或 Solana 钱包登录。",
-    "이메일 또는 Solana 지갑으로 로그인하세요.",
+  "Sign in with email, Google or a Solana wallet.": [
+    "メール、Google、Solana ウォレットのいずれかでログインしてください。",
+    "使用邮箱、Google 或 Solana 钱包登录。",
+    "이메일, Google 또는 Solana 지갑으로 로그인하세요.",
   ],
   "Not set": ["未設定", "未设置", "미설정"],
   "Recent pulls unavailable.": [
@@ -630,7 +691,6 @@ const messages = {
     "在 Solana Devnet 上用测试 SOL 抽取 100 枚预铸虚构硬币中的一枚。",
     "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 뽑으세요.",
   ],
-  "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
@@ -643,6 +703,37 @@ const keyedMessages = {
   ],
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
+  // One entry per sentence, so Japanese and Korean can break between them. The space between belongs to each language.
+  "purchase.proofMismatch": [
+    "Draw proof doesn’t match the purchase. ",
+    "抽選の証明が購入記録と一致しません。",
+    "抽取证明与购买记录不符，",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다. ",
+  ],
+  "purchase.blockMismatch": [
+    "Block value doesn’t match. ",
+    "ブロックの値が一致しません。",
+    "区块值不一致，",
+    "블록 값이 일치하지 않습니다. ",
+  ],
+  "purchase.unconfirmed": [
+    "This result can’t be confirmed.",
+    "この結果は確認できません。",
+    "无法确认此结果。",
+    "이 결과를 확인할 수 없습니다.",
+  ],
+  "purchase.networkCosts": [
+    "+ Network costs ",
+    "+ ネットワーク費用",
+    "+ 网络费用",
+    "+ 네트워크 비용",
+  ],
+  "purchase.rentReturnedLater": [
+    "(account rent is returned later)",
+    "(保管料は後で戻ります)",
+    "（账户租金稍后退还）",
+    "(계정 보관료는 나중에 반환)",
+  ],
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],

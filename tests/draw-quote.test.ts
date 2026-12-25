@@ -2,13 +2,14 @@ import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } 
 import { createHash } from "node:crypto"
 
 import { ed25519 } from "@noble/curves/ed25519"
-import { Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
+import { Ed25519Program, Keypair, PublicKey, SYSVAR_CLOCK_PUBKEY } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { missingNames, readConfig } from "../scripts/check-worker-names.ts"
 import {
   ecvrfConfigAddress,
   ecvrfQuoteSignature,
+  encodeTimedRequestId,
   gachaProgram,
   machineTicket,
   poolAddress,
@@ -18,7 +19,7 @@ import source from "../src/contracts/idl/sdk/source.json"
 import setting from "../src/gacha/draw-price.json" with { type: "json" }
 import { drawPrice } from "../src/gacha/draw-price.ts"
 import { type DrawQuoteReply, readIntake, requestDrawQuote } from "../src/gacha/draw-quote.ts"
-import type { GachaEnv } from "../worker/env"
+import { showRentReturn, type GachaEnv } from "../worker/env"
 import { handleApi } from "../worker/index.ts"
 import type { ReserveInput, SettlerApi } from "../worker/settler-api.ts"
 import { drawAccounts } from "./draw-chain.ts"
@@ -88,9 +89,11 @@ const configured = (change: Partial<GachaEnv> = {}): GachaEnv => ({
 
 let chain: Awaited<ReturnType<typeof drawAccounts>>
 let rpcCalls: number
+let rpcReads: { method: string; account: string }[]
 let env: GachaEnv
 let replies: string[]
 let clock: number
+let chainTime: number
 const spyOnWorld = () => ({
   sign: spyOn(ed25519, "sign"),
   fetch: spyOn(globalThis, "fetch").mockImplementation(route as typeof fetch),
@@ -111,8 +114,14 @@ async function route(input: unknown, init?: RequestInit) {
   }
   rpcCalls++
   if (new URL(url).host !== RPC_HOST) throw new Error(`Unexpected request to ${url}`)
-  const { id, params } = JSON.parse(init!.body as string)
-  const value = chain.get(params[0]) ?? null
+  const { id, method, params } = JSON.parse(init!.body as string)
+  rpcReads.push({ method, account: params[0] })
+  let value = chain.get(params[0]) ?? null
+  if (value && params[0] === SYSVAR_CLOCK_PUBKEY.toBase58()) {
+    const bytes = Buffer.from(value.data[0]!, "base64")
+    bytes.writeBigInt64LE(BigInt(chainTime), 32)
+    value = { ...value, data: [bytes.toString("base64"), "base64"] }
+  }
   return Response.json({ jsonrpc: "2.0", id, result: { context: { slot: 1 }, value } })
 }
 
@@ -121,9 +130,11 @@ beforeEach(async () => {
   setting.lamports = 120_000
   chain = await drawAccounts(signer.publicKey)
   rpcCalls = 0
+  rpcReads = []
   reservations = []
   replies = []
   clock = NOW * 1000 + 999
+  chainTime = NOW
   env = configured()
   spies = spyOnWorld()
 })
@@ -195,6 +206,67 @@ describe("an issued quote", () => {
     )
     expect(inTransaction.equals(quote.signature)).toBe(true)
     expect(spies.sign).toHaveBeenCalledTimes(1)
+    expect(rpcReads.map(({ method }) => method)).toEqual(Array(5).fill("getAccountInfo"))
+    expect(
+      rpcReads.filter(({ account }) => account === SYSVAR_CLOCK_PUBKEY.toBase58()),
+    ).toHaveLength(1)
+  })
+
+  test("an 8-byte request signs for the ticket whose ID starts with the signed expiry", async () => {
+    const random = Buffer.from(requestId.slice(0, 16), "hex")
+    const quote = await requestDrawQuote({
+      buyer,
+      requestId: random.toString("hex"),
+      price: 120_000,
+    })
+    const signed = decodeQuote(quote.quote)
+    const timed = encodeTimedRequestId(signed.expiresAt, random)
+    expect(signed.treasury).toEqual(machineTicket(poolAddress, new PublicKey(buyer), timed))
+  })
+
+  test("the updated program phase requires the 8-byte request format", async () => {
+    Object.assign(env, { QUOTE_REQUEST_ID: "timed-only" })
+    expect(await post({ buyer, requestId })).toEqual({
+      status: 409,
+      body: { state: "reload", reason: "LegacyRequestId" },
+    })
+    expect(reservations).toHaveLength(0)
+    expect(await post({ buyer, requestId: requestId.slice(0, 16) })).toMatchObject({
+      status: 200,
+      body: { state: "signed" },
+    })
+  })
+
+  test.each([8, 16])("the compatible phase issues a quote for %i request bytes", async (bytes) => {
+    env.QUOTE_REQUEST_ID = "compatible"
+    expect(await post({ buyer, requestId: requestId.slice(0, 2 * bytes) })).toMatchObject({
+      status: 200,
+      body: { state: "signed" },
+    })
+  })
+
+  test("an invalid request ID setting never signs or reserves either format", async () => {
+    env.QUOTE_REQUEST_ID = "bad-value"
+    for (const id of [requestId, requestId.slice(0, 16)])
+      expect(await post({ buyer, requestId: id })).toEqual({
+        status: 503,
+        body: { state: "unavailable" },
+      })
+    expect(rpcCalls).toBe(0)
+    expect(reservations).toHaveLength(0)
+    expect(spies.sign).not.toHaveBeenCalled()
+  })
+
+  test("signs only through chain time plus 3,600 seconds", async () => {
+    chainTime = NOW + 90 - 3_601
+    expect(await post({ buyer, requestId })).toEqual({
+      status: 503,
+      body: { state: "stopped", reason: "QuoteTtlTooLong" },
+    })
+    expect(reservations).toHaveLength(0)
+    expect(spies.sign).toHaveBeenCalledTimes(0)
+    chainTime++
+    expect((await post({ buyer, requestId })).body.state).toBe("signed")
   })
 
   test("reserves the same pool and expiry that it signs", async () => {
@@ -306,7 +378,7 @@ describe("no quote is signed", () => {
     const started = performance.now()
     const [{ body }, status] = await Promise.all([
       post({ buyer, requestId }),
-      refusal(readIntake()),
+      refusal(readIntake(undefined, buyer)),
     ])
     expect(body).toEqual({ state: "unavailable" })
     expect(status).toContain("unavailable")
@@ -500,13 +572,37 @@ describe("draw status", () => {
     expect(spies.sign).toHaveBeenCalledTimes(0)
   })
 
-  test("is open for everyone, whoever may buy", async () => {
-    env = { SETTLER: settler() }
+  test("pauses for the public while a listed wallet can still quote", async () => {
+    expect(await status()).toEqual({ status: 200, body: { state: "stopped" } })
+    expect(await readIntake()).toBe("paused")
+    const listed = await route("/api/gacha/status", { headers: { "x-draw-buyer": buyer } })
+    expect(await listed.json()).toEqual({ state: "open" })
+    const unlisted = await route("/api/gacha/status", { headers: { "x-draw-buyer": other } })
+    expect(await unlisted.json()).toEqual({ state: "stopped" })
+    expect((await post({ buyer, requestId })).body.state).toBe("signed")
+    expect((await post({ buyer: other, requestId })).body.state).toBe("unavailable")
+    reservations.length = 0
+    spies.sign.mockClear()
+  })
+
+  test.each([undefined, "invalid-list"])(
+    "reports the settlement Worker in the stop build with QUOTE_BUYERS %s",
+    async (setting) => {
+      env.QUOTE_BUYERS = setting
+      expect(await status()).toEqual({ status: 200, body: { state: "open" } })
+      env.SETTLER = settler({ status: async () => stopped })
+      expect(await status()).toEqual({ status: 200, body: { state: "stopped" } })
+    },
+  )
+
+  test("is open for everyone at public reopening", async () => {
+    env.QUOTE_BUYERS = "*"
     expect(await status()).toEqual({ status: 200, body: { state: "open" } })
     expect(await readIntake()).toBe("open")
   })
 
   test("is stopped without the reason, which only the log has", async () => {
+    env.QUOTE_BUYERS = "*"
     env.SETTLER = settler({ status: async () => stopped })
     expect(await status()).toEqual({ status: 200, body: { state: "stopped" } })
     expect(await readIntake()).toBe("paused")
@@ -519,19 +615,30 @@ describe("draw status", () => {
     ["malformed", settler({ status: malformed({ state: "reserved", expiresAt: NOW }) })],
     ["not bound", undefined],
   ])("is unavailable when the settlement Worker is %s", async (_name, SETTLER) => {
+    env.QUOTE_BUYERS = "*"
     env.SETTLER = SETTLER
     expect(await status()).toEqual({ status: 200, body: { state: "unavailable" } })
     expect(await refusal(readIntake())).toContain("unavailable")
   })
 })
 
+test("rent return copy stays enabled through an emergency stop", () => {
+  expect(showRentReturn({ QUOTE_BUYERS: "*" })).toBe(false)
+  expect(showRentReturn({ QUOTE_BUYERS: buyer })).toBe(false)
+  expect(showRentReturn({ DRAW_RENT_RETURN: "0" })).toBe(false)
+  expect(showRentReturn({ DRAW_RENT_RETURN: "1" })).toBe(true)
+  expect(showRentReturn({ QUOTE_BUYERS: "*", DRAW_RENT_RETURN: "1" })).toBe(true)
+})
+
 const deployed = readConfig(new URL("../wrangler.jsonc", import.meta.url))
 
 test("a deploy gives the Worker every name it reads, once its secrets exist", () => {
   const secrets = ["QUOTE_SIGNING_KEY", "V3_RPC_URLS"]
-  expect(missingNames(deployed, secrets).required).toEqual([])
-  expect(missingNames(deployed, secrets.slice(1)).required).toEqual(["QUOTE_SIGNING_KEY"])
-  expect(missingNames({ ...deployed, vars: {} }, secrets).required).toContain("QUOTE_BUYERS")
+  expect(missingNames(deployed, secrets)).toEqual([])
+  expect(missingNames(deployed, secrets.slice(1))).toEqual(["QUOTE_SIGNING_KEY"])
+  expect(missingNames({ ...deployed, vars: {} }, secrets)).toEqual(
+    expect.arrayContaining(["QUOTE_BUYERS", "GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN"]),
+  )
 })
 
 test("the deployed setting lets every buyer in, and counts them", async () => {

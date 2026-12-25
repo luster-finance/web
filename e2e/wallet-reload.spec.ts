@@ -17,6 +17,7 @@ const account = (page: Page) => page.getByRole("button", { name: "Account", exac
 const draw = (page: Page) => page.locator("#m-action > button")
 const toast = (page: Page) => page.locator(".operation-toast")
 const connect = (page: Page) => page.getByRole("button", { name: "Connect test wallet" })
+const spoken = (page: Page) => page.locator("#m-action [role=status]")
 const close = (page: Page) => page.getByRole("button", { name: "Close test wallet" })
 const reconnect = (page: Page) => profile(page).getByRole("button", { name: "Reconnect wallet" })
 const remembered = (page: Page) =>
@@ -104,7 +105,14 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         version: "1.0.0",
         async signTransaction() {
           await browser.countWalletSignature()
-          return new Promise(() => {})
+          const refuse = sessionStorage.getItem("wallet-test-refuse-signature")
+          if (!refuse) return new Promise(() => {})
+          if (refuse === "late")
+            await new Promise<void>((resolve) =>
+              window.addEventListener("wallet-test-refuse", () => resolve(), { once: true }),
+            )
+          document.documentElement.dataset.walletTestRefused = "true"
+          throw new Error("User rejected the request.")
         },
       }
       const wallet = {
@@ -662,6 +670,95 @@ test("an embedded wallet can still ask for a purchase signature", async ({ page 
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 
+/** Presses Draw now with a wallet that refuses to sign, and waits until the buyer can draw again. */
+async function refuseSignature(page: Page, wallet: FixtureWallet, email?: string) {
+  const { control, requests } = await setup(page, [wallet], email)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-refuse-signature", "true"))
+  await expect(draw(page)).toHaveText("Draw now")
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await expect(draw(page)).toHaveText("Draw now")
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+  return control
+}
+
+test("an external wallet that refuses to sign shows one Devnet notice and announces nothing else", async ({
+  page,
+}) => {
+  await refuseSignature(page, linked(buyer))
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page).getByRole("status")).toContainText("Luster runs on Solana Devnet.")
+  await expect(spoken(page)).toBeEmpty()
+})
+
+test("an embedded wallet that refuses to sign only announces the cancelled signature", async ({
+  page,
+}) => {
+  await refuseSignature(page, linked(buyer, 20, "privy"), "buyer@example.test")
+  await expect(spoken(page)).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(toast(page)).toHaveCount(0)
+})
+
+test("a late refusal is never told to the next buyer who signs in", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-refuse-signature", "late"))
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.evaluate((wallet) => {
+    sessionStorage.setItem(
+      "wallet-reload-test",
+      JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+    )
+    sessionStorage.setItem("wallet-connect-mode", "wrong")
+  }, linked(wrong))
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await expect(account(page)).toBeVisible()
+  await expect(draw(page)).toHaveText("Draw now")
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-refuse")))
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-refused", "true")
+  // Long enough for a notice to appear.
+  await page.waitForTimeout(1_000)
+  await expect(toast(page)).toHaveCount(0)
+  // Signing out gave the button back. Nothing about the refusal follows.
+  await expect(spoken(page)).toHaveText("Draw now")
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("Check again after the Devnet notice announces the check and its answer", async ({ page }) => {
+  const control = await refuseSignature(page, linked(buyer))
+  await expect(toast(page)).toContainText("Luster runs on Solana Devnet.")
+  await expect(spoken(page)).toBeEmpty()
+  control.unreadable = true
+  await expect(draw(page)).toHaveText("Check again")
+  // Nobody asked for the background read, so it stays silent.
+  await expect(spoken(page)).toBeEmpty()
+  // The sample chain can answer between two looks from outside the page.
+  await spoken(page).evaluate((element) => {
+    const heard: string[] = []
+    Object.assign(window, { heard })
+    new MutationObserver(() => heard.push(element.textContent ?? "")).observe(element, {
+      childList: true,
+    })
+  })
+  control.unreadable = false
+  await draw(page).click()
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(spoken(page)).toHaveText("Draw now")
+  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([
+    "Checking…",
+    "Draw now",
+  ])
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
 test("Gacha continues after a slow approval in the open Privy modal", async ({ page }) => {
   const { control, requests } = await setup(page, [linked(other), linked(buyer)])
   await signIn(page)
@@ -676,6 +773,128 @@ test("Gacha continues after a slow approval in the open Privy modal", async ({ p
   await connect(page).click()
   await expect.poll(() => requests.signatures).toBe(1)
   expect(await remembered(page)).toBe(address)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a connection open for five minutes expires the draw with one notice", async ({ page }) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.clock.install()
+  await draw(page).click()
+  await expect(connect(page)).toBeVisible()
+
+  await page.clock.fastForward(300_001)
+  const expired = toast(page).filter({ hasText: "Can’t check now" })
+  await expect(expired).toHaveCount(1)
+  await expect(draw(page)).toHaveText("Draw now")
+  await connect(page).click()
+  await expect(connect(page)).toHaveCount(0)
+  await expect(expired).toHaveCount(1)
+  expect(control.asked.quote).toBeUndefined()
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a draw waiting on an existing connection expires without another wallet prompt", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  await page.clock.install()
+  await page.evaluate(() => {
+    sessionStorage.setItem("wallet-connect-mode", "late")
+    window.dispatchEvent(new Event("wallet-test-reconnect"))
+  })
+  await expect.poll(() => requests.connects).toBe(2)
+  await page.evaluate(() => {
+    document.addEventListener(
+      "luster-draw-intent",
+      () => {
+        const press = JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null") as {
+          at: number
+        } | null
+        if (!press) return
+        const deadline = press.at + 30_000
+        const timers: Window = window
+        const schedule = timers.setTimeout.bind(timers)
+        timers.setTimeout = (handler, delay, ...args) => {
+          const timer = schedule(handler, delay, ...args)
+          // The route can paint the draw button before it takes the press and schedules expiry.
+          if (location.pathname === "/" && delay && Math.abs(Date.now() + delay - deadline) <= 5) {
+            timers.setTimeout = schedule
+            document.documentElement.dataset.drawDeadlineArmed = "true"
+          }
+          return timer
+        }
+      },
+      { once: true },
+    )
+  })
+  await page.locator("a[data-free-draw]").click()
+  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page.locator("html")).toHaveAttribute("data-draw-deadline-armed", "true")
+  await page.clock.fastForward(30_001)
+  await expect(toast(page).filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-reconnect", "connected")
+  await expect(draw(page)).toHaveText("Draw now")
+  expect(requests).toEqual({ connects: 2, signatures: 0 })
+  expect(control.asked.quote).toBeUndefined()
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("a second buyer can sign in during a connection without taking over the draw", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "late"))
+  await draw(page).click()
+  await expect.poll(() => requests.connects).toBe(2)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.evaluate((wallet) => {
+    sessionStorage.setItem(
+      "wallet-reload-test",
+      JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+    )
+    sessionStorage.setItem("wallet-connect-mode", "wrong")
+  }, linked(wrong))
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await expect(account(page)).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
+  await expect(draw(page)).toHaveText("Draw now")
+  await expect(toast(page)).toHaveCount(0)
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("repeated presses while a reconnected draw is signing request one signature", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(other), linked(buyer)])
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await connect(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await draw(page).evaluate((button: HTMLButtonElement) => {
+    button.click()
+    button.click()
+    button.click()
+  })
+  await expect(draw(page)).toHaveText("Confirm in your wallet…")
+  expect(requests).toEqual({ connects: 2, signatures: 1 })
   expect(control.asked.quote).toBe(1)
   expect(control.asked.sendTransaction).toBeUndefined()
 })

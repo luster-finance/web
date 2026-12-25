@@ -2,7 +2,7 @@
 import "./review.css"
 import { clusters } from "../../src/clusters"
 import { showOperationFailure } from "../../src/operation-notice"
-import type { Session } from "../../src/privy"
+import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
 import { fixtureWallet } from "./data"
 
@@ -39,7 +39,7 @@ export function onSession(fn: (s: Session) => void) {
     listeners.delete(fn)
   }
 }
-export async function signIn(done?: () => void) {
+export async function signIn(done?: (account: LoginAccount) => void) {
   if (failLogin) {
     failLogin = false
     showOperationFailure("login", () => void signIn(done))
@@ -48,11 +48,11 @@ export async function signIn(done?: () => void) {
   if (lateLogin) {
     lateLogin = false
     setTimeout(() => connected(true), 150)
-    done?.()
+    done?.({ user: null, address: wallet.address })
     return true
   }
   connected(true)
-  done?.()
+  done?.({ user: null, address: wallet.address })
   return true
 }
 export async function signOut() {
@@ -83,6 +83,18 @@ export function mountPrivy() {
     })
   if (state === "funded" || state === "empty")
     document.addEventListener("design-review:sign-out", () => void signOut(), { once: true })
+  document.addEventListener(
+    "design-review:wallet-changing",
+    () => {
+      current = { ...current, ready: false, authenticated: false, wallet: noWallet }
+      for (const fn of listeners) fn(current)
+    },
+    { once: true },
+  )
+  document.addEventListener("design-review:wallet-ready", (event) => {
+    current = { ...current, ready: (event as CustomEvent<boolean>).detail }
+    for (const fn of listeners) fn(current)
+  })
   setReviewBalance(
     ["empty", "deposit", "arrival"].includes(state ?? "")
       ? 0

@@ -1,8 +1,11 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
 import { expect, test, type Page, type Request } from "@playwright/test"
-import { ComputeBudgetProgram } from "@solana/web3.js"
+import { ComputeBudgetProgram, Keypair, PublicKey } from "@solana/web3.js"
+import bs58 from "bs58"
 
+import { clusters } from "../src/clusters"
+import { restoreEcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports } from "../tests/purchase-fixture"
@@ -25,6 +28,22 @@ async function connect(page: Page) {
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
+
+test("the public proof route keeps missing and malformed keys out of the HTML renderer", async ({
+  request,
+}) => {
+  const { genesisHash, programId } = clusters.devnet
+  const ticket = Keypair.generate().publicKey.toBase58()
+  const signature = bs58.encode(new Uint8Array(64).fill(7))
+  const path = `/ecvrf-proofs/${genesisHash}/${programId}/${ticket}/${signature}.json`
+  for (const url of [path, path.replace(".json", ".html"), "/ecvrf-proofs"]) {
+    const response = await request.get(url, { headers: { accept: "text/html" } })
+    expect(response.status()).toBe(404)
+    expect(response.headers()["cache-control"]).toBe("no-store")
+    expect(response.headers()["access-control-allow-origin"]).toBe("*")
+    expect(await response.text()).toBe("")
+  }
+})
 
 for (const failure of [
   "constructor",
@@ -125,6 +144,22 @@ test("one wallet approval with added instructions sends a purchase", async ({ pa
 
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
+  const rateLimits: string[] = []
+  page.on("response", (response) => {
+    if (response.status() !== 429) return
+    const url = new URL(response.url())
+    const destination =
+      url.hostname === new URL(clusters.devnet.rpc).hostname
+        ? "primary public RPC"
+        : url.hostname === "solana-devnet.api.onfinality.io"
+          ? "second block-value provider"
+          : url.origin === new URL(page.url()).origin
+            ? url.pathname.startsWith("/ecvrf-proofs/")
+              ? "published proof"
+              : url.pathname
+            : "other origin"
+    rateLimits.push(`${response.request().method()} ${destination}`)
+  })
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
@@ -146,11 +181,23 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
     .getByRole("button", { name: "Skip" })
     .click()
   const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+  const errors: string[] = []
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text())
+  })
+  page.on("pageerror", (error) => errors.push(error.message))
+  const beforeProof = { ...control.asked }
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks .ok").first()).toHaveText(
     /Draw calculation verified with Luster’s proof/,
   )
   await expect(result).toContainText("1/100")
+  await expect.poll(() => control.asked.secondBlockProvider ?? 0).toBeGreaterThan(0)
+  expect((control.asked.getSlot ?? 0) - (beforeProof.getSlot ?? 0)).toBe(2)
+  expect((control.asked.getTransaction ?? 0) - (beforeProof.getTransaction ?? 0)).toBe(4)
+  expect(control.asked.proof ?? 0).toBe(0)
+  expect(rateLimits, "requests that returned HTTP 429").toEqual([])
+  expect(errors).toEqual([])
   expect(signed).toHaveLength(1)
   await page.keyboard.press("Escape")
   await page.goto("/profile?lang=en&signer=injected")
@@ -158,6 +205,427 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await page.getByText("Pulls", { exact: true }).click()
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
+
+test("a silent wallet returns focus and a late approval cannot start a second purchase", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  const first = Promise.withResolvers<void>()
+  control.waitForSignature = first.promise
+  try {
+    await button(page).click()
+    await expect.poll(() => signed.length).toBe(1)
+    await page.clock.fastForward(91_000)
+    await expect(button(page)).toHaveText("Draw now")
+    await expect(button(page)).toBeFocused()
+    await expect(toast(page)).toContainText("Your wallet didn’t respond")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    expect(chain.calls.sent).toBe(0)
+
+    control.waitForSignature = undefined
+    await button(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    first.resolve()
+    await chain.settle()
+    await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+    expect(signed).toHaveLength(2)
+    expect(chain.calls.sent).toBe(1)
+  } finally {
+    first.resolve()
+  }
+})
+
+test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  const id = await pack.getAttribute("data-opening-id")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(pack).toHaveAttribute("data-opening-id", id!)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+for (const kind of ["matched", "mismatched"] as const) {
+  test(`shows the saved ${kind} block proof in the first result card after reload`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    const buyer = chain.buyer.toBase58()
+    const saved = savedPurchase(buyer, {
+      check: kind === "matched" ? { kind } : { kind, value: null },
+    })
+    await savePurchases(page, buyer, [saved], [], {
+      requestId: "0".repeat(32),
+      ticket: saved.ticket,
+      signature: saved.signature,
+      lastValidBlockHeight: 300,
+      paid: price,
+    })
+    const checks: string[] = []
+    await page.route("https://solana-devnet.api.onfinality.io/**", (route) => {
+      checks.push(route.request().url())
+      return route.abort()
+    })
+    await connect(page)
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await pack.getByRole("button", { name: "Skip" }).click()
+    const card = page.locator(".result-card")
+    if (kind === "matched") await card.getByText("Proof", { exact: true }).click()
+    await expect(card).toContainText(
+      kind === "matched"
+        ? "Block value matches 2 network providers"
+        : "Block value doesn’t match. This result can’t be confirmed.",
+    )
+    expect(checks).toEqual([])
+    expect(signed).toHaveLength(0)
+  })
+}
+
+test("viewing the saved result in Pulls clears a pack that could not show it", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await pack.evaluate((dialog) => dialog.remove())
+
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  await page.locator("#p-pulls .rows li").getByRole("button").click()
+  await expect(page.locator(".result-card")).toBeVisible()
+
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await expect(pack).toHaveCount(0)
+  const open = await page.evaluate(() =>
+    Object.entries(localStorage)
+      .filter(([key]) => key.startsWith("luster-draw:"))
+      .some(([, value]) => JSON.parse(value).open),
+  )
+  expect(open).toBe(false)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+for (const state of ["verified", "mismatch", "unavailable"] as const) {
+  test(`an older saved purchase opens its closed result with proof ${state}`, async ({ page }) => {
+    const { chain, control, signed } = await serve(page)
+    const saved = await chain.startLegacy(price)
+    await chain.settle()
+    await chain.claim(new PublicKey(chain.facts.treasury))
+    await chain.close()
+    const published = await restoreEcvrfProof(chain.connection, {
+      ticket: new PublicKey(saved.ticket),
+      purchaseSignature: saved.signature,
+    })
+    if (state === "mismatch") {
+      published.admission.root = "00".repeat(32)
+      control.proof = published
+    } else if (state === "unavailable") {
+      control.proof = published
+    }
+    await page.addInitScript(
+      ({ key, record }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+      },
+      {
+        key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+        record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+      },
+    )
+    await connect(page)
+    const opening = page.getByRole("dialog", { name: "Open your pack" })
+    await opening.getByRole("button", { name: "Skip" }).click()
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await expect(result).toContainText("1/100")
+    if (state === "verified") {
+      control.forbiddenAccount = saved.ticket
+    } else if (state === "mismatch") {
+      const readTransaction = chain.transaction.bind(chain)
+      chain.transaction = (signature) => {
+        const tx = readTransaction(signature)
+        return signature === saved.signature && tx?.meta
+          ? { ...tx, meta: { ...tx.meta, logMessages: [] } }
+          : tx
+      }
+    } else {
+      chain.pruneHistory()
+    }
+    const copyReads = control.asked.proof ?? 0
+    await result.getByText("Proof", { exact: true }).click()
+    const line = {
+      verified: "Draw calculation verified with Luster’s proof",
+      mismatch: "Draw proof doesn’t match the purchase",
+      unavailable: "Proof not verified. History unavailable",
+    }[state]
+    await expect(result.locator(".draw-checks")).toContainText(line)
+    expect(control.forbiddenReads).toBe(0)
+    expect(control.asked.proof ?? 0).toBe(copyReads + (state === "verified" ? 0 : 1))
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("an unread confirmed result keeps its receipt and recovers without a new signature", async ({
+  page,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  const saved = await chain.startLegacy(price)
+  await chain.settle()
+  await chain.claim(new PublicKey(chain.facts.treasury))
+  await chain.close()
+  control.proof = await restoreEcvrfProof(chain.connection, {
+    ticket: new PublicKey(saved.ticket),
+    purchaseSignature: saved.signature,
+  })
+  const readTransaction = chain.transaction.bind(chain)
+  chain.transaction = () => null
+  chain.pass({ blocks: 200 })
+  await page.addInitScript(
+    ({ key, record }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+    },
+    {
+      key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+      record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+    },
+  )
+  await connect(page)
+  const cost = action(page).locator(".network-cost dd")
+  await expect(cost).toHaveText("—")
+  await expect(toast(page)).toContainText("Purchase confirmed. Result unavailable.")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  expect(signed).toHaveLength(0)
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Purchase confirmed. Result unavailable.",
+  )
+  await expect(toast(page).locator(".toast-detail")).toHaveText("Checking again won’t charge you.")
+  await expect(cost).toHaveText("—")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  await expect(button(page)).toHaveText("Check again")
+  await expect(page.locator("#draw-bar button")).toHaveText("Check again")
+  await expect(page.getByRole("button", { name: "Draw now", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Draw again", exact: true })).toHaveCount(0)
+  chain.transaction = readTransaction
+  await button(page).click()
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  await expect(cost).toContainText("SOL")
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+})
+
+for (const stage of ["drawing", "result unavailable"] as const) {
+  test(`reloading from a rejected legacy quote preserves an open purchase (${stage})`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    await connect(page)
+    await page.route("**/api/gacha/quote", (route) =>
+      route.fulfill({ status: 409, json: { state: "reload", reason: "LegacyRequestId" } }),
+    )
+    await button(page).click()
+    await expect(button(page)).toHaveText("Reload this page")
+    await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
+    await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+
+    // Another tab can save an open purchase while this one still shows the rejected quote.
+    const saved = await chain.startLegacy(price)
+    const unknown = stage === "result unavailable"
+    if (unknown) {
+      await chain.settle()
+      await chain.claim(new PublicKey(chain.facts.treasury))
+      await chain.close()
+      chain.pruneHistory()
+      chain.pass({ blocks: 200 })
+    }
+    const key = ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":")
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+      key,
+      value: JSON.stringify({ open: { ...saved, confirmed: true }, results: [], refunds: [] }),
+    })
+    const navigated = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
+    await button(page).click()
+    await navigated
+    await page.locator(".account button").click()
+    if (unknown) {
+      await expect(toast(page).locator(".toast-title")).toHaveText(
+        "Purchase confirmed. Result unavailable.",
+      )
+      await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+    } else {
+      await expect(button(page)).toHaveText("Drawing your coin…")
+    }
+    expect(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).open.signature, key),
+    ).toBe(saved.signature)
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("a clock pause offers an intake check and asks for no wallet approval", async ({ page }) => {
+  const { chain, control, signed } = await serve(page)
+  await connect(page)
+  let quotes = 0
+  await page.route("**/api/gacha/quote", (route) => {
+    quotes++
+    return route.fulfill({
+      status: 503,
+      json: { state: "stopped", reason: "QuoteTtlTooLong" },
+    })
+  })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Draws are paused because the network clock is behind.",
+  )
+  await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+  const reads = control.asked.status ?? 0
+  await button(page).click()
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.status).toBeGreaterThan(reads)
+  expect(quotes).toBe(1)
+  await expect(toast(page)).toHaveCount(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  expect(quotes).toBe(2)
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+})
+
+for (const limited of [0, 1, 2] as const) {
+  test(`one press with ${limited} HTTP 429 responses before the quote`, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await connect(page)
+    control.rateLimits.set("getLatestBlockhash", { remaining: limited, retryAfter: "1" })
+    await button(page).click()
+    await expect.poll(() => control.asked.getLatestBlockhash).toBeGreaterThanOrEqual(1)
+    if (limited) {
+      expect(control.asked.quote ?? 0).toBe(0)
+      await press(page)
+    }
+    if (limited === 2) await expect(button(page)).toHaveText("Check again")
+    else await expect(button(page)).toHaveText("Drawing your coin…")
+    expect({
+      genesis: control.asked.getGenesisHash,
+      config: control.asked.getAccountInfo,
+      blockhash: control.asked.getLatestBlockhash,
+      quotes: control.asked.quote ?? 0,
+      approvals: signed.length,
+      sends: control.asked.sendTransaction ?? 0,
+    }).toEqual({
+      genesis: 1,
+      config: 1,
+      blockhash: limited === 0 ? 1 : 2,
+      quotes: limited === 2 ? 0 : 1,
+      approvals: limited === 2 ? 0 : 1,
+      sends: limited === 2 ? 0 : 1,
+    })
+    if (limited === 2) {
+      await expect(button(page)).toHaveText("Draw now")
+      expect(control.asked.quote ?? 0).toBe(0)
+    }
+  })
+}
+
+test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("getLatestBlockhash", {
+    remaining: 10,
+    retryAfter: "10",
+    exposeRetryAfter: false,
+    forMs: 10_000,
+  })
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      response.request().postData()?.includes('"getLatestBlockhash"')
+    )
+      statuses.push(response.status())
+  })
+  await button(page).click()
+  await expect.poll(() => statuses.slice(), { timeout: 5_000 }).toEqual([429, 429])
+  await expect(button(page)).toHaveText("Checking…")
+  expect(control.asked.quote ?? 0).toBe(0)
+  await press(page)
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(statuses).toEqual([429, 429, 200])
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+})
+
+test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  await expect(button(page)).toHaveText("Draw now")
+  // Background account reads share this RPC method. Keep it limited until the press is resolved.
+  control.rateLimits.set("getMultipleAccounts", { remaining: Infinity, retryAfter: "1" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  control.rateLimits.delete("getMultipleAccounts")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(control.asked.sendTransaction ?? 0).toBe(0)
+})
+
+for (const [limited, title] of [
+  [1, "HTTP 429 once on the balance alone allows one purchase"],
+  [Infinity, "HTTP 429 that stays on the balance stops before the quote"],
+] as const)
+  test(title, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await page.addInitScript(() => {
+      document.addEventListener("luster-balance", () => {
+        document.documentElement.dataset.initialBalance = "ready"
+      })
+    })
+    await connect(page)
+    await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
+    const readAt: number[] = []
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.postData()?.includes('"getBalance"'))
+        readAt.push(performance.now())
+    })
+    control.rateLimits.set("getBalance", { remaining: limited, retryAfter: "2" })
+    await button(page).click()
+    if (limited === 1) await expect(button(page)).toHaveText("Drawing your coin…")
+    else {
+      await expect(toast(page)).toContainText("Can’t check now")
+      await expect(button(page)).toHaveText("Draw now")
+      await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+    }
+    expect(readAt).toHaveLength(2)
+    // Retry-After, not the shorter wait for other failures.
+    expect(readAt[1]! - readAt[0]!).toBeGreaterThan(1_500)
+    const times = limited === 1 ? 1 : 0
+    expect(control.asked.quote ?? 0).toBe(times)
+    expect(signed).toHaveLength(times)
+    expect(control.asked.sendTransaction ?? 0).toBe(times)
+  })
 
 for (const oldAnswer of ["times out", "arrives late"] as const) {
   test(`the purchase keeps the new pool count when the old read ${oldAnswer}`, async ({ page }) => {
@@ -192,7 +660,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
     try {
       await connect(page)
       const oldRequest = await started.promise
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
       await expect(page.locator("#m-left")).toHaveText("—")
       await button(page).press("Enter")
       await expect(button(page)).toHaveText("Drawing your coin…")
@@ -429,6 +897,8 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await press(page)
   await expect(button(page)).toHaveText("Checking…")
   await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw.")
   await expect(button(page)).toHaveText("Draw now")
   await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
   expect(control.quoted).toHaveLength(0)
@@ -461,6 +931,66 @@ test("a hidden tab stops asking whether the buyer can draw until it is back", as
   expect(control.asked.status).toBe(before + 1)
 })
 
+const devnetTitle = "You weren’t charged for the draw"
+const devnetDetail =
+  "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account)."
+
+test("an external signing failure stays until dismissed, retried, left, or signed out", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page)
+  await connect(page)
+  const notice = toast(page).getByRole("status")
+  async function expectNotice() {
+    await expect(toast(page)).toHaveCount(1)
+    await expect(notice.getByText(devnetTitle, { exact: true })).toBeVisible()
+    await expect(notice.getByText(devnetDetail, { exact: true })).toBeVisible()
+    await expect(spoken(page)).toBeEmpty()
+    await expect(button(page)).toHaveText("Draw now")
+    expect(chain.calls.sent).toBe(0)
+  }
+
+  control.decline = true
+  await button(page).click()
+  await expectNotice()
+  // A timed toast would disappear by now.
+  await page.waitForTimeout(15_000)
+  await expectNotice()
+  await toast(page).getByRole("button", { name: "Close" }).click()
+  await expect(toast(page)).toHaveCount(0)
+
+  control.decline = false
+  control.signing = async () => {
+    throw new Error("Wallet cannot complete the request.")
+  }
+  await button(page).click()
+  await expectNotice()
+
+  const asked = Promise.withResolvers<void>()
+  const refusal = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return refusal.promise
+  }
+  await button(page).click()
+  await asked.promise
+  await expect(toast(page)).toHaveCount(0)
+  refusal.reject(new Error("Wallet cannot complete the request."))
+  await expectNotice()
+
+  const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  await tab("/market").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await expect(toast(page)).toHaveCount(0)
+  await tab("/").click()
+  await expect(button(page)).toHaveText("Draw now")
+  await button(page).click()
+  await expectNotice()
+  await page.locator(".account-trigger").click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(toast(page)).toHaveCount(0)
+})
+
 test("a declined signature and a refusal both leave the draw to the buyer", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await page.addInitScript(() => {
@@ -480,7 +1010,10 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
       }
     }
     Object.assign(window, {
-      testDrawAudio: () => ({ states: contexts.map((context) => context.state), suspends }),
+      testDrawAudio: () => ({
+        states: contexts.map((context) => context.state).filter((state) => state !== "closed"),
+        suspends,
+      }),
     })
   })
   const audio = () =>
@@ -492,9 +1025,9 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await connect(page)
   control.decline = true
   await button(page).click()
-  await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
+  await expect(toast(page)).toContainText(devnetTitle)
+  await expect(spoken(page)).toBeEmpty()
   await expect(button(page)).toHaveText("Draw now")
-  await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })
   control.decline = false
@@ -520,7 +1053,7 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   expect(signed).toHaveLength(1)
 })
 
-for (const from of ["/market", "/coins/10", "/profile"])
+for (const from of ["/market", "/coins/10", "/profile"]) {
   test(`Draw now on ${from} goes on to the one approval`, async ({ page }) => {
     const { signed, control } = await serve(page)
     await page.goto(from + "?lang=en&signer=injected")
@@ -536,6 +1069,111 @@ for (const from of ["/market", "/coins/10", "/profile"])
     await expect(button(page)).toHaveText("Draw now")
     expect(signed).toHaveLength(1)
   })
+
+  for (const result of ["pending", "saved"] as const) {
+    test(`Draw now on ${from} follows a ${result} purchase without another approval`, async ({
+      page,
+    }) => {
+      const { chain, signed, control } = await serve(page)
+      await page.clock.install()
+      await connect(page)
+      await button(page).click()
+      await expect.poll(() => chain.calls.sent).toBe(1)
+      const pack = page.getByRole("dialog", { name: "Open your pack" })
+      let id: string | null = null
+      if (result === "saved") {
+        await chain.settle()
+        await expect(pack).toBeVisible()
+        id = await pack.getAttribute("data-opening-id")
+      }
+      await page.goto(from + "?lang=en&signer=injected")
+      await page.locator(".account button").click()
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await page.clock.fastForward(3_100)
+      const balance = Promise.withResolvers<void>()
+      try {
+        control.waitForBalance = balance.promise
+        await page.locator("#content a[data-free-draw]").first().click()
+        await expect(page).toHaveURL((url) => url.pathname === "/")
+        if (result === "pending") {
+          await expect(button(page)).toHaveText("Drawing your coin…")
+          await chain.settle()
+        }
+        await expect(pack).toBeVisible()
+        if (id) await expect(pack).toHaveAttribute("data-opening-id", id)
+        await pack.getByRole("button", { name: "Skip" }).click()
+        await expect(page.locator(".result-card")).toBeVisible()
+        balance.resolve()
+        await page.clock.runFor(5_100)
+        await expect(pack).toHaveCount(0)
+        expect(signed).toHaveLength(1)
+        expect(control.quoted).toEqual([BigInt(price)])
+      } finally {
+        balance.resolve()
+      }
+    })
+  }
+}
+
+test("a direct draw URL leaves the wallet alone until the button is pressed", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/?lang=en&signer=injected&draw=1&source=%2Fmarket#m-action")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(signed).toHaveLength(1)
+})
+
+test("a cancelled linked draw leaves a later Gacha visit ready for a manual draw", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  const draw = page.locator("#content a[data-free-draw]").first()
+  await draw.evaluate((link) => {
+    link.addEventListener("click", (event) => event.preventDefault(), { once: true })
+  })
+  await draw.click()
+  await expect(page).toHaveURL(/\/market/)
+  await page.locator("#main-navigation a[data-locale-path='/']").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
+
+test("unavailable shared intent storage leaves a manual purchase available", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await page.addInitScript(() => {
+    const write = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")!.value
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === "luster-used-draw-intents")
+        throw new DOMException("Storage unavailable", "QuotaExceededError")
+      return write.call(this, key, value)
+    }
+  })
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  expect(control.quoted).toHaveLength(0)
+  expect(signed).toHaveLength(0)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(signed).toHaveLength(1)
+})
 
 test("signing in reads the pool again before anything else", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
@@ -619,6 +1257,11 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   await expect(button(page)).toHaveText("Check again")
   await expect(toast(page)).toContainText("Checking again won’t charge you.")
   const purchase = await transaction(page).getAttribute("href")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(toast(page)).toContainText("We can’t confirm the result yet")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  await expect(action(page).locator(".network-cost dd")).toHaveText("—")
   // The sample chain can answer between two looks from outside the page.
   const checking = button(page).evaluate(
     (element) =>
@@ -638,6 +1281,27 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
   await expect(toast(page)).toHaveCount(0)
   expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
+test("HTTP 429 on send keeps the same purchase for checking and does not send again", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("sendTransaction", { remaining: 10, retryAfter: "0" })
+  control.rateLimits.set("getSignatureStatuses", { remaining: 10, retryAfter: "0" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  const purchase = await transaction(page).getAttribute("href")
+  expect(purchase).toMatch(/\/tx\//)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
 })
 
 test("a result tells its value and chance in the buyer's language, whole on every screen", async ({

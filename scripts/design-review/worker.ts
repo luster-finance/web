@@ -1,9 +1,14 @@
+import { clusters } from "../../src/clusters"
 import { asset } from "../../src/inventory/v3"
 import { json } from "../../worker/index"
+import { addresses } from "../../worker/v3/indexer"
 import { rentPerByte } from "../pr-preview/purchase-scenarios"
 import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
+
+// One call derives the addresses of all 100 coins, so later reads reuse the first result.
+let coinIds: string[] | undefined
 
 export async function designRequest(
   request: Request,
@@ -85,13 +90,21 @@ export async function designRequest(
         reviewTrades: activity.reviewTrades,
       })
     }
+    coinIds ??= (await addresses(clusters.devnet)).assets
     return json({
       pool,
       index,
       asset:
         n === sample.serial
           ? item
-          : { ...asset(n), minted: true, indexed: true, inEscrow: true, owner: pool },
+          : {
+              ...asset(n),
+              id: coinIds[n - 1],
+              minted: true,
+              indexed: true,
+              inEscrow: true,
+              owner: pool,
+            },
       history: [],
     })
   }

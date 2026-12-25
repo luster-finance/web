@@ -2,12 +2,14 @@ import { emit, onceThisSession } from "./analytics/browser"
 import { showOperationFailure } from "./operation-notice"
 import {
   connectedWallet,
+  isEmbeddedClient,
   noWallet,
   walletAccess,
   type ConnectedWallet,
   type LinkedWallet,
   type WalletAccess,
   type WalletConnection,
+  type WalletSignature,
 } from "./wallet-access"
 import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type Identity = {
@@ -29,10 +31,17 @@ let state: Session = {
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
+const STARTUP_MS = 12_000
+// Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
+// without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
+const OAUTH_RETURN_MS = 60_000
 function provider() {
   if (!loading) {
     publish({ ready: false })
     const startup = new AbortController()
+    const startupLimit = new URLSearchParams(location.search).has("privy_oauth_code")
+      ? OAUTH_RETURN_MS
+      : STARTUP_MS
     const sdk = import("./privy-provider").then(async (module) => {
       startup.signal.throwIfAborted()
       await module.start(rpc, startup.signal)
@@ -44,7 +53,7 @@ function provider() {
         const error = new Error("Sign-in timed out")
         startup.abort(error)
         reject(error)
-      }, 12_000)
+      }, startupLimit)
     })
     loading = Promise.race([sdk, timeout])
       .catch((error) => {
@@ -147,9 +156,17 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
-let loginPending: Promise<boolean> | undefined
-let loginAttempt: PromiseWithResolvers<LoginResult> | undefined
-export function finishLogin(result: LoginResult, userId?: string, wallet?: string | null) {
+export type LoginAccount = { user: string | null; address: string | null }
+type LoginOutcome = boolean | LoginAccount
+type LoginCompletion = { result: LoginResult; userId?: string; address: string | null }
+let loginPending: Promise<LoginOutcome> | undefined
+let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
+export function finishLogin(
+  result: LoginResult,
+  userId?: string,
+  wallet?: string | null,
+  reportedAddress?: string,
+) {
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
     else forgetWallet(userId)
@@ -161,28 +178,36 @@ export function finishLogin(result: LoginResult, userId?: string, wallet?: strin
   }
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
-  loginAttempt?.resolve(result)
+  const address =
+    reportedAddress ??
+    (wallet === undefined
+      ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
+      : wallet)
+  loginAttempt?.resolve({ result, userId, address })
 }
 function beginLogin() {
   emit("login_start", {})
   return onceThisSession(() => emit("login", {}))
 }
-async function attemptSignIn(retry: () => void) {
+async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
   const complete = beginLogin()
   try {
     if (injected) {
       await connectInjected()
       complete()
-      return true
+      return { user: null, address: state.wallet.account?.address ?? null }
     }
     const sdk = await provider()
     if (state.authenticated) return true
-    const attempt = (loginAttempt = Promise.withResolvers<LoginResult>())
+    const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
     sdk.login()
-    const result = await attempt.promise
-    if (result === "success") complete()
+    const { result, userId, address } = await attempt.promise
+    if (result === "success") {
+      complete()
+      return userId ? { user: userId, address } : true
+    }
     if (result === "error") showOperationFailure("login", retry)
-    return result === "success" || result === "existing"
+    return result === "existing"
   } catch (error) {
     if (!isWalletCancellation(error)) showOperationFailure("login", retry)
     return false
@@ -192,19 +217,21 @@ async function attemptSignIn(retry: () => void) {
   }
 }
 
-export async function signIn(afterLogin?: () => void) {
+export async function signIn(afterLogin?: (account: LoginAccount | undefined) => void) {
+  let outcome: LoginOutcome = true
   if (!state.authenticated) {
     if (!loginPending) {
       const revision = ++authRevision
       loginPending = attemptSignIn(() => {
-        if (revision === authRevision && !state.authenticated) void signIn(afterLogin)
+        if (revision === authRevision && !state.authenticated) void signIn()
       }).finally(() => {
         loginPending = undefined
       })
     }
-    if (!(await loginPending)) return false
+    outcome = await loginPending
+    if (!outcome) return false
   }
-  afterLogin?.()
+  afterLogin?.(outcome === true ? undefined : outcome)
   return true
 }
 
@@ -247,7 +274,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   if (wallet.signer) return "connected"
   if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
-  if (account?.client === "privy") return "unavailable"
+  if (isEmbeddedClient(account?.client)) return "unavailable"
   const attempt = (connecting = new AbortController())
   const signal = AbortSignal.any([attempt.signal, lifetime])
   const leaving = () => attempt.abort()
@@ -333,26 +360,36 @@ export const signOut = async () => {
   publish({ authenticated: false, wallet: noWallet, user: null })
 }
 
-// Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
+// Asks the signed-in wallet to sign a serialized transaction.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
-export async function signTransaction(bytes: Uint8Array, address: string) {
+export async function signTransaction(
+  bytes: Uint8Array,
+  address: string,
+): Promise<WalletSignature> {
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error(
       "You signed out or switched wallets. Sign in with the same wallet to continue this draw.",
     )
   if (injected) {
     if (!direct) throw new Error("Connect the wallet first.")
-    const [out] = await direct.wallet.features["solana:signTransaction"].signTransaction({
-      account: direct.account,
-      chain: CHAIN,
-      transaction: bytes,
-    })
-    return out.signedTransaction
+    try {
+      const [out] = await direct.wallet.features["solana:signTransaction"].signTransaction({
+        account: direct.account,
+        chain: CHAIN,
+        transaction: bytes,
+      })
+      return out?.signedTransaction.length ? out.signedTransaction : "walletDidNotSign"
+    } catch {
+      return "walletDidNotSign"
+    }
   }
   const sdk = await provider()
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
-  return sdk.sign(bytes, address)
+  const external = snapshot?.linked.some(
+    (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
+  )
+  return sdk.sign(bytes, address, external ?? false)
 }
 
 export async function canSignTransaction(address: string) {

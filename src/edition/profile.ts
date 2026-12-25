@@ -1,10 +1,12 @@
 // Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
 // browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { copyButton } from "../copy-button.ts"
+import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
-import { displayYen as yen, setText } from "../i18n/browser"
+import { display, displayYen as yen, setText } from "../i18n/browser"
+import { message } from "../i18n/messages"
 import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
@@ -14,11 +16,19 @@ import type { Asset } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
-import { readBalanceForDraw } from "./draw-balance"
+import {
+  invalidateBalance,
+  openDeposit,
+  readBalance,
+  solAmount,
+  solBalance,
+  walletBalance,
+} from "./deposit"
+import { balanceForDraw } from "./draw-balance"
+import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
-import { savedPurchases } from "./purchase-source"
+import { savedPurchases, seeSavedPurchase } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
@@ -76,10 +86,13 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
 export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
-    pullsBox = document.getElementById("p-pulls")
-  if (!walletBox || !coinsBox || !pullsBox) return
+    pullsBox = document.getElementById("p-pulls"),
+    drawCostRow = document.getElementById("profile-draw-cost")
+  if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
+  // The row stays in use after the wallet card replaces the server's markup.
+  const drawCost = drawCostRow
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1
@@ -93,10 +106,14 @@ export default function profile(signal: AbortSignal) {
   let walletCard:
     | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
     | undefined
-  const paintBalance = (failed = false) => {
+  /** The wallet whose balance read failed. Its card says so until a later read answers. */
+  let unreadable: ReturnType<typeof walletScope> = null
+  const paintBalance = () => {
     if (!walletCard) return
     const { balance, add, draw } = walletCard
-    const value = failed ? null : walletBalance()
+    const value = walletBalance()
+    if (value !== null) unreadable = null
+    const failed = value === null && unreadable === scope
     const loading = value === null && !failed
     const addFirst = value !== null && needed !== undefined && value < needed
     const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
@@ -109,7 +126,7 @@ export default function profile(signal: AbortSignal) {
     draw.classList.toggle("btn-primary", drawFirst)
     draw.classList.toggle("btn-secondary", !drawFirst)
   }
-  document.addEventListener("luster-balance", () => paintBalance(), { signal })
+  document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
   const go = (to: number): void => {
     page = to
@@ -160,7 +177,7 @@ export default function profile(signal: AbortSignal) {
     reconnectStatus?.replaceChildren()
   }
 
-  function showWallet(current: NonNullable<typeof scope>) {
+  function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
     const balance = h("span")
     const add = h(
       "button",
@@ -173,18 +190,20 @@ export default function profile(signal: AbortSignal) {
     )
     const draw = h(
       "a",
-      { className: "btn btn-secondary", href: "/", dataset: { freeDraw: "" } },
+      {
+        className: "btn btn-secondary",
+        href: "/",
+        dataset: { freeDraw: "" },
+        ariaDescribedBy: drawCost.id,
+      },
       "Draw now",
     )
     walletCard = { balance, add, draw }
+    needed = undefined
     paintBalance()
-    void readBalanceForDraw().then(
-      (value) => {
-        needed = value
-        if (!signal.aborted) paintBalance()
-      },
-      () => {}, // Without it neither button is singled out as the next step.
-    )
+    // The first-render row may have been detached during sign-in or a language change.
+    for (const label of drawCost.querySelectorAll<HTMLElement>("[data-copy]"))
+      label.textContent = message(label.dataset.copy!, display().locale)
     walletBox!.replaceChildren(
       h(
         "div",
@@ -202,14 +221,29 @@ export default function profile(signal: AbortSignal) {
           h("span", { className: "wallet-network" }, "Devnet"),
         ),
       ),
-      h("div", { className: "wallet-actions" }, add, draw),
+      h(
+        "div",
+        { className: "wallet-purchase" },
+        drawCost,
+        h("div", { className: "wallet-actions" }, add, draw),
+      ),
     )
+    void mountDrawCost(drawCost, walletSignal).then((cost) => {
+      const price = drawPrice()
+      if (!cost || price === null || walletSignal.aborted || walletScope() !== current) return
+      needed = balanceForDraw(price, cost)
+      paintBalance()
+    })
   }
 
   function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    const wallet = walletScope()
+    if (!wallet || pull.buyer !== wallet.address) return
     // Only the visit that bought the coin could still ask the providers about its block value.
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
+    if (historySheet.isOpen && walletScope() === wallet)
+      seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {
@@ -310,9 +344,9 @@ export default function profile(signal: AbortSignal) {
             )
           : "",
       )
-    } catch (error) {
+    } catch {
       if (!signal.aborted && current() && requestScope === walletScope())
-        coinsBox!.replaceChildren(errorBox(error, load))
+        coinsBox!.replaceChildren(errorBox(load))
     }
   }
 
@@ -345,7 +379,7 @@ export default function profile(signal: AbortSignal) {
           h(
             "p",
             { className: "wallet-sub" },
-            wait ? "One moment." : "Sign in with email or a Solana wallet.",
+            wait ? "One moment." : "Sign in with email, Google or a Solana wallet.",
           ),
         ),
         wait ? "" : signInButton(),
@@ -364,7 +398,7 @@ export default function profile(signal: AbortSignal) {
     page = 1
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
-    showWallet(next)
+    showWallet(next, AbortSignal.any([signal, polling.signal]))
     coinsBox.replaceChildren(
       h("p", { className: "sr-only", role: "status" }, "Loading…"),
       placeholders?.cloneNode(true) ?? "",
@@ -372,7 +406,11 @@ export default function profile(signal: AbortSignal) {
     showPulls(next.address)
     void load()
     void readBalance(next.address).catch(() => {
-      if (!signal.aborted && walletScope() === next) paintBalance(true)
+      if (signal.aborted || walletScope() !== next) return
+      unreadable = next
+      // An earlier answer no longer counts, and the next one is announced even if it is the same.
+      invalidateBalance(next.address)
+      paintBalance()
     })
   })
   signal.addEventListener(

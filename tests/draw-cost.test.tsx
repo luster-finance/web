@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { DrawCost } from "../src/draw-cost"
 import { readUntilKnown } from "../src/edition/draw-cost"
 import { drawPrice } from "../src/gacha/draw-price"
 import { NetworkCostRateLimit } from "../src/gacha/network-cost"
@@ -20,37 +19,54 @@ const display: Display = {
   rateDate: null,
   linkedLocale: true,
 }
+const textOf = (html: string) => html.replace(/<[^>]*>/g, "")
 
-test("draw controls describe their price and network cost in the first HTML", () => {
-  for (const [id, view] of Object.entries({
-    "market-draw-cost": <MarketCatalog display={display} first={1} />,
-    "profile-draw-cost": <ProfilePage display={display} />,
-    "bar-draw-cost": <DrawBar display={display} />,
-  })) {
-    const html = renderToStaticMarkup(view)
-    expect(html).toContain(`aria-describedby="${id}"`)
-    expect(html).toContain(`id="${id}"`)
-    expect(html).toContain(sol(drawPrice()!))
-    expect(html).toContain("+ 費用(返金なし)")
-  }
+const feeNames = [
+  ["en", "+ Fee (no refund)", "+ Network costs (non-refundable)"],
+  ["ja", "+ 費用(返金なし)", "+ ネットワーク費用(返金なし)"],
+  ["zh-CN", "+ 费用(不退还)", "+ 网络费用(不退还)"],
+  ["ko", "+ 비용(환불 안 됨)", "+ 네트워크 비용(환불 안 됨)"],
+] as const
+const returnedFeeNames = [
+  ["en", "+ Fee (part returned)", "+ Network costs (account rent is returned later)"],
+  ["ja", "+ 費用(一部は戻る)", "+ ネットワーク費用(保管料は後で戻ります)"],
+  ["zh-CN", "+ 费用(部分退还)", "+ 网络费用（账户租金稍后退还）"],
+  ["ko", "+ 비용(일부 반환)", "+ 네트워크 비용(계정 보관료는 나중에 반환)"],
+] as const
+
+test("every draw control shows its price and the same refund policy as the panel in the first HTML", () => {
+  for (const [rentReturns, names] of [
+    [false, feeNames],
+    [true, returnedFeeNames],
+  ] as const)
+    for (const [locale, short, panel] of names) {
+      const page = { display: { ...display, locale }, rentReturns }
+      const market = renderToStaticMarkup(<MarketPage {...page} />)
+      expect(textOf(market.match(/<dl class="network-cost"><dt>(.*?)<\/dt>/)![1]!)).toBe(panel)
+      for (const [id, html] of Object.entries({
+        "market-draw-cost": renderToStaticMarkup(<MarketCatalog {...page} first={1} />),
+        "profile-draw-cost": renderToStaticMarkup(<ProfilePage {...page} />),
+        "bar-draw-cost": renderToStaticMarkup(<DrawBar {...page} />),
+        "result-draw-cost-source": market,
+      })) {
+        // The result sheet names its own copy of the row for its button.
+        if (id !== "result-draw-cost-source") expect(html).toContain(`aria-describedby="${id}"`)
+        const row = html.slice(html.indexOf(`id="${id}"`))
+        expect(row).toContain(sol(drawPrice()!))
+        const labels = [...row.matchAll(/<span class="draw-cost-label">(.*?)<\/span><\/span>/g)]
+        expect([id, locale, textOf(labels[id === "profile-draw-cost" ? 1 : 0]![1]!)]).toEqual([
+          id,
+          locale,
+          short,
+        ])
+      }
+    }
 })
 
 test("the row the result sheet copies is part of the page React hydrates", () => {
-  const html = renderToStaticMarkup(<MarketPage display={display} />)
+  const html = renderToStaticMarkup(<MarketPage display={display} rentReturns={false} />)
   expect(html).toContain('<div hidden=""><div id="result-draw-cost-source"')
   expect(html).not.toContain("<template")
-})
-
-test("the short fee name says in every language that it is not refunded", () => {
-  for (const [locale, name] of [
-    ["en", "+ Fee (no refund)"],
-    ["ja", "+ 費用(返金なし)"],
-    ["zh-CN", "+ 费用(不退还)"],
-    ["ko", "+ 비용(환불 안 됨)"],
-  ] as const)
-    expect(renderToStaticMarkup(<DrawCost id="fee" display={{ ...display, locale }} />)).toContain(
-      name,
-    )
 })
 
 test("a fee that cannot be read is asked for again, less and less often, until it arrives", async () => {

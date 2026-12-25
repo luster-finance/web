@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react"
 
+import { ByRentReturn } from "./by-rent-return"
 import { CoinGrid } from "./coin-grid"
 import { DrawCost } from "./draw-cost"
 import { marketDepartureScript } from "./edition/market-departure-entry"
@@ -21,7 +22,7 @@ export function MarketPage({
 }: {
   display: Display
   first?: number
-  rentReturns?: boolean
+  rentReturns: boolean
 }) {
   const { copy, attrs, price } = labels(display)
   const lamports = drawPrice()
@@ -30,7 +31,7 @@ export function MarketPage({
     <div className="market">
       {/* The result sheet copies this row. React cannot hydrate the content of a <template>. */}
       <div hidden>
-        <DrawCost id="result-draw-cost-source" display={display} />
+        <DrawCost id="result-draw-cost-source" display={display} rentReturns={rentReturns} />
       </div>
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
@@ -76,15 +77,19 @@ export function MarketPage({
           <div id="m-action" className="action">
             <dl className="network-cost">
               <dt>
-                {rentReturns ? (
-                  <>
-                    {copy("purchase.networkCosts")}
-                    <wbr />
-                    <span className="rent-return-detail">{copy("purchase.rentReturnedLater")}</span>
-                  </>
-                ) : (
-                  copy("+ Network costs (non-refundable)")
-                )}
+                <ByRentReturn
+                  rentReturns={rentReturns}
+                  returned={
+                    <>
+                      {copy("purchase.networkCosts")}
+                      <wbr />
+                      <span className="rent-return-detail">
+                        {copy("purchase.rentReturnedLater")}
+                      </span>
+                    </>
+                  }
+                  kept={copy("+ Network costs (non-refundable)")}
+                />
               </dt>
               <dd>
                 <span className="sk" aria-hidden="true">
@@ -162,11 +167,11 @@ export function MarketPage({
   )
 }
 
-export function DrawBar({ display }: { display: Display }) {
+export function DrawBar({ display, rentReturns }: { display: Display; rentReturns: boolean }) {
   const { copy } = labels(display)
   return (
     <div className="draw-bar" id="draw-bar" hidden>
-      <DrawCost id="bar-draw-cost" display={display} />
+      <DrawCost id="bar-draw-cost" display={display} rentReturns={rentReturns} />
       <img src="/gacha/pack.webp" width="36" height="48" alt="" />
       {/* The button fills the bar, so its longest label keeps one line. */}
       <b className="sr-only">{PACK_NAME}</b>

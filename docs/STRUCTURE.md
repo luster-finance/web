@@ -6,6 +6,7 @@
 | [src/site.tsx](../src/site.tsx)                                                                    | 全ページ共通のヘッダー・フッター・ナビゲーション                                                     |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャと Profile の本文。後から届く値の枠（`.sk`）と未ログインの案内を最終寸法で出す                 |
 | [src/draw-cost.tsx](../src/draw-cost.tsx)・[src/edition/draw-cost.ts](../src/edition/draw-cost.ts) | 抽選ボタンの近くに出す価格とネットワーク費用の行と、費用の読み取り・表示                             |
+| [src/by-rent-return.tsx](../src/by-rent-return.tsx)                                                | 保管料を返す版と返さない版の費用の名前を、同じ画面で同じ版にそろえる                                 |
 | [src/market-catalog.tsx](../src/market-catalog.tsx)                                                | Market（`/market`）の本文                                                                            |
 | [src/page-frame.tsx](../src/page-frame.tsx)・[src/menu-press.ts](../src/menu-press.ts)             | メニューで押した画面の選択表示と、本文が確定するまでの最初の画面                                     |
 | [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェード）と、Vinext の確定更新との接続                              |

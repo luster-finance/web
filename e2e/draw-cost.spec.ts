@@ -176,6 +176,31 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
       }
     })
 
+test("the short fee name fits a 360px screen and keeps the refund policy of the page across the menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 664 })
+  for (const lang of ["en", "ja", "zh-CN", "ko"] as const) {
+    const label = (row: string) => page.locator(`${row} .draw-cost-label`).last()
+    const short = message("+ Fee (part returned)", lang)
+    for (const { path, row } of locations) {
+      await open(page, path, `lang=${lang}&purchase=ready&rent=returned`)
+      if (path === "/") await revealBar(page)
+      await expect(label(row)).toHaveText(short)
+      expect((await geometry(page.locator(row))).textFits, `${lang} ${path}`).toBe(true)
+    }
+    // The menu keeps the document, and the address it opens no longer names the policy.
+    for (const { path, row } of [locations[1], locations[2], locations[0]]) {
+      await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+      await page.waitForURL((url) => url.pathname === path)
+      await expect(label(row)).toHaveText(short)
+    }
+    await expect(page.locator("#m-action .network-cost dt")).toHaveText(
+      message("purchase.networkCosts", lang) + message("purchase.rentReturnedLater", lang),
+    )
+  }
+})
+
 test("the price row shares one rent request across page loads until it expires", async ({
   page,
 }) => {

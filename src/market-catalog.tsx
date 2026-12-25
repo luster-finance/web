@@ -5,7 +5,15 @@ import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 import { PACK_NAME } from "./inventory/v3"
 
-export function MarketCatalog({ display, first }: { display: Display; first?: number }) {
+export function MarketCatalog({
+  display,
+  first,
+  rentReturns,
+}: {
+  display: Display
+  first?: number
+  rentReturns: boolean
+}) {
   const { copy } = labels(display)
   return (
     <section className="market-catalog">
@@ -18,7 +26,7 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
           <MarketSortFilterTrigger display={display} />
         </div>
         <div className="pack-link">
-          <DrawCost id="market-draw-cost" display={display} />
+          <DrawCost id="market-draw-cost" display={display} rentReturns={rentReturns} />
           <img src="/gacha/pack.webp" alt="" width="36" height="48" />
           <div>
             <b>{PACK_NAME}</b>

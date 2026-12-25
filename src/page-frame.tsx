@@ -41,18 +41,15 @@ function OpeningScreen({ path }: { path: MenuPath }) {
     linkedLocale: new URLSearchParams(location.search).has("lang"),
   }
   const first = openingCards()
+  const rentReturns = !!document.documentElement.dataset.rentReturns
   return (
     <div data-route-skeleton={path}>
       {path === "/" ? (
-        <MarketPage
-          display={display}
-          first={first}
-          rentReturns={!!document.documentElement.dataset.rentReturns}
-        />
+        <MarketPage display={display} first={first} rentReturns={rentReturns} />
       ) : path === "/market" ? (
-        <MarketCatalog display={display} first={first} />
+        <MarketCatalog display={display} first={first} rentReturns={rentReturns} />
       ) : (
-        <ProfilePage display={display} />
+        <ProfilePage display={display} rentReturns={rentReturns} />
       )}
     </div>
   )

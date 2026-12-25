@@ -174,7 +174,8 @@ export async function recordPurchase({
     }
     if (outcome === "refunded") {
       await expect(toast.getByText(`${sol(price)} returned`, { exact: true })).toBeVisible()
-      if (!saved?.refund) throw new Error("The browser has no saved refund for this ticket")
+      if (!saved?.refund?.signature)
+        throw new Error("The browser has no saved refund with its transaction for this ticket")
       expect(saved.refund.paid).toBe(price)
       await expect(toast.getByRole("link", { name: "Transaction" })).toHaveAttribute(
         "href",

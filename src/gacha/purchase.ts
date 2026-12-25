@@ -448,7 +448,7 @@ export function purchaseFlow<Result>({
         ? {
             kind: "refunded" as const,
             paid: read.refunded.paid,
-            signature: read.refunded.signature ?? own.signature,
+            signature: read.refunded.signature,
           }
         : null
     read.close()

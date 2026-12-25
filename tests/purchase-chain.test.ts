@@ -379,6 +379,53 @@ describe("one purchase", () => {
     expect(tab.record.read().open).toBeUndefined()
   })
 
+  const answers: Record<string, (signed: Uint8Array) => { answer: unknown; memory: Uint8Array }> = {
+    Uint8Array: (signed) => ({ answer: signed, memory: signed }),
+    Buffer: (signed) => {
+      const memory = Buffer.from(signed)
+      return { answer: memory, memory }
+    },
+    ArrayBuffer: (signed) => {
+      const memory = new Uint8Array(signed)
+      return { answer: memory.buffer, memory }
+    },
+    SharedArrayBuffer: (signed) => {
+      const memory = new Uint8Array(new SharedArrayBuffer(signed.length))
+      memory.set(signed)
+      return { answer: memory.buffer, memory }
+    },
+  }
+  for (const [shape, answerAs] of Object.entries(answers))
+    test(`sends the checked bytes even if the wallet rewrites its ${shape} afterwards`, async () => {
+      let memory: Uint8Array | undefined
+      const chain = testChain()
+      const tab = await visit(chain, memoryStorage(), {
+        // The last question before the send. The answer of the wallet has been checked by then.
+        async canSign() {
+          memory?.fill(0)
+          return true
+        },
+      })
+      let approved: Uint8Array | undefined
+      tab.wallet.answer = async (bytes) => {
+        const signed = await chain.sign(bytes)
+        approved = Uint8Array.from(signed)
+        const given = answerAs(signed)
+        memory = given.memory
+        return given.answer as WalletSignature
+      }
+      const send = chain.rpc.sendRawTransaction
+      let sent: Uint8Array | undefined
+      chain.rpc.sendRawTransaction = (raw) => {
+        sent = Uint8Array.from(raw)
+        return send(raw)
+      }
+      await tab.press()
+      expect(memory!.every((byte) => byte === 0)).toBe(true)
+      expect(sent).toEqual(approved!)
+      expect(chain.calls.sent).toBe(1)
+    })
+
   test("an external wallet that did not sign leaves a Devnet notice and sends nothing", async () => {
     const tab = await visit(testChain(), memoryStorage(), {
       signTransaction: async () => "walletDidNotSign",
@@ -1515,50 +1562,164 @@ describe("when nobody can tell whether it arrived", () => {
     expect(next.record.read().open).toBeUndefined()
   })
 
-  test.each(["unchanged", "wrong buyer", "wrong amount", "wrong refund transaction"] as const)(
-    "only a verified refund copy recovers a closed purchase without closure history (%s)",
-    async (change) => {
-      const tab = await visit()
-      await tab.press()
-      await tab.tick()
-      const open = tab.record.read().open!
-      const signature = await tab.chain.refund()
-      await tab.chain.claim()
-      await tab.chain.close()
-      const { rpc, connection } = tab.chain
-      const proof = await restoreEcvrfProof(connection, {
-        ticket: new PublicKey(open.ticket),
-        purchaseSignature: open.signature,
+  /** Closed after its refund, where the history lacks the closure and only the published copy can restore it. */
+  async function refundWithoutClosure(
+    pay: (chain: ReturnType<typeof testChain>) => Promise<string> = (chain) => chain.claim(),
+  ) {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    const { chain, storage } = tab
+    const open = tab.record.read().open!
+    const decision = await chain.refund()
+    const payout = await pay(chain)
+    const closure = await chain.close()
+    const proof = await restoreEcvrfProof(chain.connection, {
+      ticket: new PublicKey(open.ticket),
+      purchaseSignature: open.signature,
+    })
+    tab.leave()
+    const { rpc } = chain
+    const history = rpc.getSignaturesForAddress
+    rpc.getSignaturesForAddress = async (...request) =>
+      (await history(...request)).filter(({ signature }) => signature !== closure)
+    return {
+      rpc,
+      open,
+      decision,
+      payout,
+      proof,
+      comeBack: (copy: () => EcvrfProof = () => proof) =>
+        visit(chain, storage, { readPublished: async () => ({ kind: "found", proof: copy() }) }),
+    }
+  }
+
+  test.each(["direct", "CPI"])(
+    "a refund restored from its copy links the transaction that paid it back (%s)",
+    async (path) => {
+      const { open, decision, payout, comeBack } = await refundWithoutClosure((chain) =>
+        chain.claim(undefined, { cpi: path === "CPI", extraByte: true }),
+      )
+      const next = await comeBack()
+      expect(payout).not.toBe(decision)
+      expect(next.view().notice).toMatchObject({
+        about: "refunded",
+        title: "0.00012 SOL returned",
+        signature: payout,
       })
-      tab.leave()
+      expect(next.record.read()).toEqual({
+        results: [],
+        refunds: [
+          {
+            ticket: open.ticket,
+            paid: PRICE,
+            signature: payout,
+            at: expect.any(Number),
+            purchaseSignature: open.signature,
+          },
+        ],
+      })
+    },
+  )
+
+  type Refund = Awaited<ReturnType<typeof refundWithoutClosure>>
+  const unreadablePayouts: Record<string, (refund: Refund) => void> = {
+    "an empty history": ({ rpc }) => {
       rpc.getSignaturesForAddress = async () => []
-      let copy: EcvrfProof = proof
-      if (change === "wrong buyer")
-        copy = { ...proof, admission: { ...proof.admission, buyer: PublicKey.default.toBase58() } }
-      if (change === "wrong amount")
-        copy = { ...proof, admission: { ...proof.admission, amount: String(PRICE + 1) } }
-      if (change === "wrong refund transaction")
-        copy = { ...proof, outcome: { ...proof.outcome, signature: open.signature } }
-      const next = await visit(tab.chain, tab.storage, {
-        readPublished: async () => ({ kind: "found", proof: copy }),
-      })
-      if (change !== "unchanged") {
-        expect(next.record.read().open?.signature).toBe(open.signature)
-        expect(next.record.read().refunds).toEqual([])
-        expect(next.view().notice?.about).not.toBe("refunded")
-        copy = proof
-        await next.tick()
+    },
+    "a history without the payout": ({ rpc, payout }) => {
+      const history = rpc.getSignaturesForAddress
+      rpc.getSignaturesForAddress = async (...request) =>
+        (await history(...request)).filter(({ signature }) => signature !== payout)
+    },
+    "a history that fails after the first read": ({ rpc }) => {
+      let reads = 0
+      rpc.getSignaturesForAddress = async () => {
+        if (reads++) throw new Error("503")
+        return []
       }
-      expect(next.view().notice).toMatchObject({ about: "refunded", signature })
-      expect(next.record.read().refunds).toEqual([
-        {
-          ticket: open.ticket,
-          paid: PRICE,
-          signature,
-          at: expect.any(Number),
-          purchaseSignature: open.signature,
+    },
+    "a missing payout transaction": ({ rpc, payout }) => {
+      const read = rpc.getTransaction.bind(rpc)
+      rpc.getTransaction = async (signature) => (signature === payout ? null : read(signature))
+    },
+  }
+  async function expectNoLink({ open, comeBack }: Refund) {
+    const next = await comeBack()
+    const { notice } = next.view()
+    expect(notice).toMatchObject({ about: "refunded", title: "0.00012 SOL returned" })
+    expect(notice?.signature).toBeUndefined()
+    const { open: left, refunds } = next.record.read()
+    expect(left).toBeUndefined()
+    expect(refunds).toEqual([
+      {
+        ticket: open.ticket,
+        paid: PRICE,
+        at: expect.any(Number),
+        purchaseSignature: open.signature,
+      },
+    ])
+    expect(refunds[0]).not.toHaveProperty("signature")
+  }
+  for (const [name, hide] of Object.entries(unreadablePayouts))
+    test(`a restored refund keeps its amount and links nothing with ${name}`, async () => {
+      const refund = await refundWithoutClosure()
+      hide(refund)
+      await expectNoLink(refund)
+    })
+
+  test("a payout to another wallet is never linked as the buyer's refund", async () => {
+    await expectNoLink(
+      await refundWithoutClosure((chain) => chain.claim(Keypair.generate().publicKey)),
+    )
+  })
+
+  test("a payout read that never answers still tells the restored refund", async () => {
+    const { rpc, comeBack } = await refundWithoutClosure()
+    const history = rpc.getSignaturesForAddress
+    let reads = 0
+    rpc.getSignaturesForAddress = (...request) =>
+      reads++ ? new Promise(() => {}) : history(...request)
+    const run = setTimeout
+    const quick = spyOn(globalThis, "setTimeout").mockImplementation(((
+      callback: () => void,
+      ms?: number,
+    ) => run(callback, ms === evidence.PAYOUT_READ_MS ? 0 : ms)) as typeof setTimeout)
+    try {
+      const next = await comeBack()
+      await new Promise((resolve) => run(resolve, 5))
+      await settle()
+      expect(reads).toBe(2)
+      expect(next.view().notice).toMatchObject({ about: "refunded", title: "0.00012 SOL returned" })
+      expect(next.view().notice?.signature).toBeUndefined()
+    } finally {
+      quick.mockRestore()
+    }
+  })
+
+  test.each(["wrong buyer", "wrong amount", "wrong refund transaction"] as const)(
+    "a refund copy with a %s ends nothing until a verified one arrives",
+    async (change) => {
+      const { open, payout, proof, comeBack } = await refundWithoutClosure()
+      const { admission, outcome } = proof
+      let copy: EcvrfProof = {
+        "wrong buyer": {
+          ...proof,
+          admission: { ...admission, buyer: PublicKey.default.toBase58() },
         },
-      ])
+        "wrong amount": { ...proof, admission: { ...admission, amount: String(PRICE + 1) } },
+        "wrong refund transaction": {
+          ...proof,
+          outcome: { ...outcome, signature: open.signature },
+        },
+      }[change]
+      const next = await comeBack(() => copy)
+      expect(next.record.read().open?.signature).toBe(open.signature)
+      expect(next.record.read().refunds).toEqual([])
+      expect(next.view().notice?.about).not.toBe("refunded")
+      copy = proof
+      await next.tick()
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature: payout })
       expect(next.record.read().open).toBeUndefined()
       expect(next.wallet.asked).toBe(0)
     },

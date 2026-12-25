@@ -259,7 +259,10 @@ export default function profile(signal: AbortSignal) {
             "ul",
             { className: "rows" },
             pulls.map((pull) => {
-              const meta = [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")]
+              const meta = [
+                timeElement(Math.round(pull.at / 1000)),
+                ...(pull.signature ? [txLink(pull.signature, "Tx")] : []),
+              ]
               if ("paid" in pull)
                 return pullRow({
                   title: PACK_NAME,

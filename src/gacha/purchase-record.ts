@@ -40,8 +40,8 @@ export type RefundedPurchase = {
   paid: number
   at: number
   purchaseSignature?: string
-  /** The transaction that paid it back. */
-  signature: string
+  /** The transaction that paid it back. Missing when the history could not tell which one did. */
+  signature?: string
 }
 
 export type PurchaseRecord = {

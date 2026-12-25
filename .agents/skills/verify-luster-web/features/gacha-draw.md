@@ -6,11 +6,12 @@ Gacha (`/`) shows the Luster Coin Pack, its price and network cost, drop rates, 
 
 - The main **Draw now** button opens sign-in with email, Google, Phantom, Solflare and more wallets.
 - On a phone, a fixed bar shows the same action with the price and network cost after the panel scrolls out of view.
+- The network cost above the button says **(account rent is returned later)**.
 - The sign-in form accepts input before any account is created.
 
 ## How to get to it (user POV)
 
-Open **Gacha** in the navigation. Choose **Draw now** in the panel or, on a phone, scroll down and use the fixed bar. The coin detail's **Draw now** also leads back to the Gacha action.
+Open **Gacha** in the navigation. Choose **Draw now** in the panel or, on a phone, scroll down and use the fixed bar. **Draw now** on Market or a coin leads here and opens sign-in at once.
 
 ## Driving it with verify.ts
 

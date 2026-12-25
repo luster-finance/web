@@ -51,7 +51,7 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 
 `GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
 
-契約更新前の事前版は、旧タブから受け取る16バイトのIDと、新版から受け取る8バイトの乱数を受理する。新版のIDは、Workerが署名する期限をリトルエンディアンの8バイトで表し、乱数を続けた16バイト。ブラウザーも署名された見積もりの期限から同じIDを組み立て、署名を求める前に券のアドレスを照合する。契約更新後に `QUOTE_REQUEST_ID=timed-only` を設定すると、旧16バイトの入力には `409` と `LegacyRequestId` を返す。
+画面は8バイトの乱数を送る。request IDは、Workerが署名する期限をリトルエンディアンの8バイトで表し、乱数を続けた16バイト。ブラウザーも署名された見積もりの期限から同じIDを組み立て、署名を求める前に券のアドレスを照合する。契約更新後の公開版は `wrangler.jsonc` で `QUOTE_REQUEST_ID=timed-only` を設定し、更新前から開いたタブが送る旧16バイトの入力には `409` と `LegacyRequestId` を返す。画面はページの再読み込みを案内する。
 
 見積もりの期限が確定済みClock sysvarの時刻より3,600秒を超えて先なら、予約と署名を行わず`QuoteTtlTooLong`を返す。試験者だけに発行する間、公開の受付表示は準備中になり、`DRAW_RENT_RETURN`は設定しない。接続済みの試験者の画面はウォレットの公開アドレスを受付照会に添え、見積もりの発行時にも同じ許可リストを照合する。一般再開時は契約と精算Workerの反映を確認し、`QUOTE_BUYERS=*`、`QUOTE_REQUEST_ID=timed-only`、`DRAW_RENT_RETURN=1`でWebを公開する。保管料を返す説明は`DRAW_RENT_RETURN`で切り替え、一般再開後の緊急停止中も表示を保つ。
 
@@ -65,13 +65,14 @@ Proofを開くと、まず確定済みの取引履歴からProofを組み立て�
 
 代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
 
-| 設定                                                             | 種類            | 内容                                                                                                                      |
-| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)         |
-| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない |
-| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                              |
-| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                          |
-| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                       |
+| 設定                                                             | 種類            | 内容                                                                                                                           |
+| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)              |
+| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない      |
+| `QUOTE_REQUEST_ID`                                               | 変数            | 受け付ける購入番号の形。`timed-only` は8バイトだけ。未設定か `compatible` なら旧16バイトも受ける。ほかの値では、誰にも出さない |
+| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                                   |
+| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                               |
+| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                            |
 
 `SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
 

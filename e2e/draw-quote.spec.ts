@@ -10,7 +10,12 @@ import { Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 import { createTestHarness } from "wrangler"
 
-import { ecvrfQuoteSignature, machineTicket, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
+import {
+  ecvrfQuoteSignature,
+  encodeTimedRequestId,
+  machineTicket,
+  poolAddress,
+} from "../src/contracts/idl/sdk/gacha.mts"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price"
 import type { DrawQuoteReply } from "../src/gacha/draw-quote"
@@ -21,7 +26,7 @@ import { copyWorker } from "./display-worker"
 const RPC_HOST = "chain.example"
 const RPC_KEY = "rpc-url-key"
 const SETTLER_HOST = "settler.example"
-const requestId = "0123456789abcdef0123456789abcdef"
+const requestId = "0123456789abcdef"
 const signer = Keypair.generate()
 const signerSecret = bs58.encode(signer.secretKey)
 const newBuyer = () => Keypair.generate().publicKey.toBase58()
@@ -101,11 +106,11 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
 
   const server = createTestHarness({ workers: [{ configPath }, { configPath: settlerConfig }] })
   const replies: string[] = []
-  const quote = async (buyer: string) => {
+  const quote = async (buyer: string, id = requestId) => {
     const response = await server.getWorker().fetch("/api/gacha/quote", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ buyer, requestId }),
+      body: JSON.stringify({ buyer, requestId: id }),
     })
     const text = await response.text()
     replies.push(text)
@@ -117,6 +122,13 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     expect(await status.json()).toEqual({ state: "open" })
 
     settle = reserve
+    // The deployed settings refuse the 16-byte ID of a page opened before the program update.
+    expect(await quote(newBuyer(), requestId.repeat(2))).toEqual({
+      status: 409,
+      body: { state: "reload", reason: "LegacyRequestId" },
+    })
+    expect(reservations).toEqual([])
+    expect(chainReads).toBe(0)
     const buyer = newBuyer()
     const { status: code, body } = await quote(buyer)
     expect(body.state, JSON.stringify(server.getLogs())).toBe("signed")
@@ -125,7 +137,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     const bytes = Buffer.from(body.quote, "base64")
     const signature = Buffer.from(body.signature, "base64")
     const signed = decodeQuote(bytes)
-    const nonce = Buffer.from(requestId, "hex")
+    const nonce = encodeTimedRequestId(body.expiresAt, Buffer.from(requestId, "hex"))
     expect(signed.buyer.toBase58()).toBe(buyer)
     expect(signed.treasury.toBase58()).toBe(
       machineTicket(poolAddress, new PublicKey(buyer), nonce).toBase58(),

@@ -31,6 +31,7 @@
   "vars": {
     "V3_PROGRAM_ID": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
     "QUOTE_BUYERS": "*",
+    "QUOTE_REQUEST_ID": "timed-only",
     // Public. src/app/layout.tsx uses them only on testnet.luster.finance.
     "GA4_MEASUREMENT_ID": "G-7NWYEJVHWD",
     "GA4_FRAME_ORIGIN": "https://luster-ga4-frame.yamadaasuma.workers.dev",

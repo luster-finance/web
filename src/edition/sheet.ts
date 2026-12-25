@@ -44,7 +44,13 @@ function pressEnd({ pointerId, pointerType }: PointerEvent) {
     const scope = new AbortController()
     const end = (event: Event) => {
       if (event.type === "blur" && event.target !== window) return
-      if (event.type.startsWith("pointer") && (event as PointerEvent).pointerId !== pointerId)
+      if (event.type === "pointerdown") {
+        // A second finger is not primary. A new primary press means that this one's release never arrived.
+        if (!(event as PointerEvent).isPrimary) return
+      } else if (
+        event.type.startsWith("pointer") &&
+        (event as PointerEvent).pointerId !== pointerId
+      )
         return
       scope.abort()
       if (event.type !== "pointerup" || pointerType === "mouse") {
@@ -53,15 +59,23 @@ function pressEnd({ pointerId, pointerType }: PointerEvent) {
         return
       }
       // A touch click can arrive in a later task. Wait up to 300 ms for it after release.
-      const limit = setTimeout(resolve, 300)
-      const clicked = () => {
+      const done = () => {
         clearTimeout(limit)
+        window.removeEventListener("click", done, true)
         setTimeout(resolve)
       }
-      window.addEventListener("click", clicked, { capture: true, once: true })
+      const limit = setTimeout(done, 300)
+      window.addEventListener("click", done, true)
     }
     // The release of a press that turned into a drag, a context menu or a switch to another window may never arrive.
-    for (const type of ["pointerup", "pointercancel", "dragstart", "contextmenu", "blur"])
+    for (const type of [
+      "pointerdown",
+      "pointerup",
+      "pointercancel",
+      "dragstart",
+      "contextmenu",
+      "blur",
+    ])
       window.addEventListener(type, end, { capture: true, signal: scope.signal })
   })
 }

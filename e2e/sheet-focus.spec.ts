@@ -1493,6 +1493,36 @@ test("design review a press that outlasts Add SOL's exit lets the sheet go when 
   await expect(wallet).toBeVisible()
 })
 
+test("design review a press whose release never arrives lets Add SOL go on the next press", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  const stayed = await deposit.evaluate(async (sheet, finger) => {
+    // A second finger does not end the first one's press.
+    const second = { ...finger, isPrimary: false, pointerId: finger.pointerId + 1 }
+    sheet.dispatchEvent(new PointerEvent("pointerdown", second))
+    sheet.dispatchEvent(new PointerEvent("pointerup", second))
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+    return sheet.isConnected
+  }, finger)
+  expect(stayed).toBe(true)
+
+  // The first finger's release was lost, so the next press comes under a new number.
+  const next = { ...finger, pointerId: finger.pointerId + 2 }
+  await deposit.dispatchEvent("pointerdown", next)
+  await deposit.dispatchEvent("pointerup", next)
+
+  await expect(deposit).toHaveCount(0)
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
+
 test("design review a press that outlasts Add SOL's exit keeps the sheet through another element's blur and another pointer's release", async ({
   page,
   isMobile,

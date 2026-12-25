@@ -130,7 +130,9 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
   const price = page.locator("#m-price")
   await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
-  await expect(page.locator(".network-cost dt")).toHaveText("+ Network costs (non-refundable)")
+  await expect(page.locator(".network-cost dt")).toHaveText(
+    "+ Network costs (account rent is returned later)",
+  )
   // The limits of a draw belong to its proof. Nothing here explains them before a purchase.
   await expect(page.locator("main")).not.toContainText(/stop a draw|refund the price/)
   await expect(page.getByRole("switch")).toHaveCount(0)

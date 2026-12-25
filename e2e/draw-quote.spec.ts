@@ -21,7 +21,7 @@ import { drawPrice } from "../src/gacha/draw-price"
 import type { DrawQuoteReply } from "../src/gacha/draw-quote"
 import { drawAccounts } from "../tests/draw-chain"
 import type { ReserveInput } from "../worker/settler-api"
-import { copyWorker } from "./display-worker"
+import { copyWorker, displayTest } from "./display-worker"
 
 const RPC_HOST = "chain.example"
 const RPC_KEY = "rpc-url-key"
@@ -197,3 +197,16 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+for (const [lang, fee] of [
+  ["en", "+ Network costs (account rent is returned later)"],
+  ["ja", "+ ネットワーク費用(保管料は後で戻ります)"],
+])
+  displayTest(
+    `the deployed settings say that account rent is returned later (${lang})`,
+    async ({ page, displayURL }) => {
+      await page.goto(`${displayURL}/?lang=${lang}`)
+      await expect(page.locator("html")).toHaveAttribute("data-rent-returns", "1")
+      await expect(page.locator(".network-cost dt")).toHaveText(fee)
+    },
+  )

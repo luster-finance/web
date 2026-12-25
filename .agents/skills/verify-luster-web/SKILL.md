@@ -62,7 +62,7 @@ For an existing fixed PR preview, check its SHA using [Web PR previews](../../..
 Keep the artifacts in `shots/verify-luster-web/<run-id>/`. An existing fixed preview uses `shots/verify-luster-web/preview-<host-label>/`.
 
 - `look/` has PNGs and JSON with the result, build, requested and final URLs, viewport, title, console warning and error text and sources, page errors and same-origin HTTP errors.
-- `drive/<label>/report.json` lists the build and outcomes per project. `drive/<label>/results/` has final screenshots and traces with actions, console, network and intermediate pages. Open a trace with `bun --no-env-file x --no-install playwright show-trace <trace.zip>`.
+- `drive/<label>/report.json` lists the build and outcomes per project. `drive/<label>/results/` has final screenshots and traces with actions, console, network and intermediate pages. Read a trace without a window: `bun --no-env-file x --no-install playwright trace open <trace.zip>`, then `trace actions`, `trace console`, `trace requests` and `trace close`.
 - `preview.log` has the local server output.
 
 Report the change and build identity, the actions driven and their visible results, PC 1440 and SP 390 images, final URLs, and console, page and HTTP results. Compare the same screen and width before and after when a before image exists. Otherwise say why there is only an after image. List what failed or could not be checked and the concrete reason. Include fixture-only coverage and any expected errors triggered by a failure-path fixture. Share only reviewed images with fixture data and keep raw traces local.
@@ -81,3 +81,4 @@ Use it after the last check and after failed launches. It fails while the port i
 - Exit code 0 is a pass. `look` fails on a wrong status, another site, an unexpected console error, a page error or a same-origin HTTP error, and lists the reasons in `failures`. `drive` fails if a test is skipped or none ran.
 - `knownPrivyErrors` counts errors that Privy's own frames log in WebKit after sign-in opens. Report that count each time, including zero.
 - Typing in the email field does not verify sign-in completion.
+- Automated browsers never open the analytics frame. Check analytics with `capture` in [e2e/analytics-capture.ts](../../../e2e/analytics-capture.ts).

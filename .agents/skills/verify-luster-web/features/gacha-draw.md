@@ -4,8 +4,8 @@ Gacha (`/`) shows the Luster Coin Pack, its price and network cost, drop rates, 
 
 ## Sub-features
 
-- The main **Draw now** button opens sign-in.
-- On a phone, a fixed bar shows the same action after the panel scrolls out of view.
+- The main **Draw now** button opens sign-in with email, Google, Phantom, Solflare and more wallets.
+- On a phone, a fixed bar shows the same action with the price and network cost after the panel scrolls out of view.
 - The sign-in form accepts input before any account is created.
 
 ## How to get to it (user POV)
@@ -24,5 +24,6 @@ The test checks that `#privy-modal-content` opens from `#m-action` and, on mobil
 
 ## Gotchas
 
+- Do not choose Google or a wallet in the modal. They leave the site or start a real sign-in.
 - The login modal needs network access to Privy. If it is unreachable, record the URL and the failed action.
 - Use [Purchase states](purchase.md) for the signed-in flow.

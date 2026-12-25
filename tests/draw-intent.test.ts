@@ -130,7 +130,16 @@ function withTab(
   const session = memoryStorage()
   const local = memoryStorage()
   rememberDrawAccount(account, { ...local, removeItem() {} })
-  const names = ["document", "location", "window", "sessionStorage", "localStorage", "Element"]
+  const names = [
+    "document",
+    "location",
+    "window",
+    "addEventListener",
+    "scrollY",
+    "sessionStorage",
+    "localStorage",
+    "Element",
+  ]
   const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
   const define = (values: Record<string, unknown>) => {
     for (const [name, value] of Object.entries(values))
@@ -152,10 +161,13 @@ function withTab(
       /** Without amounts, the wallet shell has not mounted yet. */
       load(href, referrer = "", shown) {
         const documentElement = { dataset: { sessionHint: "in" } }
+        const window = new EventTarget()
         define({
           document: Object.assign(new EventTarget(), { documentElement, referrer }),
           location: new URL(href),
-          window: new EventTarget(),
+          window,
+          addEventListener: window.addEventListener.bind(window),
+          scrollY: 0,
         })
         if (shown)
           installFreeDrawIntent(

@@ -10,7 +10,8 @@ type Told = { notice: PurchaseNotice; closed: boolean; remove: () => void }
 let told: Told | undefined
 
 /** How a purchase ended stays true. What cannot be read is only true until it can. */
-const isEnding = ({ about }: PurchaseNotice) => about === "refused" || about === "refunded"
+const isEnding = ({ about }: PurchaseNotice) =>
+  about === "refused" || about === "refunded" || about === "walletDidNotSign"
 
 export function clearPurchaseToast() {
   const last = told
@@ -20,7 +21,11 @@ export function clearPurchaseToast() {
 
 /** Leaving Gacha takes away what only its button can answer. */
 export function leavePurchaseToast() {
-  if (told && !(isEnding(told.notice) && told.notice.stays)) clearPurchaseToast()
+  if (
+    told &&
+    (!isEnding(told.notice) || !told.notice.stays || told.notice.about === "walletDidNotSign")
+  )
+    clearPurchaseToast()
 }
 
 /** `asked` when this state answers a press. */

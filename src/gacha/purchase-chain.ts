@@ -33,6 +33,7 @@ import {
   readPaidConfig,
   type SignedQuote,
 } from "../contracts/idl/sdk/payments.mts"
+import type { WalletSignature } from "../wallet-access"
 import { savedBlockValue } from "./block-value"
 import { within } from "./deadline"
 import { DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from "./network-cost"
@@ -196,7 +197,7 @@ export type PurchaseChainOptions = {
     price: number
     signal: AbortSignal
   }) => Promise<IssuedQuote>
-  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
+  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<WalletSignature>
   isCancellation: (error: unknown) => boolean
   /** Runs one purchase at a time for this buyer across tabs. Null when another tab is running one. */
   lock: <T>(key: string, run: () => Promise<T>) => Promise<T | null>
@@ -369,7 +370,9 @@ export function purchaseChain({
         walletOpens()
         if (!active()) return "unprepared"
         check()
-        bytes = new Uint8Array(await signTransaction(unsigned, address))
+        const result = await signTransaction(unsigned, address)
+        if (result === "walletDidNotSign") return result
+        bytes = new Uint8Array(result)
       } catch (error) {
         return isCancellation(error) ? "cancelled" : "unprepared"
       }

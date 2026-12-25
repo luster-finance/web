@@ -22,8 +22,10 @@ import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from
 import {
   confirmedLoginWallet,
   connectedWallet,
+  isEmbeddedClient,
   walletAccess,
   type LinkedWallet,
+  type WalletSignature,
 } from "./wallet-access"
 
 type Actions = {
@@ -76,8 +78,9 @@ function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[
               client: account.walletClientType,
               verifiedAt: account.latestVerifiedAt?.getTime(),
               index: account.walletIndex ?? undefined,
-              label:
-                account.walletClientType === "privy" ? "Privy embedded wallet" : "External wallet",
+              label: isEmbeddedClient(account.walletClientType)
+                ? "Privy embedded wallet"
+                : "External wallet",
             },
           ]
         : [],
@@ -143,7 +146,8 @@ function Bridge() {
     actions = { login, logout, wallets, signing, connectWallet }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
-    const externalOnly = linked.length > 0 && linked.every((wallet) => wallet.client !== "privy")
+    const externalOnly =
+      linked.length > 0 && linked.every((wallet) => !isEmbeddedClient(wallet.client))
     publishProviderSession(
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
@@ -332,13 +336,23 @@ function signer(address: string) {
 
 export const canSign = (address: string) => !!signer(address)
 
-export async function sign(bytes: Uint8Array, address: string) {
+export async function sign(
+  bytes: Uint8Array,
+  address: string,
+  external: boolean,
+): Promise<WalletSignature> {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
-  const { signedTransaction } = await actions.signing.signTransaction({
-    wallet,
-    transaction: bytes,
-    chain: CHAIN,
-  })
-  return signedTransaction
+  try {
+    const { signedTransaction } = await actions.signing.signTransaction({
+      wallet,
+      transaction: bytes,
+      chain: CHAIN,
+    })
+    if (external && !signedTransaction?.length) return "walletDidNotSign"
+    return signedTransaction
+  } catch (error) {
+    if (external) return "walletDidNotSign"
+    throw error
+  }
 }

@@ -22,6 +22,7 @@ afterEach(() => page.abort())
 
 /** A promise stands for a read whose answer is still on its way. */
 type Answer<T> = T | Error | Promise<T>
+type SigningOutcome = "sent" | "cancelled" | "refused" | "walletDidNotSign"
 /** A purchase against services the test controls. `tick` ends the current background wait. */
 function setup(
   start: Partial<PurchaseState> = {},
@@ -37,7 +38,7 @@ function setup(
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0, balance: 0 }
   const tab = { hidden: false }
   let quote: Promise<"ready" | "unprepared" | "limited"> = Promise.resolve("ready")
-  let buying = Promise.withResolvers<"sent" | "cancelled" | "refused">()
+  let buying = Promise.withResolvers<SigningOutcome>()
   type Read = Extract<PurchaseRead<string>, { stage: string }> | PurchaseEnd<string>
   let purchase: Answer<Read> = { stage: "sent" }
   const read = <T>(value: Answer<T>): Promise<T> =>
@@ -64,7 +65,7 @@ function setup(
       walletOpens()
       calls.wallet++
       const outcome = await buying.promise
-      if (outcome !== "cancelled") signed("signature " + calls.buy)
+      if (outcome === "sent" || outcome === "refused") signed("signature " + calls.buy)
       return outcome
     },
     async readPurchase() {
@@ -112,7 +113,7 @@ function setup(
       void flow.draw()
       await settle()
     },
-    async answer(outcome: "sent" | "cancelled" | "refused" | Error) {
+    async answer(outcome: SigningOutcome | Error) {
       if (outcome instanceof Error) buying.reject(outcome)
       else buying.resolve(outcome)
       await settle()
@@ -372,6 +373,17 @@ describe("a press", () => {
     expect(tab.view().notice).toMatchObject({ title: "Can’t check now" })
   })
 
+  test("a press that expires while the wallet is open still tells the buyer about Devnet", async () => {
+    const p = setup()
+    let expired = false
+    void p.flow.draw(() => (expired ? "expired" : null))
+    await settle()
+    expect(p.state().own?.stage).toBe("wallet")
+    expired = true
+    await p.answer("walletDidNotSign")
+    expect(p.view().notice?.about).toBe("walletDidNotSign")
+  })
+
   test("checks first and opens the wallet only when the buyer can draw", async () => {
     const p = setup()
     await settle()
@@ -430,7 +442,13 @@ describe("a press", () => {
         p.chain.funded = unknown
         await p.press()
         await pass(700)
-        expect(p.view().notice?.about).toBe("unreadable")
+        expect(p.view().notice).toEqual({
+          about: "unreadable",
+          kind: "error",
+          title: "Can’t check now",
+          detail: "You weren’t charged for the draw.",
+          stays: true,
+        })
         expect(p.view().step).toBe("ready")
         expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
         p.chain.funded = true
@@ -584,6 +602,30 @@ describe("a press", () => {
       notice: null,
       spoken: "Signature cancelled. Nothing was sent.",
     })
+  })
+
+  test("Check again reads the pool without bringing back an earlier Devnet notice", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("walletDidNotSign")
+    p.chain.pool = failure
+    await p.tick()
+    await p.tick()
+    expect(p.view()).toMatchObject({
+      step: "unreadable",
+      notice: { about: "walletDidNotSign", kind: "info" },
+    })
+
+    p.chain.pool = "open"
+    await p.flow.check()
+    await p.tick()
+    expect(p.view()).toMatchObject({ step: "ready", notice: null })
+    expect(p.calls.wallet).toBe(1)
+
+    await p.press()
+    await p.answer("walletDidNotSign")
+    expect(p.view().notice?.about).toBe("walletDidNotSign")
+    expect(p.calls.wallet).toBe(2)
   })
 })
 

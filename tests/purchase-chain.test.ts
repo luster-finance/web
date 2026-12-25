@@ -285,6 +285,42 @@ describe("one purchase", () => {
     expect(tab.record.read().open).toBeUndefined()
   })
 
+  test("an external wallet that did not sign leaves a Devnet notice and sends nothing", async () => {
+    const tab = await visit(testChain(), memoryStorage(), {
+      signTransaction: async () => "walletDidNotSign",
+    })
+    await tab.press()
+    expect(tab.view().spoken).toBe("")
+    expect(tab.view().notice).toEqual({
+      about: "walletDidNotSign",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+      stays: true,
+    })
+    expect(tab.view().step).toBe("ready")
+    expect(reported).not.toHaveBeenCalled()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read()).toEqual({ results: [], refunds: [] })
+  })
+
+  test("an embedded wallet error keeps the could-not-prepare notice", async () => {
+    const tab = await visit()
+    tab.wallet.answer = () => Promise.reject(new Error("Could not sign"))
+    await tab.press()
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: {
+        about: "unreadable",
+        kind: "error",
+        title: "Can’t check now",
+        detail: "You weren’t charged for the draw.",
+      },
+    })
+    expect(tab.chain.calls.sent).toBe(0)
+  })
+
   test("a cancelled signature sends and saves nothing, and the next press starts anew", async () => {
     const tab = await visit()
     tab.wallet.answer = () => Promise.reject(new Error("User rejected"))
@@ -662,7 +698,15 @@ describe("a wallet returns its own purchase instructions", () => {
       await tab.press()
       expect(tab.chain.calls.sent).toBe(0)
       expect(tab.record.read().open).toBeUndefined()
-      expect(tab.view().step).toBe("unreadable")
+      expect(tab.view()).toMatchObject({
+        step: "unreadable",
+        notice: {
+          about: "unreadable",
+          kind: "error",
+          title: "Can’t check now",
+          detail: "You weren’t charged for the draw.",
+        },
+      })
       expect(reported).toHaveBeenCalledTimes(1)
       expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
     })

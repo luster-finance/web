@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, jest, mock, spyOn, test } from "bun:test"
 
+import { drawIntentKey, type LinkedDraw } from "../src/edition/draw-intent"
+
 type Probe = { src?: string; onload?: () => void; onerror?: () => void }
 const cancelled = new TypeError("Importing a module script failed.")
 const fails = () => Promise.reject(cancelled)
@@ -65,9 +67,21 @@ async function stays() {
   await imageLoads()
 }
 
+// A press on a coin's draw link, still waiting for Gacha. It is kept for the tab and for the document.
+function pressDraw() {
+  const press = { id: "press", account: null } as LinkedDraw
+  sessionStorage.setItem(drawIntentKey, JSON.stringify(press))
+  Object.assign(document, { linkedDraw: press })
+}
+
+const waitingDraw = () => ({
+  tab: sessionStorage.getItem(drawIntentKey) !== null,
+  document: "linkedDraw" in document,
+})
+
 beforeEach(() => {
   inMemory = new Set()
-  const saved = ["window", "location", "Image"].map(
+  const saved = ["window", "location", "Image", "document", "sessionStorage"].map(
     (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
   )
   const define = (name: string, value: unknown) =>
@@ -80,6 +94,13 @@ beforeEach(() => {
     }),
   )
   define("location", { reload: () => reload() })
+  define("document", {})
+  const stored = new Map<string, string>()
+  define("sessionStorage", {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+  })
   define(
     "Image",
     class {
@@ -184,6 +205,40 @@ test("Back to the kept page loads the module again without waiting for an image"
   await flush()
   window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
   expect(await component.promise).toBe("module")
+})
+
+for (const way of ["the next page never comes", "Back shows it again"] as const)
+  test(`a draw pressed before the page left is dropped before the module loads again, when ${way}`, async () => {
+    const importWhileStaying = await openDocument()
+    pressDraw()
+    const load = mock(async () => waitingDraw()).mockImplementationOnce(fails)
+    const component = watch(importWhileStaying(load))
+    await flush()
+    await imageFails()
+    expect(waitingDraw()).toEqual({ tab: true, document: true })
+    if (way === "Back shows it again")
+      window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    else await stays()
+    expect(await component.promise).toEqual({ tab: false, document: false })
+  })
+
+for (const answer of ["stays", "never tells whether it stays"] as const)
+  test(`a pressed draw is kept when a module fails in a page that ${answer}`, async () => {
+    const importWhileStaying = await openDocument()
+    pressDraw()
+    const component = watch(importWhileStaying(fails))
+    await flush()
+    if (answer === "stays") await stays()
+    else jest.advanceTimersByTime(30_000)
+    expect(await failure(component.promise)).toBe(cancelled)
+    expect(waitingDraw()).toEqual({ tab: true, document: true })
+  })
+
+test("other engines keep a pressed draw when a module fails", async () => {
+  const importWhileStaying = await openDocument({ vendor: "Google Inc." })
+  pressDraw()
+  expect(await failure(importWhileStaying(fails))).toBe(cancelled)
+  expect(waitingDraw()).toEqual({ tab: true, document: true })
 })
 
 test("components that fail together share one check and one reload", async () => {

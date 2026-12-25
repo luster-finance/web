@@ -1,4 +1,5 @@
 import { whenDocumentResumes } from "./document-resume"
+import { discardLinkedDraw } from "./edition/draw-intent"
 
 type PageState = "stays" | "returned" | "unknown"
 
@@ -68,6 +69,8 @@ export async function importWhileStaying<T>(load: () => Promise<T>): Promise<T> 
       if (navigator.vendor !== "Apple Computer, Inc.") throw error
       const state = await pageState()
       if (state === "returned") {
+        // The visitor pressed something else after the draw link. The module about to load must not go on with the draw.
+        discardLinkedDraw()
         cancelled = true
         continue
       }

@@ -5,11 +5,14 @@ import {
   SystemProgram,
   type Connection,
 } from "@solana/web3.js"
+import bs58 from "bs58"
 
 import { clusters } from "../clusters"
 import {
+  digest,
   EcvrfReadError,
   ecvrfRecordAddress,
+  gachaProgram,
   poolAddress,
   readEcvrfDraw,
   readEcvrfProof,
@@ -19,6 +22,7 @@ import {
 } from "../contracts/idl/sdk/gacha.mts"
 import { nativeMint } from "../contracts/idl/sdk/payments.mts"
 import { savedBlockValue } from "./block-value"
+import { within } from "./deadline"
 import type { OpenPurchase, SavedPurchase } from "./purchase-record"
 
 type PublishedProof =
@@ -90,6 +94,70 @@ function matchingCopy(
     return copy
 }
 
+/** The longest wait for the link of a refund. The buyer hears of the refund without it. */
+export const PAYOUT_READ_MS = 4_000
+/** The settler pays right after the refund is decided. Later transfers to the ticket must not prolong the search. */
+const PAYOUT_CANDIDATES = 20
+const claimPayment = digest("global:claim_payment").subarray(0, 8)
+
+/** The finalized transaction that paid the refund of this ticket to the buyer, called directly or by another program. */
+async function readRefundPayout(
+  connection: Connection,
+  ticket: PublicKey,
+  buyer: string,
+  decidedSlot: number,
+) {
+  const deadline = performance.now() + PAYOUT_READ_MS
+  const history = await connection.getSignaturesForAddress(
+    ticket,
+    { minContextSlot: decidedSlot },
+    "finalized",
+  )
+  const candidates = history
+    .filter(({ slot, err }) => err === null && slot >= decidedSlot)
+    .reverse()
+    .slice(0, PAYOUT_CANDIDATES)
+  const expected = [
+    poolAddress.toBase58(),
+    ticket.toBase58(),
+    buyer,
+    buyer,
+    // The program's own address stands for no token mint: the price was paid in SOL.
+    gachaProgram.toBase58(),
+  ]
+  for (const { signature } of candidates) {
+    // The caller stopped waiting by then.
+    if (performance.now() >= deadline) return
+    const tx = await connection.getTransaction(signature, {
+      commitment: "finalized",
+      maxSupportedTransactionVersion: 0,
+    })
+    if (tx?.meta?.err !== null || tx.transaction.signatures[0] !== signature) continue
+    const { message } = tx.transaction
+    const keys = message.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses })
+    const executed = [
+      ...message.compiledInstructions,
+      ...(tx.meta.innerInstructions ?? []).flatMap(({ instructions }) =>
+        instructions.map(({ programIdIndex, accounts, data }) => ({
+          programIdIndex,
+          accountKeyIndexes: accounts,
+          data: bs58.decode(data),
+        })),
+      ),
+    ]
+    const paid = executed.some(
+      ({ programIdIndex, accountKeyIndexes, data }) =>
+        keys.get(programIdIndex)?.equals(gachaProgram) &&
+        claimPayment.every((byte, index) => data[index] === byte) &&
+        expected.every((address, index) => {
+          const account = accountKeyIndexes[index]
+          return account !== undefined && keys.get(account)?.toBase58() === address
+        }),
+    )
+    if (paid) return signature
+  }
+}
+
 /** Keep the contract SDK's history distinctions here, where the signed purchase can disambiguate them. */
 export async function readDraw(
   connection: Connection,
@@ -154,7 +222,11 @@ export async function readDraw(
         return {
           kind: "publishedRefund",
           paid: Number(proof.admission.amount),
-          signature: outcome.signature,
+          // The proof names the transaction that decided the refund, which is not the one that paid it.
+          signature: await within(
+            PAYOUT_READ_MS,
+            readRefundPayout(connection, address, buyer, outcome.slot),
+          ).catch(() => undefined),
         } as const
     }
     // A matching copy shows that the settler saw the purchase. Displaying a result still requires verification.

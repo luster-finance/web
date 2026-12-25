@@ -29,6 +29,7 @@ import {
 import {
   confirmedLoginWallet,
   connectedWallet,
+  emailSignIn,
   walletAccess,
   type LinkedWallet,
 } from "./wallet-access"
@@ -137,7 +138,7 @@ function Bridge() {
         loginMethod === "siws"
           ? (loginAddress ?? null)
           : walletAccess(linked, [], null, false).account?.address,
-        loginMethod === "siws",
+        loginMethod,
       )
     },
     onError: (error) => {
@@ -155,6 +156,7 @@ function Bridge() {
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
         authenticated,
+        emailSignIn: emailSignIn(user?.linkedAccounts ?? []),
         wallets: wallets
           .filter(signingAccount)
           .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),

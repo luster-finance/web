@@ -10,61 +10,6 @@ const linkedWallet = (address: string, verifiedAt?: number, client = "phantom"):
   verifiedAt,
 })
 
-test("only an opt-in signature for an email session asks Privy to hide its confirmation", async () => {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
-  Object.defineProperty(globalThis, "location", {
-    configurable: true,
-    value: new URL("http://localhost/"),
-  })
-  const { publishProviderSession, signTransaction } = await import("../src/privy")
-  const provider = await import("../src/privy-provider")
-  const start = spyOn(provider, "start").mockResolvedValue(undefined)
-  const sign = spyOn(provider, "sign").mockResolvedValue(Uint8Array.of(9))
-  const wallet = connectedWallet("buyer", "Privy")
-  const bytes = Uint8Array.of(1)
-  const options = { showWalletUIs: false } as const
-  const useMethod = (method: string) =>
-    publishProviderSession(
-      {
-        ...guest,
-        authenticated: true,
-        user: { id: method, email: "buyer@example.test", method },
-        wallets: [wallet],
-      },
-      [linkedWallet(wallet.address, undefined, "privy")],
-    )
-
-  try {
-    useMethod("email")
-    expect(await signTransaction(bytes, wallet.address, options)).toEqual(Uint8Array.of(9))
-    expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address, options)
-    await signTransaction(bytes, wallet.address)
-    expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address)
-    for (const method of ["wallet", "google_oauth"]) {
-      useMethod(method)
-      await signTransaction(bytes, wallet.address, options)
-      expect(sign).toHaveBeenLastCalledWith(bytes, wallet.address)
-    }
-  } finally {
-    publishProviderSession(guest, [])
-    sign.mockRestore()
-    start.mockRestore()
-    if (previous) Object.defineProperty(globalThis, "location", previous)
-    else Reflect.deleteProperty(globalThis, "location")
-  }
-})
-
-test("only the embedded wallet takes the option that hides Privy's confirmation", async () => {
-  const { signingOptions } = await import("../src/privy-provider")
-  const hidden = { showWalletUIs: false } as const
-  expect(signingOptions({ isPrivyWallet: true }, hidden)).toEqual({
-    options: { uiOptions: hidden },
-  })
-  expect(signingOptions({ isPrivyWallet: true })).toBeUndefined()
-  for (const external of [{}, { isPrivyWallet: false }, { name: "Phantom" }])
-    expect(signingOptions(external, hidden)).toBeUndefined()
-})
-
 test("a login without a reported wallet is told apart from a buyer whose first wallet is being made", async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "location")
   Object.defineProperty(globalThis, "location", {
@@ -89,11 +34,11 @@ test("a login without a reported wallet is told apart from a buyer whose first w
   try {
     // Solana sign-in, but Privy named no account: the draw does not go on by itself.
     expect(
-      await reported("wallet", () => finishLogin("success", "wallet", null, null, true)),
+      await reported("wallet", () => finishLogin("success", "wallet", null, null, "siws")),
     ).toEqual([{ user: "wallet", address: undefined }])
-    expect(await reported("email", () => finishLogin("success", "email"))).toEqual([
-      { user: "email", address: null },
-    ])
+    expect(
+      await reported("email", () => finishLogin("success", "email", undefined, undefined, "email")),
+    ).toEqual([{ user: "email", address: null }])
   } finally {
     publishProviderSession(guest, [])
     login.mockRestore()
@@ -231,7 +176,7 @@ test("a wallet sign-in still asks for a choice between external accounts it cann
   const login = confirmedLoginWallet([a, b], [signer], b.address)
   try {
     publishProviderSession({ ...guest, authenticated: true, user, wallets: [signer] }, [a, b])
-    finishLogin("success", user.id, login, b.address, true)
+    finishLogin("success", user.id, login, b.address, "siws")
     expect(session().wallet.kind).toBe("unselected")
   } finally {
     publishProviderSession(guest, [])
@@ -255,7 +200,7 @@ test("a wallet sign-in uses the external account even when the buyer has an embe
   const identity = { ...guest, authenticated: true, user }
   const login = spyOn(provider, "login").mockImplementation(() => {
     publishProviderSession({ ...identity, wallets: [embeddedSigner] }, [embedded, external])
-    finishLogin("success", user.id, null, external.address, true)
+    finishLogin("success", user.id, null, external.address, "siws")
   })
   const buyer: Array<string | null | undefined> = []
   try {

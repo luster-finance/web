@@ -44,6 +44,23 @@ export function walletAccess(
   return { kind: linked.length ? "unselected" : "creating", account: null, signer: null }
 }
 
+/** What the linked accounts alone say about signing in by email. */
+export type EmailSignIn = "only" | "one of several" | "none"
+
+/** Privy's own wallets cannot sign a buyer in. Every other account counts as a way in, known or not. */
+export function emailSignIn(
+  accounts: readonly { type: string; walletClientType?: string }[],
+): EmailSignIn {
+  if (!accounts.some((account) => account.type === "email")) return "none"
+  return accounts.every(
+    (account) =>
+      account.type === "email" ||
+      (account.type === "wallet" && account.walletClientType === "privy"),
+  )
+    ? "only"
+    : "one of several"
+}
+
 /** A fresh SIWS completion can remember a wallet only when the SDK evidence agrees. */
 export function confirmedLoginWallet(
   linked: readonly LinkedWallet[],

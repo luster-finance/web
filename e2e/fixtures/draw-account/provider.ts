@@ -20,6 +20,7 @@ function update() {
       user: account
         ? { id: account.id, email: `${account.id}@example.test`, method: "email" }
         : null,
+      emailSignIn: account ? "only" : "none",
       wallets: wallet ? [wallet] : [],
     },
     wallet
@@ -52,6 +53,7 @@ function completeLogin() {
     next.id,
     authenticatedAddress === null ? next.address : null,
     authenticatedAddress === "" ? null : (authenticatedAddress ?? undefined),
+    "email",
   )
   const replacement = sessionStorage.getItem("draw-account-replacement")
   if (replacement) {

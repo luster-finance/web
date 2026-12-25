@@ -492,5 +492,6 @@ export function memoryStorage(full = false) {
       if (full) throw new DOMException("Full", "QuotaExceededError")
       values.set(key, value)
     },
+    removeItem: (key: string) => void values.delete(key),
   }
 }

@@ -5,6 +5,7 @@ import {
   noWallet,
   walletAccess,
   type ConnectedWallet,
+  type EmailSignIn,
   type LinkedWallet,
   type WalletAccess,
   type WalletConnection,
@@ -16,7 +17,7 @@ type Identity = {
   user: { id: string | null; email: string | null; method: string | null } | null
 }
 export type Session = Identity & { wallet: WalletAccess }
-type ProviderSession = Identity & { wallets: ConnectedWallet[] }
+type ProviderSession = Identity & { wallets: ConnectedWallet[]; emailSignIn?: EmailSignIn }
 export const CHAIN = "solana:devnet"
 
 const listeners = new Set<(s: Session) => void>()
@@ -78,6 +79,7 @@ function publish(next: Partial<Session>) {
     updated.wallet.account?.address !== state.wallet.account?.address
   )
     authRevision++
+  if (state.user?.id && updated.user?.id !== state.user.id) endEmailLogin(state.user.id)
   state = updated
   for (const listener of listeners) listener(state)
 }
@@ -116,10 +118,35 @@ function forgetWallet(user: string | null) {
   } catch {}
 }
 
+// The buyer whose current sign-in was by email. Storage is the only copy, so every tab sees a later sign-in,
+// and a value that is missing, unreadable or another buyer's proves nothing.
+const emailLoginKey = "luster-email-login"
+
+function saveEmailLogin(user: string | null) {
+  try {
+    if (user) localStorage.setItem(emailLoginKey, user)
+    else localStorage.removeItem(emailLoginKey)
+  } catch {
+    // Without storage the buyer sees the wallet's confirmation.
+  }
+}
+
+function signedInByEmail(user: string) {
+  try {
+    return localStorage.getItem(emailLoginKey) === user
+  } catch {
+    return false
+  }
+}
+
+function endEmailLogin(user: string) {
+  if (signedInByEmail(user)) saveEmailLogin(null)
+}
+
 function publishWallet() {
   if (!snapshot) return
   const { identity, linked } = snapshot
-  const { wallets, ...session } = identity
+  const { wallets, emailSignIn: _, ...session } = identity
   const user = identity.user?.id
   publish({
     ...session,
@@ -171,11 +198,16 @@ export function finishLogin(
   userId?: string,
   wallet?: string | null,
   reportedAddress?: string | null,
-  externalSignIn = false,
+  loginMethod?: string | null,
 ) {
-  if (result === "success" && userId)
-    loginWallet =
-      externalSignIn && reportedAddress ? { user: userId, address: reportedAddress } : null
+  if (result === "success") {
+    saveEmailLogin(userId && loginMethod === "email" ? userId : null)
+    if (userId)
+      loginWallet =
+        loginMethod === "siws" && reportedAddress
+          ? { user: userId, address: reportedAddress }
+          : null
+  }
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
     else forgetWallet(userId)
@@ -211,6 +243,8 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
     const sdk = await provider()
     if (state.authenticated) return true
     const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
+    // A sign-in cut off by a reload never reports its method, so an earlier one must not stand in for it.
+    saveEmailLogin(null)
     sdk.login()
     const { result, userId, address } = await attempt.promise
     if (result === "success") {
@@ -384,6 +418,19 @@ export const signOut = async () => {
 
 export type SignTransactionUIOptions = { showWalletUIs: false }
 
+/** Whether this is the buyer's own embedded wallet in a session that can only have started by email. */
+function emailSessionWallet(address: string) {
+  const user = state.user?.id
+  if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
+  const { identity, linked } = snapshot
+  if (!linked.some((wallet) => wallet.client === "privy" && wallet.address === address))
+    return false
+  return (
+    identity.emailSignIn === "only" ||
+    (identity.emailSignIn === "one of several" && signedInByEmail(user))
+  )
+}
+
 // Signs a serialized transaction with the signed-in wallet (embedded or external) and returns the signed bytes.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
 export async function signTransaction(
@@ -407,7 +454,7 @@ export async function signTransaction(
   const sdk = await provider()
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
-  return uiOptions && state.user?.method === "email"
+  return uiOptions && emailSessionWallet(address)
     ? sdk.sign(bytes, address, uiOptions)
     : sdk.sign(bytes, address)
 }

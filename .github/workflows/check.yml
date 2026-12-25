@@ -84,7 +84,7 @@ jobs:
           - name: purchase preview
             server: pr-preview
             tests: |
-              bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
+              bunx playwright test purchase.preview.spec.ts result-draw-cost.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
           - name: draw from another page
             server: draw-account

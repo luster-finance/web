@@ -47,7 +47,11 @@ export function mountPrivy() {
   const query = new URLSearchParams(location.search)
   const chosen = query.get("balance")
   const { lamports } = balances[isBalance(chosen) ? chosen : "enough"]
-  clusters.devnet.rpc = `${location.origin}/api/design-rpc?lamports=${lamports ?? "unreadable"}`
+  const rpc = new URL("/api/design-rpc", location.origin)
+  rpc.searchParams.set("lamports", String(lamports ?? "unreadable"))
+  const fee = query.get("fee")
+  if (fee === "loading" || fee === "unavailable") rpc.searchParams.set("fee", fee)
+  clusters.devnet.rpc = rpc.href
   scenario = query.get("wallet-reload")
   if (scenario === "unselected") publish(unselected)
   else if (scenario === "creating") publish({ kind: "creating", account: null, signer: null })

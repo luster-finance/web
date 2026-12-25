@@ -307,7 +307,7 @@ for (const lang of languages)
       await open(page, { purchase: "ready", lang })
       const states = await measure(page, Object.keys(scenarios) as ScenarioName[])
       expect(states[0]!.size.button[3]).toBe(56)
-      if (viewport.width < 1024) expect(states[0]!.size.bar).toEqual([72, 48, expect.any(Number)])
+      if (viewport.width < 1024) expect(states[0]!.size.bar).toEqual([88, 48, expect.any(Number)])
       for (const state of states) {
         const name = `${state.scenario} ${at}`
         expect.soft(state.size, name).toEqual(states[0]!.size)
@@ -366,6 +366,7 @@ const told: Partial<Record<ScenarioName, { title: string; asked?: true }>> = {
   "legacy-reload": { title: "This page is out of date" },
   "clock-paused": { title: "Draws are paused because the network clock is behind." },
   refunded: { title: "1.23456789 SOL returned" },
+  "signature-timeout": { title: "You weren’t charged for the draw" },
 }
 
 for (const lang of languages)
@@ -579,6 +580,33 @@ test("a refund and a refusal stay when the buyer leaves Gacha", async ({ page })
     await expect(button).toBeVisible()
     if (purchase === "refunded") await expect(toast).toHaveCount(1)
   }
+})
+
+test("the same timeout toast loses its retry on sold out and on leaving for Profile", async ({
+  page,
+}) => {
+  await open(page, { purchase: "signature-timeout" })
+  const { toast } = panel(page)
+  const detail = toast.locator(".toast-detail")
+  const close = toast.getByRole("button", { name: "Close" })
+  const announcement = toast.getByRole("status")
+  const text = "Your wallet didn’t respond, so we stopped the purchase."
+  await expect(detail).toHaveText(`${text} You can draw again.`)
+  await expect(announcement).toContainText(text)
+  await expect(announcement).not.toContainText("You can draw again.")
+  await toast.evaluate((element) => ((element as HTMLElement).dataset.sameNotice = ""))
+  await close.focus()
+  await send(page, { move: { pool: "soldOut" } })
+  await expect(detail).toHaveText(text)
+  await expect(close).toBeFocused()
+  await expect(announcement).not.toContainText("You can draw again.")
+  await send(page, { move: { pool: "open" } })
+  await expect(detail).toHaveText(`${text} You can draw again.`)
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+  await expect(page).toHaveURL((url) => url.pathname === "/profile")
+  await expect(detail).toHaveText(text)
+  await expect(toast).toHaveAttribute("data-same-notice", "")
+  await expect(announcement).not.toContainText("You can draw again.")
 })
 
 test("the next draw takes the last notice away", async ({ page }) => {

@@ -1,4 +1,4 @@
-import { fetchRpc } from "./purchase-rpc"
+import { fetchRpc, RpcRateLimit } from "./purchase-rpc"
 
 /**
  * Sizes in bytes of the accounts a purchase opens and the buyer pays rent for: the ticket and its proof record.
@@ -23,6 +23,21 @@ export type NetworkCost = {
   reserve: number
 }
 
+/** A purchase retries it like any other RPC limit. A screen waits until `retryAt`. */
+export class NetworkCostRateLimit extends RpcRateLimit {
+  readonly retryAt: number
+
+  constructor(retryAfter: string | null) {
+    super(retryAfter)
+    const now = Date.now()
+    const until =
+      retryAfter && /^\d+$/.test(retryAfter)
+        ? now + Number(retryAfter) * 1_000
+        : Date.parse(retryAfter ?? "")
+    this.retryAt = Math.max(now + 30_000, Number.isFinite(until) ? until : 0)
+  }
+}
+
 /** Both at the chain's current rent. Loads no Solana library. */
 export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promise<NetworkCost> {
   const { ticket, record } = purchaseAccounts
@@ -38,6 +53,8 @@ export async function readNetworkCost(rpc: string, signal?: AbortSignal): Promis
       params: [size],
     }),
     signal,
+  }).catch((error: unknown) => {
+    throw error instanceof RpcRateLimit ? new NetworkCostRateLimit(error.retryAfter) : error
   })
   const { result }: { result?: unknown } = await response.json()
   if (!response.ok || !Number.isSafeInteger(result) || Number(result) <= 0)

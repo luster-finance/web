@@ -187,7 +187,17 @@ function sampleServices(
       if (elapsed < 2_000) return { stage: "sent" }
       if (ending === "unknown") return unavailable()
       if (elapsed < wait * 1_000) return { stage: "drawing", paid }
-      if (ending === "delivered") return { delivered: { ...sample, buyer }, close }
+      if (ending === "delivered") {
+        action.dataset.reviewDelivered = ""
+        return {
+          delivered: { ...sample, buyer },
+          close,
+          seen() {
+            action.dataset.reviewSeen = ""
+            return true
+          },
+        }
+      }
       if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
@@ -294,15 +304,22 @@ export async function purchaseSource({
   }
   const replaced = Promise.withResolvers<void>()
   replace = replaced.resolve
+  const fee = new URLSearchParams(location.search).get("fee")
+  const fixtureCost = fee === "loading" || fee === "unavailable"
+  const services = sampleServices(state, chain, options, {
+    action: document.getElementById("m-action")!,
+    buyer,
+    signal,
+  })
+  if (fixtureCost) {
+    state.cost = fee === "unavailable" ? null : undefined
+    services.readCost = async () => (await networkCost()).cost
+  }
   return {
     start: options.delivers
       ? { ...state, own: { stage: "drawing", paid: price, signature: "2".repeat(88) } }
       : state,
-    services: sampleServices(state, chain, options, {
-      action: document.getElementById("m-action")!,
-      buyer,
-      signal,
-    }),
+    services,
     async checkBlock() {
       await after(4_000)
       const check = sampleCheck(options.check ?? "matched")
@@ -330,4 +347,9 @@ export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" |
     ...(answer.kind !== "checking" && { check: answer }),
   }
   return { results: [result], refunds }
+}
+
+/** A marker for the fixture's history path. The preview has no persisted purchases. */
+export function seeSavedPurchase() {
+  document.documentElement.dataset.reviewSeen = ""
 }

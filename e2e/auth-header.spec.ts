@@ -377,10 +377,21 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
-for (const action of ["Retry", "Close"] as const) {
-  test(`${action} on a notice works while the account sheet is still closing`, async ({
-    context,
-  }) => {
+for (const [action, held] of [
+  ["Retry", undefined],
+  ["Close", undefined],
+  ["Retry", "mouse"],
+  ["Close", "mouse"],
+  ["Retry", "finger"],
+  ["Close", "finger"],
+] as const) {
+  // LUS-169: the browser sends no click when the notice changes its place in the page between the press and the release.
+  // A finger's click comes a moment after the release, and lands beside the button when the notice has moved by then.
+  const when = held
+    ? `when the account sheet's exit ends during the press of a ${held}`
+    : "while the account sheet is still closing"
+  test(`${action} on a notice works ${when}`, async ({ context, browserName }) => {
+    test.skip(held === "finger" && browserName !== "chromium", "Only Chromium can hold a touch")
     const page = await fixturePages(context)()
     // The account opens as a sheet at phone widths only.
     await page.setViewportSize({ width: 390, height: 844 })
@@ -404,11 +415,31 @@ for (const action of ["Retry", "Close"] as const) {
       element.addEventListener("click", () => count.value++)
       return count
     })
-    await button.click()
-    expect(await presses.evaluate((count) => count.value)).toBe(1)
+    if (held) {
+      await button.hover()
+      const { x, y, width, height } = (await button.boundingBox())!
+      const touch = held === "finger" ? await context.newCDPSession(page) : undefined
+      if (touch)
+        await touch.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+        })
+      else await page.mouse.down()
+      await closing.evaluate(async (sheet) => {
+        const motions = sheet.getAnimations({ subtree: true })
+        for (const motion of motions) if (motion instanceof CSSTransition) motion.finish()
+        // Time for the page to take the sheet away.
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+      })
+      if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      else await page.mouse.up()
+    } else await button.click()
+    await expect.poll(() => presses.evaluate((count) => count.value)).toBe(1)
     await expect(page.locator(".operation-toast")).toHaveCount(0)
     if (action === "Retry") {
       await expect(page.locator(".account .sign-in")).toBeVisible()
+    } else if (held) {
+      await expect(trigger(page)).toBeVisible()
     } else {
       // Dismissing the notice neither retries the sign-out nor cuts the exit short.
       await expect(closing).toBeVisible()

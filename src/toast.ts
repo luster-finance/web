@@ -1,5 +1,5 @@
 import { topSheet } from "./edition/sheet"
-import { setText, translateDynamic } from "./i18n/browser"
+import { setText, textNode, translateDynamic } from "./i18n/browser"
 import { message } from "./i18n/messages"
 import type { Locale } from "./i18n/preferences"
 import { h } from "./ui"
@@ -17,6 +17,8 @@ type Toast = {
   /** Waits to be closed, as every error does. */
   stays?: boolean
   onVisibility?: (visibility: ToastVisibility) => void
+  /** Lets the caller update the visible detail without announcing the notice again. */
+  onDetail?: (update: (detail: string) => void) => void
 }
 
 type Entry = {
@@ -178,6 +180,7 @@ export function showToast({
   link,
   stays = kind === "error",
   onVisibility,
+  onDetail,
 }: Toast) {
   const home = document.getElementById("operation-notices")
   if (!home) return
@@ -193,11 +196,9 @@ export function showToast({
   }
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
   const icon = noticeIcon(kind)
-  const feedback = h("div", {
-    className: "toast-content",
-    role: kind === "error" ? "alert" : "status",
-    ariaAtomic: "true",
-  })
+  const live = { role: kind === "error" ? "alert" : "status", ariaAtomic: "true" }
+  const feedback = h("div", { className: "toast-content", ...(!onDetail && live) })
+  const announcement = onDetail && h("div", { className: "sr-only", ...live })
   const close = h(
     "button",
     { type: "button", className: "operation-close", ariaLabel: "Close", onclick: dismiss },
@@ -217,7 +218,7 @@ export function showToast({
       },
       action.label,
     )
-  const motion = h("div", { className: "toast-card" }, icon, feedback, button, close)
+  const motion = h("div", { className: "toast-card" }, icon, feedback, announcement, button, close)
   const element = h("div", { className: "operation-toast", dataset: { kind } }, motion)
   const entry: Entry = { element, motion, syncTimer, syncVisibility }
   const lang = document.documentElement.lang as Locale
@@ -288,6 +289,13 @@ export function showToast({
   feedback.append(heading)
   if (description) feedback.append(description)
   if (link) feedback.append(link)
+  if (announcement) {
+    announcement.append(textNode(title))
+    if (description && detail !== undefined) {
+      announcement.append(" ", textNode(detail))
+      onDetail?.((value) => setText(description, value))
+    }
+  }
   ready = true
   if (topSheet()) layout()
   else syncVisibility()

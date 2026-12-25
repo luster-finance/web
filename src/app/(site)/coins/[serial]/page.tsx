@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { DrawCost } from "../../../../draw-cost"
 import { coinDetails, coinTabs } from "../../../../edition/coin-details"
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
@@ -64,7 +65,8 @@ export default async function Page(props: Props) {
               {copy("gacha value, demo")}
             </p>
             <div className="pack-link">
-              <img src="/gacha/pack.webp" width={40} height={54} alt="" />
+              <DrawCost id="coin-draw-cost" display={d} />
+              <img src="/gacha/pack.webp" width={36} height={48} alt="" />
               <b>{PACK_NAME}</b>
               <script dangerouslySetInnerHTML={{ __html: freeDrawIntentScript }} />
               <a
@@ -72,6 +74,7 @@ export default async function Page(props: Props) {
                 href={d.linkedLocale ? "/?lang=" + d.locale : "/"}
                 data-locale-path="/"
                 data-free-draw=""
+                aria-describedby="coin-draw-cost"
               >
                 {copy("Draw now")}
               </a>

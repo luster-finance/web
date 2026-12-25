@@ -36,6 +36,8 @@ export async function serve(
     forbiddenAccount: undefined as string | undefined,
     forbiddenReads: 0,
     decline: false,
+    waitForSignature: undefined as Promise<void> | undefined,
+    waitForBalance: undefined as Promise<void> | undefined,
     signing: undefined as (() => Promise<void>) | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
@@ -62,6 +64,7 @@ export async function serve(
         if (control.decline) throw new Error("User rejected the request.")
         await control.signing?.()
         signed.push(bytes)
+        await control.waitForSignature
       },
     })
   const { rpc } = chain
@@ -79,7 +82,10 @@ export async function serve(
   const methods: Record<string, (params: never[]) => unknown> = {
     getGenesisHash: () => rpc.getGenesisHash(),
     getSlot: () => rpc.getSlot(),
-    getBalance: () => ({ context: context(), value: control.balance }),
+    getBalance: async () => {
+      await control.waitForBalance
+      return { context: context(), value: control.balance }
+    },
     getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
     getLatestBlockhash: async () => ({
       context: context(),

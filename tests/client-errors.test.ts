@@ -1,5 +1,7 @@
 import { expect, mock, test } from "bun:test"
 
+import { BrowserClient, defaultStackParser, makeFetchTransport } from "@sentry/browser"
+
 import { safeEvent } from "../src/client-errors/event"
 import { ingest } from "../worker/client-errors"
 import type { RateLimiter } from "../worker/env"
@@ -155,6 +157,34 @@ test("send only whitelisted exception fields, local frames and the last thirty o
   expect(clean?.exception?.values?.[0].stacktrace?.frames?.[0].filename).toBe(chunk)
   expect(JSON.stringify(clean)).not.toContain(secret)
 })
+
+test("logs the block mismatch name without the exception text, ticket or wallet address", async () => {
+  const ticket = "9pQmZ4vYcN8sKdE2wXbT6hRfL3gJuA7yPnMoV5iC4RtZ"
+  const wallet = "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN"
+  const error = new Error(`Unexpected proof ${ticket} for ${wallet}`)
+  error.name = "BlockValueMismatch"
+  const sdk = new BrowserClient({
+    integrations: [],
+    stackParser: defaultStackParser,
+    transport: makeFetchTransport,
+  })
+  const raw = { ...event, ...(await sdk.eventFromException(error)) }
+  expect(raw.exception?.values?.[0]).toMatchObject({ type: error.name, value: error.message })
+  const clean = safeEvent(raw, origin)
+  expect(clean?.exception.values[0].type).toBe("BlockValueMismatch")
+
+  const logs: unknown[] = []
+  const response = await ingest(post(envelope(raw)), { get: async () => null }, (entry) =>
+    logs.push(entry),
+  )
+  expect(response.status).toBe(204)
+  expect(logs).toMatchObject([{ message: "client-error", exception: "BlockValueMismatch" }])
+  for (const text of ["Unexpected proof", ticket, wallet]) {
+    expect(JSON.stringify(clean)).not.toContain(text)
+    expect(JSON.stringify(logs)).not.toContain(text)
+  }
+})
+
 test("reports only a known wallet refusal reason to the Worker log", async () => {
   const logs: unknown[] = []
   for (const value of ["wallet_version", "wallet_version " + secret]) {

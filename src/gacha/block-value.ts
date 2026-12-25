@@ -10,6 +10,7 @@ import {
 } from "../contracts/idl/sdk/gacha.mts"
 import type { BlockAnswer } from "./block-check"
 import { NoAnswer, within } from "./deadline"
+import type { purchaseRecord, SavedPurchase } from "./purchase-record"
 
 /** Two operators of the same network. Whether they run independently is not known, so no text claims it. */
 const providers = {
@@ -70,4 +71,32 @@ export async function checkBlockValue(
       return result
     await sleep(WAIT_MS)
   }
+}
+
+/** Continues proof for this purchase without re-reading or replacing a saved answer. */
+export async function checkSavedBlockValue(
+  result: SavedPurchase,
+  record: ReturnType<typeof purchaseRecord>,
+  options: Parameters<typeof checkBlockValue>[1],
+): Promise<BlockAnswer | null> {
+  const { ticket, buyer, blockValue, slot } = result
+  const saved = () =>
+    record.read().results.find((entry) => entry.ticket === ticket && entry.buyer === buyer)?.check
+  const previous = saved() ?? result.check
+  if (previous) {
+    result.check = previous
+    return previous
+  }
+  const answer = await checkBlockValue({ saved: blockValue, slot }, options)
+  if (!answer) return null
+  const finished = saved() ?? result.check
+  // The result may only fit when the buyer sees it and the open record is removed.
+  result.check = finished ?? answer
+  if (finished) return finished
+  try {
+    record.check(ticket, answer)
+  } catch (error) {
+    reportError(error)
+  }
+  return answer
 }

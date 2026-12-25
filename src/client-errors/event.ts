@@ -77,6 +77,7 @@ const mechanisms = new Set([
   "auto.browser.global_handlers.onunhandledrejection",
 ])
 const types = new Set([
+  "BlockValueMismatch",
   "Error",
   "TypeError",
   "RangeError",

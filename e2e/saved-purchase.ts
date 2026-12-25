@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test"
 import { clusters } from "../src/clusters"
 import {
   purchaseRecord,
+  type OpenPurchase,
   type RefundedPurchase,
   type SavedPurchase,
 } from "../src/gacha/purchase-record"
@@ -31,6 +32,7 @@ export async function savePurchases(
   buyer: string,
   results: SavedPurchase[],
   refunds: RefundedPurchase[] = [],
+  open?: OpenPurchase,
 ) {
   const { key } = purchaseRecord(
     { getItem: () => null, setItem() {} },
@@ -41,6 +43,6 @@ export async function savePurchases(
   )
   await page.addInitScript(
     ([key, value]) => localStorage.setItem(key!, value!),
-    [key, JSON.stringify({ results, refunds })],
+    [key, JSON.stringify({ open, results, refunds })],
   )
 }

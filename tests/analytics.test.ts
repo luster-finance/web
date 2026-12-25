@@ -36,7 +36,14 @@ describe("GA4 wire contract", () => {
   })
 })
 
-import { bindAnalytics, emit, onceThisSession, receipt, view } from "../src/analytics/browser"
+import {
+  bindAnalytics,
+  countLoginAfterReload,
+  emit,
+  onceThisSession,
+  receipt,
+  view,
+} from "../src/analytics/browser"
 
 test("every page view opens the tag, and receipt recovery never replays completed UI work", async () => {
   const hits: string[] = []
@@ -111,6 +118,44 @@ test("every page view opens the tag, and receipt recovery never replays complete
     ])
     restored?.()
     expect(closes).toBe(2)
+  } finally {
+    for (const key of Object.keys(mocks)) {
+      const descriptor = descriptors[key as keyof typeof globalThis]
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test("a login that reloads the page is sent once, by the next page", () => {
+  const hits: string[] = []
+  const open = () => ({ send: (hit: { name: string }) => hits.push(hit.name), close() {} })
+  const store = new Map<string, string>()
+  const mocks = {
+    document: { querySelector: () => null },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(globalThis)
+  for (const [key, value] of Object.entries(mocks))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  try {
+    // A site without the tag remembers nothing.
+    countLoginAfterReload()
+    expect(store.size).toBe(0)
+    const off = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    countLoginAfterReload()
+    expect(hits).toEqual(["page_view"])
+    off?.()
+    const next = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    view("profile")
+    expect(hits).toEqual(["page_view", "page_view", "login", "page_view"])
+    next?.()
   } finally {
     for (const key of Object.keys(mocks)) {
       const descriptor = descriptors[key as keyof typeof globalThis]

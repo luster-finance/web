@@ -83,6 +83,18 @@ export function mountPrivy() {
     })
   if (state === "funded" || state === "empty")
     document.addEventListener("design-review:sign-out", () => void signOut(), { once: true })
+  document.addEventListener(
+    "design-review:wallet-changing",
+    () => {
+      current = { ...current, ready: false, authenticated: false, wallet: noWallet }
+      for (const fn of listeners) fn(current)
+    },
+    { once: true },
+  )
+  document.addEventListener("design-review:wallet-ready", (event) => {
+    current = { ...current, ready: (event as CustomEvent<boolean>).detail }
+    for (const fn of listeners) fn(current)
+  })
   setReviewBalance(
     ["empty", "deposit", "arrival"].includes(state ?? "")
       ? 0

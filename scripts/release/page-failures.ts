@@ -9,6 +9,10 @@ export type PageFailure = {
   message: string
   /** Decided without a comparison: the release goes back whatever the previous version showed. */
   mustRestore: boolean
+  /** The most times that one check showed it. */
+  count?: number
+  /** The count of the previous version. */
+  before?: number
   /** How many of the checks of the previous version showed it. */
   seen?: number
 }
@@ -109,12 +113,23 @@ export const displayFailure = (place: Place, message: string): PageFailure => ({
 const failureKey = ({ engine, screen, step, kind, target, message }: PageFailure) =>
   JSON.stringify([engine, screen, step, kind, target, message])
 
-/** Joins the failures of repeated checks and counts the checks that showed each one. */
+/** Joins equal failures. Counts them in each check, keeps the highest count, and counts the checks. */
 export function mergeFailures(runs: PageFailure[][]) {
   const merged = new Map<string, PageFailure>()
-  for (const run of runs)
-    for (const [key, failure] of new Map(run.map((entry) => [failureKey(entry), entry])))
-      merged.set(key, { ...failure, seen: (merged.get(key)?.seen ?? 0) + 1 })
+  for (const run of runs) {
+    const counts = new Map<string, number>()
+    for (const failure of run) {
+      const key = failureKey(failure)
+      const count = (counts.get(key) ?? 0) + 1
+      counts.set(key, count)
+      const known = merged.get(key)
+      merged.set(key, {
+        ...failure,
+        count: Math.max(known?.count ?? 0, count),
+        seen: (known?.seen ?? 0) + (count === 1 ? 1 : 0),
+      })
+    }
+  }
   return [...merged.values()]
 }
 
@@ -125,13 +140,21 @@ export function judgeFailures(failures: PageFailure[], baseline: PageFailure[]) 
   const blocking: PageFailure[] = []
   for (const failure of mergeFailures([failures])) {
     const same = before.get(failureKey(failure))
-    if (failure.mustRestore || !same) blocking.push(failure)
-    else existing.push({ ...failure, seen: same.seen })
+    const compared = { ...failure, before: same?.count ?? 0, seen: same?.seen ?? 0 }
+    // One broken image and a page of broken images share a key, so more of the same is new.
+    if (failure.mustRestore || compared.count! > compared.before) blocking.push(compared)
+    else existing.push(compared)
   }
   return { existing, blocking }
 }
 
-export const failureText = ({ engine, screen, step, kind, target, message }: PageFailure) =>
-  [engine, screen, step, kind, target, message].filter(Boolean).join(" ").slice(0, 300)
+const countText = ({ count, before }: PageFailure) =>
+  count === undefined ? "" : before === undefined ? `${count}件` : `${count}件(前の版${before}件)`
+
+export const failureText = (failure: PageFailure) => {
+  const { engine, screen, step, kind, target, message } = failure
+  const text = [engine, screen, step, kind, target, message].filter(Boolean).join(" ").slice(0, 300)
+  return [text, countText(failure)].filter(Boolean).join(" ")
+}
 
 export const failuresText = (failures: PageFailure[]) => failures.map(failureText).join(" / ")

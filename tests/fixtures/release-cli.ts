@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import { mergeFailures, type PageFailure } from "../../scripts/release/page-failures"
 import { targetBranch } from "../../scripts/release/process"
 
 const [cli, ...args] = process.argv.slice(2)
@@ -350,7 +351,7 @@ if (cli === "git") {
       }
       fail()
     }
-    const failure = (message: string, mustRestore = false) => ({
+    const failure = (message: string, mustRestore = false): PageFailure => ({
       engine: "chromium",
       screen: "pc",
       step: "market",
@@ -359,12 +360,15 @@ if (cli === "git") {
       message,
       mustRestore,
     })
-    let failures: ReturnType<typeof failure>[] = []
-    if (["known-failure", "new-failure"].includes(scenario ?? "")) {
-      if (["baseline", "production", "restored-pages"].includes(check)) failures = [failure("old")]
+    let failures: PageFailure[] = []
+    if (["known-failure", "new-failure", "more-failures"].includes(scenario ?? "")) {
+      if (["baseline", "production", "restored-pages"].includes(check))
+        failures = [failure("old"), failure("old")]
+      if (check === "production" && scenario === "more-failures") failures.push(failure("old"))
       if (check === "production" && scenario === "new-failure") failures.push(failure("new"))
     }
     if (check === "baseline" && scenario === "baseline-fails") failures = [failure("broken", true)]
+    if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
     const passed =
       check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
     console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed, failures, summary: "fixture" }))

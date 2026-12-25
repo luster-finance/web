@@ -142,6 +142,25 @@ test("a failure is the previous version's only when every part is the same", () 
   )
 })
 
+test("more of the same failure than either check of the previous version showed is new", () => {
+  const images = (count: number) =>
+    Array.from({ length: count }, (_, index) => request(`${base}/inventory/${index}.webp`))
+  const one = mergeFailures([images(1), images(1)])
+  expect(judgeFailures(images(222), one)).toMatchObject({
+    existing: [],
+    blocking: [{ count: 222, before: 1 }],
+  })
+  expect(judgeFailures(images(1), one)).toMatchObject({
+    existing: [{ count: 1, before: 1, seen: 2 }],
+    blocking: [],
+  })
+  // The higher count of the two checks is the limit.
+  const uneven = mergeFailures([images(3), images(1)])
+  expect(uneven).toMatchObject([{ count: 3, seen: 2 }])
+  expect(judgeFailures(images(3), uneven).blocking).toEqual([])
+  expect(judgeFailures(images(4), uneven).blocking).toHaveLength(1)
+})
+
 test("a failure that must be undone counts even if the previous version had it", () => {
   const failure = displayFailure(place, "本文を確認できません。")
   expect(judgeFailures([failure], mergeFailures([[failure], [failure]]))).toMatchObject({

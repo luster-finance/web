@@ -196,6 +196,7 @@ const cases = [
   ["baseline-fails", 9, 1, []],
   ["known-failure", 14, 3, [2, 3]],
   ["new-failure", 10, 1, [2, 3, 1]],
+  ["more-failures", 10, 1, [2, 3, 1]],
   ["maps-fail", 0, 3, [2, 3]],
   ["maps-flaky", 0, 3, [2, 3]],
   ["maps-slow", 0, 3, [2, 3]],
@@ -235,6 +236,7 @@ for (const [scenario, code, end, moves] of cases) {
       expect(await f.run("", sha)).toMatchObject({ code: 0 })
     }
     if (scenario === "new-failure") expect(result.err).toContain("console.error new")
+    if (scenario === "more-failures") expect(result.err).toContain("old 3件(前の版2件)")
     if (scenario === "head-advances") {
       expect(uploads.every((row) => row.includes(sha.slice(0, 12)))).toBe(true)
       expect(f.record()).toMatchObject({ sha, published: [2], unpublished: [9] })
@@ -508,7 +510,8 @@ async function undecided() {
   const result = await f.run("known-failure", sha)
   const { id: run, result: state } = f.record()
   expect(result.code).toBe(14)
-  expect(result.err).toContain("2回のうち")
+  expect(result.err).toContain("2回のうち2回失敗")
+  expect(result.err).toContain("old 2件(前の版2件)")
   expect(result.err).toContain(`--accept ${run}`)
   expect(state).toBe("undecided")
   f.history({ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live)

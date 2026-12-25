@@ -32,12 +32,21 @@ CIの完了は待たない。先頭の検査が実行中なら、その前の合
 自動実行は `--target` の出力を読み、そのブランチに向いたPRのマージ後、pushの `check.yml` が終わった時に `bun run release` を呼ぶ。対象をmainに移す時は[公開元の定義](../scripts/release/process.ts)の `targetBranch` を変更する。外部の自動実行が固定のcheckout先を指定していればmainに更新し、mainへのpushで `.github/workflows/check.yml` の `check` ジョブが動くようにする。保管場所と印は引き続き同じものを使う。
 
 1. Cloudflareで現在100%の版を調べ、そのIDで保管した `dist` のSHA-256を照合する。公開中のコミットが対象ブランチの履歴にあることを確認し、公開するコミットを選ぶ。
-2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前やbindingの設定に差分があれば、その名前を表示して止まる。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。必要なリモートD1の準備は担当者が別途行う。計測の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は承認なしで追加できる。どちらかが[wrangler.jsonc](../wrangler.jsonc)にない、または空なら、足りない名前を表示して止まる。
+2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前やbindingの設定に差分があれば、その名前を表示して止まる。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。必要なリモートD1の準備は[担当者が別途行う](#公開の前後に担当者が行うこと)。計測の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は承認なしで追加できる。どちらかが[wrangler.jsonc](../wrangler.jsonc)にない、または空なら、足りない名前を表示して止まる。
 3. 独立したcheckoutで公開用のビルドを1回行う。旧コードに両版の静的ファイルを持たせたbridge、新コードに同じ静的ファイルを持たせたnext、nextから `QUOTE_BUYERS` を外したstopを作る。bridgeには計測の2つの値をnextから写し、3版とも値がそろっていることを確認する。ローカルのWorkersでファイルの共存、在庫、主要な画面とログインのメール入力を確認する。これと並行してbridge、next、stopを順にアップロードして読み直し、[公開中の版の画面](#画面の失敗を前の版と比べる)と[非公開sourcemap](#sourcemapの登録)も処理する。タグは `<rollout_id>-bridge`、`<rollout_id>-next`、`<rollout_id>-stop`。
 4. ローカルと公開中の版の確認が通ったら、配分と最後の登録版が開始時のままで、選んだコミットが対象ブランチの履歴に残っていることを読み直す。bridgeを100%にし、配分を読み直して全観測地点で[配信された内容を照合する](#観測地点で読むもの)。合わないものは最長120秒読み直す。nextも同じ手順で確認し、計測の2つの値がページに入っていることと、ChromiumのPC 1440とスマホ390で主要画面と、繰り返し指定できる `--page` の画面を確認する。画面の確認では計測フレームとGoogleへの通信を止め、GA4に記録を送らない。
 5. 版ID、配分、公開したPRと未公開のPR、各段の時刻と結果、順番が来た時刻、マージからの経過時間を保管場所内の `runs/<rollout_id>/release.json` に記録する。同じフォルダーに画面の画像を置き、実際に登録した `dist` と照合表を版IDごとに `versions/` に保管する。登録が途中で止まった場合、次の実行は新しいIDで3版を登録する。公開の成功後に不要なcheckoutとdistを片付ける。公開中の版とその切り戻し先・stop、直近10回の公開、未完了の記録に必要なdistと、各公開の記録・画像は残す。
 
 `--dry-run` は事前確認・ビルド・ローカル確認に加え、現在の公開版に対して画面確認2回と、切り戻し後と同じ観測地点の照合を行う。最後に段階ごとの実行時間を表示し、ラッパーの順番を待った時間は「待ち」として分ける。Cloudflareの配分、バージョン、sourcemap、D1へ書き込まない。書き込みがないので、公開を保留する印を待たない。固定PRプレビューは[別の手順](PR-PREVIEW.md)で確認する。
+
+### 公開の前後に担当者が行うこと
+
+次の作業はコマンドに含まれない。
+
+- 公開Proofを追加する配信は、専用R2バケット `luster-ecvrf-proofs`、Web、精算Workerの順に行う。バケット作成の指示を受けて専用バケットを用意し、Webの公開を始める前に `bunx wrangler r2 bucket info luster-ecvrf-proofs` が成功することを確かめる。存在しない時は終了コード1 (R2 APIのエラー10006) になる。
+- D1のマイグレーションがある時は、公開の前に `bun run db:prepare --remote` を実行する。マイグレーションの適用、足りない列の追加、Workerが使う全テーブルと列の確認を行い、どれかが失敗すると終了コード1を返す。その場合は公開に進まない。準備は既存の行を変えないので、公開中のWorkerもそのまま動く。
+- 公開Proofの対象になっている既存11件すべてをWebの `/ecvrf-proofs/` 経路から取得できることを公開ホストで確かめてから、精算Workerの `CLOSE_TICKETS` を有効にする。
+- 手で版を登録する時は `wrangler versions upload` に `--no-experimental-provision` を付け、Wranglerがバケットなどを自動で作らないようにする。[Cloudflareのリソース自動作成](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/)
 
 ### 画面の失敗を前の版と比べる
 
@@ -140,25 +149,49 @@ bun run release --restore
 3. もう一度 `deployments status` で stop が 100% であることを確かめる。公開の実行中に止めた時は、少し待ってから再度読み、stopが100%のままであることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
 
    ```sh
+   request_id_bytes=8  # timed-only にする前の版では 16
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
      -H 'content-type: application/json' \
-     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex 16)\"}"
+     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
 4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
+   有効な許可リストがある版では、ヘッダーなしの要求は精算の状態によらず`stopped`を返す。
+   試験者の公開アドレスを指定して精算の状態を確かめる。
+
+   ```sh
+   buyer='<許可リストに入っている試験者の公開アドレス>'
+   curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status
+   ```
 
 2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
 
 ### 戻す
 
 1. 精算の Worker を contracts の手順で再開し、`/api/gacha/status` が `{"state":"open"}` を返すことを確かめる。
+   有効な許可リストがある版では、止める手順4と同じ`curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を使う。
 2. 控えたタグの版に戻す。
 
    ```sh
    bunx wrangler versions deploy --name luster-testnet --version-tag "<控えたタグ>@100%" --yes
    ```
 
-3. `deployments status` で配分を確かめ、止める時と同じ要求を1回送る。`200` と `"state":"signed"` が返れば戻っている。使わない予約が1件でき、約2分で消える。
+3. `deployments status`で配分を確かめる。許可リストの版へ戻した場合は、試験者の公開アドレスで
+   `curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status`を送り、`open`を確かめる。
+   次に見積もりの要求を1回送る。`timed-only`の版へ戻した時は`openssl rand -hex 8`、
+   それより前の版へ戻した時は`openssl rand -hex 16`を使う。`200`と`"state":"signed"`が返れば戻っている。
+   使わない予約が1件でき、約2分で消える。
+
+   ```sh
+   buyer='11111111111111111111111111111111' # 許可リストの版では試験者の公開アドレス
+   request_id_bytes=8  # timed-only にする前の版へ戻した時は 16
+   curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
+     -H 'content-type: application/json' \
+     --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
+   ```
+
+試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開で`DRAW_RENT_RETURN=1`にした後は、
+緊急停止中もその設定を保ち、費用、返金、Proofに保管料の説明を出す。
 
 ### 止めた後に起きること
 

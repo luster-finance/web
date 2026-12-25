@@ -57,7 +57,7 @@ export async function purchaseSource({
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   let current: NetworkCost | undefined
   const shared = {
-    readIntake: () => readIntake(signal),
+    readIntake: () => readIntake(signal, wallet),
     async readCost() {
       current = await networkCost(false)
       return current.cost
@@ -79,10 +79,11 @@ export async function purchaseSource({
       indexDelivery: async (readLists) => readLists(),
     }
 
-  const [{ Connection }, chain, block] = await Promise.all([
+  const [{ Connection }, chain, block, evidence] = await Promise.all([
     import("@solana/web3.js"),
     import("../gacha/purchase-chain"),
     import("../gacha/block-value"),
+    import("../gacha/purchase-evidence"),
   ])
   const record = recordOf(wallet)
   const { open, results } = record.read()
@@ -113,6 +114,7 @@ export async function purchaseSource({
         canSign: () => canSignTransaction(wallet),
         signal,
         quote: requestDrawQuote,
+        readPublished: evidence.fetchPublishedProof,
         signTransaction,
         isCancellation: isWalletCancellation,
         lock,

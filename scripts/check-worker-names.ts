@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs"
 
 /** Every env access is typed by one of these files, relative to the repository root. */
 const envTypes = ["worker/env.ts", "worker/cloudflare.d.ts", "worker/v3/types.ts"]
+/** The Worker runs without these: they mark the stages of a draw contract update. */
+const optional = ["QUOTE_REQUEST_ID", "DRAW_RENT_RETURN"]
 
 export type WorkerConfig = { name: string; vars?: Record<string, unknown> }
 export const readConfig = (path: string | URL) =>
@@ -37,7 +39,9 @@ export function missingNames(config: WorkerConfig, secrets: string[]) {
     ...limits.map(({ name }) => name),
     ...secrets,
   ])
-  return [...new Set(namesRead())].filter((name) => !available.has(name))
+  return [...new Set(namesRead())].filter(
+    (name) => !available.has(name) && !optional.includes(name),
+  )
 }
 
 if (import.meta.main) {

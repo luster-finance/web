@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 
 import { measurement } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
+import { requestRentReturn } from "../gacha/rent-return.server"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
 import { documentMotionScript } from "../route-motion"
@@ -29,6 +30,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
     <html
       lang={d.locale}
       suppressHydrationWarning
+      data-rent-returns={(await requestRentReturn()) ? "1" : undefined}
       data-currency={d.currency}
       data-rate-date={d.rateDate ?? undefined}
       data-rates={JSON.stringify(d.rates)}

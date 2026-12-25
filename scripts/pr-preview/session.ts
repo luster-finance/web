@@ -8,7 +8,7 @@ import {
   type WalletConnection,
 } from "../../src/wallet-access"
 import { fixtureWallet } from "../design-review/data"
-import { balances, isBalance } from "./purchase-scenarios"
+import { balances, isBalance, isDrawProof } from "./purchase-scenarios"
 
 const anonymous: Session = {
   ready: true,
@@ -32,7 +32,7 @@ function publish(access: WalletAccess) {
 const current = (): Session => {
   if (fixture) return { ...anonymous, authenticated: true, wallet: fixture }
   const query = new URLSearchParams(location.search)
-  return query.has("purchase") || query.has("check")
+  return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
     ? { ...anonymous, authenticated: true, wallet: connected }
     : anonymous
 }

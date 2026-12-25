@@ -843,18 +843,30 @@ test("focus and hover both pause the same remaining time while reduced motion ke
   await expect(notice).toHaveCount(0)
 })
 
-test("long notices keep their full text and expire at the eight-second limit", async ({ page }) => {
+test("long notices take two lines, keep their full text and expire at the eight-second limit", async ({
+  page,
+}) => {
   await page.clock.install()
   await page.goto(new URL("/?review=notices&lang=en", review).href)
   await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
   const notice = page
     .locator(".operation-toast")
     .filter({ hasText: "A longer example notification" })
-  await expect(notice.getByRole("status")).toContainText(
-    "A longer example notification to review truncation on narrow screens",
-  )
+  const title = "A longer example notification to review truncation on narrow screens"
+  await expect(notice.getByRole("status")).toContainText(title)
   const heading = notice.locator(".toast-title")
-  await expect(heading).toHaveCSS("white-space", "nowrap")
+  await expect(heading).toHaveCSS("-webkit-line-clamp", "2")
+  await expect(heading).toHaveAttribute("title", title)
+  const lines = await heading.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const line = parseFloat(getComputedStyle(element).lineHeight)
+    return {
+      shown: Math.round(element.getBoundingClientRect().height / line),
+      needed: new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size,
+    }
+  })
+  expect(lines).toEqual({ shown: 2, needed: 2 })
   await page.clock.runFor(7500)
   await expect(notice).toBeVisible()
   await page.clock.runFor(800)

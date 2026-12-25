@@ -1,6 +1,6 @@
 // A fixed pool that accepts one draw, for the quote tests and the built Worker.
 import { BN, Program } from "@anchor-lang/core"
-import { Connection, Keypair, type PublicKey } from "@solana/web3.js"
+import { Connection, Keypair, SYSVAR_CLOCK_PUBKEY, PublicKey } from "@solana/web3.js"
 
 import { ecvrfConfigAddress, gachaProgram, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
 import gachaIdl from "../src/contracts/idl/sdk/idl/gacha.json" with { type: "json" }
@@ -14,7 +14,10 @@ const offline = { connection: new Connection("http://127.0.0.1:1") }
 const gacha = new Program(gachaIdl, offline).coder.accounts
 const payments = new Program(paymentsIdl, offline).coder.accounts
 /** The accounts a quote reads, by address, as Solana RPC returns them. */
-export async function drawAccounts(quoteSigner: PublicKey) {
+export async function drawAccounts(
+  quoteSigner: PublicKey,
+  unixTime = Math.floor(Date.now() / 1000),
+) {
   const key = Keypair.generate().publicKey
   const account = async (owner: PublicKey, data: Promise<Buffer>) => ({
     owner: owner.toBase58(),
@@ -24,7 +27,16 @@ export async function drawAccounts(quoteSigner: PublicKey) {
     rentEpoch: 0,
     space: 0,
   })
+  const clock = Buffer.alloc(40)
+  clock.writeBigInt64LE(BigInt(unixTime), 32)
   return new Map([
+    [
+      SYSVAR_CLOCK_PUBKEY.toBase58(),
+      await account(
+        new PublicKey("Sysvar1111111111111111111111111111111111111"),
+        Promise.resolve(clock),
+      ),
+    ],
     [
       paidConfigAddress.toBase58(),
       await account(

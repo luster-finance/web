@@ -1,13 +1,14 @@
 // The chain and the draw API of a test, answered inside the browser context. The built page reads them as if they
 // were the public RPC and the Worker.
 import type { Page } from "@playwright/test"
-import { PublicKey, Transaction } from "@solana/web3.js"
+import { PublicKey, SYSVAR_SLOT_HASHES_PUBKEY, Transaction } from "@solana/web3.js"
 
 import { designRequest } from "../scripts/design-review/worker"
 import { clusters } from "../src/clusters"
+import type { EcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price"
-import { testChain } from "../tests/purchase-fixture"
+import { fixtureRpcError, testChain } from "../tests/purchase-fixture"
 import { injectWallet } from "./wallet"
 
 export const price = drawPrice()!
@@ -31,7 +32,11 @@ export async function serve(
     intake: "open" as "open" | "stopped" | "unavailable",
     /** Fails every read of the chain, as a busy public RPC does. */
     unreadable: false,
+    proof: undefined as EcvrfProof | undefined,
+    forbiddenAccount: undefined as string | undefined,
+    forbiddenReads: 0,
     decline: false,
+    signing: undefined as (() => Promise<void>) | undefined,
     /** Methods of the chain that never answer, as on a connection that went silent. */
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
@@ -53,8 +58,9 @@ export async function serve(
   if (injectSigner)
     await injectWallet(page, chain.wallet, {
       augment,
-      beforeSign(bytes) {
+      async beforeSign(bytes) {
         if (control.decline) throw new Error("User rejected the request.")
+        await control.signing?.()
         signed.push(bytes)
       },
     })
@@ -72,6 +78,7 @@ export async function serve(
   const context = () => ({ slot: chain.slot() })
   const methods: Record<string, (params: never[]) => unknown> = {
     getGenesisHash: () => rpc.getGenesisHash(),
+    getSlot: () => rpc.getSlot(),
     getBalance: () => ({ context: context(), value: control.balance }),
     getMinimumBalanceForRentExemption: ([size]) => (Number(size) + 128) * RENT_PER_BYTE,
     getLatestBlockhash: async () => ({
@@ -126,6 +133,14 @@ export async function serve(
   await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     count(method)
+    if (
+      control.forbiddenAccount &&
+      ((method === "getMultipleAccounts" && params[0].includes(control.forbiddenAccount)) ||
+        (method === "getAccountInfo" && params[0] === control.forbiddenAccount))
+    ) {
+      control.forbiddenReads++
+      return route.fulfill({ status: 503, body: "Account reads are disabled" })
+    }
     if (control.silent.has(method)) return
     const limit = control.rateLimits.get(method)
     const now = performance.now()
@@ -157,12 +172,24 @@ export async function serve(
       await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
     } catch (error) {
       if (error instanceof TypeError) return route.abort()
-      const { message, logs } = error as { message: string; logs?: string[] }
       await route.fulfill({
-        json: { jsonrpc: "2.0", id, error: { code: -32002, message, data: { err: {}, logs } } },
+        json: { jsonrpc: "2.0", id, error: fixtureRpcError(error) },
       })
     }
   })
+  // A delivered coin also asks a second provider for the SlotHashes sysvar.
+  await page.route(
+    (url) => url.hostname === "solana-devnet.api.onfinality.io" && url.pathname === "/public",
+    async (route) => {
+      const { id, method, params } = route.request().postDataJSON()
+      if (method !== "getAccountInfo" || params[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+        throw new Error(`Unexpected request to the second block-value provider: ${method}`)
+      count("secondBlockProvider")
+      return route.fulfill({
+        json: { jsonrpc: "2.0", id, result: { context: context(), value: null } },
+      })
+    },
+  )
   await page.route("**/api/gacha/status", (route) => {
     count("status")
     return route.fulfill({
@@ -189,6 +216,13 @@ export async function serve(
         signer: quote.quoteSigner.toBase58(),
       },
     })
+  })
+  await page.route("**/ecvrf-proofs/**", (route) => {
+    count("proof")
+    const headers = { "cache-control": "no-store", "access-control-allow-origin": "*" }
+    return control.proof
+      ? route.fulfill({ headers, json: control.proof })
+      : route.fulfill({ status: 404, headers })
   })
   return { chain, signed, control }
 }

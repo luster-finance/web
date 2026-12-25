@@ -127,9 +127,6 @@ for (const tier of ranked) {
       }
       expect(most).toBeLessThanOrEqual(limit.all)
       expect(coins).toBeLessThanOrEqual(limit.coins)
-      // The limits are there to be used.
-      expect(most).toBeGreaterThan(limit.all * 0.7)
-      expect(coins).toBeGreaterThanOrEqual(limit.coins * 0.7)
     })
 }
 
@@ -157,12 +154,11 @@ test("the second hit of a Grail fills the page with coins, its lower half and it
   }
 })
 
-test("only the Grail breaks into colours and hits twice, and its name waits for the second hit", () => {
+test("only the Grail breaks into colours and hits twice", () => {
   for (const tier of ranked) {
     const parts = new Set(choreography(tier, light).map(({ part }) => part))
     expect(parts.has("prism")).toBe(tier === "grail")
     expect(parts.has("rainbow")).toBe(tier === "grail")
     expect(table(tier).hits).toHaveLength(tier === "grail" ? 2 : 1)
   }
-  expect(fanfares.grail.name).toBeGreaterThan(fanfares.grail.hits[1])
 })

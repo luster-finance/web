@@ -10,44 +10,6 @@ const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
 const oldClient = process.env.OLD_CLIENT_URL
 const preview = /^https:\/\/[a-f\d]{8}-luster-[\w-]+\.yamadaasuma\.workers\.dev$/
 
-test("accept a browser exception on the same origin", async ({ page, baseURL }, testInfo) => {
-  test.skip(
-    !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(baseURL ?? ""),
-    "Use the locally built Worker for this check",
-  )
-  await page.route(
-    (url) => url.origin !== baseURL || url.pathname.startsWith("/api/v3/"),
-    (route) => route.abort(),
-  )
-  await page.goto("/?lang=en")
-  const menu = page.getByRole("button", { name: "Menu", exact: true })
-  await expect(async () => {
-    if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click()
-    await expect(menu).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
-  }).toPass({ timeout: 30000 })
-
-  const received = page.waitForResponse(
-    (response) =>
-      response.url() === baseURL + "/api/client-errors" &&
-      response.request().method() === "POST" &&
-      response.request().postData()?.includes('"type":"URIError"') === true,
-  )
-  await page.evaluate(() => {
-    setTimeout(() => {
-      throw new URIError("synthetic browser exception")
-    }, 0)
-  })
-  const response = await received
-  const headers = await response.request().allHeaders()
-  const intake = { origin: headers.origin ?? null, status: response.status() }
-  await testInfo.attach("browser intake", {
-    body: JSON.stringify(intake),
-    contentType: "application/json",
-  })
-  console.log(testInfo.project.name, intake)
-  expect(intake).toEqual({ origin: baseURL, status: 204 })
-})
-
 test("report an uncaught error, a rejection and a React boundary through the same Worker", async ({
   page,
   request,

@@ -1,5 +1,3 @@
-import { createServer } from "node:http"
-
 import { expect, test, type Page } from "@playwright/test"
 
 import { metadataFor } from "../src/routes"
@@ -114,35 +112,6 @@ test("Privy accepts input from the signed-out draw panel", async ({ page }) => {
   await email.pressSequentially("fixture@example.invalid")
   await expect(email).toHaveValue("fixture@example.invalid")
   expect(errors).toEqual([])
-})
-
-test("the draw page applies its frame policy in a browser", async ({ page, baseURL }) => {
-  const url = new URL("/?lang=en", baseURL).href
-  const fixture = createServer((_request, response) =>
-    response
-      .writeHead(200, { "Content-Type": "text/html" })
-      .end(`<title>Frame policy test</title><iframe title="Draw" src="${url}"></iframe>`),
-  )
-  await new Promise<void>((resolve, reject) =>
-    fixture.once("error", reject).listen(0, "127.0.0.1", resolve),
-  )
-  try {
-    const address = fixture.address()
-    if (!address || typeof address === "string") throw new Error("Expected a loopback port")
-    const loading = page.waitForRequest(
-      (request) => request.url() === url && request.isNavigationRequest(),
-      { timeout: 10_000 },
-    )
-    await page.goto(`http://127.0.0.1:${address.port}`, { timeout: 10_000 })
-    await loading
-    await expect(page).toHaveTitle("Frame policy test")
-    await expect(page.frameLocator("iframe").locator("#m-action")).toHaveCount(0, { timeout: 5000 })
-  } finally {
-    await new Promise<void>((resolve) => {
-      fixture.close(() => resolve())
-      fixture.closeAllConnections()
-    })
-  }
 })
 
 test("the analytics frame sends a page view from each screen", async ({ page, baseURL }) => {

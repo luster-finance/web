@@ -17,14 +17,15 @@ import bs58 from "bs58"
 
 import type { WalletRefusal } from "../client-errors/event"
 import {
-  EcvrfReadError,
+  encodeTimedRequestId,
   gachaProgram,
   machineTicket,
   poolAddress,
-  readEcvrfDraw,
   readFixedEcvrfAdmission,
   requestEcvrfInstructions,
   verifyEcvrfDelivery,
+  type EcvrfAdmission,
+  type EcvrfDelivery,
   type FixedEcvrfDraw,
 } from "../contracts/idl/sdk/gacha.mts"
 import {
@@ -33,19 +34,26 @@ import {
   readPaidConfig,
   type SignedQuote,
 } from "../contracts/idl/sdk/payments.mts"
+import type { WalletSignature } from "../wallet-access"
 import { savedBlockValue } from "./block-value"
 import { NoAnswer, within } from "./deadline"
+import { DrawQuoteRejected } from "./draw-quote"
 import { DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from "./network-cost"
-import type { PurchaseRead, PurchaseServices } from "./purchase"
+import { PREPARE_MS, type PurchaseRead, type PurchaseServices } from "./purchase"
+import { readDraw, type ReadPublished } from "./purchase-evidence"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
+import {
+  beforeSigning,
+  PREPARATION_RETRY_MS,
+  RpcRateLimit,
+  type PurchaseRpcRead,
+} from "./purchase-rpc"
 
 // The instruction encoders of @solana/web3.js use the global of Node, which browsers do not have.
 globalThis.Buffer ??= Buffer
 
 /** The Worker signs for 90 seconds. A longer quote is not one it issued. */
 const LONGEST_QUOTE_SECONDS = 120
-/** The longest wait between the press and the wallet once the buyer can draw. The Worker takes up to 5 seconds to quote. */
-export const PREPARE_MS = 15_000
 /** Do not keep an approval open past the lifetime of a normal Worker quote. */
 const SIGN_MS = 90_000
 /** An older blockhash may have expired during approval. Fast signatures add no read. */
@@ -184,6 +192,7 @@ const elapsed = (start: ReturnType<typeof approvalClock>, end = approvalClock())
 type IssuedQuote = SignedQuote & { serverTime: number }
 export type PurchaseChainOptions = {
   connection: Connection
+  readConnection: (scope: PurchaseRpcRead) => Connection
   genesisHash: string
   buyer: string
   /** Lamports the page shows. The buyer never signs for another amount. */
@@ -192,8 +201,15 @@ export type PurchaseChainOptions = {
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
   canSign: () => Promise<boolean>
-  quote: (request: { buyer: string; requestId: string; price: number }) => Promise<IssuedQuote>
-  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<Uint8Array>
+  signal: AbortSignal
+  quote: (request: {
+    buyer: string
+    requestId: string
+    price: number
+    signal: AbortSignal
+  }) => Promise<IssuedQuote>
+  readPublished: ReadPublished
+  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<WalletSignature>
   isCancellation: (error: unknown) => boolean
   /** Runs one purchase at a time for this buyer across tabs. Null when another tab is running one. */
   lock: <T>(key: string, run: () => Promise<T>) => Promise<T | null>
@@ -238,32 +254,44 @@ export function checkQuote(
   return left * 1_000
 }
 
-function resultOf(draw: FixedEcvrfDraw & { status: "settled" }, at: number): SavedPurchase {
+function savedResult(
+  admission: EcvrfAdmission,
+  settlement: EcvrfDelivery,
+  poolBefore: number,
+): SavedPurchase {
+  return {
+    serial: settlement.position,
+    poolBefore,
+    buyer: admission.buyer,
+    ticket: admission.ticket,
+    blockValue: savedBlockValue(settlement),
+    slot: Number(admission.acceptedSlot),
+    at: Date.now(),
+    signature: settlement.signature,
+    purchaseSignature: admission.signature,
+  }
+}
+
+function resultOf(draw: FixedEcvrfDraw & { status: "settled" }): SavedPurchase {
   const { admission, candidates, settlement } = draw.ecvrf
   // Also refuses a settlement in the slot of the purchase, where the result could have been chosen.
-  const winner = verifyEcvrfDelivery(admission, settlement, candidates)
-  return {
-    serial: winner.position,
-    poolBefore: candidates.length,
-    buyer: draw.buyer,
-    ticket: draw.id,
-    blockValue: savedBlockValue(settlement),
-    slot: draw.requestSlot,
-    at,
-    signature: settlement.signature,
-  }
+  verifyEcvrfDelivery(admission, settlement, candidates)
+  return savedResult(admission, settlement, candidates.length)
 }
 
 /** The purchase of one buyer from the fixed pool, against the chain. */
 export function purchaseChain({
   connection,
+  readConnection,
   genesisHash,
   buyer: address,
   price,
   record,
   active,
   canSign,
+  signal,
   quote,
+  readPublished,
   signTransaction,
   isCancellation,
   lock,
@@ -275,48 +303,69 @@ export function purchaseChain({
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
 
-  async function prepare(signal: AbortSignal, canStart: () => boolean) {
-    if ((await connection.getGenesisHash()) !== genesisHash)
-      throw new Error("The RPC is on another network")
-    // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-    if (!(await canSign()) || !active()) return null
-    signal.throwIfAborted()
-    const requestId = crypto.getRandomValues(new Uint8Array(16))
-    const ticket = machineTicket(poolAddress, buyer, requestId)
-    const hex = Buffer.from(requestId).toString("hex")
-    if (!canStart()) return null
-    // The window includes the round trip to request a quote, starting after wallet connection.
-    const quotedAt = approvalClock()
-    const [paid, config, { blockhash, lastValidBlockHeight }] = await Promise.all([
-      quote({ buyer: address, requestId: hex, price }),
-      readPaidConfig(connection),
-      connection.getLatestBlockhash("confirmed"),
-    ])
-    const quoteMs = checkQuote(paid, { buyer, ticket, price, signer: config?.quoteSigner })
-    const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
-      connection,
-      poolAddress,
-      buyer,
-      requestId,
-      paid,
+  function prepare(deadline: number, canStart: () => boolean) {
+    const ms = Math.min(PREPARE_MS, deadline - performance.now())
+    return beforeSigning(
+      ms,
+      signal,
+      async ({ signal, check, read }) => {
+        const rpc = readConnection({ signal, read })
+        if ((await rpc.getGenesisHash()) !== genesisHash)
+          throw new Error("The RPC is on another network")
+        const config = await readPaidConfig(rpc)
+        if (!config) throw new Error("There is no payment configuration")
+        // Get the freshest blockhash after any waits for the other reads, just before the quote.
+        const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
+        check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+        if (!(await canSign()) || !active() || !canStart()) return null
+        check()
+        const random = crypto.getRandomValues(new Uint8Array(8))
+        // The window includes the round trip to request a quote, starting after wallet connection.
+        const quotedAt = approvalClock()
+        const paid = await quote({
+          buyer: address,
+          requestId: Buffer.from(random).toString("hex"),
+          price,
+          signal,
+        })
+        check()
+        const requestId = encodeTimedRequestId(decodeQuote(paid.quote).expiresAt, random)
+        const ticket = machineTicket(poolAddress, buyer, requestId)
+        const quoteMs = checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
+        const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
+          connection,
+          poolAddress,
+          buyer,
+          requestId,
+          paid,
+        )
+        const transaction = new Transaction({
+          feePayer: buyer,
+          blockhash,
+          lastValidBlockHeight,
+        }).add(
+          ComputeBudgetProgram.setComputeUnitPrice({
+            microLamports: DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS,
+          }),
+          ...instructions,
+        )
+        return {
+          requestId: requestId.toString("hex"),
+          ticket: ticket.toBase58(),
+          transaction,
+          lastValidBlockHeight,
+          quotedAt,
+          quoteMs: Math.min(SIGN_MS, quoteMs),
+          check,
+        }
+      },
+      PREPARATION_RETRY_MS,
     )
-    const transaction = new Transaction({ feePayer: buyer, blockhash, lastValidBlockHeight }).add(
-      ComputeBudgetProgram.setComputeUnitPrice({
-        microLamports: DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS,
-      }),
-      ...instructions,
-    )
-    return {
-      requestId: hex,
-      ticket: ticket.toBase58(),
-      transaction,
-      lastValidBlockHeight,
-      quotedAt,
-      quoteMs: Math.min(SIGN_MS, quoteMs),
-    }
   }
 
   const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
+    deadline,
     walletOpens,
     signed,
     canStart,
@@ -331,32 +380,41 @@ export function purchaseChain({
       const saved = record.read().open
       if (saved) return follow(saved)
       let prepared: Awaited<ReturnType<typeof prepare>>
-      const preparation = new AbortController()
       try {
-        prepared = await within(PREPARE_MS, prepare(preparation.signal, canStart))
+        prepared = await prepare(deadline, canStart)
       } catch (error) {
-        preparation.abort()
+        if (error instanceof DrawQuoteRejected)
+          return error.reason === "LegacyRequestId" ? "reload" : "paused"
+        if (error instanceof RpcRateLimit) return "limited"
+        if (signal.aborted) return "unprepared"
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
       if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
       if (!canStart()) return "abandoned"
       if (!active()) return "unprepared"
-      const { transaction, quotedAt, quoteMs, ...purchase } = prepared
+      const { transaction, quotedAt, quoteMs, check, ...purchase } = prepared
+      let unsigned: Uint8Array
+      let walletAt: ReturnType<typeof approvalClock>
+      let signMs: number
+      // The preparation deadline also ends with NoAnswer, so it stays apart from the wait for the signature.
+      try {
+        unsigned = transaction.serialize({ requireAllSignatures: false, verifySignatures: false })
+        check()
+        walletAt = approvalClock()
+        signMs = quoteMs - elapsed(quotedAt, walletAt)
+        if (signMs <= 0) return "unprepared"
+        walletOpens()
+        if (!active()) return "unprepared"
+        check()
+      } catch {
+        return "unprepared"
+      }
       let bytes: Uint8Array
       let approvedAt: ReturnType<typeof approvalClock>
-      const walletAt = approvalClock()
-      const signMs = quoteMs - elapsed(quotedAt, walletAt)
-      if (signMs <= 0) return "unprepared"
-      walletOpens()
       try {
-        const answer = await within(
-          signMs,
-          signTransaction(
-            transaction.serialize({ requireAllSignatures: false, verifySignatures: false }),
-            address,
-          ),
-        )
+        const answer = await within(signMs, signTransaction(unsigned, address))
+        if (answer === "walletDidNotSign") return answer
         approvedAt = approvalClock()
         if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
         bytes = new Uint8Array(answer)
@@ -426,39 +484,14 @@ export function purchaseChain({
     if (current?.ticket === ticket) current = undefined
   }
 
-  /** Without a ticket on the chain, only a final failure or the expiry of the signature says it will never come. */
-  async function withoutTicket({
-    ticket,
-    signature,
-    lastValidBlockHeight,
-  }: OpenPurchase): Promise<PurchaseRead<SavedPurchase>> {
-    const readStatus = () =>
-      connection.getSignatureStatuses([signature], { searchTransactionHistory: true })
-    let {
-      value: [status],
-    } = await readStatus()
-    let slot: number
-    if (!status) {
-      const { blockHeight, absoluteSlot } = await connection.getEpochInfo("finalized")
-      if (blockHeight === undefined || blockHeight <= lastValidBlockHeight)
-        return { stage: "sent", signature }
-      // A signature absent before the height read may have arrived by that finalized height.
-      const later = await readStatus()
-      if (later.context.slot < absoluteSlot) return { stage: "sent", signature }
-      status = later.value[0]
-      slot = absoluteSlot
-    } else {
-      slot = status.slot
+  function confirm(open: OpenPurchase) {
+    if (open.confirmed === true) return
+    open.confirmed = true
+    try {
+      record.confirm(open.signature)
+    } catch (error) {
+      reportError(error)
     }
-    if (status && (status.confirmationStatus !== "finalized" || status.err === null))
-      return { stage: "sent", signature }
-    const account = await connection.getAccountInfo(new PublicKey(ticket), {
-      commitment: "finalized",
-      minContextSlot: slot,
-    })
-    if (account) return { stage: "sent", signature }
-    const close = () => end(ticket)
-    return status ? { refused: true, close } : { notReceived: true, close }
   }
 
   async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {
@@ -491,22 +524,48 @@ export function purchaseChain({
         return true
       },
     })
-    const saved = record
-      .read()
-      .results.find((result) => result.ticket === open.ticket && result.buyer === address)
-    if (saved) return delivery(saved)
-    let snapshot: Awaited<ReturnType<typeof readEcvrfDraw>>
-    try {
-      snapshot = await readEcvrfDraw(connection, {
-        ticket: new PublicKey(open.ticket),
+    const refund = (paid: number, signature: string) => {
+      const refunded = { paid, signature }
+      const saved = {
+        ...refunded,
+        ticket: open.ticket,
+        at: Date.now(),
         purchaseSignature: open.signature,
-      })
-    } catch (error) {
-      if (error instanceof EcvrfReadError && error.code === "ticketNotFound")
-        return withoutTicket(open)
-      throw error
+      }
+      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
     }
-    const { data, finalized } = snapshot
+    const saved = record.read()
+    const shown = saved.results.find(
+      (result) => result.ticket === open.ticket && result.buyer === address,
+    )
+    if (shown) return delivery(shown)
+    if (
+      (saved.open?.signature === open.signature && saved.open.confirmed === true) ||
+      saved.results.some((result) => result?.purchaseSignature === open.signature) ||
+      saved.refunds.some((result) => result?.purchaseSignature === open.signature)
+    )
+      open.confirmed = true
+    const read = await readDraw(connection, open, address, readPublished)
+    if (read.kind === "unavailable") {
+      confirm(open)
+      return { stage: "resultUnavailable", signature: open.signature, unread: true }
+    }
+    if (read.kind === "published") {
+      confirm(open)
+      const delivered = savedResult(read.admission, read.settlement, read.candidates.length)
+      return delivery(delivered)
+    }
+    if (read.kind === "publishedRefund") {
+      confirm(open)
+      return refund(read.paid, read.signature)
+    }
+    if (read.kind === "sent" || read.kind === "incomplete")
+      return { stage: "sent", signature: open.signature, unread: read.kind === "incomplete" }
+    if (read.kind === "refused" || read.kind === "notReceived") {
+      const close = () => end(open.ticket)
+      return read.kind === "refused" ? { refused: true, close } : { notReceived: true, close }
+    }
+    const { data, finalized } = read.snapshot
     const paid = Number(data.payment.amount)
     if (
       data.buyer !== address ||
@@ -515,6 +574,7 @@ export function purchaseChain({
       paid !== open.paid
     )
       throw new Error("The ticket differs from the purchase that was signed")
+    confirm(open)
     if (data.status === "pending") {
       const expired = BigInt(finalized.slot) >= BigInt(data.deadlineSlot)
       return { stage: expired ? "refunding" : "drawing", paid, signature: open.signature }
@@ -525,13 +585,11 @@ export function purchaseChain({
       if (!claim) return { stage: "refunding", paid, signature: open.signature }
       if (!claim.refunded || claim.recipient !== address)
         throw new Error("The refund went to another wallet")
-      const refunded = { paid: Number(claim.payment.amount), signature: claim.signature }
-      const saved = { ...refunded, ticket: open.ticket, at: Date.now() }
-      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
+      return refund(Number(claim.payment.amount), claim.signature)
     }
     let delivered: SavedPurchase
     try {
-      delivered = resultOf(data, Date.now())
+      delivered = resultOf(data)
     } catch (error) {
       reportError(error)
       throw error
@@ -540,7 +598,7 @@ export function purchaseChain({
   }
 
   return {
-    readPool: () => readPool(connection),
+    readPool: (scope) => readPool(scope ? readConnection(scope) : connection),
     buy,
     readPurchase,
   }
@@ -552,5 +610,5 @@ export function purchaseChain({
  */
 const refusedBeforeSending = (error: unknown) =>
   error instanceof SendTransactionError &&
-  /^transaction simulation failed\b/i.test(error.transactionError.message) &&
+  /^Transaction simulation failed(?::|$)/i.test(error.transactionError.message) &&
   !/already been processed/i.test(error.transactionError.message)

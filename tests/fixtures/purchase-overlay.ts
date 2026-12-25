@@ -16,7 +16,7 @@ import {
 
 class Element extends EventTarget {
   readonly dataset: Record<string, string> = {}
-  readonly classList = { remove() {} }
+  readonly classList = { remove() {}, toggle() {} }
   readonly style = { setProperty() {} }
   readonly elements = new Map<string, Element>()
   readonly attributes = new Map<string, string>()
@@ -57,7 +57,7 @@ class Element extends EventTarget {
 class Document extends EventTarget {
   readonly elements = new Map<string, Element>()
   readonly body = new Element()
-  readonly documentElement = { lang: "en" }
+  readonly documentElement = { lang: "en", dataset: {} }
   activeElement = this.body
   hidden = false
   linkedDraw?: LinkedDraw

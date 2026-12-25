@@ -1,4 +1,4 @@
-import { balances, checks, endings, refusals, scenarios } from "./purchase-scenarios"
+import { balances, checks, drawProofs, endings, refusals, scenarios } from "./purchase-scenarios"
 
 const languages = { ja: "日本語", en: "English", "zh-CN": "简体中文", ko: "한국어" }
 
@@ -19,6 +19,12 @@ export const purchaseList =
       item(`${number} ${label}`, "/", { purchase: name }),
     ),
   )}
+<h2>保管料の返還案内</h2>${list([
+    item("切替前の費用・返金", "/", { purchase: "refunded", rent: "before" }),
+    item("切替後の費用・返金", "/", { purchase: "refunded", rent: "returned" }),
+    item("切替前のProof", "/", { check: "matched", rent: "before" }),
+    item("切替後のProof", "/", { check: "matched", rent: "returned" }),
+  ])}
 <h2>トースト</h2><p>T1だけが自動で消えます。T3は、押した時だけ出ます。</p>${list([
     item("T1 断られた後、もう引ける", "/", { purchase: "refused-ready" }),
     item("T2 断られた後、まだ引けない(ほかの人が抽選中)", "/", { purchase: "refused-busy" }),
@@ -27,8 +33,13 @@ export const purchaseList =
     item("T2 断られた後、受付可否を読めない", "/", { purchase: "refused-unreadable" }),
     item("T3 押したが、受付可否を読めない", "/", { purchase: "unreadable", press: "1" }),
     item("T4 購入後に結果を読めない", "/", { purchase: "result-unknown" }),
-    item("T5 返金済み", "/", { purchase: "refunded" }),
+    item("T4 購入済み・結果を確認できない", "/", { purchase: "closed-history-unavailable" }),
+    item("T5 返金済み(返金額と本文)", "/", { purchase: "refunded" }),
     item("T6 ウォレットから返事がない", "/", { purchase: "signature-timeout" }),
+    item("T7 外部ウォレットで署名が終わらない(承認画面でCancel)", "/", {
+      purchase: "ready",
+      wallet: "external",
+    }),
   ])}
 <h2>押してから終わるまで</h2><p>「今すぐ引く」を押し、模擬の承認画面で選びます。</p>${list(
     Object.entries(endings).map(([ending, label]) =>
@@ -51,9 +62,12 @@ export const purchaseList =
       item(label, "/", { purchase: "ready", refused }),
     ),
   )}
-<h2>抽選結果のProof</h2>${list(
-    Object.entries(checks).map(([check, label]) => item(label, "/", { check })),
-  )}
+<h2>抽選結果のProof</h2>${list([
+    ...Object.entries(checks).map(([check, label]) => item(label, "/", { check })),
+    ...Object.entries(drawProofs).map(([drawProof, label]) =>
+      item(label, "/", { "draw-proof": drawProof }),
+    ),
+  ])}
 <h2>マイページの抽選履歴のProof</h2>${list(
     Object.entries(checks)
       .filter(([check]) => check !== "checking")

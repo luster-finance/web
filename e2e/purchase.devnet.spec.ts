@@ -70,6 +70,10 @@ test("a declined signature sends nothing, and one approval then buys one coin", 
   await button.click()
   await expect.poll(() => signatures.asked).toBe(1)
   await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  await expect(page.locator("#operation-notices").getByRole("status")).toContainText(
+    "Luster runs on Solana Devnet.",
+  )
+  await expect(action.getByRole("status")).toBeEmpty()
   await expect(button).toHaveText("Draw now")
   expect(signatures).toEqual({ asked: 1, given: 0 })
   expect(sent).toHaveLength(0)

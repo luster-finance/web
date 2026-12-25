@@ -17,7 +17,11 @@ let told: Told | undefined
 
 /** How a purchase ended stays true. What cannot be read is only true until it can. */
 const isEnding = ({ about }: PurchaseNotice) =>
-  about === "refused" || about === "expired" || about === "refunded" || about === "signatureTimeout"
+  about === "refused" ||
+  about === "expired" ||
+  about === "refunded" ||
+  about === "signatureTimeout" ||
+  about === "walletDidNotSign"
 
 export function clearPurchaseToast() {
   const last = told
@@ -28,7 +32,8 @@ export function clearPurchaseToast() {
 /** Leaving Gacha takes away what only its button can answer. */
 export function leavePurchaseToast() {
   if (!told) return
-  if (isEnding(told.notice) && told.notice.stays) removeRetry(told)
+  const { notice } = told
+  if (isEnding(notice) && notice.stays && notice.about !== "walletDidNotSign") removeRetry(told)
   else clearPurchaseToast()
 }
 
@@ -89,9 +94,13 @@ function show(notice: PurchaseNotice, after: PurchaseState["after"], check?: () 
   const close = showToast({
     kind,
     title,
+    wrapTitle: notice.about === "resultUnavailable" || notice.about === "quoteIssue",
     detail,
     stays,
-    action: notice.about === "unread" && check ? { label: "Check again", run: check } : undefined,
+    action:
+      (notice.about === "unread" || notice.about === "resultUnavailable") && check
+        ? { label: "Check again", run: check }
+        : undefined,
     ...(notice.detailWithoutRetry && { onDetail: (update) => (next.updateDetail = update) }),
     link: signature ? txLink(signature, "Transaction") : undefined,
     onVisibility(visibility) {

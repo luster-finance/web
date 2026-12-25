@@ -88,6 +88,21 @@ export const scenarios = {
     label: "押した後の確認中",
     state: { own: { stage: "preparing", paid: price } },
   },
+  "closed-history-unavailable": {
+    number: "18",
+    label: "購入確定済み・取引履歴を読めない",
+    state: { own: own("resultUnavailable", true) },
+  },
+  "legacy-reload": {
+    number: "19",
+    label: "見積もりのために再読み込みが必要",
+    state: { quoteIssue: "reload" },
+  },
+  "clock-paused": {
+    number: "20",
+    label: "ネットワークの時計の遅れで受付停止",
+    state: { quoteIssue: "paused" },
+  },
   "checking-result": {
     number: "17",
     label: "購入後の結果を再確認中",
@@ -121,6 +136,7 @@ export const endings = {
   expired: "送信の期限が切れる",
   unknown: "結果を読めない",
   unprepared: "見積もりを用意できない(ウォレットは開かない)",
+  "wallet-error": "署名時にウォレットでエラーが出る",
 } as const
 export type Ending = keyof typeof endings
 
@@ -131,3 +147,12 @@ export const checks = {
   checking: "照合の途中",
 } as const
 export type Check = keyof typeof checks
+
+export const drawProofs = {
+  checking: "抽選の証明を確認中",
+  unavailable: "抽選の証明を検証できない",
+  mismatch: "抽選の証明が購入記録と一致しない",
+} as const
+export type DrawProof = keyof typeof drawProofs
+export const isDrawProof = (name: string | null): name is DrawProof =>
+  name !== null && Object.hasOwn(drawProofs, name)

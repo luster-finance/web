@@ -1,4 +1,4 @@
-import { aboutSol, purchaseView, type PurchaseState } from "../gacha/purchase-view"
+import { aboutSol, purchaseView, type Look, type PurchaseState } from "../gacha/purchase-view"
 import { setText, textNode } from "../i18n/browser"
 import { h } from "../ui"
 import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
@@ -28,13 +28,14 @@ export function purchasePanel({
   const announcement = action.querySelector<HTMLElement>("[role=status]")!
   const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
-  let look: "draw" | "blocked" = "blocked"
+  let look: Look = "blocked"
   let label: string | undefined
   signal.addEventListener("abort", leavePurchaseToast, { once: true })
 
   for (const control of controls) {
     control.onclick = (event) => {
       if (look === "draw") onDraw(event)
+      else if (look === "reload") location.reload()
     }
   }
 
@@ -43,6 +44,8 @@ export function purchasePanel({
       cost.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, aboutSol(3e6)))
     else setText(cost, value === null ? "—" : aboutSol(value))
   }
+
+  const visibleCost = ({ cost, own }: PurchaseState) => (own?.unread ? (cost ?? null) : cost)
 
   return function show(
     state: PurchaseState,
@@ -57,12 +60,15 @@ export function purchasePanel({
     const nextLook = unseen ? "draw" : view.look
     const nextLabel = unseen ? "Draw now" : view.label
     action.dataset.purchaseStep = view.step
-    if (!shown || shown.cost !== state.cost) showCost(state.cost)
+    const nextCost = visibleCost(state)
+    if (!shown || visibleCost(shown) !== nextCost) showCost(nextCost)
     if (nextLabel !== label || nextLook !== look) {
       look = nextLook
       label = nextLabel
       for (const control of controls) {
         control.dataset.look = look
+        control.classList.toggle("btn-primary", look !== "reload")
+        control.classList.toggle("btn-secondary", look === "reload")
         if (look === "blocked") control.setAttribute("aria-disabled", "true")
         else control.removeAttribute("aria-disabled")
         control.replaceChildren(textNode(label))

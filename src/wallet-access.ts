@@ -17,6 +17,9 @@ export type WalletAccess =
 
 export const noWallet = { kind: "none", account: null, signer: null } as const
 
+/** The external wallet returned no transaction after it was asked to sign. */
+export type WalletSignature = Uint8Array | "walletDidNotSign"
+
 export type WalletConnection = "connected" | "cancelled" | "unavailable" | "mismatch"
 
 export function walletAccess(

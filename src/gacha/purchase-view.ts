@@ -26,6 +26,7 @@ export type Aftermath =
   | { kind: "busy" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
   | { kind: "expiredPress" }
+  | { kind: "walletDidNotSign" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
@@ -41,6 +42,8 @@ export type PurchaseState = {
   checking: boolean
   /** Two refusals in a row or no quote. Keep the notice until the buyer presses again. */
   held: boolean
+  quoteIssue?: "paused" | "reload"
+  rentReturns?: boolean
 }
 
 /** A press always reads again before the wallet opens, so the page can offer the draw until the first answer. */
@@ -54,11 +57,15 @@ export const initialPurchase: PurchaseState = {
   held: false,
 }
 
+/** draw starts a purchase, blocked takes no press, and reload refreshes a page that is out of date. */
+export type Look = "draw" | "blocked" | "reload"
 export type PurchaseStep =
   | "ready"
   | "busy"
   | "soldOut"
   | "notOpen"
+  | "reload"
+  | "clockPaused"
   | "unreadable"
   | "checking"
   | "preparing"
@@ -69,10 +76,18 @@ export type PurchaseStep =
   | "checkingResult"
   | "refunding"
 
+/** Every other step keeps "Draw now". */
+const labels: Partial<Record<PurchaseStep, string>> = {
+  soldOut: "All coins drawn",
+  notOpen: "Not open now",
+  reload: "Reload this page",
+}
+
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
   about:
     | "unread"
+    | "resultUnavailable"
     | "unreadable"
     | "refused"
     | "expired"
@@ -80,6 +95,8 @@ export type PurchaseNotice = {
     | "refunded"
     | "signatureTimeout"
     | "busy"
+    | "quoteIssue"
+    | "walletDidNotSign"
   kind: "error" | "info" | "success"
   title: string
   detail: string
@@ -93,7 +110,7 @@ export type PurchaseNotice = {
 
 export type PurchaseView = {
   step: PurchaseStep
-  look: "draw" | "blocked"
+  look: Look
   label: string
   /** What the screen leaves out, for screen readers only. */
   spoken: string
@@ -108,20 +125,32 @@ const stages = new Map<string, PurchaseStep>([
 ])
 
 /** The first match wins. Nothing covers the buyer's own purchase until it ends. */
-function stepOf({ own, checking, pool, intake, cost, held }: PurchaseState): PurchaseStep {
+function stepOf({
+  own,
+  checking,
+  pool,
+  intake,
+  cost,
+  held,
+  quoteIssue,
+}: PurchaseState): PurchaseStep {
   if (own?.unread) return checking ? "checkingResult" : "resultUnknown"
   if (own) return stages.get(own.stage) ?? "confirming"
+  if (quoteIssue) return quoteIssue === "reload" ? "reload" : "clockPaused"
   if (checking) return "checking"
-  if (pool === "unreadable" || pool === "notOpen" || pool === "soldOut") return pool
-  if (intake === "unreadable") return "unreadable"
+  if (pool === "soldOut") return pool
   if (intake === "paused") return "notOpen"
+  if (pool === "unreadable" || pool === "notOpen") return pool
+  if (intake === "unreadable") return "unreadable"
   if (pool === "busy") return "busy"
   return cost === null || held ? "unreadable" : "ready"
 }
 
-/** The end of every proof. Nothing says it before a purchase. */
-export const proofLimits =
-  "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
+/** The claim about the network cost follows the public rollout on every Proof surface. */
+export const proofLimits = (rentReturns: boolean) =>
+  rentReturns
+    ? "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
+    : "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
 
 function speak({ own, after }: PurchaseState) {
   if (own) return ""
@@ -130,7 +159,13 @@ function speak({ own, after }: PurchaseState) {
   return ""
 }
 
-function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNotice | null {
+function noticeOf(
+  { own, after, quoteIssue, rentReturns }: PurchaseState,
+  step: PurchaseStep,
+): PurchaseNotice | null {
+  const unfinished = rentReturns
+    ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
+    : "The draw didn’t finish in time. Network costs aren’t refunded."
   const again = (detail: string, canRetry = true) => ({
     detail: canRetry && step === "ready" ? detail + " You can draw again." : detail,
     detailWithoutRetry: detail,
@@ -140,26 +175,49 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
       about: "refunding",
       kind: "info",
       title: `Returning ${sol(own.paid)}`,
-      detail: "The draw didn’t finish in time. Network costs aren’t refunded.",
+      detail: unfinished,
       stays: true,
     }
   if (own)
     return own.unread
       ? {
-          about: "unread",
+          about: own.stage === "resultUnavailable" ? "resultUnavailable" : "unread",
           kind: "info",
-          title: "We can’t confirm the result yet",
+          title:
+            own.stage === "resultUnavailable"
+              ? "Purchase confirmed. Result unavailable."
+              : "We can’t confirm the result yet",
           detail: "Checking again won’t charge you.",
           stays: true,
           signature: own.signature,
         }
       : null
+  if (quoteIssue)
+    return {
+      about: "quoteIssue",
+      kind: "info",
+      title:
+        quoteIssue === "reload"
+          ? "This page is out of date"
+          : "Draws are paused because the network clock is behind.",
+      detail: "No payment was made.",
+      stays: true,
+    }
+  if (after?.kind === "walletDidNotSign")
+    return {
+      about: "walletDidNotSign",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+      stays: true,
+    }
   if (after?.kind === "refunded")
     return {
       about: "refunded",
       kind: "success",
       title: `${sol(after.paid)} returned`,
-      ...again("The draw didn’t finish in time. Network costs aren’t refunded."),
+      ...(rentReturns ? { detail: unfinished } : again(unfinished)),
       stays: true,
       signature: after.signature,
     }
@@ -209,11 +267,10 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
 
 export function purchaseView(state: PurchaseState): PurchaseView {
   const step = stepOf(state)
-  const label =
-    step === "soldOut" ? "All coins drawn" : step === "notOpen" ? "Not open now" : "Draw now"
+  const label = labels[step] ?? "Draw now"
   return {
     step,
-    look: label === "Draw now" ? "draw" : "blocked",
+    look: step === "reload" ? "reload" : label === "Draw now" ? "draw" : "blocked",
     label,
     spoken: speak(state),
     notice: noticeOf(state, step),

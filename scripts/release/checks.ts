@@ -22,6 +22,7 @@ import {
 import { failuresText, mergeFailures } from "./page-failures"
 import { checkPages, exceptionDetails } from "./pages"
 import { command, origin, parseJSON, quietEnv, ReleaseError, requireCheck, stages } from "./process"
+import { quoteCheck } from "./quote-check"
 import type { Observer } from "./store"
 
 const [phase, ...args] = process.argv.slice(2)
@@ -149,39 +150,6 @@ async function ready(child: LocalWorker) {
   throw new Error("Local Worker startup timed out")
 }
 
-async function quoteCheck(child: LocalWorker, buyers: unknown) {
-  const allow = typeof buyers === "string" && buyers.trim() ? buyers.trim() : undefined
-  const buyer =
-    !allow || allow === "*" ? "11111111111111111111111111111111" : allow.split(",")[0].trim()
-  const causeExpected = allow ? "rpc-setting" : "buyers-setting"
-  const status = await fetch(`${child.url}/api/gacha/status`, {
-    signal: AbortSignal.timeout(15_000),
-  })
-  // These local instances have neither signing credentials nor a remote settler.
-  const quote = await fetch(`${child.url}/api/gacha/quote`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    signal: AbortSignal.timeout(15_000),
-    body: JSON.stringify({ buyer, requestId: "0".repeat(32) }),
-  })
-  const statusBody = (await status.json()) as { state?: string }
-  const quoteBody = (await quote.json()) as { state?: string }
-  for (let attempt = 0; attempt < 10 && !child.causes.has(causeExpected); attempt++)
-    await Bun.sleep(100)
-  const causes = [...child.causes].filter((cause) => cause !== "settler")
-  return {
-    status: status.status,
-    quote: quote.status,
-    causes,
-    passed:
-      statusBody.state === "unavailable" &&
-      quote.status === 503 &&
-      quoteBody.state === "unavailable" &&
-      causes.length === 1 &&
-      causes[0] === causeExpected,
-  }
-}
-
 const measurementOf = (dist: string) => {
   const values = measurementValues(config(configPath(dist)), "next")
   return { id: String(values.GA4_MEASUREMENT_ID), frame: String(values.GA4_FRAME_ORIGIN) }
@@ -249,7 +217,7 @@ async function local(rollout: string, extra: string[]) {
     )
     const quote = await Promise.all(
       children.map((child, index) =>
-        quoteCheck(child, config(configPath(stageDist(rollout, stages[index]))).vars?.QUOTE_BUYERS),
+        quoteCheck(child, config(configPath(stageDist(rollout, stages[index]))).vars),
       ),
     )
     const [bridge, next] = children

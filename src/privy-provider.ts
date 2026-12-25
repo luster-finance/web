@@ -19,6 +19,7 @@ import type { Wallet } from "@wallet-standard/base"
 import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
+import { countLoginAfterReload } from "./analytics/browser"
 import { registerReconnectingPhantom } from "./phantom-wallet"
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
 import {
@@ -211,9 +212,13 @@ async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Pr
     walletClientType: "phantom",
     connectorType: "solana_adapter",
   })
-  // "handled" keeps the wallet for the next page and starts nothing that waited for the sign-in.
-  finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address)
-  location.reload()
+  try {
+    countLoginAfterReload()
+    // "handled" keeps the wallet for the next page and starts nothing that waited for the sign-in.
+    finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address)
+  } finally {
+    location.reload()
+  }
 }
 
 function mount(rpcUrl: string) {

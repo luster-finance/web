@@ -77,6 +77,8 @@ function params() {
     paid: Number(query.get("paid")) || undefined,
     /** Seconds from the approval to the end, to do something else on the page in between. */
     wait: Number(query.get("wait")) || 5,
+    /** Seconds from there until the money of an `ending=refunded` is back. */
+    refund: Number(query.get("refund")) || 4,
     delivers: review.delivers,
     /** Presses the button once the page is ready, to open what only a press shows. */
     press: review.press ?? query.get("press") === "1",
@@ -127,7 +129,7 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, external, price, paid = price, delivers, wait }: Options,
+  { refused, ending, external, price, paid = price, delivers, wait, refund }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
   let approvedAt: number | undefined
@@ -208,7 +210,7 @@ function sampleServices(
         }
       }
       if (ending === "expired") return { notReceived: true, close }
-      if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
+      if (elapsed < (wait + refund) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
   }

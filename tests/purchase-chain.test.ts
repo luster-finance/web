@@ -2735,6 +2735,26 @@ describe("the saved record", () => {
     ])
   })
 
+  test("saves a confirmed purchase once the browser accepts it again, and reports the refusal once", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.includes('"confirmed":true')) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBeUndefined()
+    expect(reported).toHaveBeenCalledTimes(1)
+    storage.setItem = write
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBe(true)
+    expect(reported).toHaveBeenCalledTimes(1)
+  })
+
   for (const newOpen of [false, true]) {
     test(`saves a delivered coin after its open record ${newOpen ? "was replaced" : "disappeared"}`, async () => {
       const tab = await visit(testChain(), memoryStorage(), {}, {}, false)

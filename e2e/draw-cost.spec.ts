@@ -206,9 +206,15 @@ for (const [lang, width, lines] of [
   ["ko", 320, 1],
 ] as const)
   test(`pack cards show the cost in ${lines} lines at ${width}px and keep their height (${lang})`, async ({
-    page,
+    browser,
   }, info) => {
-    await page.setViewportSize({ width, height: 664 })
+    // On a phone the scroll bar takes no width from the page.
+    const context = await browser.newContext({
+      viewport: { width, height: 664 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const page = await context.newPage()
     const fonts = Promise.withResolvers<void>()
     await page.route(/\/fonts\/.*\.woff2$/, async (route) => {
       await fonts.promise
@@ -257,6 +263,7 @@ for (const [lang, width, lines] of [
         }
     } finally {
       fonts.resolve()
+      await context.close()
     }
   })
 

@@ -220,13 +220,21 @@ export function registerReconnectingPhantom(signIn: SignIn) {
       },
     }) as never,
   )
-  // Phantom listens already, so only a capturing listener comes before it.
-  window.addEventListener("wallet-standard:app-ready", () => getWallets().register(...found), {
-    capture: true,
-    once: true,
-  })
-  // A Phantom that is injected after this page has started.
+  // A Phantom that is injected after this page has started. The registry adds its own listener for this below.
   target.addEventListener("wallet-standard:register-wallet", ({ detail: offer }) =>
     offer({ register: (...wallets) => getWallets().register(...phantoms(wallets)) }),
   )
+  // The first `getWallets()` announces the registry with one event, and Phantom listens already. Chromium calls the
+  // listeners of `window` in the order they were added, capturing or not, so no listener added here comes first.
+  // The wallets go in just before the event instead.
+  const dispatch = window.dispatchEvent
+  window.dispatchEvent = (event) => {
+    getWallets().register(...found)
+    return dispatch.call(window, event)
+  }
+  try {
+    getWallets()
+  } finally {
+    window.dispatchEvent = dispatch
+  }
 }

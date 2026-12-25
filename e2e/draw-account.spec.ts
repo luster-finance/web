@@ -433,18 +433,28 @@ async function holdFee(page: Page) {
   return rent
 }
 
-for (const from of ["/", "/market", "/profile", "/coins/10"])
+// At 320px a pack card shows its cost in two lines.
+for (const [from, width] of [
+  ["/"],
+  ["/market"],
+  ["/profile"],
+  ["/coins/10"],
+  ["/market", 320],
+  ["/coins/10", 320],
+] as const)
   for (const seen of [true, false])
-    test(`a press from ${from} ${seen ? "beside its fee skips" : "before its fee keeps"} the confirmation`, async ({
+    test(`a press from ${from}${width ? ` at ${width}px` : ""} ${seen ? "beside its fee skips" : "before its fee keeps"} the confirmation`, async ({
       page,
     }) => {
       const { control } = await serve(page, testChain({ buyer: a }))
       const calls = await installSession(page, alice, null)
       const rent = await holdFee(page)
       if (seen) rent.release()
+      if (width) await page.setViewportSize({ width, height: 664 })
       try {
         await page.goto(from + "?lang=en")
         await expect(account(page)).toBeVisible()
+        if (width) await expect(page.locator(".pack-link .draw-cost")).toHaveCSS("height", "36px")
         if (seen) await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
         else await expect(fee(page, from).locator(".sk")).toHaveCount(1)
         await press(page, from).click()

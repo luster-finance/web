@@ -56,8 +56,8 @@ function geometry(row: Locator) {
       textFits:
         price.left >= box.left &&
         fee.right <= box.right + 0.5 &&
-        (node.classList.contains("draw-cost-stacked") ||
-          (price.right <= label.left && label.right <= fee.left)),
+        label.right <= fee.left &&
+        (price.bottom <= fee.top + 1 || price.right <= label.left),
     }
   })
 }
@@ -193,6 +193,73 @@ test("the short fee name of the version that returns rent fits a 360px screen", 
       expect((await geometry(page.locator(row))).textFits, `${lang} ${path}`).toBe(true)
     }
 })
+
+// One line needs 6px between the price and the name. English and Japanese lack it on the narrowest screens.
+for (const [lang, width, lines] of [
+  ["en", 320, 2],
+  ["en", 333, 2],
+  ["en", 334, 1],
+  ["ja", 320, 2],
+  ["ja", 322, 2],
+  ["ja", 323, 1],
+  ["zh-CN", 320, 1],
+  ["ko", 320, 1],
+] as const)
+  test(`pack cards show the cost in ${lines} lines at ${width}px and keep their height (${lang})`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 664 })
+    const fonts = Promise.withResolvers<void>()
+    await page.route(/\/fonts\/.*\.woff2$/, async (route) => {
+      await fonts.promise
+      await route.continue()
+    })
+    const expected = {
+      card: lines === 2 ? 106 : 90,
+      height: lines === 2 ? 36 : 20,
+      buttonGap: 4,
+      textFits: true,
+    }
+    try {
+      for (const { path, row, unit, button } of [locations[1], locations[3]])
+        for (const fee of ["loading", "unavailable", "ready"]) {
+          const query = `lang=${lang}&purchase=ready&rent=returned${fee === "ready" ? "" : `&fee=${fee}`}`
+          // The page counts as loaded only after its fonts.
+          await page.goto(`${origin}${path}?${query}`, { waitUntil: "commit" })
+          const shown = page.locator(`${row} .draw-cost-fee`)
+          if (fee === "loading") await expect(shown.locator(".sk")).toBeVisible()
+          else
+            await expect(settled(shown)).toHaveText(fee === "ready" ? message(amount, lang) : "—")
+          const measure = async () => ({
+            card: (await page.locator(unit).boundingBox())!.height,
+            ...(await geometry(page.locator(row))),
+          })
+          const state = `${path} ${fee}`
+          await expect(page.locator(`${row} > .sr-only`)).toHaveCSS(
+            "position",
+            lines === 2 ? "static" : "absolute",
+          )
+          if (fee === "loading" && path === "/market")
+            expect((await measure()).card, "before the fonts arrive").toBe(expected.card)
+          fonts.resolve()
+          await page.evaluate(() => document.fonts.ready)
+          expect(await measure(), state).toEqual(expected)
+          // The Japanese page is taller above the card, so its button reaches the tab bar on this screen.
+          if (path === "/coins/51" && lang === "en") {
+            const bar = await page.locator("#main-navigation").boundingBox()
+            const bounds = await page.locator(button).boundingBox()
+            expect(bounds!.y + bounds!.height, state).toBeLessThan(bar!.y)
+          }
+          if (process.env.DRAW_COST_SCREENSHOTS)
+            await info.attach(`${unit}-${path.slice(1, 5)}-${fee}`, {
+              body: await page.screenshot({ animations: "disabled" }),
+              contentType: "image/png",
+            })
+        }
+    } finally {
+      fonts.resolve()
+    }
+  })
 
 test("fees keep one refund policy when the menu opens another page", async ({ page }) => {
   await open(page, "/coins/51", "lang=en&purchase=ready&rent=returned")

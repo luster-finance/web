@@ -830,6 +830,21 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
 .draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
 .draw-cost-stacked .draw-cost-price {width:100%}
+/* A narrow pack card stacks its cost the same way, once the price at its smallest size leaves less than 6px before the
+   name in Geist. The width of the card decides, so the web font keeps the height. */
+@media (width < 640px) {.pack-link {container:pack-card / inline-size}}
+@container pack-card (width < 276px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .draw-cost-price {width:100%}
+}
+@container pack-card (width < 265px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .draw-cost-price {width:100%}
+}
 @media (640px <= width <= 1023px) {
   .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
   .draw-bar .draw-cost-label {margin-left:10px}

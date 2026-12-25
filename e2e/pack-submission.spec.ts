@@ -12,6 +12,11 @@ const toast = (page: Page) => page.locator(".operation-toast")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const waitMessage = "You can close this and come back later."
 
+// Tests that jump the page's clock let it run in between, and a slow runner needs seconds for a few steps. So the coin
+// or the refund comes long after the last step that must be before it, and only the jump that waits for it gets there.
+const later = 60
+const passes = later * 1_000
+
 type Input = "pointer" | "keyboard" | "assistive"
 const press = (button: Locator, input: Input) => {
   if (input === "pointer") return button.click()
@@ -175,7 +180,7 @@ for (const input of ["pointer", "keyboard", "assistive"] as const)
       )
     const expected = input === "pointer" ? "none" : "solid"
     await page.clock.install()
-    await begin(page, { wait: "15", sendMs: "20" }, input)
+    await begin(page, { wait: String(later), sendMs: "20" }, input)
     await press(packButton(page), input)
     await expect(pack(page)).toHaveAttribute("data-phase", "wait")
     await skip(page).evaluate((button) => button.focus())
@@ -186,7 +191,7 @@ for (const input of ["pointer", "keyboard", "assistive"] as const)
     await expect(pack(page)).toHaveCount(0)
     await expect(draw(page)).toBeFocused()
     expect(await frame("Draw now")).toBe(expected)
-    await page.clock.fastForward(15_000)
+    await page.clock.fastForward(passes)
     await press(toast(page).getByRole("button", { name: "See it" }), input)
     await expect(result(page)).toBeVisible()
     expect(await frame("Skip")).toBe(expected)
@@ -272,7 +277,7 @@ test("an expiry during the close animation still announces the failure and retur
   page,
 }) => {
   await page.clock.install()
-  await begin(page, { ending: "expired", wait: "15", sendMs: "20" })
+  await begin(page, { ending: "expired", wait: String(later), sendMs: "20" })
   await tear(page)
   await page.clock.fastForward(10_000)
   await expect(close(page)).toBeVisible()
@@ -286,7 +291,7 @@ test("an expiry during the close animation still announces the failure and retur
   })
   await close(page).click()
   await expect(pack(page)).toHaveAttribute("data-phase", "error")
-  await page.clock.runFor(7_000)
+  await page.clock.fastForward(passes)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(pack(page)).toBeVisible()
   await expect(toast(page)).toHaveCount(0)
@@ -319,7 +324,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
   test(`waits with ${reducedMotion}, can close and see the same coin later`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion })
     await page.clock.install()
-    await begin(page, { wait: "15", sendMs: "20" })
+    await begin(page, { wait: String(later), sendMs: "20" })
     await tear(page)
     await expect(pack(page).getByRole("status")).toBeEmpty()
     if (reducedMotion === "reduce")
@@ -338,7 +343,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const)
     await expect(close(page)).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(pack(page)).toHaveCount(0)
-    await page.clock.fastForward(15_000)
+    await page.clock.fastForward(passes)
     await expect(toast(page)).toContainText("Your coin is here")
     await expect(pack(page)).toHaveCount(0)
     await toast(page).getByRole("button", { name: "See it" }).click()
@@ -350,12 +355,12 @@ test("resizing the page as the closed light resumes keeps its start and lands it
   page,
 }) => {
   await page.clock.install()
-  await begin(page, { wait: "15", sendMs: "20" })
+  await begin(page, { wait: String(later), sendMs: "20" })
   await tear(page)
   await page.clock.fastForward(10_000)
   await close(page).click()
   await expect(pack(page)).toHaveCount(0)
-  await page.clock.fastForward(15_000)
+  await page.clock.fastForward(passes)
   await toast(page).getByRole("button", { name: "See it" }).click()
   // Where the light starts, where it lands, and where the coin is, from the top of the opening.
   const path = () =>
@@ -403,11 +408,11 @@ for (const [ending, title, body] of [
       await page.clock.install()
       const params: Record<string, string> =
         ending === "send"
-          ? { refused: "ready", sendMs: "5000" }
-          : { ending, wait: "4", sendMs: "30" }
+          ? { refused: "ready", sendMs: "9000" }
+          : { ending, wait: "9", refund: String(later), sendMs: "30" }
       await begin(page, params)
       if (opened) await tear(page)
-      await page.clock.fastForward(5_000)
+      await page.clock.fastForward(9_000)
       await expect(pack(page)).toHaveCount(0)
       await expect(draw(page)).toBeFocused()
       await expect(toast(page)).toContainText(title)
@@ -416,7 +421,7 @@ for (const [ending, title, body] of [
       if (ending === "refunded") {
         await draw(page).click()
         await expect(action(page)).toHaveAttribute("data-signatures", "1")
-        await page.clock.fastForward(5_000)
+        await page.clock.fastForward(passes)
         await expect(toast(page)).toContainText("0.00012 SOL returned")
       }
     })
@@ -501,8 +506,19 @@ test("turning on reduced motion during the light wait immediately offers Close a
   await begin(page, { wait: "40", sendMs: "20" })
   await skip(page).click()
   await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  // The browser tells the page about the setting with a frame, and WebKit on Linux can go without one for seconds. So
+  // "immediately" is read when the page is told.
+  await page.evaluate(() => {
+    const told = Promise.withResolvers<boolean>()
+    Object.assign(window, { offered: told.promise })
+    matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => {
+      const close = document.querySelector<HTMLElement>("dialog.pack-opening [aria-label=Close]")
+      told.resolve(!!close && !close.hidden)
+    })
+  })
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await expect(close(page)).toBeVisible({ timeout: 1_000 })
+  expect(await page.evaluate(() => Reflect.get(window, "offered") as Promise<boolean>)).toBe(true)
+  await expect(close(page)).toBeVisible()
   await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
 })
 

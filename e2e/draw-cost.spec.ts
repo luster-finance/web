@@ -244,8 +244,7 @@ for (const [lang, width, lines] of [
           fonts.resolve()
           await page.evaluate(() => document.fonts.ready)
           expect(await measure(), state).toEqual(expected)
-          // The Japanese page is taller above the card, so its button reaches the tab bar on this screen.
-          if (path === "/coins/51" && lang === "en") {
+          if (path === "/coins/51" && lines === 2) {
             const bar = await page.locator("#main-navigation").boundingBox()
             const bounds = await page.locator(button).boundingBox()
             expect(bounds!.y + bounds!.height, state).toBeLessThan(bar!.y)
@@ -259,6 +258,38 @@ for (const [lang, width, lines] of [
     } finally {
       fonts.resolve()
     }
+  })
+
+for (const [width, side] of [
+  [320, 224],
+  [322, 224],
+  [323, 240],
+] as const)
+  test(`the Japanese coin photo takes ${side}px at ${width}px when it fails, while it loads and when it shows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 664 })
+    const frame = page.locator("#coin-page .coin-photo")
+    const photos = /\/images\/coins\/|\/inventory\//
+    const release = Promise.withResolvers<void>()
+    const url = `${origin}/coins/51?lang=ja&purchase=ready&rent=returned`
+    // The failure comes first, because WebKit shows a photo it has read before without asking again.
+    await page.route(photos, (route) => route.fulfill({ status: 404 }))
+    await page.goto(url)
+    await expect(frame).toHaveAttribute("data-photo", "failed")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    await page.unroute(photos)
+    await page.route(photos, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    await page.goto(url, { waitUntil: "commit" })
+    await expect(frame).toHaveAttribute("data-photo", "pending")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    release.resolve()
+    await expect(frame).toHaveAttribute("data-photo", "ready")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    await expect(frame.locator("img")).toHaveCSS("width", `${side}px`)
   })
 
 test("fees keep one refund policy when the menu opens another page", async ({ page }) => {

@@ -759,6 +759,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .back-link:has(+ #coin-page) {margin-bottom:8px}
   #coin-page .coin-view {gap:16px}
 }
+/* The Japanese page is a line taller above its pack card. A smaller photo keeps Draw now clear of the tab bar at 320 by
+   664px, where the card is in two lines. */
+@media (width <= 322px) {html:lang(ja)[data-rent-returns="1"] #coin-page .coin-photo img {width:224px}}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}

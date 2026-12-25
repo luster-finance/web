@@ -162,15 +162,12 @@ test.describe("error page language fallbacks", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "ko")
   })
 
-  test("root error falls back to English when settings cannot be read", async ({
-    page,
-    baseURL,
-  }) => {
-    // Replace the initial about:blank entry so Back has no prior page to restore.
-    await page.evaluate((url) => location.replace(url), new URL("/profile", baseURL).href)
+  test("root error falls back to English when settings cannot be read", async ({ page }) => {
+    await page.goto("/profile")
     await expect(page.locator(".menu-trigger")).toBeEnabled()
-    expect(await page.evaluate(() => history.length)).toBe(1)
     await page.evaluate(() => {
+      // As in a tab opened on this page, Back has no prior page to restore.
+      Object.defineProperty(history, "length", { value: 1 })
       for (const [object, key] of [
         [document, "cookie"],
         [navigator, "languages"],

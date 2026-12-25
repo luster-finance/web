@@ -75,8 +75,7 @@ const styles = `
   margin: 0 0 12px;
 }
 #__next_error__ p { margin: 0 0 20px; }
-#__next_error__ form {
-  margin: 0;
+#__next_error__ section > div {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -96,7 +95,7 @@ const styles = `
   color: var(--error-bg);
   background: var(--error-text);
 }
-#__next_error__ button[type=button] {
+#__next_error__ button + button {
   color: var(--error-text);
   background: transparent;
   border: 1px solid var(--error-border);
@@ -140,13 +139,10 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
                 locale,
               )}
             </p>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                location.reload()
-              }}
-            >
-              <button type="submit">{errorMessage("Reload", locale)}</button>
+            <div>
+              <button type="button" onClick={() => location.reload()}>
+                {errorMessage("Reload", locale)}
+              </button>
               {!digest && (
                 <button
                   type="button"
@@ -158,7 +154,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
                   {errorMessage("Back", locale)}
                 </button>
               )}
-            </form>
+            </div>
           </section>
         </main>
         {digest && <footer>ERROR {digest}</footer>}

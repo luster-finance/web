@@ -32,7 +32,6 @@ const readMessages = new Set([
   "page must be 1 or more and limit 1 to 50",
   "status must be all, escrow or claimed",
   "owner must be a Solana address",
-  invalidResponse,
 ])
 
 async function request<T>(path: string, init?: RequestInit, checked?: CheckedRead): Promise<T> {

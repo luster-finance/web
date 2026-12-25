@@ -296,6 +296,26 @@ const messages = {
     "未扣除抽取费用",
     "대금은 결제되지 않았습니다",
   ],
+  "The purchase didn’t go through.": [
+    "購入は成立しませんでした。",
+    "购买未成立。",
+    "구매가 성립되지 않았습니다.",
+  ],
+  "The purchase didn’t go through. You can draw again.": [
+    "購入は成立しませんでした。もう一度引けます。",
+    "购买未成立。可以再次抽取。",
+    "구매가 성립되지 않았습니다. 다시 뽑을 수 있습니다.",
+  ],
+  "Your wallet didn’t respond, so we stopped the purchase.": [
+    "ウォレットから返事がなかったため、購入をやめました。",
+    "钱包没有响应，已停止购买。",
+    "지갑이 응답하지 않아 구매를 중단했습니다.",
+  ],
+  "Your wallet didn’t respond, so we stopped the purchase. You can draw again.": [
+    "ウォレットから返事がなかったため、購入をやめました。もう一度引けます。",
+    "钱包没有响应，已停止购买。可以再次抽取。",
+    "지갑이 응답하지 않아 구매를 중단했습니다. 다시 뽑을 수 있습니다.",
+  ],
   "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).":
     [
       "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでログインできます (別の口座になります)。",

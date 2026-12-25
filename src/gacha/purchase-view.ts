@@ -19,10 +19,11 @@ export type OwnPurchase = {
   unread?: boolean
 }
 
-/** What the last purchase left behind. A check keeps only a chain refusal or refund. */
+/** What the last purchase left behind. A check keeps only a refusal, a refund or a signature timeout. */
 export type Aftermath =
-  | { kind: "refused" }
+  | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
+  | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
   | { kind: "walletDidNotSign" }
   | { kind: "expiredPress" }
   | { kind: "walletCancelled" }
@@ -85,11 +86,14 @@ export type PurchaseNotice = {
     | "unreadable"
     | "refused"
     | "refunded"
+    | "signatureTimeout"
     | "quoteIssue"
     | "walletDidNotSign"
   kind: "error" | "info" | "success"
   title: string
   detail: string
+  /** The detail to keep when a draw can no longer be offered. */
+  detailWithoutRetry?: string
   /** Waits to be closed. The others leave by themselves. */
   stays: boolean
   /** The transaction the notice links to. */
@@ -211,6 +215,24 @@ function noticeOf(
       stays: true,
       signature: after.signature,
     }
+  if (after?.kind === "signatureTimeout") {
+    const detailWithoutRetry = after.expired
+      ? "The purchase didn’t go through."
+      : "Your wallet didn’t respond, so we stopped the purchase."
+    return {
+      about: "signatureTimeout",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        after.canRetry && step === "ready"
+          ? after.expired
+            ? "The purchase didn’t go through. You can draw again."
+            : "Your wallet didn’t respond, so we stopped the purchase. You can draw again."
+          : detailWithoutRetry,
+      detailWithoutRetry,
+      stays: true,
+    }
+  }
   if (after?.kind === "refused")
     // That the draw is free again is only true for now, so this one leaves by itself.
     return step === "ready"

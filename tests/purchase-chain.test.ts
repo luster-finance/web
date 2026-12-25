@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, jest, mock, spyOn, test } from "bun:test"
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
@@ -35,7 +35,7 @@ import {
 } from "../src/contracts/idl/sdk/gacha.mts"
 import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
-import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
+import { BLOCK_READ_MS, checkBlockValue, checkSavedBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
 import {
   PREPARE_MS,
@@ -86,6 +86,7 @@ async function visit(
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
   overrides: Partial<Pick<PurchaseServices<SavedPurchase>, "canPay" | "connectWallet">> = {},
+  autoShow = true,
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -128,6 +129,7 @@ async function visit(
   })
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
+  let showResult = (): void => {}
   const connectionFailures: string[] = []
   let wait = Promise.withResolvers<void>()
   const { open } = record.read()
@@ -142,7 +144,11 @@ async function visit(
     price: PRICE,
     start: open && { own: { stage: "sent", paid: open.paid, signature: open.signature } },
     onChange: (state) => states.push(state),
-    onDelivered: (result) => delivered.push(result),
+    onDelivered(result, seen) {
+      delivered.push(result)
+      showResult = seen
+      if (autoShow) showResult()
+    },
     onShort: () => {},
     onConnectionFailure: (result) => connectionFailures.push(result),
     signal: page.signal,
@@ -156,6 +162,7 @@ async function visit(
     record,
     wallet,
     delivered,
+    showResult: () => showResult(),
     view: () => purchaseView(states.at(-1)!),
     steps: () => [...new Set(states.map((state) => purchaseView(state).step))],
     leave() {
@@ -180,6 +187,28 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  test("repeated presses during signature request save and send exactly one purchase", async () => {
+    const tab = await visit()
+    const signed = Promise.withResolvers<WalletSignature>()
+    const saves = spyOn(tab.record, "open")
+    const sign = tab.wallet.answer
+    let bytes: Uint8Array | undefined
+    tab.wallet.answer = (unsigned) => {
+      bytes = unsigned
+      return signed.promise
+    }
+    await tab.press()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(saves).toHaveBeenCalledTimes(0)
+    signed.resolve(await sign(bytes!))
+    await settle()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+    expect(saves).toHaveBeenCalledTimes(1)
+    expect(tab.chain.calls.sent).toBe(1)
+  })
+
   for (const leave of [false, true]) {
     test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
       const clock = spyOn(performance, "now").mockReturnValue(0)
@@ -242,22 +271,50 @@ describe("one purchase", () => {
       expect(tab.chain.calls.sent).toBe(1)
     })
 
-  test("an abandoned press asks for no signature once its quote arrives", async () => {
-    const chain = testChain()
-    let valid = true
-    const tab = await visit(chain, memoryStorage(), {
-      async quote(request) {
-        const answer = await chain.quote(request)
-        valid = false
-        return answer
-      },
-    })
-    await tab.press(() => (valid ? null : "differentAccount"))
-    expect(tab.wallet.asked).toBe(0)
-    expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read().open).toBeUndefined()
-    await tab.press()
-    expect(tab.wallet.asked).toBe(1)
+  test.each(["expired", "differentAccount"] as const)(
+    "a press blocked by %s asks for no signature once its quote arrives",
+    async (reason) => {
+      const chain = testChain()
+      let valid = true
+      const tab = await visit(chain, memoryStorage(), {
+        async quote(request) {
+          const answer = await chain.quote(request)
+          valid = false
+          return answer
+        },
+      })
+      await tab.press(() => (valid ? null : reason))
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.chain.calls.sent).toBe(0)
+      expect(tab.record.read().open).toBeUndefined()
+      await tab.press()
+      expect(tab.wallet.asked).toBe(1)
+    },
+  )
+
+  test("preparation that runs out just before the wallet opens is no wallet timeout", async () => {
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const chain = testChain()
+      let quoted = false
+      const tab = await visit(chain, memoryStorage(), {
+        async quote(request) {
+          const answer = await chain.quote(request)
+          quoted = true
+          return answer
+        },
+      })
+      await tab.press(() => {
+        if (quoted) clock.mockReturnValue(PREPARE_MS + 1)
+        return null
+      })
+      expect(quoted).toBe(true)
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().notice?.about).toBe("unreadable")
+    } finally {
+      clock.mockRestore()
+    }
   })
 
   test("a signature refused by a lost connection lets the next press ask again", async () => {
@@ -1222,6 +1279,26 @@ describe("a purchase the program refuses", () => {
 })
 
 describe("when nobody can tell whether it arrived", () => {
+  test("an RPC error wrapped by web3.js does not prove whether it was sent", async () => {
+    const tab = await visit()
+    const send = tab.chain.rpc.sendRawTransaction
+    tab.chain.rpc.sendRawTransaction = async (raw) => {
+      await send(raw)
+      throw new SendTransactionError({
+        action: "simulate",
+        signature: "",
+        transactionMessage: "RPC service unavailable",
+      })
+    }
+    await tab.press()
+    expect(tab.record.read().open).toBeDefined()
+    expect(tab.view().notice?.about).not.toBe("refused")
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered).toHaveLength(1)
+    expect(tab.wallet.asked).toBe(1)
+  })
+
   test("the same purchase is read until it lands, without a second signature", async () => {
     const tab = await visit()
     tab.chain.network.send = "lostAnswer"
@@ -1727,6 +1804,31 @@ describe("when nobody can tell whether it arrived", () => {
     expect(next.wallet.asked).toBe(0)
   })
 
+  test("a signature that appeared during the expiry check keeps the purchase open", async () => {
+    const tab = await visit()
+    tab.chain.network.send = "lost"
+    await tab.press()
+    tab.chain.pass({ blocks: 151 })
+    const { rpc } = tab.chain
+    const status = rpc.getSignatureStatuses
+    let first = true
+    rpc.getSignatureStatuses = async (signatures) => {
+      const { context, value } = await status(signatures)
+      if (first) {
+        first = false
+        return { context, value }
+      }
+      return {
+        context,
+        value: [{ confirmationStatus: "finalized", err: null, slot: context.slot }],
+      }
+    }
+    await tab.tick()
+    expect(tab.view().step).toBe("confirming")
+    expect(tab.view().notice).toBeNull()
+    expect(tab.record.read().open).toBeDefined()
+  })
+
   test("a failed read never looks like an ending", async () => {
     const tab = await visit()
     await tab.press()
@@ -1744,6 +1846,17 @@ describe("when nobody can tell whether it arrived", () => {
 })
 
 describe("a purchase that is not completed in time", () => {
+  test("a settlement just before its deadline is still the result when read after the deadline", async () => {
+    const tab = await visit()
+    await tab.press()
+    await tab.tick()
+    await tab.chain.settle({ after: 95 })
+    tab.chain.pass({ slots: 2 })
+    await tab.tick()
+    expect(tab.steps()).not.toContain("refunding")
+    expect(tab.delivered).toHaveLength(1)
+  })
+
   test("is refunded with what it paid, and ends only when the money is back", async () => {
     const tab = await visit()
     await tab.press()
@@ -1783,6 +1896,35 @@ describe("a purchase that is not completed in time", () => {
 })
 
 describe("coming back", () => {
+  test("an unseen result follows the same wallet across reloads and tabs without paying again", async () => {
+    const chain = testChain()
+    const storage = memoryStorage()
+    const first = await visit(chain, storage, {}, {}, false)
+    await first.press()
+    const purchase = first.record.read().open!
+    await chain.settle()
+    await first.tick()
+    expect(first.delivered).toHaveLength(1)
+    expect(first.record.read().open).toEqual(purchase)
+    first.leave()
+
+    const otherWallet = await visit(testChain({ buyer: Keypair.generate().publicKey }), storage)
+    expect(otherWallet.delivered).toEqual([])
+
+    const second = await visit(chain, storage, {}, {}, false)
+    expect(second.delivered).toEqual(first.delivered)
+    await second.press()
+    expect(second.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(1)
+
+    const third = await visit(chain, storage, {}, {}, false)
+    expect(third.delivered).toEqual(first.delivered)
+    third.showResult()
+    expect(first.record.read().open).toBeUndefined()
+    const after = await visit(chain, storage)
+    expect(after.delivered).toEqual([])
+  })
+
   test("after a reload follows the same purchase to its coin", async () => {
     const first = await visit()
     await first.press()
@@ -1920,11 +2062,25 @@ describe("coming back", () => {
     expect(tab.wallet.asked).toBe(0)
     expect(tab.view().step).toBe("unreadable")
   })
+
+  test("a denied lock follows the purchase already saved by another tab", async () => {
+    const first = await visit()
+    const second = await visit(first.chain, first.storage, { lock: async () => null })
+    await first.press()
+    await first.chain.set({ busy: false })
+    await second.press()
+    await second.tick()
+    expect(second.view().step).toBe("drawing")
+    expect(second.view().notice).toBeNull()
+    expect(second.wallet.asked).toBe(0)
+    expect(first.chain.calls.sent).toBe(1)
+  })
 })
 
 describe("a preparation that never finishes", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
+
   const steps = ["getGenesisHash", "quote", "getAccountInfo", "getLatestBlockhash"] as const
 
   for (const step of steps)
@@ -2188,6 +2344,237 @@ describe("HTTP 429 before the wallet opens", () => {
   })
 })
 
+describe("an answer that never comes from the wallet", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  test("reconnecting comes before the quote and the full signature window", async () => {
+    const chain = testChain()
+    chain.connection.getBlockHeight = async () =>
+      (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight
+    const connection = Promise.withResolvers<"connected">()
+    const quote = mock((request: Parameters<typeof chain.quote>[0]) => chain.quote(request))
+    const tab = await visit(
+      chain,
+      memoryStorage(),
+      { quote },
+      {
+        connectWallet(walletOpens) {
+          walletOpens()
+          return connection.promise
+        },
+      },
+    )
+    const approval = Promise.withResolvers<void>()
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    jest.advanceTimersByTime(100_000)
+    await tab.press()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    connection.resolve("connected")
+    await settle()
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(1)
+    jest.advanceTimersByTime(89_000)
+    approval.resolve()
+    await settle()
+    expect(tab.record.read().open).toBeDefined()
+    expect(chain.calls.sent).toBe(1)
+  })
+
+  test("a quote response arriving three seconds late does not extend approval", async () => {
+    const chain = testChain()
+    chain.connection.getBlockHeight = async () =>
+      (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight
+    const response = Promise.withResolvers<void>()
+    const approval = Promise.withResolvers<void>()
+    const quote = mock(async (request: Parameters<typeof chain.quote>[0]) => {
+      const answer = await chain.quote(request)
+      await response.promise
+      return answer
+    })
+    const tab = await visit(chain, memoryStorage(), { quote })
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(0)
+    jest.advanceTimersByTime(3_000)
+    response.resolve()
+    await settle()
+    expect(tab.wallet.asked).toBe(1)
+
+    jest.advanceTimersByTime(88_000)
+    approval.resolve()
+    await settle()
+    expect(tab.view().notice?.about).toBe("signatureTimeout")
+    expect(tab.record.read().open).toBeUndefined()
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("disconnecting during the block height check prevents saving and sending", async () => {
+    const chain = testChain()
+    const height = Promise.withResolvers<number>()
+    const approval = Promise.withResolvers<void>()
+    const read = mock(() => height.promise)
+    chain.connection.getBlockHeight = read
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { canSign: async () => connected })
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await approval.promise
+      return sign(bytes)
+    }
+    const saves = spyOn(tab.record, "open")
+    await tab.press()
+    jest.advanceTimersByTime(46_000)
+    approval.resolve()
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    connected = false
+    height.resolve((await chain.rpc.getLatestBlockhash()).lastValidBlockHeight)
+    await settle()
+    expect(saves).not.toHaveBeenCalled()
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a still valid blockhash cannot revive a quote that expired during the height check", async () => {
+    const chain = testChain()
+    const height = Promise.withResolvers<number>()
+    const release = Promise.withResolvers<void>()
+    const read = mock(() => height.promise)
+    chain.connection.getBlockHeight = read
+    const tab = await visit(chain)
+    const sign = tab.wallet.answer
+    tab.wallet.answer = async (bytes) => {
+      await release.promise
+      return sign(bytes)
+    }
+    await tab.press()
+    jest.advanceTimersByTime(89_000)
+    release.resolve()
+    await settle()
+    expect(read).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(1_001)
+    height.resolve((await chain.rpc.getLatestBlockhash()).lastValidBlockHeight)
+    await settle()
+    expect(tab.record.read().open).toBeUndefined()
+    expect(chain.calls.sent).toBe(0)
+    expect(tab.view().notice?.detail).toBe("The purchase didn’t go through. You can draw again.")
+  })
+  for (const [wall, expired] of [
+    [46_000, true],
+    [91_000, true],
+    [-46_000, false],
+  ] as const)
+    test(`wallet approval after a wall clock shift of ${wall}ms ${expired ? "does not" : "can"} send`, async () => {
+      const chain = testChain()
+      const height = mock(
+        async () => (await chain.rpc.getLatestBlockhash()).lastValidBlockHeight + 1,
+      )
+      chain.connection.getBlockHeight = height
+      const tab = await visit(chain)
+      const release = Promise.withResolvers<void>()
+      const sign = tab.wallet.answer
+      tab.wallet.answer = async (bytes) => {
+        await release.promise
+        return sign(bytes)
+      }
+      await tab.press()
+      jest.setSystemTime(Date.now() + wall)
+      release.resolve()
+      await settle()
+      expect(height).toHaveBeenCalledTimes(Number(wall === 46_000))
+      expect(chain.calls.sent).toBe(Number(!expired))
+      if (expired) expect(tab.view().notice?.about).toBe("signatureTimeout")
+    })
+
+  for (const [seconds, height, expected, reads] of [
+    [44, "expired", "sent", 0],
+    [46, "last", "sent", 1],
+    [46, "expired", "expired", 1],
+    [46, "unreadable", "sent", 1],
+    [89.999, "last", "sent", 1],
+    [90.001, "last", "timeout", 0],
+  ] as const)
+    test(`an approval at ${seconds}s with block height ${height} is ${expected}`, async () => {
+      const chain = testChain()
+      const { lastValidBlockHeight } = await chain.rpc.getLatestBlockhash()
+      const read = mock(async () => {
+        if (height === "unreadable") throw new TypeError("Failed to fetch")
+        return lastValidBlockHeight + Number(height === "expired")
+      })
+      chain.connection.getBlockHeight = read
+      const tab = await visit(chain)
+      const release = Promise.withResolvers<void>()
+      const sign = tab.wallet.answer
+      tab.wallet.answer = async (bytes) => {
+        await release.promise
+        return sign(bytes)
+      }
+      const saves = spyOn(tab.record, "open")
+      await tab.press()
+      jest.advanceTimersByTime(seconds * 1000)
+      release.resolve()
+      await settle()
+      expect(read).toHaveBeenCalledTimes(reads)
+      expect(saves).toHaveBeenCalledTimes(Number(expected === "sent"))
+      expect(chain.calls.sent).toBe(Number(expected === "sent"))
+      if (expected === "expired")
+        expect(tab.view()).toMatchObject({
+          step: "ready",
+          notice: {
+            kind: "info",
+            title: "You weren’t charged for the draw",
+            detail: "The purchase didn’t go through. You can draw again.",
+            stays: true,
+          },
+        })
+      if (expected === "timeout") expect(tab.view().notice?.about).toBe("signatureTimeout")
+    })
+
+  test("gives the wallet time, then a late approval cannot buy or interfere with a retry", async () => {
+    const tab = await visit()
+    const first = Promise.withResolvers<WalletSignature>()
+    const sign = tab.wallet.answer
+    let bytes: Uint8Array | undefined
+    tab.wallet.answer = (unsigned) => {
+      bytes = unsigned
+      return first.promise
+    }
+    await tab.press()
+    jest.advanceTimersByTime(80_000)
+    await settle()
+    expect(tab.view().step).toBe("wallet")
+    jest.advanceTimersByTime(10_000)
+    await settle()
+    expect(tab.view()).toMatchObject({
+      step: "ready",
+      notice: { about: "signatureTimeout", stays: true },
+    })
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.chain.calls.sent).toBe(0)
+
+    tab.wallet.answer = sign
+    await tab.press()
+    const retry = tab.record.read().open
+    expect(retry).toBeDefined()
+    first.resolve(await sign(bytes!))
+    await settle()
+    expect(tab.record.read().open).toEqual(retry)
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent).toBe(1)
+  })
+})
+
 describe("an answer that never comes after the signature", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
@@ -2308,6 +2695,176 @@ test("the deployed index reads the program of the IDL into the database made for
 })
 
 describe("the saved record", () => {
+  test("keeps the mismatch warning in Pulls when only the shown result fits in storage", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage, {}, {}, false)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.length > 600) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.press()
+    const open = tab.record.read().open!
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.record.read()).toEqual({ open, results: [], refunds: [] })
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
+
+    const slotHash = Buffer.alloc(32, 9)
+    const result = tab.delivered[0]!
+    const check = await checkSavedBlockValue(result, tab.record, {
+      active: () => true,
+      read: async () => ({
+        status: "mismatch",
+        sources: ["solana", "onfinality"].map((name) => ({
+          name,
+          status: "found",
+          contextSlot: result.slot,
+          slotHash: slotHash.toString("hex"),
+        })),
+      }),
+    })
+    expect(check).toEqual({ kind: "mismatched", value: bs58.encode(slotHash) })
+    expect(tab.record.read().results).toEqual([])
+
+    tab.showResult()
+    const pulls = purchaseRecord(storage, { program: gachaProgram.toBase58(), buyer: result.buyer })
+    expect(pulls.read().open).toBeUndefined()
+    expect(pulls.read().results).toMatchObject([
+      { buyer: result.buyer, ticket: result.ticket, check },
+    ])
+  })
+
+  test("saves a confirmed purchase once the browser accepts it again, and reports the refusal once", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.includes('"confirmed":true')) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBeUndefined()
+    expect(reported).toHaveBeenCalledTimes(1)
+    storage.setItem = write
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBe(true)
+    expect(reported).toHaveBeenCalledTimes(1)
+  })
+
+  for (const newOpen of [false, true]) {
+    test(`saves a delivered coin after its open record ${newOpen ? "was replaced" : "disappeared"}`, async () => {
+      const tab = await visit(testChain(), memoryStorage(), {}, {}, false)
+      await tab.press()
+      const open = tab.record.read().open!
+      const replacement = { ...open, ticket: Keypair.generate().publicKey.toBase58() }
+      if (newOpen) tab.record.open(replacement)
+      else tab.record.close(open.ticket)
+      await tab.chain.settle()
+      await tab.tick()
+      expect(tab.delivered).toHaveLength(1)
+      expect(tab.record.read().results).toEqual(tab.delivered)
+      tab.showResult()
+      expect(tab.record.read().open).toEqual(newOpen ? replacement : undefined)
+      expect(tab.record.read().results).toEqual(tab.delivered)
+    })
+  }
+
+  test("retries saving a shown result on the next press and asks for one new signature at capacity", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage, {}, {}, false)
+    await tab.press()
+    const open = tab.record.read().open!
+    const capacity = storage.getItem(tab.record.key)!.length
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.length > capacity) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.chain.settle()
+    await tab.tick()
+    expect(tab.delivered).toHaveLength(1)
+    expect(tab.record.read().open).toEqual(open)
+    await tab.press()
+    expect(tab.delivered).toEqual([tab.delivered[0]!, tab.delivered[0]!])
+    expect(tab.wallet.asked).toBe(1)
+    expect(tab.record.read().open).toEqual(open)
+    tab.showResult()
+    expect(tab.record.read().open).toEqual(open)
+    expect(tab.wallet.asked).toBe(1)
+    reported.mockClear()
+    await tab.press()
+    expect(tab.delivered).toHaveLength(2)
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.record.read().open?.ticket).not.toBe(open.ticket)
+    expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
+  })
+
+  for (const unsuccessfulWrites of [1, 2])
+    test(`keeps the delivered coin when ${unsuccessfulWrites} storage writes fail`, async () => {
+      const chain = testChain()
+      const storage = memoryStorage()
+      const first = await visit(chain, storage, {}, {}, false)
+      await first.press()
+      const open = first.record.read().open!
+      const write = storage.setItem.bind(storage)
+      let failed = 0
+      storage.setItem = (key, value) => {
+        if (failed++ < unsuccessfulWrites) throw new DOMException("Full", "QuotaExceededError")
+        write(key, value)
+      }
+      await chain.settle()
+      await first.tick()
+      expect(first.delivered).toHaveLength(1)
+      expect(first.record.read()).toEqual({ open, results: [], refunds: [] })
+      first.showResult()
+
+      if (unsuccessfulWrites === 1)
+        expect(first.record.read()).toEqual({ results: first.delivered, refunds: [] })
+      else {
+        expect(first.record.read()).toEqual({ open, results: [], refunds: [] })
+        first.leave()
+        const next = await visit(chain, storage)
+        const { serial, signature, ticket } = first.delivered[0]!
+        expect(next.delivered).toMatchObject([{ serial, signature, ticket }])
+        expect(next.record.read()).toEqual({ results: next.delivered, refunds: [] })
+      }
+      expect(chain.calls.sent).toBe(1)
+    })
+
+  test("resumes an older pending record and keeps its result readable after rollback", async () => {
+    const first = await visit()
+    await first.press()
+    const open = first.record.read().open!
+    const key = ["luster-draw", gachaProgram.toBase58(), first.chain.buyer.toBase58()].join(":")
+    const refund = {
+      ticket: Keypair.generate().publicKey.toBase58(),
+      paid: PRICE,
+      at: 1,
+      signature: "refund",
+    }
+    const earlier = { open, results: [], refunds: [refund] }
+    // The release before unseen results stored these fields together in one entry.
+    const storage = memoryStorage()
+    storage.setItem(key, JSON.stringify(earlier))
+    first.leave()
+
+    const next = await visit(first.chain, storage, {}, {}, false)
+    expect(next.record.key).toBe(key)
+    expect(next.record.read()).toEqual(earlier)
+    await first.chain.settle()
+    await next.tick()
+    expect(next.delivered).toHaveLength(1)
+    const [coin] = next.delivered
+    expect(JSON.parse(storage.getItem(key)!)).toEqual({ open, results: [coin], refunds: [refund] })
+    next.showResult()
+    expect(JSON.parse(storage.getItem(key)!)).toEqual({ results: [coin], refunds: [refund] })
+    expect(first.chain.calls.sent).toBe(1)
+  })
+
   test("keeps one refund per ticket, for the wallet that paid", () => {
     const storage = memoryStorage()
     const of = (buyer: string) => purchaseRecord(storage, { program: "program", buyer })
@@ -2404,6 +2961,36 @@ describe("the block value", () => {
     sources,
   })
   const found: EcvrfSlotHashCheck = { status: "found", slotHash: hash(1), sources: both(hash(1)) }
+
+  for (const check of [
+    { kind: "matched" },
+    { kind: "mismatched", value: null },
+    undefined,
+  ] as const)
+    test(`uses ${check?.kind ?? "no saved"} block proof when resuming the same ticket`, async () => {
+      const { checkSavedBlockValue } = await import("../src/gacha/block-value")
+      const record = purchaseRecord(memoryStorage(), { program: "program", buyer: "buyer" })
+      const result = {
+        serial: 10,
+        poolBefore: 100,
+        buyer: "buyer",
+        ticket: "ticket",
+        blockValue: saved,
+        slot: 1,
+        at: 0,
+        signature: "signature",
+      }
+      record.deliver(result.ticket, { ...result, check })
+      const read = mock(async () => says("expired"))
+      const write = spyOn(record, "check")
+      const answer = check ?? { kind: "unchecked" }
+      expect(await checkSavedBlockValue(result, record, { read, active: () => true })).toEqual(
+        answer,
+      )
+      expect(record.read().results[0]?.check).toEqual(answer)
+      expect(read).toHaveBeenCalledTimes(check ? 0 : 1)
+      expect(write).toHaveBeenCalledTimes(check ? 0 : 1)
+    })
   const ask = async (checks: EcvrfSlotHashCheck[], active = () => true) => {
     let reads = 0
     const check = await checkBlockValue(

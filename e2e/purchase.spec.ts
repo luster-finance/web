@@ -206,6 +206,121 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
 
+test("a silent wallet returns focus and a late approval cannot start a second purchase", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  const first = Promise.withResolvers<void>()
+  control.waitForSignature = first.promise
+  try {
+    await button(page).click()
+    await expect.poll(() => signed.length).toBe(1)
+    await page.clock.fastForward(91_000)
+    await expect(button(page)).toHaveText("Draw now")
+    await expect(button(page)).toBeFocused()
+    await expect(toast(page)).toContainText("Your wallet didn’t respond")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    expect(chain.calls.sent).toBe(0)
+
+    control.waitForSignature = undefined
+    await button(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    first.resolve()
+    await chain.settle()
+    await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+    expect(signed).toHaveLength(2)
+    expect(chain.calls.sent).toBe(1)
+  } finally {
+    first.resolve()
+  }
+})
+
+test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  const id = await pack.getAttribute("data-opening-id")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(pack).toHaveAttribute("data-opening-id", id!)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+for (const kind of ["matched", "mismatched"] as const) {
+  test(`shows the saved ${kind} block proof in the first result card after reload`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    const buyer = chain.buyer.toBase58()
+    const saved = savedPurchase(buyer, {
+      check: kind === "matched" ? { kind } : { kind, value: null },
+    })
+    await savePurchases(page, buyer, [saved], [], {
+      requestId: "0".repeat(32),
+      ticket: saved.ticket,
+      signature: saved.signature,
+      lastValidBlockHeight: 300,
+      paid: price,
+    })
+    const checks: string[] = []
+    await page.route("https://solana-devnet.api.onfinality.io/**", (route) => {
+      checks.push(route.request().url())
+      return route.abort()
+    })
+    await connect(page)
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await pack.getByRole("button", { name: "Skip" }).click()
+    const card = page.locator(".result-card")
+    if (kind === "matched") await card.getByText("Proof", { exact: true }).click()
+    await expect(card).toContainText(
+      kind === "matched"
+        ? "Block value matches 2 network providers"
+        : "Block value doesn’t match. This result can’t be confirmed.",
+    )
+    expect(checks).toEqual([])
+    expect(signed).toHaveLength(0)
+  })
+}
+
+test("viewing the saved result in Pulls clears a pack that could not show it", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await pack.evaluate((dialog) => dialog.remove())
+
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  await page.locator("#p-pulls .rows li").getByRole("button").click()
+  await expect(page.locator(".result-card")).toBeVisible()
+
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await expect(pack).toHaveCount(0)
+  const open = await page.evaluate(() =>
+    Object.entries(localStorage)
+      .filter(([key]) => key.startsWith("luster-draw:"))
+      .some(([, value]) => JSON.parse(value).open),
+  )
+  expect(open).toBe(false)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 for (const state of ["verified", "mismatch", "unavailable"] as const) {
   test(`an older saved purchase opens its closed result with proof ${state}`, async ({ page }) => {
     const { chain, control, signed } = await serve(page)
@@ -938,7 +1053,7 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   expect(signed).toHaveLength(1)
 })
 
-for (const from of ["/market", "/coins/10", "/profile"])
+for (const from of ["/market", "/coins/10", "/profile"]) {
   test(`Draw now on ${from} goes on to the one approval`, async ({ page }) => {
     const { signed, control } = await serve(page)
     await page.goto(from + "?lang=en&signer=injected")
@@ -954,6 +1069,51 @@ for (const from of ["/market", "/coins/10", "/profile"])
     await expect(button(page)).toHaveText("Draw now")
     expect(signed).toHaveLength(1)
   })
+
+  for (const result of ["pending", "saved"] as const) {
+    test(`Draw now on ${from} follows a ${result} purchase without another approval`, async ({
+      page,
+    }) => {
+      const { chain, signed, control } = await serve(page)
+      await page.clock.install()
+      await connect(page)
+      await button(page).click()
+      await expect.poll(() => chain.calls.sent).toBe(1)
+      const pack = page.getByRole("dialog", { name: "Open your pack" })
+      let id: string | null = null
+      if (result === "saved") {
+        await chain.settle()
+        await expect(pack).toBeVisible()
+        id = await pack.getAttribute("data-opening-id")
+      }
+      await page.goto(from + "?lang=en&signer=injected")
+      await page.locator(".account button").click()
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await page.clock.fastForward(3_100)
+      const balance = Promise.withResolvers<void>()
+      try {
+        control.waitForBalance = balance.promise
+        await page.locator("#content a[data-free-draw]").first().click()
+        await expect(page).toHaveURL((url) => url.pathname === "/")
+        if (result === "pending") {
+          await expect(button(page)).toHaveText("Drawing your coin…")
+          await chain.settle()
+        }
+        await expect(pack).toBeVisible()
+        if (id) await expect(pack).toHaveAttribute("data-opening-id", id)
+        await pack.getByRole("button", { name: "Skip" }).click()
+        await expect(page.locator(".result-card")).toBeVisible()
+        balance.resolve()
+        await page.clock.runFor(5_100)
+        await expect(pack).toHaveCount(0)
+        expect(signed).toHaveLength(1)
+        expect(control.quoted).toEqual([BigInt(price)])
+      } finally {
+        balance.resolve()
+      }
+    })
+  }
+}
 
 test("a direct draw URL leaves the wallet alone until the button is pressed", async ({ page }) => {
   const { signed, control } = await serve(page)

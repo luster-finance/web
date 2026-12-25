@@ -108,6 +108,11 @@ export const scenarios = {
     label: "購入後の結果を再確認中",
     state: { own: own("drawing", true), checking: true },
   },
+  "signature-timeout": {
+    number: "18",
+    label: "ウォレットの署名待ちが時間切れ",
+    state: { after: { kind: "signatureTimeout" } },
+  },
 } as const satisfies Record<string, Scenario>
 export type ScenarioName = keyof typeof scenarios
 export const isScenario = (name: string | null): name is ScenarioName =>

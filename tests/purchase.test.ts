@@ -288,6 +288,24 @@ describe("a read that never answers", () => {
     expect(p.view().notice?.detail).not.toContain("You can draw again.")
   })
 
+  test("Check again keeps the signature timeout notice and offers a retry once the pool opens", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("signatureTimeout")
+    p.chain.pool = failure
+    await p.flow.check()
+    expect(p.view()).toMatchObject({
+      step: "unreadable",
+      notice: { about: "signatureTimeout", title: "You weren’t charged for the draw" },
+    })
+    expect(p.view().notice?.detail).not.toContain("You can draw again.")
+    p.chain.pool = "open"
+    await p.flow.check()
+    expect(p.view()).toMatchObject({ step: "ready", notice: { about: "signatureTimeout" } })
+    expect(p.view().notice?.detail).toContain("You can draw again.")
+    expect(p.calls.wallet).toBe(1)
+  })
+
   test("of the pool, the intake or the cost ends as unreadable, and its late answer changes nothing", async () => {
     for (const [name, answer] of [
       ["pool", "open"],

@@ -1,8 +1,9 @@
-import { describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 
+import { getWallets } from "@wallet-standard/app"
 import type { Wallet, WalletAccount } from "@wallet-standard/base"
 
-import { reconnectingWallet, type SignIn } from "../src/phantom-wallet"
+import { reconnectingWallet, registerReconnectingPhantom, type SignIn } from "../src/phantom-wallet"
 
 const refusal = (code: number) => Object.assign(new Error("Refused"), { code })
 const failure = (request: Promise<unknown>) =>
@@ -285,5 +286,63 @@ describe("a transaction", () => {
     const { asked, transaction } = phantom({ sign: [refusal(4001)] })
     expect(await failure(transaction())).toMatchObject({ code: 4001 })
     expect(asked).toEqual(["transaction"])
+  })
+})
+
+describe("the wallet registry", () => {
+  // Chromium calls the listeners of `window` in the order they were added, capturing or not. Bun does not.
+  const listeners: [string, (event: Event) => void][] = []
+  const page = {
+    addEventListener: (type: string, listener: (event: Event) => void) =>
+      void listeners.push([type, listener]),
+    dispatchEvent: (event: Event) => {
+      for (const [type, listener] of [...listeners]) if (type === event.type) listener(event)
+      return true
+    },
+  }
+  type Register = { register: (wallet: Wallet) => void }
+  const injected = (name: string): Wallet => ({
+    name,
+    version: "1.0.0",
+    icon: "data:image/svg+xml;base64,",
+    chains: ["solana:devnet"],
+    accounts: [],
+    features: {},
+  })
+  const announce = (wallet: Wallet) => {
+    const offer = ({ register }: Register) => register(wallet)
+    page.addEventListener("wallet-standard:app-ready", (event) =>
+      offer((event as CustomEvent<Register>).detail),
+    )
+    page.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: offer }))
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, "window")
+  beforeAll(() => {
+    Object.defineProperty(globalThis, "window", { configurable: true, value: page })
+  })
+  afterAll(() => {
+    if (before) Object.defineProperty(globalThis, "window", before)
+    else Reflect.deleteProperty(globalThis, "window")
+  })
+
+  test("lists the reconnecting Phantom before the one the app injected", () => {
+    const { dispatchEvent } = page
+    const phantom = injected("Phantom")
+    const solflare = injected("Solflare")
+    announce(solflare)
+    announce(phantom)
+    registerReconnectingPhantom({ attempt: () => 0, onDevnet: () => Promise.resolve() })
+    const registered = getWallets().get()
+    expect(registered.map(({ name }) => name)).toEqual(["Phantom", "Solflare", "Phantom"])
+    expect(registered.indexOf(phantom)).toBe(2)
+    expect(registered[1]).toBe(solflare)
+    expect(page.dispatchEvent).toBe(dispatchEvent)
+
+    // A Phantom that the app injects after the page has started.
+    const late = injected("Phantom")
+    announce(late)
+    const added = getWallets().get().slice(3)
+    expect(added.map(({ name }) => name)).toEqual(["Phantom", "Phantom"])
+    expect(added.indexOf(late)).toBe(1)
   })
 })

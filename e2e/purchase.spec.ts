@@ -1104,7 +1104,7 @@ test("two tabs that save at the same time keep the new purchase and the proof of
 
   // Both waited behind the lock. Neither had saved anything, and the purchase was not sent before it was saved.
   const { saved: unchanged, sent } = await before
-  expect(JSON.parse(unchanged!)).toEqual({ results: [coin] })
+  expect(JSON.parse(unchanged!)).toEqual({ results: [coin], refunds: [] })
   expect(sent).toBeUndefined()
   await expect.poll(() => chain.calls.sent).toBe(1)
   await expect(page.locator("html")).toHaveAttribute("data-test-sent", "yes")

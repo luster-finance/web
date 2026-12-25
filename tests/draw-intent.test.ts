@@ -1,4 +1,4 @@
-import { expect, mock, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
 import { runInThisContext } from "node:vm"
 
 import { renderToStaticMarkup } from "react-dom/server"
@@ -13,6 +13,7 @@ import {
   drawIntentKey,
   pressIsCurrent,
   rememberDrawAccount,
+  routeLinkedDraw,
   sameDrawAccount,
   takeLinkedDraw,
   type DrawPress,
@@ -400,3 +401,135 @@ for (const saved of ["{", "null", '{"intents":[]}', "[null]", '[["used"]]'])
       expect(await claimLinkedDraw(linkedPress("next-press"))).toBe(true)
       expect(await claimInPreviousVersion(linkedPress("last-press"))).toBe(true)
     }))
+
+describe("the page that takes a linked press", () => {
+  const origin = "https://luster.test"
+  const click = {} as MouseEvent
+  const names = ["document", "sessionStorage", "location"] as const
+  let before: (PropertyDescriptor | undefined)[]
+  let storage: ReturnType<typeof memoryStorage>
+  let tab: { linkedDraw?: LinkedDraw; routedDrawClick?: MouseEvent; referrer: string }
+  let loadedBy: string
+  let href: string
+
+  beforeEach(() => {
+    before = [
+      ...names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name)),
+      Object.getOwnPropertyDescriptor(performance, "getEntriesByType"),
+    ]
+    storage = memoryStorage()
+    tab = { referrer: "" }
+    loadedBy = "navigate"
+    href = origin + "/"
+    const values = {
+      document: tab,
+      sessionStorage: { ...storage, removeItem: (key: string) => void storage.values.delete(key) },
+      location: {
+        origin,
+        get href() {
+          return href
+        },
+      },
+    }
+    for (const name of names)
+      Object.defineProperty(globalThis, name, { configurable: true, value: values[name] })
+    Object.defineProperty(performance, "getEntriesByType", {
+      configurable: true,
+      value: () => [{ type: loadedBy }],
+    })
+  })
+  afterEach(() => {
+    for (const [i, name] of [...names, "getEntriesByType"].entries()) {
+      const owner = name === "getEntriesByType" ? performance : globalThis
+      if (before[i]) Object.defineProperty(owner, name, before[i])
+      else Reflect.deleteProperty(owner, name)
+    }
+  })
+
+  /** What the click listener stores for a press on a Draw now link. */
+  function press(target: string, change: Partial<LinkedDraw> = {}) {
+    const intent: LinkedDraw = {
+      id: "one-press",
+      at: Date.now(),
+      account,
+      source: href,
+      target,
+      route: "document",
+      ...change,
+    }
+    storage.setItem(drawIntentKey, JSON.stringify(intent))
+    tab.linkedDraw = intent
+    return intent
+  }
+
+  test("Gacha takes a press on the Profile over it once, whatever its address", () => {
+    for (const address of ["/", "/#m-action", "/?lang=en#m-action", "/?coin=12"]) {
+      href = origin + address
+      const link = origin + "/?lang=en"
+      const taken = { source: origin + "/profile", target: href.split("#")[0]! }
+      press(link)
+      routeLinkedDraw(click, link, taken)
+      expect(takeLinkedDraw()).toMatchObject({ ...taken, id: "one-press", account })
+      expect(takeLinkedDraw()).toBeUndefined()
+      expect(storage.values.size).toBe(0)
+    }
+  })
+
+  test("Gacha refuses a press that was not handed over to it", () => {
+    for (const address of ["/", "/#m-action"]) {
+      href = origin + address
+      const intent = press(origin + "/#m-action")
+      // The router reports another link than the pressed one.
+      routeLinkedDraw(click, origin + "/", { source: origin + "/profile", target: href })
+      expect(tab.linkedDraw).toEqual(intent)
+      expect(takeLinkedDraw()).toBeUndefined()
+      expect(storage.values.size).toBe(0)
+    }
+  })
+
+  test("a press handed over in one document is no use in the next", () => {
+    const target = origin + "/"
+    press(target)
+    routeLinkedDraw(click, target, { source: origin + "/profile", target })
+    delete tab.linkedDraw
+    tab.referrer = origin + "/profile"
+    expect(takeLinkedDraw()).toBeUndefined()
+    expect(storage.values.size).toBe(0)
+  })
+
+  test("a press that loads Gacha needs its page, query, referrer, plain load and 30 seconds", () => {
+    const profile = origin + "/profile?lang=en"
+    const arrive = (
+      address: string,
+      {
+        referrer = profile,
+        type = "navigate",
+        ...change
+      }: Partial<LinkedDraw> & {
+        referrer?: string
+        type?: string
+      } = {},
+    ) => {
+      href = profile
+      press(origin + "/?lang=en", change)
+      delete tab.linkedDraw
+      href = origin + address
+      tab.referrer = referrer
+      loadedBy = type
+      return takeLinkedDraw()
+    }
+    expect(arrive("/?lang=en")?.source).toBe(profile)
+    expect(arrive("/?lang=en#m-action")?.source).toBe(profile)
+    for (const address of ["/", "/?lang=ja", "/market?lang=en"])
+      expect(arrive(address)).toBeUndefined()
+    for (const referrer of [origin + "/market", ""])
+      expect(arrive("/?lang=en", { referrer })).toBeUndefined()
+    for (const type of ["reload", "back_forward"])
+      expect(arrive("/?lang=en", { type })).toBeUndefined()
+    expect(arrive("/?lang=en", { at: Date.now() + 5_000 })).toBeUndefined()
+    // Gacha takes an old press only to tell the buyer.
+    expect(pressIsCurrent(arrive("/?lang=en", { at: Date.now() - 30_000 })!)).toBe(false)
+    const elsewhere = "https://elsewhere.test/profile"
+    expect(arrive("/?lang=en", { source: elsewhere, referrer: elsewhere })).toBeUndefined()
+  })
+})

@@ -247,7 +247,7 @@ async function pressOverGacha(page: Page, clickCount = 1) {
   await profile(page).getByRole("link", { name: "Draw now", exact: true }).click({ clickCount })
 }
 
-async function openGachaWithoutPayloads(page: Page, holdModule = false, hash = "") {
+async function openGachaWithoutPayloads(page: Page, holdModule = false, address = "/?lang=en") {
   const gacha = Promise.withResolvers<void>()
   await page.route(
     (url) => url.searchParams.has("_rsc"),
@@ -262,20 +262,23 @@ async function openGachaWithoutPayloads(page: Page, holdModule = false, hash = "
       await route.fulfill({ response }).catch(() => {})
     })
   // WebKit's load event waits for the held module.
-  await page.goto("/?lang=en" + hash, { waitUntil: "domcontentloaded" })
+  await page.goto(address, { waitUntil: "domcontentloaded" })
   return gacha.resolve
 }
 
-for (const [waiting, clickCount, hash] of [
-  ["nothing", 1, ""],
-  ["nothing", 1, "#m-action"],
-  ["nothing", 2, ""],
-  ["its module", 1, ""],
-  ["its module", 1, "#m-action"],
-  ["its module", 2, ""],
-  ["the session", 1, ""],
+for (const [waiting, clickCount, address] of [
+  ["nothing", 1, "/?lang=en"],
+  ["nothing", 1, "/?lang=en#m-action"],
+  ["nothing", 1, "/?lang=en&utm_source=x"],
+  ["nothing", 1, "/?coin=12"],
+  ["nothing", 2, "/?lang=en"],
+  ["its module", 1, "/?lang=en"],
+  ["its module", 1, "/?lang=en#m-action"],
+  ["its module", 1, "/?lang=en&utm_source=x"],
+  ["its module", 2, "/?lang=en"],
+  ["the session", 1, "/?lang=en"],
 ] as const)
-  test(`Draw now over Gacha${hash}, which waits for ${waiting}, asks for one signature (${clickCount} press)`, async ({
+  test(`Draw now over Gacha at ${address}, which waits for ${waiting}, asks for one signature (${clickCount} press)`, async ({
     page,
   }) => {
     const embedded = waiting === "the session"
@@ -288,12 +291,13 @@ for (const [waiting, clickCount, hash] of [
     await expect(balance(page)).toHaveText("1.0000 SOL")
     if (embedded)
       await page.evaluate(() => sessionStorage.setItem("wallet-test-signer-ready", "false"))
-    const start = await openGachaWithoutPayloads(page, waiting === "its module", hash)
+    const start = await openGachaWithoutPayloads(page, waiting === "its module", address)
     if (embedded)
       await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
     else await expect(account(page)).toBeVisible()
     if (waiting === "nothing")
       await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    if (address.includes("coin")) await page.keyboard.press("Escape")
     await pressOverGacha(page, clickCount)
     await expect(profile(page)).toHaveCount(0)
     start()
@@ -307,6 +311,71 @@ for (const [waiting, clickCount, hash] of [
     expect(requests).toEqual({ connects: embedded ? 0 : 2, signatures: 1 })
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+for (const second of ["before the first one draws", "during the purchase"] as const)
+  test(`a second Draw now over Gacha ${second} asks for no second signature`, async ({ page }) => {
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    const start = await openGachaWithoutPayloads(page, second === "before the first one draws")
+    await expect(account(page)).toBeVisible()
+    await pressOverGacha(page)
+    if (second === "during the purchase") await expect.poll(() => requests.signatures).toBe(1)
+    await expect(profile(page)).toHaveCount(0)
+    await pressOverGacha(page)
+    start()
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(profile(page)).toHaveCount(0)
+    await page.waitForTimeout(500)
+    await expect(draw(page)).toHaveText("Confirm in your wallet…")
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+
+for (const funded of [true, false])
+  test(`Gacha arriving again after Draw now over it keeps ${funded ? "the purchase" : "the Add SOL sheet"}`, async ({
+    page,
+  }) => {
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    if (!funded) control.balance = 0
+    // The press takes back the way to Profile, so the router loads Gacha again.
+    const gacha = Promise.withResolvers<void>()
+    await page.route(
+      (url) => url.searchParams.has("_rsc"),
+      async (route) => {
+        if (new URL(route.request().url()).pathname !== "/") return
+        await gacha.promise
+        await route.fallback().catch(() => {})
+      },
+    )
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    // The router starts after the frame that shows the opening screen.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100))),
+    )
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).click()
+    const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    if (funded) await expect.poll(() => requests.signatures).toBe(1)
+    else await expect(sheet).toBeVisible()
+    const arrived = page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          document.addEventListener("luster-route", () => resolve(), { once: true }),
+        ),
+    )
+    gacha.resolve()
+    await arrived
+    await page.waitForTimeout(500)
+    await expect(sheet).toHaveCount(funded ? 0 : 1)
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(draw(page)).toHaveText(funded ? "Confirm in your wallet…" : "Draw now")
+    expect(requests).toEqual(
+      funded ? { connects: 2, signatures: 1 } : { connects: 1, signatures: 0 },
+    )
   })
 
 for (const change of ["30 seconds pass", "the buyer signs out"] as const)

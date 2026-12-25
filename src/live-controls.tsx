@@ -111,20 +111,27 @@ export function ShellControls() {
       const to = new URL(link.href)
       if (to.origin !== location.origin || !asPagePath(to.pathname)) return
       const here = to.pathname === location.pathname && to.search === location.search
-      if (here && pressedMenu()) {
+      const opening = pressedMenu()
+      // Draw now on the Profile that opens over Gacha draws on that Gacha, whatever else its address asks for.
+      const drawsHere =
+        opening === "/profile" &&
+        to.pathname === location.pathname &&
+        link.hasAttribute("data-free-draw")
+      if (opening && (here || drawsHere)) {
         // The visitor takes back a press whose page has not arrived.
-        const opening = pressedMenu()
+        const page = location.pathname + location.search
         event.preventDefault()
         stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
         // The pressed page may already be loading; this navigation supersedes it.
-        if (started) router.replace(to.pathname + to.search, { scroll: false })
+        if (started) router.replace(page, { scroll: false })
         if (from !== null) scrollTo(0, from)
         committed()
-        if (opening === "/profile" && link.hasAttribute("data-free-draw")) {
+        if (drawsHere) {
           // Gacha never left. It takes the press now, or as it starts.
-          routeLinkedDraw(event, to.href, new URL(opening, to).href)
+          const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
+          routeLinkedDraw(event, to.href, taken)
           document.dispatchEvent(new Event("luster-linked-draw"))
         }
         return

@@ -924,8 +924,13 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 /* Every card keeps the height of one status line and one line of odds. Without odds, a status that wraps uses both. */
 .market-catalog .prize-row {min-height:calc(18px + 3px + 12px*1.4)}
 .market-catalog [data-pool-odds]:empty {display:none}
+/* In Japanese, a status that wraps breaks at the \u200b mark in messages.ts, so no line holds a single character. */
+.market-catalog .prize-left:lang(ja) {word-break:keep-all;overflow-wrap:anywhere}
 /* One line of a failed read's message fits the gap above the list, which stays where it was. Taller text makes room. */
 .market-catalog #market-fresh {margin-block:-12px calc(12px - 12px*1.4)}
+/* Retry keeps its size as text and takes presses over 44px. 10px below it is as far as the filters' own 44px allows. */
+#market-fresh .link-button {position:relative}
+#market-fresh .link-button::after {content:"";position:absolute;inset:-18px auto -10px 0;width:max(100%,44px)}
 .market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}

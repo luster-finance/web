@@ -29,7 +29,7 @@ CIの完了は待たない。先頭の検査が実行中なら、その前の合
 
 別の公開が動いていれば最長6時間待ち、終わった後に対象を選ぶ。印を待った後も選び直す。選んだ後に先頭が進んでも、選んだコミットの公開を続ける。記録と出力には、今回公開したPRと、選んだコミットより後の未公開のPRを分けて残す。
 
-自動実行は `--target` の出力を読み、そのブランチに向いたPRのマージ後、pushの `check.yml` が終わった時に `bun run release` を呼ぶ。対象をmainに移す時は[公開元の定義](../scripts/release/process.ts)の `targetBranch` を変更する。外部の自動実行が固定のcheckout先を指定していればmainに更新し、mainへのpushで `.github/workflows/check.yml` の `check` ジョブが動くようにする。保管場所と印は引き続き同じものを使う。
+自動実行は `--target` の出力を読み、そのブランチに向いたPRのマージ後、pushの `check.yml` が終わった時に `bun run release` を呼ぶ。対象はmainで、[公開元の定義](../scripts/release/process.ts)の `targetBranch` で決める。外部の自動実行が固定のcheckout先を指定する時もmainにする。mainへのpushでは `.github/workflows/check.yml` の `check` ジョブが動く。保管場所と印は、公開元がreleaseブランチだった時と同じものを使う。
 
 1. Cloudflareで現在100%の版を調べ、そのIDで保管した `dist` のSHA-256を照合する。公開中のコミットが対象ブランチの履歴にあることを確認し、公開するコミットを選ぶ。
 2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前やbindingの設定に差分があれば、その名前を表示して止まる。varsは公開中の版の値とも比べるので、公開中の版だけで `QUOTE_BUYERS` などを変えている時も止まる。値は表示しない。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。bridgeは保管した前の版の設定で動くため、保管した版のvarsの値が公開中の版と違う時は、承認しても止まる。必要なリモートD1の準備は[担当者が別途行う](#公開の前後に担当者が行うこと)。計測の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は承認なしで追加できる。どちらかが[wrangler.jsonc](../wrangler.jsonc)にない、または空なら、足りない名前を表示して止まる。次の版が使うR2バケットがすべてあることも読み取りで確かめ、なければ名前を表示して止まる。版の登録ではバケットなどを自動で作らない。

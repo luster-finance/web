@@ -14,6 +14,7 @@ const bob = { id: "bob", address: b.toBase58() }
 const changedWallet = { ...alice, address: bob.address }
 const account = (page: Page) => page.locator(".account-trigger")
 const signIn = (page: Page) => page.locator(".account .sign-in")
+const action = (page: Page) => page.locator("#m-action")
 const panel = (page: Page) => page.locator("#m-action > button")
 
 async function installSession(
@@ -104,7 +105,7 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
         resume()
         await expect(page).toHaveURL((url) => url.pathname === "/")
         if (change !== "stay") {
-          await expect(panel(page)).toHaveText("Draw now")
+          await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
           await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
           expect(calls.logins).toBe(next ? 1 : 0)
           expect(control.quoted).toHaveLength(0)
@@ -167,7 +168,7 @@ for (const from of ["/", "/market", "/coins/10"]) {
       await changeWallet(page, next)
       await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
       if (!sameUser) {
-        await expect(panel(page)).toHaveText("Draw now")
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
         expect(calls.signatures).toHaveLength(0)
         expect(control.quoted).toHaveLength(0)
         await panel(page).click()
@@ -190,7 +191,7 @@ test("a guest press does not use another wallet of the same newly signed-in buye
   await panel(page).click()
   await expect(account(page)).toBeVisible()
   await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
-  await expect(panel(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   expect(calls.signatures).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
   await panel(page).click()
@@ -210,7 +211,7 @@ test("a wallet login does not use another wallet while the extension is connecti
   await panel(page).click()
   await expect(account(page)).toBeVisible()
   await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
-  await expect(panel(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   expect(calls.signatures).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
   await panel(page).click()
@@ -285,7 +286,7 @@ test("a page left while its quote is coming back asks for no signature", async (
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
     })
     release.resolve()
-    await expect(panel(page)).toHaveText("Draw now")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     expect(control.quoted).toHaveLength(1)
     expect(calls.signatures).toHaveLength(0)
     await panel(page).click()

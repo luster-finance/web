@@ -29,7 +29,7 @@ export function MarketCatalog({ display, first }: { display: Display; first?: nu
             data-free-draw=""
             aria-describedby="market-draw-cost"
             data-locale-path="/"
-            href={display.linkedLocale ? "/?lang=" + display.locale + "#m-action" : "/#m-action"}
+            href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
           >
             {copy("Draw now")}
           </a>

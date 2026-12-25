@@ -18,7 +18,13 @@ import { ReleaseError, requireCheck } from "./process"
 
 const fullscreen =
   "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'."
-type PageError = { type: "console.error" | "pageerror"; message: string; url: string }
+type PageError = {
+  type: "console.error" | "pageerror"
+  message: string
+  url: string
+  /** Logged while the check took a screenshot. */
+  capturing?: boolean
+}
 
 export function exceptionDetails(error: unknown) {
   return error instanceof Error
@@ -27,6 +33,14 @@ export function exceptionDetails(error: unknown) {
 }
 
 export function isKnownPageError(engine: Engine, error: PageError, emailEntered: boolean) {
+  // A screenshot adds a style to every frame, and WebKit logs that Privy's policy refuses it.
+  if (
+    engine === "webkit" &&
+    error.type === "console.error" &&
+    error.capturing &&
+    error.message.startsWith("Refused to apply a stylesheet because its hash, its nonce, or")
+  )
+    return error.url === "about:blank" || error.url.startsWith("https://auth.privy.io/")
   if (
     engine !== "webkit" ||
     error.type !== "console.error" ||
@@ -153,6 +167,7 @@ export async function checkPages(
                 let emailEntered = false
                 let exception: ReturnType<typeof exceptionDetails> | undefined
                 let step = "gacha"
+                let capturing = false
                 const place = () => ({ engine, screen, step })
                 page.on("framenavigated", (frame) => {
                   if (frame === page.mainFrame() && isOwnEdgePath(frame.url(), base))
@@ -165,6 +180,7 @@ export async function checkPages(
                       message: event.text(),
                       url: event.location().url,
                       step,
+                      capturing,
                     })
                 })
                 page.on("pageerror", (error) =>
@@ -198,6 +214,14 @@ export async function checkPages(
                 const visit = async (path: string) => {
                   const response = await page.goto(`${base}${path}?lang=en`, { timeout: 20_000 })
                   requireCheck(response?.ok(), "ページのHTTP応答に失敗しました。")
+                }
+                const capture = async (name: string) => {
+                  capturing = true
+                  await page.screenshot({
+                    path: join(output, `${engine}-${screen}-${name}.png`),
+                    timeout: 8_000,
+                  })
+                  capturing = false
                 }
                 const check = async (name: string, path: string, heading?: string) => {
                   step = name
@@ -237,10 +261,7 @@ export async function checkPages(
                     scrollWidth: result.scrollWidth,
                     bodyLength: result.textLength,
                   })
-                  await page.screenshot({
-                    path: join(output, `${engine}-${screen}-${name}.png`),
-                    timeout: 8_000,
-                  })
+                  await capture(name)
                   requireCheck(
                     result.sameOrigin &&
                       result.textLength > (heading?.length ?? 20) &&
@@ -324,10 +345,7 @@ export async function checkPages(
                   await email.fill("release-check@example.invalid")
                   emailEntered = (await email.inputValue()) === "release-check@example.invalid"
                   await page.waitForLoadState("networkidle", { timeout: 4_000 }).catch(() => {})
-                  await page.screenshot({
-                    path: join(output, `${engine}-${screen}-login.png`),
-                    timeout: 8_000,
-                  })
+                  await capture("login")
                   requireCheck(
                     emailEntered && new URL(page.url()).origin === base,
                     "ログインのメール入力を確認できません。",

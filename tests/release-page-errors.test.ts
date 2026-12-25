@@ -39,6 +39,22 @@ test("only the precise WebKit challenge error after usable login is allowed", ()
   ).toBe(false)
 })
 
+test("Privy's frame may refuse a style only while a screenshot adds one", () => {
+  const refused = {
+    type: "console.error" as const,
+    message:
+      "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+    url: "https://auth.privy.io/apps/example/embedded-wallets",
+    capturing: true,
+  }
+  expect(isKnownPageError("webkit", refused, false)).toBe(true)
+  expect(isKnownPageError("webkit", { ...refused, url: "about:blank" }, false)).toBe(true)
+  expect(isKnownPageError("webkit", { ...refused, capturing: false }, true)).toBe(false)
+  expect(isKnownPageError("webkit", { ...refused, url: `${base}/market` }, true)).toBe(false)
+  expect(isKnownPageError("webkit", { ...refused, message: "Refused" }, true)).toBe(false)
+  expect(isKnownPageError("chromium", refused, true)).toBe(false)
+})
+
 test("diagnostics retain the message and source path but omit URL credentials in queries and fragments", () => {
   expect(
     redactDiagnostic(

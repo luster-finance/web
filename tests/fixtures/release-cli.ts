@@ -48,6 +48,13 @@ function candidate() {
   return next
 }
 const fail = () => process.exit(1)
+/** Ends when the test removes its files, so that a killed release leaves no process behind. */
+const resumed = async () => {
+  while (!existsSync(join(root, "continue"))) {
+    if (!existsSync(root)) fail()
+    await Bun.sleep(10)
+  }
+}
 
 if (cli === "git") {
   if (args.includes("ls-remote")) {
@@ -201,7 +208,7 @@ if (cli === "git") {
     if (Object.keys(traffic).some((name) => name !== "name")) fail()
     event(`deploy ${target}`)
     if (scenario === "pause-deploy" && target === id(2)) {
-      while (!existsSync(join(root, "continue"))) await Bun.sleep(10)
+      await resumed()
     }
     if (scenario === "restore-fails" && target === id(1)) fail()
     if (scenario === "restore-write-outage" && target === id(1)) {
@@ -301,7 +308,7 @@ if (cli === "git") {
       (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
       (check === "bridge" && scenario === "pause-bridge")
     ) {
-      while (!existsSync(join(root, "continue"))) await Bun.sleep(10)
+      await resumed()
     }
     if (check === "local" && scenario === "local-fails") {
       while (!readFileSync(join(root, "events"), "utf8").includes("-stop\n")) await Bun.sleep(5)

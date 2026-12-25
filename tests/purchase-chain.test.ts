@@ -41,6 +41,7 @@ import {
   PREPARE_MS,
   PURCHASE_READ_MS,
   purchaseFlow,
+  READ_MS,
   type PurchaseServices,
 } from "../src/gacha/purchase"
 import {
@@ -83,7 +84,7 @@ async function visit(
   chain = testChain(),
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
-  connectWallet?: PurchaseServices<SavedPurchase>["connectWallet"],
+  overrides: Partial<Pick<PurchaseServices<SavedPurchase>, "canPay" | "connectWallet">> = {},
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -134,7 +135,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
-      connectWallet,
+      ...overrides,
     },
     price: PRICE,
     start: open && { own: { stage: "sent", paid: open.paid, signature: open.signature } },
@@ -175,6 +176,40 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(
+          chain,
+          memoryStorage(),
+          { quote },
+          {
+            connectWallet(walletOpens) {
+              walletOpens()
+              return connection.promise
+            },
+          },
+        )
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
+
   for (const reason of ["expired", "differentAccount"] as const)
     test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
       const chain = testChain()
@@ -220,33 +255,6 @@ describe("one purchase", () => {
     await tab.press()
     expect(tab.wallet.asked).toBe(1)
   })
-
-  for (const leave of [false, true]) {
-    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
-      const clock = spyOn(performance, "now").mockReturnValue(0)
-      try {
-        const chain = testChain()
-        const quote = spyOn(chain, "quote")
-        const connection = Promise.withResolvers<"connected">()
-        const tab = await visit(chain, memoryStorage(), { quote }, (walletOpens) => {
-          walletOpens()
-          return connection.promise
-        })
-        await tab.press()
-        expect(tab.view().step).toBe("wallet")
-        expect(quote).not.toHaveBeenCalled()
-        clock.mockReturnValue(40_000)
-        if (leave) tab.leave()
-        connection.resolve("connected")
-        await settle()
-        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
-        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
-        expect(chain.calls.sent).toBe(leave ? 0 : 1)
-      } finally {
-        clock.mockRestore()
-      }
-    })
-  }
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
@@ -297,11 +305,17 @@ describe("one purchase", () => {
       signTransaction: async () => "walletDidNotSign",
     })
     await tab.press()
-    expect(tab.view()).toMatchObject({
-      step: "ready",
-      spoken: "",
-      notice: { kind: "info", title: "You weren’t charged for the draw", stays: true },
+    expect(tab.view().spoken).toBe("")
+    expect(tab.view().notice).toEqual({
+      about: "walletDidNotSign",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      detail:
+        "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).",
+      stays: true,
     })
+    expect(tab.view().step).toBe("ready")
+    expect(reported).not.toHaveBeenCalled()
     expect(tab.chain.calls.sent).toBe(0)
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
   })
@@ -312,7 +326,12 @@ describe("one purchase", () => {
     await tab.press()
     expect(tab.view()).toMatchObject({
       step: "unreadable",
-      notice: { kind: "error", title: "Can’t check now" },
+      notice: {
+        about: "unreadable",
+        kind: "error",
+        title: "Can’t check now",
+        detail: "You weren’t charged for the draw.",
+      },
     })
     expect(tab.chain.calls.sent).toBe(0)
   })
@@ -694,7 +713,15 @@ describe("a wallet returns its own purchase instructions", () => {
       await tab.press()
       expect(tab.chain.calls.sent).toBe(0)
       expect(tab.record.read().open).toBeUndefined()
-      expect(tab.view().step).toBe("unreadable")
+      expect(tab.view()).toMatchObject({
+        step: "unreadable",
+        notice: {
+          about: "unreadable",
+          kind: "error",
+          title: "Can’t check now",
+          detail: "You weren’t charged for the draw.",
+        },
+      })
       expect(reported).toHaveBeenCalledTimes(1)
       expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
     })
@@ -1971,6 +1998,55 @@ describe("HTTP 429 before the wallet opens", () => {
       expect(quote).toHaveBeenCalledTimes(1)
       expect(tab.wallet.asked).toBe(1)
       expect(chain.calls.sent).toBe(1)
+    })
+
+  for (const recovers of [true, false])
+    test(`on the balance ${recovers ? "once allows one purchase" : "twice stops before the quote"}`, async () => {
+      const chain = testChain()
+      const quote = spyOn(chain, "quote")
+      const canPay = jest.fn(async (): Promise<boolean> => {
+        if (recovers && canPay.mock.calls.length > 1) return true
+        throw new RpcRateLimit("1")
+      })
+      const tab = await visit(chain, memoryStorage(), { quote }, { canPay })
+      await tab.press()
+      jest.advanceTimersByTime(999)
+      await settle()
+      expect(canPay).toHaveBeenCalledTimes(1)
+      expect(tab.view().step).toBe("preparing")
+      expect(quote).not.toHaveBeenCalled()
+      jest.advanceTimersByTime(1)
+      await settle()
+      jest.advanceTimersByTime(READ_MS)
+      await settle()
+      expect(canPay).toHaveBeenCalledTimes(2)
+      const times = recovers ? 1 : 0
+      expect(quote).toHaveBeenCalledTimes(times)
+      expect(tab.wallet.asked).toBe(times)
+      expect(chain.calls.sent).toBe(times)
+      if (!recovers) expect(tab.view().notice?.about).toBe("unreadable")
+    })
+
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`a press blocked by ${reason} during a read retry cannot reserve a quote`, async () => {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit("1"),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      let valid = true
+      await tab.press(() => (valid ? null : reason))
+      valid = false
+      jest.advanceTimersByTime(1_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired") expect(tab.view().notice?.about).toBe("unreadable")
+      else expect(tab.view().notice).toBeNull()
     })
 
   test("checks again immediately if Retry-After does not fit", async () => {

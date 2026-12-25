@@ -298,7 +298,7 @@ const messages = {
   ],
   "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).":
     [
-      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでサインインできます (別の口座になります)。",
+      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでログインできます (別の口座になります)。",
       "Luster 运行在 Solana Devnet 上。如果钱包提示 SOL 余额不足，请将钱包切换到 Devnet。如果钱包无法切换，可以改用邮箱登录（将使用另一个账户）。",
       "Luster는 Solana Devnet에서 작동합니다. 지갑에 SOL 잔액 부족이 표시되면 지갑을 Devnet으로 전환하세요. 전환할 수 없다면 이메일로 로그인할 수 있습니다(별도의 계정을 사용합니다).",
     ],

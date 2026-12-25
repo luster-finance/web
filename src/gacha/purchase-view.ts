@@ -19,12 +19,12 @@ export type OwnPurchase = {
   unread?: boolean
 }
 
-/** What the last purchase left behind, until the next press. */
+/** What the last purchase left behind. A check keeps only a chain refusal or refund. */
 export type Aftermath =
   | { kind: "refused" }
   | { kind: "cancelled" }
-  | { kind: "expiredPress" }
   | { kind: "walletDidNotSign" }
+  | { kind: "expiredPress" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }

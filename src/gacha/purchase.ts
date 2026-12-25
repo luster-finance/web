@@ -174,10 +174,10 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  function rateLimited(read: Conditions) {
+  function rateLimited(read: Conditions, change?: Partial<PurchaseState>) {
     // Leave time for the rate limit to clear before resuming the ordinary watch.
     watchAfter = performance.now() + POOL_MS
-    return answer(read)
+    return answer(read, change)
   }
 
   async function refused(close?: () => void) {
@@ -192,28 +192,27 @@ export function purchaseFlow<Result>({
     if (!state.own && state.after?.kind !== "refunded") set({ after: { kind: "expiredPress" } })
   }
 
+  /** Null when the balance stays unknown after one more read, whatever the first one lacked. */
   async function readFunding(cost: number) {
-    let finished = false
-    const read = async () => {
-      try {
-        return await services.canPay(cost)
-      } catch {
-        return null
-      }
+    let reads = 0
+    const canPay = () => {
+      reads++
+      return services.canPay(cost)
     }
     try {
-      return await within(
-        READ_MS,
-        read().then(async (funded) => {
-          if (funded !== null || finished || signal.aborted) return funded
-          await wait(BALANCE_RETRY_MS)
-          return finished || signal.aborted ? null : read()
-        }),
-      )
+      return await beforeSigning(READ_MS, signal, async ({ read, check }) => {
+        // After HTTP 429 `read` itself waits and reads again. That is the one more read.
+        const funded = await read(canPay).catch((error: unknown) => {
+          if (reads > 1 || error instanceof RpcRateLimit) throw error
+          return null
+        })
+        if (funded !== null || reads > 1) return funded
+        await wait(BALANCE_RETRY_MS)
+        check()
+        return canPay()
+      })
     } catch {
       return null
-    } finally {
-      finished = true
     }
   }
 
@@ -235,11 +234,12 @@ export function purchaseFlow<Result>({
       })
     const read = await readConditions(readRpc)
     if (signal.aborted) return
+    const finish = limited ? rateLimited : answer
     const abandon = (reason: ReturnType<DrawGuard>) =>
-      answer(read, { after: reason === "expired" ? { kind: "expiredPress" } : null })
+      finish(read, { after: reason === "expired" ? { kind: "expiredPress" } : null })
     const beforeFunding = guard()
     if (beforeFunding) return abandon(beforeFunding)
-    if (!canDraw(read)) return limited ? rateLimited(read) : answer(read)
+    if (!canDraw(read)) return finish(read)
     // A closed pool needs no balance read. An open pool still needs a known balance.
     const funded = await readFunding(read.cost!)
     if (signal.aborted) return
@@ -319,10 +319,7 @@ export function purchaseFlow<Result>({
     turn++
     set({ checking: true, quoteIssue: undefined })
     const kind = state.after?.kind
-    const after =
-      kind === "cancelled" || kind === "walletCancelled" || kind === "unprepared"
-        ? null
-        : state.after
+    const after = kind === "refused" || kind === "refunded" ? state.after : null
     answer(await readConditions(), { after })
   }
 

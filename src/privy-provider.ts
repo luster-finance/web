@@ -1,5 +1,4 @@
 import {
-  type PrivyClientConfig,
   PrivyProvider,
   useConnectWallet,
   useLogin,
@@ -23,6 +22,7 @@ import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from
 import {
   confirmedLoginWallet,
   connectedWallet,
+  isEmbeddedClient,
   walletAccess,
   type LinkedWallet,
   type WalletSignature,
@@ -78,8 +78,9 @@ function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[
               client: account.walletClientType,
               verifiedAt: account.latestVerifiedAt?.getTime(),
               index: account.walletIndex ?? undefined,
-              label:
-                account.walletClientType === "privy" ? "Privy embedded wallet" : "External wallet",
+              label: isEmbeddedClient(account.walletClientType)
+                ? "Privy embedded wallet"
+                : "External wallet",
             },
           ]
         : [],
@@ -145,7 +146,8 @@ function Bridge() {
     actions = { login, logout, wallets, signing, connectWallet }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
-    const externalOnly = linked.length > 0 && linked.every((wallet) => wallet.client !== "privy")
+    const externalOnly =
+      linked.length > 0 && linked.every((wallet) => !isEmbeddedClient(wallet.client))
     publishProviderSession(
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
@@ -172,16 +174,28 @@ function mount(rpcUrl: string) {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
+  // Privy uses app links on phones and tablets, including iPads using a desktop user agent.
+  const mobileWalletBrowser =
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    navigator.platform.includes("iPad") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   const root = createRoot(host)
   root.render(
     e(PrivyProvider, {
       appId: PRIVY_APP_ID,
       config: {
-        // Only what the Privy app enables (email and Solana wallets). VITE_PRIVY_LOGIN_METHODS overrides it.
-        loginMethods: (import.meta.env.VITE_PRIVY_LOGIN_METHODS || "email,wallet")
-          .split(",")
-          .map((m: string) => m.trim())
-          .filter(Boolean) as PrivyClientConfig["loginMethods"],
+        loginMethodsAndOrder: {
+          primary: ["email", "phantom", "solflare"],
+          overflow: [
+            "detected_solana_wallets",
+            "backpack",
+            "jupiter",
+            "okx_wallet",
+            "bitget_wallet",
+            "binance",
+            ...(mobileWalletBrowser ? [] : (["wallet_connect_qr_solana"] as const)),
+          ],
+        },
         appearance: {
           walletChainType: "solana-only",
           theme: "light",
@@ -294,7 +308,21 @@ export async function connect(account: LinkedWallet | undefined, signal: AbortSi
         ),
   })
   try {
-    actions.connectWallet({ walletChainType: "solana-only" })
+    actions.connectWallet({
+      walletChainType: "solana-only",
+      // Keep Privy's default list here because loginMethodsAndOrder also replaces it globally.
+      walletList: [
+        "detected_ethereum_wallets",
+        "detected_solana_wallets",
+        "metamask",
+        "coinbase_wallet",
+        "rainbow",
+        "robinhood_wallet",
+        "base_account",
+        "wallet_connect",
+        "phantom",
+      ],
+    })
     return await untilAborted(signal, answer.promise)
   } finally {
     clearTimeout(attempt.opening)

@@ -517,10 +517,10 @@ const messages = {
     "로그인하면 추첨 기록을 볼 수 있습니다",
   ],
   "Not signed in": ["未ログイン", "未登录", "로그아웃 상태"],
-  "Sign in with email or a Solana wallet.": [
-    "メールまたは Solana ウォレットでログインしてください。",
-    "使用邮箱或 Solana 钱包登录。",
-    "이메일 또는 Solana 지갑으로 로그인하세요.",
+  "Sign in with email, Google or a Solana wallet.": [
+    "メール、Google、Solana ウォレットのいずれかでログインしてください。",
+    "使用邮箱、Google 或 Solana 钱包登录。",
+    "이메일, Google 또는 Solana 지갑으로 로그인하세요.",
   ],
   "Not set": ["未設定", "未设置", "미설정"],
   "Recent pulls unavailable.": [

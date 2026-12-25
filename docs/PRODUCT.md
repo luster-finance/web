@@ -30,12 +30,11 @@ Lusterは鑑定済みレアコインのトークン化を掲げており([luster
 - **迷わせない購入導線と開封**。サインイン・SOL入金・抽選を最短の1本道でつなぎ、未ログインや残高不足でも次の手順へ直接進める。開封演出はオンチェーンのコイン到着を確認してから始める。ボタン・通知・動き・音の規則は[DESIGN.md#情報の量と表し方](DESIGN.md#情報の量と表し方)、[DESIGN.md#motion](DESIGN.md#motion)、[DESIGN.md#sound](DESIGN.md#sound)を参照する([src/edition/market.ts](../src/edition/market.ts))。
 - **コインの扱いと公開メタデータ**。100枚を1枚ずつ独立したNFTとして固有URL(`/coins/01`〜`/coins/100`)で扱う。発行済みの公開JSON(今のプログラムの`/inventory/`と、以前のプログラムの`/inventory/v3/`)は契約の在庫ハッシュと一致させるため変更せず、所有状態は静的JSONに書かずインデックスから読む。項目と命名は[inventory.md](inventory.md)と[inventory-v3.md](inventory-v3.md)を参照する([src/routes.ts](../src/routes.ts)、[tests/inventory.test.ts](../tests/inventory.test.ts))。
 - **言語・通貨・為替**。英語・日本語・簡体字中国語・韓国語の4言語に対応し、表示通貨は言語で一意に決めて通貨選択UIを置かない。抽選代金は為替を使わず固定lamportsのみで決め、参考価格の換算にはECB参考レートを使う。判定順と表記の規則は[TECHNOLOGY.md#表示言語と参考為替レート](TECHNOLOGY.md#表示言語と参考為替レート)と[DESIGN.md#抽選の画面のルール2026-12-11](DESIGN.md#抽選の画面のルール2026-12-11)を参照する([src/i18n/preferences.ts](../src/i18n/preferences.ts)、[src/gacha/draw-price.ts](../src/gacha/draw-price.ts))。
-- **認証・計測・言葉と見た目**。既定のサインインはPrivyのメールとSolanaウォレットとし、ウォレットを持たない利用者にはDevnet用の埋め込みSolanaウォレットを自動作成する([src/privy-provider.ts](../src/privy-provider.ts)、[README.md](../README.md))。利用計測にはGA4を使う。現在、同意UIは置いていない([analytics.md](analytics.md))。言葉と見た目の基準は[DESIGN.md](DESIGN.md)に従う。
+- **認証・計測・言葉と見た目**。既定のサインインはPrivyのメール、Google、Solanaウォレットとし、ウォレットを持たない利用者にはDevnet用の埋め込みSolanaウォレットを自動作成する([src/privy-provider.ts](../src/privy-provider.ts)、[README.md](../README.md))。利用計測にはGA4を使う。現在、同意UIは置いていない([analytics.md](analytics.md))。言葉と見た目の基準は[DESIGN.md](DESIGN.md)に従う。
 
 ## 決定済みで未公開のもの
 
 - **利用規約とプライバシーポリシー**。掲載先は`luster.finance`とし、Webのフッターとメニューの両方からリンクする。公開時期は未定である([src/site-links.tsx](../src/site-links.tsx)、[LUS-130](https://linear.app/luster-finance/issue/LUS-130))。
-- **Googleログイン**。公開testnetに追加する。利用規約とプライバシーポリシーの公開後に有効にし、時期は未定である([src/privy-provider.ts](../src/privy-provider.ts)、[LUS-99](https://linear.app/luster-finance/issue/LUS-99))。
 - **問い合わせ窓口**。窓口は`support@luster.finance`とする。受付範囲と対応方針は未決定である([src/edition/purchase-result.ts](../src/edition/purchase-result.ts))。
 
 ## 未決定

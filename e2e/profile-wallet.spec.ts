@@ -226,7 +226,7 @@ for (const lang of ["en", "ja"] as const) {
     })
     const signIn = wallet(page).getByRole("button", { name: message("Sign in", lang), exact: true })
     const description = wallet(page).locator(".wallet-sub")
-    const descriptionText = message("Sign in with email or a Solana wallet.", lang)
+    const descriptionText = message("Sign in with email, Google or a Solana wallet.", lang)
     const tabs = page.locator(".profile .tabs")
     const geometry = async () => ({
       description: await description.boundingBox(),

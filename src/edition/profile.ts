@@ -345,7 +345,7 @@ export default function profile(signal: AbortSignal) {
           h(
             "p",
             { className: "wallet-sub" },
-            wait ? "One moment." : "Sign in with email or a Solana wallet.",
+            wait ? "One moment." : "Sign in with email, Google or a Solana wallet.",
           ),
         ),
         wait ? "" : signInButton(),

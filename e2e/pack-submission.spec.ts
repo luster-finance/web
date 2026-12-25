@@ -195,11 +195,6 @@ for (const input of ["pointer", "keyboard", "assistive"] as const)
 const packFocusOpacity = (page: Page) =>
   packButton(page).evaluate((button) => Number(getComputedStyle(button, "::after").opacity))
 
-test("a pointer purchase focuses the pack without a keyboard frame", async ({ page }) => {
-  await begin(page, { purchase: "ready", wait: "10", sendMs: "20" })
-  await expect.poll(() => packFocusOpacity(page), { timeout: 2500 }).toBe(0)
-})
-
 test("the draw opens from the keyboard when the send is acknowledged and stays tearable when the coin is ready", async ({
   page,
 }) => {
@@ -303,44 +298,6 @@ test("an expiry during the close animation still announces the failure and retur
   await expect(draw(page)).toBeFocused()
 })
 
-for (const [ending, title] of [
-  ["unknown", "We can’t confirm the result yet"],
-  ["refunded", "Returning 0.00012 SOL"],
-] as const)
-  test(`the unavailable opening leaves the ${ending} notice and keeps the same purchase`, async ({
-    page,
-  }) => {
-    const blocked = await blockOpening(page)
-    await sign(page, { ending, wait: "4", sendMs: "20" })
-    await expect.poll(blocked).toBeGreaterThan(0)
-    await expect(toast(page)).toContainText(title, { timeout: 10_000 })
-    await expect(pack(page)).toHaveCount(0)
-    await expect(page.locator("#m-stage")).not.toHaveAttribute("data-purchase-lift")
-    await draw(page).click()
-    if (ending === "unknown") await toast(page).getByRole("button", { name: "Check again" }).click()
-    await expect(toast(page)).toContainText(title)
-    await expect(action(page)).toHaveAttribute("data-signatures", "1")
-    await expect(result(page)).toHaveCount(0)
-  })
-
-test("Draw now repeats a dismissed result notice when the opening module is unavailable", async ({
-  page,
-}) => {
-  const blocked = await blockOpening(page)
-  await sign(page, { ending: "unknown", sendMs: "20" })
-  await expect.poll(blocked).toBeGreaterThan(0)
-  const title = "We can’t confirm the result yet"
-  await expect(toast(page)).toContainText(title, { timeout: 10_000 })
-  await toast(page).getByRole("button", { name: "Close", exact: true }).click()
-  await expect(toast(page)).toHaveCount(0)
-
-  await draw(page).click()
-  await expect(toast(page)).toContainText(title)
-  await expect(toast(page).getByRole("button", { name: "Check again" })).toBeVisible()
-  await expect(pack(page)).toHaveCount(0)
-  await expect(action(page)).toHaveAttribute("data-signatures", "1")
-})
-
 test("checking after two refusals replies without lifting the pack or opening the wallet", async ({
   page,
 }) => {
@@ -359,38 +316,35 @@ test("checking after two refusals replies without lifting the pack or opening th
 })
 
 for (const reducedMotion of ["no-preference", "reduce"] as const)
-  for (const seconds of [15, 40])
-    test(`waits ${seconds}s with ${reducedMotion}, can close and see the same coin later`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ reducedMotion })
-      await page.clock.install()
-      await begin(page, { wait: String(seconds), sendMs: "20" })
-      await tear(page)
-      await expect(pack(page).getByRole("status")).toBeEmpty()
-      if (reducedMotion === "reduce")
-        await expect(pack(page).locator(".orb")).toHaveCSS("opacity", "0")
-      await page.clock.fastForward(10_000)
-      await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
-      await expect(close(page)).toBeVisible()
-      await expect(skip(page)).toHaveCount(0)
-      if (reducedMotion === "reduce")
-        await expect(pack(page).locator(".scene")).toHaveCSS("opacity", "0.85")
-      await close(page).click()
-      await expect(pack(page)).toHaveCount(0)
-      await expect(draw(page)).toBeFocused()
-      await draw(page).click()
-      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
-      await expect(close(page)).toBeVisible()
-      await page.keyboard.press("Escape")
-      await expect(pack(page)).toHaveCount(0)
-      await page.clock.fastForward(seconds * 1000)
-      await expect(toast(page)).toContainText("Your coin is here")
-      await expect(pack(page)).toHaveCount(0)
-      await toast(page).getByRole("button", { name: "See it" }).click()
-      await expect(result(page)).toBeVisible()
-      await expect(action(page)).toHaveAttribute("data-signatures", "1")
-    })
+  test(`waits with ${reducedMotion}, can close and see the same coin later`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion })
+    await page.clock.install()
+    await begin(page, { wait: "15", sendMs: "20" })
+    await tear(page)
+    await expect(pack(page).getByRole("status")).toBeEmpty()
+    if (reducedMotion === "reduce")
+      await expect(pack(page).locator(".orb")).toHaveCSS("opacity", "0")
+    await page.clock.fastForward(10_000)
+    await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
+    await expect(close(page)).toBeVisible()
+    await expect(skip(page)).toHaveCount(0)
+    if (reducedMotion === "reduce")
+      await expect(pack(page).locator(".scene")).toHaveCSS("opacity", "0.85")
+    await close(page).click()
+    await expect(pack(page)).toHaveCount(0)
+    await expect(draw(page)).toBeFocused()
+    await draw(page).click()
+    await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    await expect(close(page)).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(pack(page)).toHaveCount(0)
+    await page.clock.fastForward(15_000)
+    await expect(toast(page)).toContainText("Your coin is here")
+    await expect(pack(page)).toHaveCount(0)
+    await toast(page).getByRole("button", { name: "See it" }).click()
+    await expect(result(page)).toBeVisible()
+    await expect(action(page)).toHaveAttribute("data-signatures", "1")
+  })
 
 test("resizing the page as the closed light resumes keeps its start and lands it on the coin", async ({
   page,

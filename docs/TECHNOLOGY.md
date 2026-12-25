@@ -134,7 +134,7 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。抽選の代金は為替を使わず、lamports の設定だけで決まる。
 
-Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は `wrangler.jsonc` の `vars` に置き、本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 
 ## ブラウザ例外の調査
 
@@ -155,7 +155,7 @@ bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-err
 bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 ```
 
-`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから登録してから Worker のバージョンをアップロードする。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
+`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから、Worker のバージョンの登録や切り替えと並行して登録する。登録が終わるまでのエラーには元の位置が付かないことがある。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
 
 ### 確認
 

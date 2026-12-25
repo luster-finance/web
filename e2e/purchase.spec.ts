@@ -159,6 +159,120 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
 
+for (const limited of [0, 1, 2] as const) {
+  test(`one press with ${limited} HTTP 429 responses before the quote`, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await connect(page)
+    control.rateLimits.set("getLatestBlockhash", { remaining: limited, retryAfter: "1" })
+    await button(page).click()
+    await expect.poll(() => control.asked.getLatestBlockhash).toBeGreaterThanOrEqual(1)
+    if (limited) {
+      expect(control.asked.quote ?? 0).toBe(0)
+      await press(page)
+    }
+    if (limited === 2) await expect(button(page)).toHaveText("Check again")
+    else await expect(button(page)).toHaveText("Drawing your coin…")
+    expect({
+      genesis: control.asked.getGenesisHash,
+      config: control.asked.getAccountInfo,
+      blockhash: control.asked.getLatestBlockhash,
+      quotes: control.asked.quote ?? 0,
+      approvals: signed.length,
+      sends: control.asked.sendTransaction ?? 0,
+    }).toEqual({
+      genesis: 1,
+      config: 1,
+      blockhash: limited === 0 ? 1 : 2,
+      quotes: limited === 2 ? 0 : 1,
+      approvals: limited === 2 ? 0 : 1,
+      sends: limited === 2 ? 0 : 1,
+    })
+    if (limited === 2) {
+      await expect(button(page)).toHaveText("Draw now")
+      expect(control.asked.quote ?? 0).toBe(0)
+    }
+  })
+}
+
+test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("getLatestBlockhash", {
+    remaining: 10,
+    retryAfter: "10",
+    exposeRetryAfter: false,
+    forMs: 10_000,
+  })
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      response.request().postData()?.includes('"getLatestBlockhash"')
+    )
+      statuses.push(response.status())
+  })
+  await button(page).click()
+  await expect.poll(() => statuses.slice(), { timeout: 5_000 }).toEqual([429, 429])
+  await expect(button(page)).toHaveText("Checking…")
+  expect(control.asked.quote ?? 0).toBe(0)
+  await press(page)
+  await expect(button(page)).toHaveText("Drawing your coin…")
+  expect(statuses).toEqual([429, 429, 200])
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+})
+
+test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  await expect(button(page)).toHaveText("Draw now")
+  // Background account reads share this RPC method. Keep it limited until the press is resolved.
+  control.rateLimits.set("getMultipleAccounts", { remaining: Infinity, retryAfter: "1" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  control.rateLimits.delete("getMultipleAccounts")
+  await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(control.asked.sendTransaction ?? 0).toBe(0)
+})
+
+for (const [limited, title] of [
+  [1, "HTTP 429 once on the balance alone allows one purchase"],
+  [Infinity, "HTTP 429 that stays on the balance stops before the quote"],
+] as const)
+  test(title, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await page.addInitScript(() => {
+      document.addEventListener("luster-balance", () => {
+        document.documentElement.dataset.initialBalance = "ready"
+      })
+    })
+    await connect(page)
+    await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
+    const readAt: number[] = []
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.postData()?.includes('"getBalance"'))
+        readAt.push(performance.now())
+    })
+    control.rateLimits.set("getBalance", { remaining: limited, retryAfter: "2" })
+    await button(page).click()
+    if (limited === 1) await expect(button(page)).toHaveText("Drawing your coin…")
+    else {
+      await expect(toast(page)).toContainText("Can’t check now")
+      await expect(button(page)).toHaveText("Draw now")
+      await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+    }
+    expect(readAt).toHaveLength(2)
+    // Retry-After, not the shorter wait for other failures.
+    expect(readAt[1]! - readAt[0]!).toBeGreaterThan(1_500)
+    const times = limited === 1 ? 1 : 0
+    expect(control.asked.quote ?? 0).toBe(times)
+    expect(signed).toHaveLength(times)
+    expect(control.asked.sendTransaction ?? 0).toBe(times)
+  })
+
 for (const oldAnswer of ["times out", "arrives late"] as const) {
   test(`the purchase keeps the new pool count when the old read ${oldAnswer}`, async ({ page }) => {
     const { chain, signed } = await serve(page)
@@ -698,6 +812,27 @@ test("an unreadable result keeps its transaction and asks for no second signatur
   await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
   await expect(toast(page)).toHaveCount(0)
   expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
+test("HTTP 429 on send keeps the same purchase for checking and does not send again", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("sendTransaction", { remaining: 10, retryAfter: "0" })
+  control.rateLimits.set("getSignatureStatuses", { remaining: 10, retryAfter: "0" })
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  const purchase = await transaction(page).getAttribute("href")
+  expect(purchase).toMatch(/\/tx\//)
+  await button(page).click()
+  await expect(button(page)).toHaveText("Check again")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
 })
 
 test("a result tells its value and chance in the buyer's language, whole on every screen", async ({

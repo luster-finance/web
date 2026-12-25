@@ -245,6 +245,9 @@ describe("what the buyer is told", () => {
       notice: null,
       label: "Draw now",
     })
+    expect(view({ after: { kind: "walletCancelled" } }).spoken).toBe(
+      "Wallet not connected. Nothing was sent.",
+    )
   })
 })
 

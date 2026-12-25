@@ -1028,7 +1028,7 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
-  // The same press that retries the failed cost read requests a signature if the read now succeeds.
+  // The next press reads the cost, then stops before the wallet because the balance never answers.
   control.silent.clear()
   control.silent.add("getBalance")
   await press(page)

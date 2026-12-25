@@ -431,8 +431,10 @@ test("resizing the page as the closed light resumes keeps its start and lands it
   await page.setViewportSize({ width, height: height - 160 })
   await expect.poll(async () => (await path())?.coin).toBeLessThan(before.coin - 20)
   // WebKit can lay the page out before it reports the new size to the page.
-  await expect.poll(async () => Math.abs((await path())!.miss)).toBeLessThanOrEqual(1)
-  expect(Math.abs((await path())!.start - before.start)).toBeLessThanOrEqual(1)
+  await expect.poll(async () => Math.abs((await path())?.miss ?? Infinity)).toBeLessThanOrEqual(1)
+  await expect
+    .poll(async () => Math.abs(((await path())?.start ?? Infinity) - before.start))
+    .toBeLessThanOrEqual(1)
 })
 
 for (const [ending, title, body] of [

@@ -2189,6 +2189,31 @@ describe("coming back", () => {
       expect(second.wallet.asked).toBe(0)
     })
 
+  test("a purchase refused before it was sent stays open when the buyer leaves while its end waits to be saved", async () => {
+    const first = await visit()
+    const { chain, storage } = first
+    chain.network.send = 6009
+    let release = () => {}
+    const { sendRawTransaction: send } = chain.rpc
+    chain.rpc.sendRawTransaction = (bytes) => {
+      release = holdLock(storage.locks, first.record.key + ":update")
+      return send(bytes)
+    }
+    await first.press()
+    const { open } = first.record.read()
+    first.leave()
+    release()
+    await settle()
+    expect(first.view().notice).toBeNull()
+    expect(first.record.read().open).toEqual(open!)
+
+    chain.pass({ blocks: 200 })
+    const second = await visit(chain, storage)
+    expect(second.view().notice?.about).toBe("expired")
+    expect(second.record.read().open).toBeUndefined()
+    expect(second.wallet.asked).toBe(0)
+  })
+
   test("a refusal is not closed when the buyer leaves before it is told", async () => {
     const first = await visit()
     const { chain } = first

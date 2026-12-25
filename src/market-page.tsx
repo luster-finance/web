@@ -82,7 +82,6 @@ export function MarketPage({
                   returned={
                     <>
                       {copy("purchase.networkCosts")}
-                      <wbr />
                       <span className="rent-return-detail">
                         {copy("purchase.rentReturnedLater")}
                       </span>

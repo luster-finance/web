@@ -1850,15 +1850,10 @@ for (const from of ["/market", "/coins/10"])
     await expect(page).toHaveURL((url) => url.pathname === "/")
     const pack = page.locator("#m-stage")
     await expect(pack).toBeVisible()
-    const scroll = () =>
-      page.evaluate(
-        () =>
-          new Promise<number>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve(scrollY)))
-          }),
-      )
-    await expect.poll(scroll, { timeout: 3000 }).toBe(0)
+    // Seeing the pack in view takes a drawn frame, which WebKit on Linux can hold back for seconds. So the position is
+    // read after it, and without waiting for more frames.
     await expect(pack).toBeInViewport({ ratio: 0.9 })
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(0)
   })
 
 for (const hydrated of [false, true]) {

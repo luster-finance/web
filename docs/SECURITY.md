@@ -40,7 +40,7 @@
 
 ### 2. Web Worker
 
-- **見積もりAPIの乱用**。`drawQuote`([worker/gacha.ts](../worker/gacha.ts))が買い手アドレス(32バイトbase58)と`requestId`(8または16バイトのhex)を検証し、`QUOTE_BUYERS`(空や1件でも誤記があれば全員拒否)と3段のRate Limit(IPでIPv6は/64単位、買い手、全体。`QUOTE_BUYERS="*"`時は3つ必須)を順に適用する。 `QUOTE_REQUEST_ID`が未設定または`compatible`なら8バイトと16バイトの両方を受け付ける。`timed-only`では8バイトだけを受け付け、16バイトには`LegacyRequestId`を返し、ブラウザは再読み込みを案内する([src/gacha/draw-quote.ts](../src/gacha/draw-quote.ts)、[src/gacha/purchase-view.ts](../src/gacha/purchase-view.ts))。
+- **見積もりAPIの乱用**。`drawQuote`([worker/gacha.ts](../worker/gacha.ts))が買い手アドレス(32バイトbase58)と`requestId`(8または16バイトのhex)を検証し、`QUOTE_BUYERS`(空や1件でも誤記があれば全員拒否)と3段のRate Limit(IPでIPv6は/64単位、買い手、全体。`QUOTE_BUYERS="*"`時は3つ必須)を順に適用する。 `QUOTE_REQUEST_ID`が未設定または`compatible`なら8バイトと16バイトの両方を受け付ける。公開版の設定は`timed-only`([wrangler.jsonc](../wrangler.jsonc))で、8バイトだけを受け付け、16バイトには`LegacyRequestId`を返し、ブラウザは再読み込みを案内する([src/gacha/draw-quote.ts](../src/gacha/draw-quote.ts)、[src/gacha/purchase-view.ts](../src/gacha/purchase-view.ts))。
 - **非公開ルートと外部為替の異常**。`worker/entry.ts`は本番モードで`/design-review`・`/api/design-rpc`に404を返す。`wrangler.jsonc`は`workers_dev: false`・`preview_urls: false`・`redact_query_string: true`を設定する。`referenceSnapshot`([worker/display-rates.ts](../worker/display-rates.ts))はECB4通貨の基準通貨EUR・同一観測日・7日未満・正の有限値を検証する。
 - **PRプレビューからの認証情報流出**。PRプレビューは秘密情報・ストレージ・署名機能を持たない隔離Worker([wrangler.pr-preview.jsonc](../wrangler.pr-preview.jsonc))で分離し、GitHub ActionsのビルドジョブにCloudflare認証情報を渡さない([PR-PREVIEW.md](PR-PREVIEW.md))。
 - **公開Proofの配信**。`/ecvrf-proofs/`は専用R2(`ECVRF_PROOFS`)から公開用JSONを配信する。受け付けるのはGETとHEADだけで、署名を行わない([worker/ecvrf-proofs.ts](../worker/ecvrf-proofs.ts))。隔離PRプレビューにはこのR2バインディングを設定しない([wrangler.pr-preview.jsonc](../wrangler.pr-preview.jsonc))。

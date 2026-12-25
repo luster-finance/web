@@ -95,6 +95,8 @@ function params() {
      * without an external wallet timed out, "You can draw again." waits as long, so both sentences can be read.
      */
     wait: Number(query.get("wait")) || 5,
+    /** Seconds from there until the money of an `ending=refunded` is back. */
+    refund: Number(query.get("refund")) || 4,
     delivers: review.delivers,
     /** Starts at the result of the coin it delivers, with the pack already skipped. */
     opened: review.opened,
@@ -175,7 +177,7 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, external, signIn, fee, price, paid = price, delivers, wait }: Options,
+  { refused, ending, external, signIn, fee, price, paid = price, delivers, wait, refund }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
   const embeddedSession = () => onlyEmbeddedWallets(signIn)
@@ -273,7 +275,7 @@ function sampleServices(
         }
       }
       if (ending === "expired") return { notReceived: true, close }
-      if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
+      if (elapsed < (wait + refund) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
   }

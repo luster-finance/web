@@ -485,7 +485,7 @@ export function purchaseChain({
         await within(SEND_MS, sending)
       } catch (error) {
         if (!refusedBeforeSending(error)) throw error
-        await end(open.ticket)
+        await end(open.ticket, { still: active })
         return "refused"
       }
       return "sent"

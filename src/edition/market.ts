@@ -624,7 +624,8 @@ export default function market(signal: AbortSignal) {
           unseen: !!pending?.ready,
         })
         const ticket = next.own?.ticket
-        if (ticket && !pending && next.own?.stage !== "refunding") {
+        // Another tab has shown the result of `openedElsewhere`, so no result comes for its pack here.
+        if (ticket && ticket !== openedElsewhere && !pending && next.own?.stage !== "refunding") {
           // The fresh send sets its own 600ms limit below in this turn. An existing purchase can open at once.
           queueMicrotask(() => {
             if (!onPage() || pending || state?.own?.ticket !== ticket) return

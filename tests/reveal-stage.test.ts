@@ -83,6 +83,9 @@ test("resizing at reveal start keeps the resumed light's position and updates it
 
     until.abort()
     expect(running()).toBe(0)
+    // If this breaks, the light flashes up again when the page changes its size just after Skip.
+    stage.aim(to)
+    expect(running()).toBe(0)
   } finally {
     until.abort()
     for (const [key, descriptor] of previous) {

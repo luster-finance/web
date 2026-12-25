@@ -93,7 +93,14 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
   let working = false
   let arranged: { key: string; players: Player[]; late: Track[] } | undefined
   let rising:
-    | { tier: TierId; light: Light; origin: number; players: Player[]; all: Player[] }
+    | {
+        tier: TierId
+        light: Light
+        origin: number
+        players: Player[]
+        all: Player[]
+        until: AbortSignal
+      }
     | undefined
 
   const paintings = (tier: TierId): (() => void)[] => {
@@ -217,12 +224,13 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
       const late = show.late.map(({ part, stops }) => player(parts[part], stops))
       const all = [...show.players, ...late]
       start(all, origin, until)
-      rising = { tier, light, origin, players: late.filter((_, i) => !early(show.late[i]!)), all }
+      const players = late.filter((_, i) => !early(show.late[i]!))
+      rising = { tier, light, origin, players, all, until }
       field.play(tier, origin, nameBox)
     },
-    /** The page changed its size during the show: the light goes to where the coin is now. */
+    /** The page changed its size during the show: the light goes to where the coin is now. A stopped show stays so. */
     aim(to: string) {
-      if (!rising) return
+      if (!rising || rising.until.aborted) return
       const tracks = choreography(rising.tier, { ...rising.light, to }).filter(
         (track) => !early(track),
       )

@@ -38,7 +38,7 @@ function setup(
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0, balance: 0 }
   /** Whether each cost read could repeat what a screen had read before. */
   const reuses: (boolean | undefined)[] = []
-  const tab = { hidden: false, email: false }
+  const tab = { hidden: false, embedded: false }
   let quote: Promise<"ready" | "unprepared" | "paused" | "reload" | "limited"> =
     Promise.resolve("ready")
   let buying = Promise.withResolvers<BuyOutcome>()
@@ -63,7 +63,7 @@ function setup(
       return typeof answer === "function" ? answer() : read(answer)
     },
     connectWallet,
-    signedInByEmail: () => tab.email,
+    embeddedSession: () => tab.embedded,
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
@@ -321,13 +321,13 @@ describe("a read that never answers", () => {
   })
 
   test.each([
-    ["an email buyer", true, "The purchase didn’t go through."],
+    ["a buyer without an external wallet", true, "The purchase didn’t go through."],
     ["an external wallet", false, "Your wallet didn’t respond, so we stopped the purchase."],
   ])(
     "a timeout for %s offers a retry only while a fresh read confirms it",
-    async (_, email, detail) => {
+    async (_, embedded, detail) => {
       const p = setup()
-      p.tab.email = email
+      p.tab.embedded = embedded
       await p.press()
       const fresh = Promise.withResolvers<"open">()
       p.chain.pool = fresh.promise
@@ -932,7 +932,7 @@ describe("reads in the background", () => {
         readIntake: () => Promise.resolve("open"),
         readCost: () => Promise.resolve(1),
         canPay: () => Promise.resolve(true),
-        signedInByEmail: () => false,
+        embeddedSession: () => false,
         buy: () => Promise.resolve("cancelled"),
         readPurchase: () => Promise.reject(failure),
       },

@@ -13,7 +13,7 @@ import type { PurchaseServices } from "../../src/gacha/purchase"
 import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-record"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
-import { emailSignIn } from "../../src/wallet-access"
+import { onlyEmbeddedWallets } from "../../src/wallet-access"
 import {
   isDrawProof,
   isScenario,
@@ -87,8 +87,8 @@ function params() {
     fee: query.get("fee"),
     paid: Number(query.get("paid")) || undefined,
     /**
-     * Seconds from the approval to the end, to do something else on the page in between. An email buyer whose
-     * signature timed out waits as long to hear that they can draw again, so both sentences can be read.
+     * Seconds from the approval to the end, to do something else on the page in between. When the signature of a buyer
+     * without an external wallet timed out, "You can draw again." waits as long, so both sentences can be read.
      */
     wait: Number(query.get("wait")) || 5,
     delivers: review.delivers,
@@ -144,9 +144,9 @@ function sampleServices(
   { refused, ending, external, signIn, fee, price, paid = price, delivers, wait }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
-  const signedInByEmail = () => emailSignIn(signIn) === "only"
+  const embeddedSession = () => onlyEmbeddedWallets(signIn)
   const poolAt =
-    start.after?.kind === "signatureTimeout" && signedInByEmail()
+    start.after?.kind === "signatureTimeout" && embeddedSession()
       ? performance.now() + wait * 1_000
       : 0
   let approvedAt: number | undefined
@@ -178,7 +178,7 @@ function sampleServices(
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
-    signedInByEmail,
+    embeddedSession,
     async buy({ walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
@@ -186,7 +186,7 @@ function sampleServices(
       signatures++
       count()
       // The page decides by the amounts on screen and src/privy.ts by the sign-in, here as in the real purchase.
-      const confirms = !hideWalletUI || !signedInByEmail()
+      const confirms = !hideWalletUI || !embeddedSession()
       if (confirms && !(await approve(paid, signal)))
         return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
@@ -355,7 +355,7 @@ export async function purchaseSource({
     signal,
   })
   if (state.after?.kind === "signatureTimeout")
-    state.after = { ...state.after, email: services.signedInByEmail() }
+    state.after = { ...state.after, embedded: services.embeddedSession() }
   if (fixtureCost) {
     state.cost = fee === "unavailable" ? null : undefined
     services.readCost = async () => (await networkCost()).cost

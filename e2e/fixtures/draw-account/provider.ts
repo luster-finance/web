@@ -18,7 +18,7 @@ function update() {
       ready: true,
       authenticated: !!account,
       user: account ? { id: account.id, email: `${account.id}@example.test` } : null,
-      emailSignIn: account ? "only" : "none",
+      onlyEmbeddedWallets: !!account,
       wallets: wallet ? [wallet] : [],
     },
     wallet

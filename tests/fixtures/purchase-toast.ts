@@ -43,7 +43,7 @@ async function balanceUnknown() {
     readIntake: async () => "open",
     readCost: async () => 3_000_000,
     canPay: async () => null,
-    signedInByEmail: () => false,
+    embeddedSession: () => false,
     buy: () => Promise.reject(new Error("The wallet must not open")),
     readPurchase: () => Promise.reject(new Error("There is no purchase")),
   }

@@ -5,7 +5,6 @@ import {
   noWallet,
   walletAccess,
   type ConnectedWallet,
-  type EmailSignIn,
   type LinkedWallet,
   type WalletAccess,
   type WalletConnection,
@@ -18,7 +17,7 @@ type Identity = {
   user: { id: string | null; email: string | null } | null
 }
 export type Session = Identity & { wallet: WalletAccess }
-type ProviderSession = Identity & { wallets: ConnectedWallet[]; emailSignIn?: EmailSignIn }
+type ProviderSession = Identity & { wallets: ConnectedWallet[]; onlyEmbeddedWallets?: boolean }
 export const CHAIN = "solana:devnet"
 
 const listeners = new Set<(s: Session) => void>()
@@ -119,10 +118,10 @@ function forgetWallet(user: string | null) {
   } catch {}
 }
 
-// How the current sign-in was made: the buyer it was by email, or the buyer and external wallet it was made with.
+// How the current sign-in was made: the buyer who used email or Google, or the buyer and the external wallet they used.
 // A reload cannot ask Privy, so each new sign-in, sign-out and change of buyer replaces or removes both. A value that
 // is missing, unreadable or another buyer's proves nothing.
-const emailLoginKey = "luster-email-login"
+const walletlessLoginKey = "luster-walletless-login"
 const walletLoginKey = "luster-login-wallet"
 
 function save(key: string, value: string | null) {
@@ -143,14 +142,16 @@ function saved(key: string) {
 }
 
 function saveLogin(user?: string, method?: string | null, wallet?: string | null) {
-  save(emailLoginKey, user && method === "email" ? user : null)
+  // Privy names the Google method "google", and its linked account "google_oauth".
+  const walletless = method === "email" || method === "google"
+  save(walletlessLoginKey, user && walletless ? user : null)
   save(walletLoginKey, user && method === "siws" && wallet ? user + ":" + wallet : null)
 }
 
-const signedInByEmail = (user: string) => saved(emailLoginKey) === user
+const signedInWithoutWallet = (user: string) => saved(walletlessLoginKey) === user
 
 function endLogin(user: string) {
-  if (signedInByEmail(user)) save(emailLoginKey, null)
+  if (signedInWithoutWallet(user)) save(walletlessLoginKey, null)
   if (saved(walletLoginKey)?.startsWith(user + ":")) save(walletLoginKey, null)
 }
 
@@ -168,7 +169,7 @@ function loginAddress(user: string | null | undefined, linked: LinkedWallet[]) {
 function publishWallet() {
   if (!snapshot) return
   const { identity, linked } = snapshot
-  const { wallets, emailSignIn: _, ...session } = identity
+  const { wallets, onlyEmbeddedWallets: _, ...session } = identity
   const user = identity.user?.id
   publish({
     ...session,
@@ -441,17 +442,14 @@ export const signOut = async () => {
 
 export type SignTransactionUIOptions = { showWalletUIs: false }
 
-/** Whether this is the buyer's own embedded wallet in a session that can only have started by email. */
-export function emailSessionWallet(address: string) {
+/** Whether this is the buyer's own embedded wallet in a session known to have started without an external wallet. */
+export function embeddedWalletSession(address: string) {
   const user = state.user?.id
   if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
   const { identity, linked } = snapshot
   if (!linked.some((wallet) => wallet.client === "privy" && wallet.address === address))
     return false
-  return (
-    identity.emailSignIn === "only" ||
-    (identity.emailSignIn === "one of several" && signedInByEmail(user))
-  )
+  return identity.onlyEmbeddedWallets === true || signedInWithoutWallet(user)
 }
 
 // Asks the signed-in wallet to sign a serialized transaction.
@@ -484,7 +482,7 @@ export async function signTransaction(
   const external =
     snapshot?.linked.some((wallet) => wallet.address === address && wallet.client !== "privy") ??
     false
-  return uiOptions && emailSessionWallet(address)
+  return uiOptions && embeddedWalletSession(address)
     ? sdk.sign(bytes, address, external, uiOptions)
     : sdk.sign(bytes, address, external)
 }

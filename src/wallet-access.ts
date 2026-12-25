@@ -47,21 +47,34 @@ export function walletAccess(
   return { kind: linked.length ? "unselected" : "creating", account: null, signer: null }
 }
 
-/** What the linked accounts alone say about signing in by email. */
-export type EmailSignIn = "only" | "one of several" | "none"
+// The kinds of linked account in Privy 3.53.0 that carry no wallet. `smart_wallet`, `cross_app` (another app's
+// wallets), `farcaster` (its owner's address) and `authorization_key` are left out, as is any kind added later.
+const withoutWallet = new Set([
+  "email",
+  "phone",
+  "passkey",
+  "telegram",
+  "custom_auth",
+  "google_oauth",
+  "twitter_oauth",
+  "discord_oauth",
+  "github_oauth",
+  "spotify_oauth",
+  "instagram_oauth",
+  "tiktok_oauth",
+  "line_oauth",
+  "twitch_oauth",
+  "linkedin_oauth",
+  "apple_oauth",
+])
 
-/** Privy's own wallets cannot sign a buyer in. Every other account counts as a way in, known or not. */
-export function emailSignIn(
+/** Whether every wallet linked to the buyer is one this site made. An unknown account counts as another wallet. */
+export function onlyEmbeddedWallets(
   accounts: readonly { type: string; walletClientType?: string }[],
-): EmailSignIn {
-  if (!accounts.some((account) => account.type === "email")) return "none"
-  return accounts.every(
-    (account) =>
-      account.type === "email" ||
-      (account.type === "wallet" && account.walletClientType === "privy"),
+) {
+  return accounts.every(({ type, walletClientType }) =>
+    type === "wallet" ? walletClientType === "privy" : withoutWallet.has(type),
   )
-    ? "only"
-    : "one of several"
 }
 
 /** A fresh SIWS completion can remember a wallet only when the SDK evidence agrees. */

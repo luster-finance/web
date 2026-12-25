@@ -29,7 +29,7 @@ import {
 import {
   confirmedLoginWallet,
   connectedWallet,
-  emailSignIn,
+  onlyEmbeddedWallets,
   walletAccess,
   type LinkedWallet,
   type WalletSignature,
@@ -157,7 +157,7 @@ function Bridge() {
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
         authenticated,
-        emailSignIn: emailSignIn(user?.linkedAccounts ?? []),
+        onlyEmbeddedWallets: onlyEmbeddedWallets(user?.linkedAccounts ?? []),
         wallets: wallets
           .filter(signingAccount)
           .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),

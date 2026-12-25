@@ -10,7 +10,7 @@ import { fetchRpc } from "../gacha/purchase-rpc"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import {
   canSignTransaction,
-  emailSessionWallet,
+  embeddedWalletSession,
   isWalletCancellation,
   signTransaction,
 } from "../privy"
@@ -94,7 +94,7 @@ export async function purchaseSource({
         ...shared,
         readPool: async () => indexedPool(),
         canPay: async () => false,
-        signedInByEmail: () => false,
+        embeddedSession: () => false,
         buy: async () => "unprepared",
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
@@ -117,7 +117,7 @@ export async function purchaseSource({
       : { pool: indexedPool(), cost: displayCost },
     services: {
       ...shared,
-      signedInByEmail: () => emailSessionWallet(wallet),
+      embeddedSession: () => embeddedWalletSession(wallet),
       async canPay(cost) {
         const balance = await readBalance(wallet, false)
         if (balance === null || !current) return null

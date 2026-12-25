@@ -372,7 +372,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         return 3_000_000
       },
       canPay: async () => funded,
-      signedInByEmail: () => true,
+      embeddedSession: () => true,
       async buy({ walletOpens, signed, submitted, hideWalletUI }) {
         quotes++
         if (outdated) return "reload"

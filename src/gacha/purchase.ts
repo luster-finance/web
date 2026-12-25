@@ -71,8 +71,8 @@ export interface PurchaseServices<Result> {
   readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean | null>
-  /** Whether the buyer of this purchase is still the one signed in, and by email. */
-  signedInByEmail(): boolean
+  /** Whether the buyer of this purchase is still the one signed in, without an external wallet. */
+  embeddedSession(): boolean
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
   connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
@@ -379,7 +379,7 @@ export function purchaseFlow<Result>({
         after: {
           kind: "signatureTimeout",
           expired: outcome === "signatureExpired",
-          email: services.signedInByEmail(),
+          embedded: services.embeddedSession(),
         },
       })
     if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })

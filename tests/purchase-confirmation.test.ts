@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 
-import { connectedWallet, emailSignIn } from "../src/wallet-access"
+import { connectedWallet, onlyEmbeddedWallets } from "../src/wallet-access"
 import { memoryStorage } from "./purchase-fixture"
 
 type Account = { type: string; address: string; walletClientType?: string }
@@ -12,10 +12,11 @@ const phantom: Account = { type: "wallet", address: "phantom", walletClientType:
 const google: Account = { type: "google_oauth", address: "buyer@example.test" }
 const emailOnly = [email, embedded]
 const both = [email, embedded, phantom]
+const googleAndWallet = [google, embedded, phantom]
 
 const bytes = Uint8Array.of(1)
 const hide = { showWalletUIs: false } as const
-const key = "luster-email-login"
+const key = "luster-walletless-login"
 const walletKey = "luster-login-wallet"
 
 let storage: ReturnType<typeof memoryStorage>
@@ -63,7 +64,7 @@ function signedIn(privy: Privy, id: string, accounts: Account[], signers = accou
       ready: true,
       authenticated: true,
       user: { id, email: email.address },
-      emailSignIn: emailSignIn(accounts),
+      onlyEmbeddedWallets: onlyEmbeddedWallets(accounts),
       wallets: wallets.map((wallet) => connectedWallet(wallet.address, wallet.address)),
     },
     accounts
@@ -96,7 +97,7 @@ async function confirmation(privy: Privy, address = embedded.address) {
   expect(sign).toHaveBeenCalledTimes(1)
   const skipped = !!sign.mock.calls[0][3]
   // What the page tells this buyer about a purchase goes by the same answer.
-  expect(privy.emailSessionWallet(address)).toBe(skipped)
+  expect(privy.embeddedWalletSession(address)).toBe(skipped)
   return skipped ? "skipped" : "shown"
 }
 
@@ -112,13 +113,17 @@ test("an email buyer who signed in with a wallet confirms after a reload", async
   expect(await confirmation(returning)).toBe("shown")
 })
 
-test("a buyer who signed in by email skips the confirmation, and still does after a reload", async () => {
-  for (const accounts of [both, [phantom, email, embedded]]) {
+test("a buyer with a wallet who signed in by email or Google skips the confirmation, and still does after a reload", async () => {
+  for (const [accounts, method] of [
+    [both, "email"],
+    [[phantom, email, embedded], "email"],
+    [googleAndWallet, "google"],
+  ] as const) {
     const first = await visit()
-    await signIn(first, "buyer", accounts, "email")
+    await signIn(first, "buyer", [...accounts], method)
     expect(await confirmation(first)).toBe("skipped")
     const reloaded = await visit()
-    signedIn(reloaded, "buyer", accounts)
+    signedIn(reloaded, "buyer", [...accounts])
     expect(await confirmation(reloaded)).toBe("skipped")
   }
 })
@@ -132,6 +137,17 @@ test("a buyer whose only way in is email skips the confirmation with nothing sav
   }
 })
 
+test("a buyer who has only Google skips the confirmation at once, and on a later visit with nothing saved", async () => {
+  const googleOnly = [google, embedded]
+  const first = await visit()
+  await signIn(first, "buyer", googleOnly, "google")
+  expect(await confirmation(first)).toBe("skipped")
+  storage.values.clear()
+  const returning = await visit()
+  signedIn(returning, "buyer", googleOnly)
+  expect(await confirmation(returning)).toBe("skipped")
+})
+
 test("only a call that asks for it skips the confirmation", async () => {
   const privy = await visit()
   signedIn(privy, "buyer", emailOnly)
@@ -139,7 +155,7 @@ test("only a call that asks for it skips the confirmation", async () => {
   expect(provider.sign).toHaveBeenLastCalledWith(bytes, embedded.address, false)
 })
 
-test("signing out, another buyer and another method each end what an email sign-in allowed", async () => {
+test("signing out, another buyer and a wallet sign-in each end what an email sign-in allowed", async () => {
   const left = await visit()
   await signIn(left, "buyer", both, "email")
   await left.signOut()
@@ -154,17 +170,15 @@ test("signing out, another buyer and another method each end what an email sign-
   signedIn(changed, "buyer", both)
   expect(await confirmation(changed)).toBe("shown")
 
-  for (const method of ["siws", "google_oauth"]) {
-    const ended = await visit()
-    await signIn(ended, "buyer", both, "email")
-    signedOut(ended)
-    await signIn(ended, "buyer", both, method)
-    expect(storage.values.has(key)).toBe(false)
-    storage.values.delete(walletKey)
-    const reloaded = await visit()
-    signedIn(reloaded, "buyer", both)
-    expect(await confirmation(reloaded)).toBe("shown")
-  }
+  const ended = await visit()
+  await signIn(ended, "buyer", both, "email")
+  signedOut(ended)
+  await signIn(ended, "buyer", both, "siws")
+  expect(storage.values.has(key)).toBe(false)
+  storage.values.delete(walletKey)
+  const reloaded = await visit()
+  signedIn(reloaded, "buyer", both)
+  expect(await confirmation(reloaded)).toBe("shown")
 })
 
 test("a sign-in that is cut off before Privy names its method leaves nothing saved", async () => {
@@ -184,8 +198,9 @@ test("a session Privy restores is not taken for an email sign-in", async () => {
   expect(await confirmation(privy)).toBe("shown")
 })
 
-test("a buyer with other ways in confirms unless this buyer's email sign-in is saved", async () => {
-  for (const accounts of [both, [email, embedded, google]]) {
+test("a buyer with an external wallet or an unknown account confirms unless this buyer's own sign-in without a wallet is saved", async () => {
+  const unknown: Account = { type: "added_later", address: "unknown" }
+  for (const accounts of [both, googleAndWallet, [...emailOnly, unknown]]) {
     for (const saved of [null, "", "other", "{", "true", "buyer "]) {
       storage.values.clear()
       if (saved !== null) storage.values.set(key, saved)
@@ -252,21 +267,19 @@ test("only the embedded wallet takes the option that hides Privy's confirmation"
     expect(signingOptions(external, hidden)).toBeUndefined()
 })
 
-test("email is the only way in when nothing but Privy's own wallets is linked beside it", () => {
-  const ethereum = { type: "wallet", walletClientType: "privy" }
-  for (const accounts of [[email], emailOnly, [embedded, ethereum, email]])
-    expect(emailSignIn(accounts)).toBe("only")
+test("a buyer has only this site's wallets until another wallet or an unknown account is linked", () => {
+  for (const type of ["email", "google_oauth", "passkey", "custom_auth", "wallet"])
+    expect(onlyEmbeddedWallets([embedded, { type, walletClientType: "privy" }]), type).toBe(true)
   for (const other of [
     phantom,
-    google,
     { type: "wallet" },
-    { type: "passkey" },
     { type: "smart_wallet" },
-    { type: "custom_auth" },
+    { type: "cross_app" },
+    { type: "farcaster" },
+    { type: "authorization_key" },
+    { type: "added_later" },
   ])
-    expect(emailSignIn([...emailOnly, other])).toBe("one of several")
-  for (const accounts of [[], [embedded], [phantom], [google, embedded]])
-    expect(emailSignIn(accounts)).toBe("none")
+    expect(onlyEmbeddedWallets([...emailOnly, google, other]), other.type).toBe(false)
 })
 
 describe("the wallet a buyer signed in with", () => {
@@ -304,7 +317,7 @@ describe("the wallet a buyer signed in with", () => {
   })
 
   test("gives way to the embedded wallet after a sign-in by another method", async () => {
-    for (const method of ["email", "google_oauth"]) {
+    for (const method of ["email", "google"]) {
       const privy = await visit()
       await signIn(privy, "buyer", both, "siws")
       await privy.signOut()

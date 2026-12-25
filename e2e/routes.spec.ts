@@ -1667,7 +1667,10 @@ async function loadShifts(page: Page, path: string, viewport: { width: number; h
   })
   await page.goto(path, { waitUntil: "networkidle" })
   // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
+  // The hidden row that a result copies keeps its placeholder, because only the copy reads the fee.
+  await expect(page.locator("main .sk:not(#result-draw-cost-source .sk), dialog .sk")).toHaveCount(
+    0,
+  )
   await page.waitForTimeout(1500)
   const shifts = await page.evaluate(
     () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,

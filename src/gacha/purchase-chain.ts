@@ -464,8 +464,9 @@ export function purchaseChain({
         // Saving can wait for another tab, so the last checks before the send run right before the write.
         if (!(await record.open(open, () => onTime() && active())))
           return onTime() ? "unprepared" : "signatureExpired"
-      } catch {
+      } catch (error) {
         // Unsaved, a reload could not find it again and might charge the buyer twice.
+        reportError(error)
         return "unprepared"
       }
       current = open
@@ -489,14 +490,13 @@ export function purchaseChain({
       }
       return "sent"
     }
-    let outcome: BuyOutcome | null
+    let outcome: BuyOutcome | null = null
     try {
       outcome = await lock(record.key, purchase)
     } catch (error) {
       // Once it runs, nobody may know whether it was sent. Without the lock, nothing was asked for.
       if (running) throw error
       reportError(error)
-      return "unprepared"
     }
     if (outcome !== null) return outcome
     // A tab may still hold its lock while it waits for the send to come back.
@@ -515,8 +515,8 @@ export function purchaseChain({
   }
 
   /**
-   * This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again.
-   * Later updates wait behind this one, so the answer goes to the page without waiting for it.
+   * This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again. Later
+   * updates wait behind this one, so the answer goes to the page without waiting for it.
    */
   function confirm(open: OpenPurchase) {
     open.confirmed = true

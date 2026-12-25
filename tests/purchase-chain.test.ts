@@ -2313,9 +2313,12 @@ describe("coming back", () => {
     expect(chain.calls.sent).toBe(1)
   })
 
-  test("a denied lock follows the purchase already saved by another tab", async () => {
+  test.each([
+    ["is held", async () => null],
+    ["cannot be asked for", () => Promise.reject(new DOMException("Denied", "SecurityError"))],
+  ])("a purchase whose lock %s follows the one another tab saved", async (_, lock) => {
     const first = await visit()
-    const second = await visit(first.chain, first.storage, { lock: async () => null })
+    const second = await visit(first.chain, first.storage, { lock })
     await first.press()
     await first.chain.set({ busy: false })
     await second.press()
@@ -3062,6 +3065,7 @@ describe("the saved record", () => {
       step: "unreadable",
       notice: { title: "Can’t check now", detail: "You weren’t charged for the draw." },
     })
+    expect(reported.mock.calls).toEqual([[expect.objectContaining({ name: "TimeoutError" })]])
   })
 
   for (const change of ["the buyer changes", "its quote ends"] as const)

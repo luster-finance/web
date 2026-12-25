@@ -415,7 +415,9 @@ export function purchaseChain({
       let approvedAt: ReturnType<typeof approvalClock>
       try {
         const answer = await within(signMs, signTransaction(unsigned, address))
-        if (answer === "walletDidNotSign") return answer
+        // A wallet that lost its connection connects again on the next press.
+        if (answer === "walletDidNotSign")
+          return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"
         approvedAt = approvalClock()
         if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
         bytes = new Uint8Array(answer)

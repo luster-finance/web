@@ -2,6 +2,7 @@ import {
   PrivyProvider,
   useConnectWallet,
   useLogin,
+  useLoginWithSiws,
   useModalStatus,
   usePrivy,
 } from "@privy-io/react-auth"
@@ -18,6 +19,7 @@ import type { Wallet } from "@wallet-standard/base"
 import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
+import { registerReconnectingPhantom } from "./phantom-wallet"
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
 import {
   confirmedLoginWallet,
@@ -33,8 +35,11 @@ type Actions = {
   logout: ReturnType<typeof usePrivy>["logout"]
   wallets: ReturnType<typeof useWallets>["wallets"]
   signing: ReturnType<typeof useSignTransaction>
+  siws: Pick<ReturnType<typeof useLoginWithSiws>, "generateSiwsMessage" | "loginWithSiws">
   connectWallet: ReturnType<typeof useConnectWallet>["connectWallet"]
 }
+// The Privy SDK reads the registry when it mounts.
+registerReconnectingPhantom({ attempt: () => modalTurn, onDevnet: signInOnDevnet })
 const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || "cmxg0cqis00lw0gjtz1oy8b28"
 let actions: Actions | null = null
 let resolveReady: (() => void) | undefined
@@ -42,6 +47,7 @@ let modalConnection:
   | { answer: PromiseWithResolvers<string>; opening: ReturnType<typeof setTimeout> | undefined }
   | undefined
 let connectModalOpen = false
+let modalTurn = 0
 const EXTENSION_APPROVAL_MS = 60_000
 const MODAL_OPEN_MS = 10_000
 
@@ -49,6 +55,7 @@ function updateConnectModal(open: boolean) {
   if (open) clearTimeout(modalConnection?.opening)
   else if (connectModalOpen)
     modalConnection?.answer.reject(new Error("User cancelled the connection."))
+  if (open !== connectModalOpen) modalTurn++
   connectModalOpen = open
 }
 
@@ -88,6 +95,15 @@ function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[
   )
 }
 
+const loginWallet = (linked: LinkedWallet[], address: string) =>
+  confirmedLoginWallet(
+    linked,
+    getWallets()
+      .get()
+      .flatMap((wallet) => wallet.accounts),
+    address,
+  )
+
 function Bridge() {
   const { ready, authenticated, user, logout } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
@@ -117,15 +133,7 @@ function Bridge() {
           ? loginAccount.address
           : undefined
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
-        address = loginAddress
-          ? confirmedLoginWallet(
-              linked,
-              getWallets()
-                .get()
-                .flatMap((wallet) => wallet.accounts),
-              loginAddress,
-            )
-          : null
+        address = loginAddress ? loginWallet(linked, loginAddress) : null
       finishLogin(
         wasAlreadyAuthenticated ? "existing" : "success",
         user.id,
@@ -142,8 +150,16 @@ function Bridge() {
     },
   })
   const signing = useSignTransaction()
+  const { generateSiwsMessage, loginWithSiws } = useLoginWithSiws()
   useEffect(() => {
-    actions = { login, logout, wallets, signing, connectWallet }
+    actions = {
+      login,
+      logout,
+      wallets,
+      signing,
+      siws: { generateSiwsMessage, loginWithSiws },
+      connectWallet,
+    }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
     const externalOnly =
@@ -166,8 +182,38 @@ function Bridge() {
       },
       linked,
     )
-  }, [ready, authenticated, user, wallets, walletsReady, login, logout, signing, connectWallet])
+  }, [
+    ready,
+    authenticated,
+    user,
+    wallets,
+    walletsReady,
+    login,
+    logout,
+    signing,
+    generateSiwsMessage,
+    loginWithSiws,
+    connectWallet,
+  ])
   return null
+}
+
+/** Signs in with a message for Devnet while Privy's window waits for its own message, which names mainnet. Privy
+ * has no call that closes its window, so the page reloads once and reads the session that Privy has saved. */
+async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Promise<Uint8Array>) {
+  if (!actions) throw new Error("Sign-in is not ready.")
+  const { generateSiwsMessage, loginWithSiws } = actions.siws
+  const message = await generateSiwsMessage({ address, chain: CHAIN })
+  const signature = await sign(new TextEncoder().encode(message))
+  const user = await loginWithSiws({
+    message,
+    signature: btoa(String.fromCharCode(...signature)),
+    walletClientType: "phantom",
+    connectorType: "solana_adapter",
+  })
+  // "handled" keeps the wallet for the next page and starts nothing that waited for the sign-in.
+  finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address)
+  location.reload()
 }
 
 function mount(rpcUrl: string) {

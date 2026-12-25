@@ -191,7 +191,10 @@ function noticeOf(
         quoteIssue === "reload"
           ? "This page is out of date"
           : "Draws are paused because the network clock is behind.",
-      detail: "No payment was made.",
+      detail:
+        quoteIssue === "reload"
+          ? "No payment was made."
+          : "No payment was made. Wait a moment, then press Draw now again.",
       stays: true,
     }
   if (after?.kind === "walletDidNotSign")

@@ -333,6 +333,11 @@ const messages = {
   "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
   "This page is out of date": ["画面が古くなっています", "此页面已过时", "페이지가 오래되었습니다"],
   "No payment was made.": ["代金は支払われていません。", "尚未支付款项。", "결제되지 않았습니다."],
+  "No payment was made. Wait a moment, then press Draw now again.": [
+    "代金は支払われていません。少し待ってから、もう一度「今すぐ引く」を押してください。",
+    "尚未支付款项。请稍候，然后再次点击“立即抽取”。",
+    "결제되지 않았습니다. 잠시 후 ‘지금 뽑기’를 다시 눌러 주세요.",
+  ],
   "Draws are paused because the network clock is behind.": [
     "ネットワークの時計に遅れがあるため、抽選を一時停止しています。",
     "网络时钟暂时落后，抽取已暂停。",

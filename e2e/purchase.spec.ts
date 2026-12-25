@@ -659,7 +659,9 @@ test("each press during a clock pause reads the intake again and asks for no wal
   await expect(toast(page).locator(".toast-title")).toHaveText(
     "Draws are paused because the network clock is behind.",
   )
-  await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+  await expect(toast(page).locator(".toast-detail")).toHaveText(
+    "No payment was made. Wait a moment, then press Draw now again.",
+  )
   const reads = control.asked.status ?? 0
   await button(page).click()
   await expect.poll(() => quotes).toBe(2)

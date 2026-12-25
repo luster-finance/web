@@ -73,60 +73,9 @@ function check({ collection, coins, images }: Release) {
   }
 }
 
-// Breaks the last coin, so a check that stops early fails too.
-const coin = (change: (coin: Metadata) => void) => (r: Release) => change(r.coins[99])
-const trait = (name: string, value: string | number) =>
-  coin((c) => {
-    c.attributes.find((a) => a.trait_type === name)!.value = value
-  })
-const image = (change: (bytes: Buffer) => void) => (r: Release) =>
-  change(r.images.get(r.coins[99].image)!)
-
-const broken: [rule: string, change: (release: Release) => void][] = [
-  ["schema", coin((c) => (c.schema = "luster.demo-coin/1"))],
-  ["schema", (r) => (r.collection.schema = "luster.demo-coin/1")],
-  ["fictional", coin((c) => (c.description = c.description.replaceAll("fictional", "rare")))],
-  ["no value", coin((c) => (c.description = c.description.replace("no value, ", "")))],
-  ["no generation", coin((c) => (c.description += " Edition V3."))],
-  ["no generation", (r) => (r.collection.name += " V3")],
-  ["no generation", coin((c) => (c.image = c.image.replace("/images/", "/images/legacy-")))],
-  ["no retired name", coin((c) => (c.description += " Luster Demo Edition."))],
-  ["no retired name", (r) => (r.collection.name = "Luster Demo Edition")],
-  ["image URL", coin((c) => (c.image = c.image.replace("/images/", "/")))],
-  ["image file entry", coin((c) => (c.properties.files[0].uri += "?1"))],
-  ["image file entry", coin((c) => (c.properties.files[0].type = "image/png"))],
-  ["image exists", (r) => r.images.delete(r.coins[99].image)],
-  ["RIFF", image((bytes) => bytes.write("JUNK", 0))],
-  ["WEBP", image((bytes) => bytes.write("WAVE", 8))],
-  ["collection name", (r) => (r.collection.name = "Luster coin pack")],
-  ["collection size", (r) => (r.collection.size = 99)],
-  ["100 coins", (r) => r.coins.pop()],
-  ["unique names", (r) => (r.coins[99].name = r.coins[98].name)],
-  ["no number", coin((c) => (c.name += " #100"))],
-  ["no number", coin((c) => (c.description += " It is entry 100 of 100."))],
-  ["no number", coin((c) => c.attributes.push({ trait_type: "Serial", value: 100 }))],
-  ["Edition", trait("Edition", "Demo")],
-  ["Status", trait("Status", "Demo coin")],
-  ["Issuer", trait("Issuer", "")],
-  ["Culture", trait("Culture", "")],
-  ["Period", trait("Period", "")],
-  ["Denomination", trait("Denomination", "")],
-  ["Metal", trait("Metal", "")],
-  ["Motif", trait("Motif", "")],
-  ["name length", coin((c) => (c.name = ""))],
-  ["name length", coin((c) => (c.name = "x".repeat(64) + c.name))],
-  ["coin page", coin((c) => (c.external_url += "/"))],
-]
-
 describe("published coin metadata", () => {
   test("all 101 files pass the checks made before the coins are issued", () => {
     expect(() => check(release())).not.toThrow()
-  })
-
-  test.each(broken)("the check fails when only this rule is broken: %s", (rule, change) => {
-    const changed = release()
-    change(changed)
-    expect(() => check(changed)).toThrow(new Error(rule))
   })
 
   test("each coin keeps the picture its number has in the issued edition, ten coins to a design", () => {

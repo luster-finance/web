@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs"
 
 /** Every env access is typed by one of these files, relative to the repository root. */
 const envTypes = ["worker/env.ts", "worker/cloudflare.d.ts", "worker/v3/types.ts"]
-/** The Worker runs without these: analytics stays off. */
-const optional = ["GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN"]
+/** These settings enable analytics and staged draw changes. */
+const optional = ["GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN", "QUOTE_REQUEST_ID", "DRAW_RENT_RETURN"]
 
 export type WorkerConfig = { name: string; vars?: Record<string, unknown> }
 export const readConfig = (path: string | URL) =>

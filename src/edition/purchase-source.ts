@@ -2,14 +2,14 @@
 // (vite.config.ts), so nothing else on the page knows which one it is talking to.
 import { clusters } from "../clusters"
 import type { BlockAnswer } from "../gacha/block-check"
-import { within } from "../gacha/deadline"
 import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
 import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
+import { fetchRpc } from "../gacha/purchase-rpc"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
-import { refresh } from "../v3/api"
+import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
 import { balanceForDraw, cachedNetworkCost, networkCost } from "./draw-balance"
 
@@ -20,7 +20,7 @@ export type PurchaseSource = {
   /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
   checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
   /** Asks for an index run, so the lists show the coin before the next scheduled one. */
-  indexDelivery(): Promise<unknown>
+  indexDelivery(readLists: () => void): Promise<void>
   /** The newest delivered purchase whose block value has no answer yet. */
   unchecked?: SavedPurchase
   /** The review builds switch between samples on one page. The live source is never replaced. */
@@ -37,15 +37,26 @@ export type PurchaseSourceOptions = {
   signal: AbortSignal
 }
 
-/** An index run reads the whole pool before it answers. After this the page reads the lists as they are. */
-const INDEX_MS = 30_000
-
 const { rpc, genesisHash, programId } = clusters.devnet
 const recordOf = (wallet: string) =>
   purchaseRecord(localStorage, { program: programId, buyer: wallet })
 
 /** The buyer's finished purchases in this browser, newest first. */
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
+
+/** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
+export function seeSavedPurchase(wallet: string, ticket: string) {
+  const record = recordOf(wallet)
+  const result = record
+    .read()
+    .results.find((entry) => entry.ticket === ticket && entry.buyer === wallet)
+  if (!result) return
+  try {
+    record.deliver(ticket, result, true)
+  } catch (error) {
+    reportError(error)
+  }
+}
 
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>
@@ -61,7 +72,7 @@ export async function purchaseSource({
   let current: NetworkCost | undefined
   const displayCost = cachedNetworkCost()?.cost
   const shared = {
-    readIntake: () => readIntake(signal),
+    readIntake: () => readIntake(signal, wallet),
     async readCost(reuse = false) {
       current = await networkCost(reuse)
       return current.cost
@@ -80,16 +91,18 @@ export async function purchaseSource({
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
       checkBlock: async () => null,
-      indexDelivery: async () => {},
+      indexDelivery: async (readLists) => readLists(),
     }
 
-  const [{ Connection }, chain, block] = await Promise.all([
+  const [{ Connection }, chain, block, evidence] = await Promise.all([
     import("@solana/web3.js"),
     import("../gacha/purchase-chain"),
     import("../gacha/block-value"),
+    import("../gacha/purchase-evidence"),
   ])
   const record = recordOf(wallet)
   const { open, results } = record.read()
+  const options = { commitment: "confirmed", disableRetryOnRateLimit: true } as const
   return {
     start: open
       ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
@@ -98,32 +111,32 @@ export async function purchaseSource({
       ...shared,
       async canPay(cost) {
         const balance = await readBalance(wallet, false)
-        if (balance === null || !current) throw new Error("The wallet's balance is not known")
+        if (balance === null || !current) return null
         return balance >= balanceForDraw(price, { ...current, cost })
       },
       ...chain.purchaseChain({
-        connection: new Connection(rpc, {
-          commitment: "confirmed",
-          disableRetryOnRateLimit: true,
-        }),
+        connection: new Connection(rpc, options),
+        readConnection({ signal, read }) {
+          const send = (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+            read(() => fetchRpc(input, { ...init, signal }))
+          return new Connection(rpc, { ...options, fetch: send as typeof fetch })
+        },
         genesisHash,
         buyer: wallet,
         price,
         record,
         active,
         canSign: () => canSignTransaction(wallet),
-        quote: (request) => requestDrawQuote({ ...request, signal }),
+        signal,
+        quote: requestDrawQuote,
+        readPublished: evidence.fetchPublishedProof,
         signTransaction,
         isCancellation: isWalletCancellation,
         lock,
       }),
     },
-    async checkBlock({ ticket, blockValue, slot }) {
-      const answer = await block.checkBlockValue({ saved: blockValue, slot }, { active })
-      if (answer) record.check(ticket, answer)
-      return answer
-    },
-    indexDelivery: () => within(INDEX_MS, refresh({ force: true })),
-    unchecked: results[0]?.check ? undefined : results[0],
+    checkBlock: (result) => block.checkSavedBlockValue(result, record, { active }),
+    indexDelivery: (readLists) => refreshAfterDraw(signal, readLists),
+    unchecked: results[0]?.check || results[0]?.ticket === open?.ticket ? undefined : results[0],
   }
 }

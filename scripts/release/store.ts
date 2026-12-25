@@ -15,11 +15,20 @@ import { isAbsolute, join } from "node:path"
 
 import { atomicJSON, readArchive, saveArchive, syncFile } from "./artifacts"
 import type { Allocation } from "./cloud"
+import type { PageFailure } from "./page-failures"
 import { fullSHA, parseJSON, requireCheck, versionID, type Stage } from "./process"
 
 export type Hold = { id: string; reason: string; by: string; createdAt: string }
 type HoldState = { revision: string; entries: Hold[] }
 export type Observer = { name: string; colo: string; ssh?: string }
+export type Step = {
+  startedAt: string
+  /** When a queued command got its turn. */
+  ranAt?: string
+  endedAt?: string
+  ok?: boolean
+  checks?: unknown
+}
 export type ReleaseRecord = {
   id: string
   sha: string
@@ -35,8 +44,18 @@ export type ReleaseRecord = {
   unpublished?: number[]
   elapsedFromMergeSeconds?: number
   completedAt?: string
-  result: "preparing" | "switching" | "dry-run" | "released" | "not-started" | "restored"
-  steps: Record<string, { startedAt: string; endedAt?: string; ok?: boolean; checks?: unknown }>
+  result:
+    | "preparing"
+    | "switching"
+    | "dry-run"
+    | "undecided"
+    | "released"
+    | "not-started"
+    | "restored"
+  steps: Record<string, Step>
+  /** What two page checks of the previous version showed before the switch. */
+  baseline?: PageFailure[]
+  accepted?: { by: string; reason: string; at: string }
   allocation?: Allocation
   failure?: string
 }
@@ -60,6 +79,9 @@ export interface ReleaseStore {
   clearDeferredRelease(): void
 }
 
+/** An undecided release also needs an answer before another one can start. */
+const isUnfinished = ({ result }: ReleaseRecord) =>
+  ["preparing", "switching", "undecided"].includes(result)
 const rolloutID = /^web-[a-f0-9]{12}-[a-f0-9-]{36}$/
 
 export function localStore(path: string): ReleaseStore {
@@ -116,9 +138,7 @@ export function localStore(path: string): ReleaseStore {
       return { descriptor, release: () => closeSync(descriptor) }
     },
     pending() {
-      const unfinished = readRuns().filter(
-        ({ result }) => result === "preparing" || result === "switching",
-      )
+      const unfinished = readRuns().filter(isUnfinished)
       requireCheck(unfinished.length <= 1, "未完了の公開記録が複数あります。")
       return unfinished[0]
     },
@@ -136,12 +156,10 @@ export function localStore(path: string): ReleaseStore {
         .slice(0, 10)
       const byVersion = (record: ReleaseRecord) => Object.values(record.versions)
       const kept = new Set(live)
-      const incomplete = (record: ReleaseRecord) =>
-        record.result === "preparing" || record.result === "switching"
       for (const record of records) {
         const versions = byVersion(record)
         if (
-          incomplete(record) ||
+          isUnfinished(record) ||
           recent.includes(record) ||
           versions.some((id) => live.includes(id))
         ) {
@@ -153,7 +171,7 @@ export function localStore(path: string): ReleaseStore {
         if (versionID.test(id) && !kept.has(id)) rmSync(join(archived, id), { recursive: true })
       }
       return records.flatMap((record) =>
-        record.id === currentRun || incomplete(record) ? [] : [runDirectory(record.id)],
+        record.id === currentRun || isUnfinished(record) ? [] : [runDirectory(record.id)],
       )
     },
     archives: {

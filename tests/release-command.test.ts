@@ -181,6 +181,9 @@ const cases = [
   ["target-removed", 9, 1, []],
   ["measurement-missing", 9, 1, []],
   ["local-fails", 9, 1, []],
+  ["baseline-fails", 9, 1, []],
+  ["known-failure", 14, 3, [2, 3]],
+  ["new-failure", 10, 1, [2, 3, 1]],
 ] as const
 
 for (const [scenario, code, end, moves] of cases) {
@@ -191,9 +194,9 @@ for (const [scenario, code, end, moves] of cases) {
     const result = await f.run(scenario, sha)
     expect(result).toMatchObject({ code })
     expect(f.live()).toBe(id(end))
-    const writes = f.events().filter((row) => !row.startsWith("check "))
+    const writes = written(f)
     const uploads = writes.filter((row) => row.startsWith("upload "))
-    if (moves.length || ["local-fails", "target-removed"].includes(scenario)) {
+    if (moves.length || ["local-fails", "target-removed", "baseline-fails"].includes(scenario)) {
       expect(uploads.map((row) => row.split("-").at(-1))).toEqual(["bridge", "next", "stop"])
       expect(new Set(uploads.map((row) => row.slice(0, row.lastIndexOf("-")))).size).toBe(1)
       expect(writes.slice(0, 4)).toEqual(["maps", ...uploads])
@@ -202,6 +205,7 @@ for (const [scenario, code, end, moves] of cases) {
       expect(writes).toEqual([])
       expect(result.err).toContain("GA4_MEASUREMENT_ID GA4_FRAME_ORIGIN")
     }
+    if (scenario === "new-failure") expect(result.err).toContain("console.error new")
     if (scenario === "head-advances") {
       expect(uploads.every((row) => row.includes(sha.slice(0, 12)))).toBe(true)
       expect(f.record()).toMatchObject({ sha, published: [2], unpublished: [9] })
@@ -356,11 +360,11 @@ test("a stopped version blocks any writes", async () => {
 test("dry run verifies the local built artifacts with no remote writes", async () => {
   const f = await prepared()
   expect(await f.run("", "--dry-run", sha)).toMatchObject({ code: 0 })
-  expect(f.events()).toEqual([
-    "check observers",
+  expect([...f.events()].sort()).toEqual([
+    "check baseline",
     "check local",
+    "check observers",
     "check restored-edge",
-    "check restored-pages",
   ])
   expect(f.live()).toBe(id(1))
   expect(readdirSync(join(f.store, "runs"))).toHaveLength(1)
@@ -432,6 +436,46 @@ test("the release stops if the currently deployed archive was changed", async ()
   expect(written(f)).toEqual([])
   expect(f.live()).toBe(id(1))
 }, 25_000)
+
+async function undecided() {
+  const f = await prepared()
+  const result = await f.run("known-failure", sha)
+  const { id: run, result: state } = f.record()
+  expect(result.code).toBe(14)
+  expect(result.err).toContain("2回のうち")
+  expect(result.err).toContain(`--accept ${run}`)
+  expect(state).toBe("undecided")
+  f.history({ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live)
+  const before = f.events()
+  expect(await f.run("")).toMatchObject({ code: 9, err: expect.stringContaining("判断待ち") })
+  expect(f.events()).toEqual(before)
+  return { f, run }
+}
+
+test("an undecided release blocks the next one until someone accepts it", async () => {
+  const { f, run } = await undecided()
+  const sign = ["--by", "試験", "--reason", "前からある"]
+  expect(await f.run("", "--accept", run)).toMatchObject({ code: 9 })
+  expect(await f.run("", "--accept", `${run}0`, ...sign)).toMatchObject({ code: 9 })
+  expect(f.record().result).toBe("undecided")
+  expect(await f.run("", "--accept", run, ...sign)).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({
+    result: "released",
+    accepted: { by: "試験", reason: "前からある" },
+  })
+  expect(f.live()).toBe(id(3))
+  expect(await f.run("")).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ sha: newerSha, published: [3] })
+}, 40_000)
+
+test("an undecided release can be restored, and the next one proceeds", async () => {
+  const { f } = await undecided()
+  // The previous version still shows the failure that it already had.
+  expect(await f.run("known-failure", "--restore")).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(1))
+  expect(await f.run("")).toMatchObject({ code: 0 })
+  expect(f.record().sha).toBe(newerSha)
+}, 40_000)
 
 test("SIGHUP cancels local verification before switching", async () => {
   const f = await prepared()

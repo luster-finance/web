@@ -316,7 +316,24 @@ if (cli === "git") {
       }
       fail()
     }
-    console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed: true }))
+    const failure = (message: string, mustRestore = false) => ({
+      engine: "chromium",
+      screen: "pc",
+      step: "market",
+      kind: "console.error",
+      target: "",
+      message,
+      mustRestore,
+    })
+    let failures: ReturnType<typeof failure>[] = []
+    if (["known-failure", "new-failure"].includes(scenario ?? "")) {
+      if (["baseline", "production", "restored-pages"].includes(check)) failures = [failure("old")]
+      if (check === "production" && scenario === "new-failure") failures.push(failure("new"))
+    }
+    if (check === "baseline" && scenario === "baseline-fails") failures = [failure("broken", true)]
+    const passed =
+      check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
+    console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed, failures, summary: "fixture" }))
   } else if (args[0].endsWith("stage-deploy.ts")) {
     const { stageDeploy } = await import("../../scripts/stage-deploy")
     stageDeploy(args[1], ".", args[2])

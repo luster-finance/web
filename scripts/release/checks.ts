@@ -13,6 +13,7 @@ import {
   type StaticManifest,
 } from "./artifacts"
 import { checkEdge, checkInventory, checkLocalAssets, checkObservers } from "./assets-check"
+import { failuresText, mergeFailures } from "./page-failures"
 import { checkPages, exceptionDetails } from "./pages"
 import { command, origin, parseJSON, quietEnv, ReleaseError, requireCheck, stages } from "./process"
 import type { Observer } from "./store"
@@ -296,6 +297,23 @@ async function run() {
     return checkPages(origin, join(output, phase), args.slice(1), false, {
       measurement: measurementOf(args[0]),
     })
+  if (phase === "baseline") {
+    const runs = []
+    for (const run of [1, 2])
+      runs.push(
+        await checkPages(origin, join(output, `${phase}-${run}`), args, false, {
+          skipMissing: true,
+        }),
+      )
+    const failures = mergeFailures(runs.map((run) => run.failures))
+    const broken = failures.filter(({ mustRestore }) => mustRestore)
+    return {
+      passed: !broken.length,
+      failures,
+      runs,
+      summary: broken.length ? `公開中の版 ${failuresText(broken)}` : undefined,
+    }
+  }
   // The restored version can predate the analytics settings.
   if (phase === "restored-pages") return checkPages(origin, join(output, phase), args, false)
   const [dist, rollout] = args

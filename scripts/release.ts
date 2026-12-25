@@ -29,6 +29,7 @@ import {
   type Allocation,
   type Version,
 } from "./release/cloud"
+import { failuresText, failureText, judgeFailures, type PageFailure } from "./release/page-failures"
 import {
   command,
   fullSHA,
@@ -48,6 +49,7 @@ import {
   type Observer,
   type ReleaseRecord,
   type ReleaseStore,
+  type Step,
   type StoreLock,
 } from "./release/store"
 import { confirmTarget, selectTarget, type Selection, type Target } from "./release/target"
@@ -62,6 +64,7 @@ const exits = {
   unverified: 11,
   noTarget: 12,
   delegated: 13,
+  undecided: 14,
 }
 /** A dropped connection must not end a restore, which keeps reading and writing for this long. */
 const restoreLimit = 5 * 60_000
@@ -167,6 +170,22 @@ async function waitForHolds(store: ReleaseStore, sha: string, localFinished?: Pr
   }
 }
 
+const pendingText = (record: ReleaseRecord) =>
+  record.result === "undecided"
+    ? `判断待ちの公開があります。合格にするなら bun run release --accept ${record.id} --by <名前> --reason <理由>、戻すなら bun run release --restore を実行してください。`
+    : "未完了の公開があります。先に bun run release --restore を実行してください。"
+
+const seconds = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 100) / 10
+/** Time in a queue is apart, because it depends on the other work of the machine. */
+const stepText = ([name, { startedAt, ranAt, endedAt }]: [string, Step]) => {
+  if (!endedAt) return `${name}=未完了`
+  const wait = ranAt ? seconds(startedAt, ranAt) : 0
+  return `${name}=${seconds(ranAt ?? startedAt, endedAt)}s${wait >= 1 ? `(待ち${wait}s)` : ""}`
+}
+
+type Checks = { passed: boolean; summary?: string; failures?: PageFailure[] }
+type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
 
 class Release {
@@ -214,7 +233,9 @@ class Release {
           ? "切り戻し確認済み"
           : code === exits.delegated
             ? "先行実行へ引き継ぎ"
-            : "公開停止"
+            : code === exits.undecided
+              ? "判断待ち"
+              : "公開停止"
     console.error(`${prefix} (終了${code}) ${reason} | 公開中 ${current}`)
     return code
   }
@@ -257,12 +278,18 @@ class Release {
     }
   }
 
+  /** Notes when a queued command of a step got its turn. */
+  private turn(record: ReleaseRecord, name: string) {
+    return () => {
+      record.steps[name].ranAt = now()
+    }
+  }
+
   private async runChecks(
     record: ReleaseRecord,
     phase: string,
     args: string[],
-    heavy: boolean,
-    cwd?: string,
+    { heavy, cwd, signal }: CheckOptions,
   ) {
     const result = await (heavy ? heavyCommand : command)(
       phase,
@@ -270,7 +297,8 @@ class Release {
       {
         cwd,
         timeout: 600_000,
-        signal: heavy ? preparation.signal : undefined,
+        signal,
+        onStart: this.turn(record, phase),
         env: {
           LUSTER_RELEASE_CHECK_DIR: this.store.runDirectory(record.id),
         },
@@ -278,33 +306,59 @@ class Release {
     )
     const checks = result.split(/\r?\n/).filter((line) => line.startsWith("LUSTER_RELEASE_CHECKS "))
     requireCheck(checks.length === 1, `${phase}の結果を特定できません。`)
-    return parseJSON<{ passed: boolean; summary?: string }>(
-      phase,
-      checks[0].slice("LUSTER_RELEASE_CHECKS ".length),
-    )
+    return parseJSON<Checks>(phase, checks[0].slice("LUSTER_RELEASE_CHECKS ".length))
   }
 
-  private async verify(
+  private verify(
     record: ReleaseRecord,
     phase: string,
     args: string[],
-    heavy = false,
-    cwd?: string,
-    recovery = false,
+    { recovery = false, ...options }: CheckOptions & { recovery?: boolean } = {},
   ) {
-    await this.step(
+    return this.step(
       record,
       phase,
       async () => {
-        const checks = await this.runChecks(record, phase, args, heavy, cwd)
+        const checks = await this.runChecks(record, phase, args, options)
         record.steps[phase].checks = checks
         requireCheck(
           checks?.passed === true,
           `${phase}の確認に失敗しました。${checks?.summary ? ` ${checks.summary}` : ""}`,
         )
+        return checks
       },
       recovery,
     )
+  }
+
+  /** Returns the failures that the previous version already had. Any other one fails the check. */
+  private async verifyPages(
+    record: ReleaseRecord,
+    phase: string,
+    args: string[],
+    recovery = false,
+  ) {
+    return this.step(
+      record,
+      phase,
+      async () => {
+        const checks = await this.runChecks(record, phase, args, {})
+        record.steps[phase].checks = checks
+        const { existing, blocking } = judgeFailures(checks.failures ?? [], record.baseline ?? [])
+        requireCheck(
+          !blocking.length && (checks.passed || existing.length),
+          `${phase}の確認に失敗しました。 ${blocking.length ? failuresText(blocking) : (checks.summary ?? "")}`,
+        )
+        return existing
+      },
+      recovery,
+    )
+  }
+
+  /** Shows what already fails on the live version, before the switch replaces it. */
+  private async readBaseline(record: ReleaseRecord, pages: string[], signal: AbortSignal) {
+    const { failures } = await this.verify(record, "baseline", pages, { heavy: true, signal })
+    record.baseline = failures ?? []
   }
 
   private finish(record: ReleaseRecord, state: ReleaseRecord["result"], failure?: string) {
@@ -404,8 +458,8 @@ class Release {
         "切り戻しに必要な観測地点が公開記録と一致しません。",
       )
       const previous = this.store.archives.read(record.previous)
-      await this.verify(record, "restored-edge", [previous.dist], false, undefined, true)
-      await this.verify(record, "restored-pages", [], false, undefined, true)
+      await this.verify(record, "restored-edge", [previous.dist], { recovery: true })
+      await this.verifyPages(record, "restored-pages", [], true)
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(
         onlyVersion(finalAllocation) === record.previous,
@@ -431,7 +485,7 @@ class Release {
     manifest: StaticManifest,
     secrets: string[],
     snapshots: Record<(typeof stages)[number], ReturnType<typeof hashes>>,
-    local: Promise<void>,
+    local: Promise<unknown>,
     initialHoldRevision: string,
     approvals: string[],
   ) {
@@ -565,6 +619,13 @@ class Release {
     const localDist = join(workspace, "local-dist")
     const triggers = join(workspace, "triggers.json")
     let checkoutAdded = false
+    const attempt = new AbortController()
+    const signal = AbortSignal.any([preparation.signal, attempt.signal])
+    let baseline: Promise<void> | undefined
+    const stopBackground = async () => {
+      attempt.abort()
+      await Promise.allSettled([baseline])
+    }
     try {
       const { live, latest, secrets } = await this.step(record, "preflight", async () => {
         await this.verify(record, "observers", [previous.dist])
@@ -598,18 +659,22 @@ class Release {
         await this.cloud.triggers(targetConfig, triggers)
         await guardChanges(live, secrets, previous, sha, targetConfig, checkout, options.approvals)
       })
+      baseline = this.readBaseline(record, options.pages, signal)
+      // The join before the switch reports a failure.
+      baseline.catch(() => {})
       await this.step(record, "install", () =>
         heavyCommand(
           "依存のインストール",
           ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
-          { cwd: checkout, timeout: 600_000, signal: preparation.signal },
+          { cwd: checkout, timeout: 600_000, signal, onStart: this.turn(record, "install") },
         ),
       )
       const { manifest, snapshots } = await this.step(record, "build", async () => {
         await heavyCommand("公開ビルド", ["bun", "run", "deploy:dry"], {
           cwd: checkout,
           timeout: 600_000,
-          signal: preparation.signal,
+          signal,
+          onStart: this.turn(record, "build"),
           env: Object.fromEntries(
             Object.keys(process.env)
               .filter((name) => name.startsWith("VITE_"))
@@ -667,7 +732,11 @@ class Release {
       })
       // Uploads may finish after a local failure. The join below gates all traffic changes.
       localRollout(rollout, localDist, snapshots)
-      const local = this.verify(record, "local", [localDist, ...options.pages], true, checkout)
+      const local = this.verify(record, "local", [localDist, ...options.pages], {
+        heavy: true,
+        cwd: checkout,
+        signal,
+      })
       // Wrangler inherits secrets from the latest registered version for all three uploads.
       const work = options.dryRun
         ? [local]
@@ -691,25 +760,20 @@ class Release {
       const results = await Promise.allSettled(work)
       const failure = results.find((result) => result.status === "rejected")
       if (failure) throw failure.reason
+      await baseline
       checkInterrupted()
       if (options.dryRun) {
         await this.requireLive(previous.version, record)
+        // The live version stands for a restored one. The baseline has already read its pages.
         await this.verify(record, "restored-edge", [previous.dist])
-        await this.verify(record, "restored-pages", [], true)
         await this.requireLive(previous.version, record)
         this.finish(record, "dry-run")
         console.log(
-          `DRY RUN ${sha} ${record.id} | ${this.pullSummary(record)} | ${Object.entries(
-            record.steps,
-          )
-            .map(
-              ([name, step]) =>
-                `${name}=${step.endedAt ? (Date.parse(step.endedAt) - Date.parse(step.startedAt)) / 1_000 : 0}s`,
-            )
-            .join(" ")}`,
+          `DRY RUN ${sha} ${record.id} | ${this.pullSummary(record)} | ${Object.entries(record.steps).map(stepText).join(" ")}`,
         )
         return exits.success
       }
+      let existing: PageFailure[]
       const { unlock, waited, revision } = await waitForHolds(this.store, sha)
       try {
         await this.requireLive(previous.version, record)
@@ -743,16 +807,28 @@ class Release {
             await this.verify(record, stage, [stageDist(rollout, stage), rollout])
             await this.requireLive(record.versions[stage]!, record)
           }
-          await this.verify(record, "production", [stageDist(rollout, "next"), ...options.pages])
+          existing = await this.verifyPages(record, "production", [
+            stageDist(rollout, "next"),
+            ...options.pages,
+          ])
           await this.requireLive(record.versions.next!, record)
           checkInterrupted()
           this.store.clearDeferredRelease()
-          this.finish(record, "released")
+          if (existing.length)
+            this.finish(record, "undecided", `前の版にもある失敗 ${failuresText(existing)}`)
+          else this.finish(record, "released")
         } catch (error) {
           return await this.restore(record, safeMessage(error), unlock)
         }
       } finally {
         unlock.release()
+      }
+      if (existing.length) {
+        for (const failure of existing)
+          console.error(
+            `新しい版でも失敗、前の版では2回のうち${failure.seen}回失敗 ${failureText(failure)}`,
+          )
+        return await this.summarize(exits.undecided, pendingText(record))
       }
       await this.prune(record)
       const elapsed = Math.round(
@@ -770,9 +846,11 @@ class Release {
       )
       return exits.success
     } catch (error) {
-      if (record.result !== "switching") this.finish(record, "not-started", safeMessage(error))
+      await stopBackground()
+      if (record.result === "preparing") this.finish(record, "not-started", safeMessage(error))
       throw error
     } finally {
+      await stopBackground()
       if (checkoutAdded)
         await this.removeCheckout(checkout).catch(() => {
           console.error("公開用checkoutを片付けられませんでした。")
@@ -811,11 +889,7 @@ class Release {
           "not-started",
           "配分変更前の中断後に元の版が100%であることを確認しました。",
         )
-      } else
-        requireCheck(
-          !pending,
-          "未完了の記録があります。bun run release --restore を実行してください。",
-        )
+      } else requireCheck(!pending, pending ? pendingText(pending) : "")
       let requested = options.sha
       while (true) {
         const live = onlyVersion(await this.readAllocation())
@@ -904,6 +978,33 @@ class Release {
     }
   }
 
+  /** Someone decided that the failures of an undecided release are acceptable. */
+  async accept(id: string, by: string, reason: string) {
+    const serial = await lock(this.store, "release")
+    try {
+      const traffic = await lock(this.store, "traffic")
+      try {
+        const record = this.store.pending()
+        requireCheck(
+          record?.result === "undecided" && record.id === id,
+          "このIDの判断待ちの公開はありません。",
+        )
+        await this.requireLive(record.versions.next!, record)
+        record.accepted = { by, reason, at: now() }
+        this.finish(record, "released", record.failure)
+        await this.prune(record)
+        console.log(`合格にしました ${id} ${record.versions.next}@100% ${origin}`)
+        return exits.success
+      } finally {
+        traffic.release()
+      }
+    } catch (error) {
+      return this.summarize(exits.stopped, safeMessage(error))
+    } finally {
+      serial.release()
+    }
+  }
+
   async import(version: string, sha: string, dist: string, table: string) {
     const unlock = await lock(this.store, "release")
     try {
@@ -927,6 +1028,17 @@ class Release {
   }
 }
 
+/** Who decided, and why. Both stay in the private store. */
+function signature(values: { by?: string; reason?: string }) {
+  const by = values.by?.trim()
+  const reason = values.reason?.trim()
+  requireCheck(
+    reason && by && reason.length <= 1_000 && by.length <= 120,
+    "--reasonと--byを指定してください。",
+  )
+  return { by, reason }
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     args: process.argv.slice(2),
@@ -935,6 +1047,7 @@ async function main() {
       "dry-run": { type: "boolean" },
       restore: { type: "boolean" },
       import: { type: "boolean" },
+      accept: { type: "string" },
       approve: { type: "string", multiple: true },
       page: { type: "string", multiple: true },
       target: { type: "boolean" },
@@ -946,7 +1059,7 @@ async function main() {
     },
   })
   const mode = Object.keys(values).filter((key) =>
-    ["dry-run", "restore", "import", "hold", "unhold", "holds", "target"].includes(key),
+    ["dry-run", "restore", "import", "hold", "unhold", "holds", "target", "accept"].includes(key),
   )
   requireCheck(mode.length <= 1, "モードは1つだけ指定してください。")
   if (values.target) {
@@ -969,18 +1082,13 @@ async function main() {
       if (values.holds) {
         console.log(held.length ? held.map(holdText).join("\n") : "公開停止の印はありません。")
       } else if (values.hold) {
-        const reason = values.reason?.trim()
-        const by = values.by?.trim()
-        requireCheck(
-          reason && by && reason.length <= 1_000 && by.length <= 120,
-          "--reasonと--byを指定してください。",
-        )
+        const { by, reason } = signature(values)
         const pending = store.pending()
         const releaseIdle = store.lock("release")
         releaseIdle?.release()
         requireCheck(
           !pending || (pending.result === "preparing" && !releaseIdle),
-          "未完了の公開があります。先に bun run release --restore を実行してください。",
+          pending ? pendingText(pending) : "",
         )
         if (pending) {
           const wrangler = Bun.which("wrangler")
@@ -1004,8 +1112,8 @@ async function main() {
         console.log(`印を解除しました ${id}`)
         const releaseIdle = store.lock("release")
         releaseIdle?.release()
-        if (releaseIdle && store.pending())
-          console.log("未完了の公開があります。先に bun run release --restore を実行してください。")
+        const pending = releaseIdle && store.pending()
+        if (pending) console.log(pendingText(pending))
         else if (releaseIdle && store.deferredRelease())
           console.log("待機していた公開があります。bun run release を実行してください。")
       }
@@ -1015,12 +1123,20 @@ async function main() {
     }
   }
   requireCheck(
-    values.reason === undefined && values.by === undefined,
-    "--reasonと--byは--holdで指定してください。",
+    values.accept !== undefined || (values.reason === undefined && values.by === undefined),
+    "--reasonと--byは--holdか--acceptで指定してください。",
   )
   const wrangler = Bun.which("wrangler")
   requireCheck(wrangler, "依存をインストールしてWranglerを使えるようにしてください。")
   const release = new Release(store, new Cloud(wrangler, settingsPath))
+  if (values.accept !== undefined) {
+    const { by, reason } = signature(values)
+    requireCheck(
+      !positionals.length && !values.page && !values.approve,
+      "bun run release --accept <公開の記録のID> --by <名前> --reason <理由>",
+    )
+    return release.accept(values.accept, by, reason)
+  }
   if (values.import) {
     const [version, sha, dist, table] = positionals
     requireCheck(

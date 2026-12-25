@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test"
 
-import { isKnownPageError, measurementRequest, redactDiagnostic } from "../scripts/release/pages"
+import {
+  displayFailure,
+  httpFailure,
+  isOwnEdgePath,
+  judgeFailures,
+  mergeFailures,
+  redactDiagnostic,
+  scriptFailure,
+} from "../scripts/release/page-failures"
+import { isKnownPageError, measurementRequest } from "../scripts/release/pages"
 
 const known = {
   type: "console.error" as const,
@@ -49,4 +58,78 @@ test.each([
   ["https://notgoogle.com/", undefined],
 ])("page checks keep %s off the network as %s", (url, kind) => {
   expect(measurementRequest(new URL(url))).toBe(kind)
+})
+
+const base = "https://testnet.luster.finance"
+const place = { engine: "chromium", screen: "pc", step: "market" } as const
+const load = "Failed to load resource: the server responded with a status of 404 ()"
+const request = (url: string, resource = "image", status = 404) =>
+  httpFailure(place, base, { url, status, resource })
+const script = (message: string, url = `${base}/_next/static/chunks/AbCd1234.js`) =>
+  scriptFailure(place, base, { type: "console.error", message, url })
+
+test("only the site's own /cdn-cgi/ requests are Cloudflare's", () => {
+  expect(isOwnEdgePath(`${base}/cdn-cgi/rum?`, base)).toBe(true)
+  for (const url of [
+    "https://auth.privy.io/cdn-cgi/rum",
+    "https://example.org/cdn-cgi/rum",
+    `${base}/other/cdn-cgi/rum`,
+    `${base}/cdn-cginx/rum`,
+    "",
+  ])
+    expect(isOwnEdgePath(url, base)).toBe(false)
+})
+
+test.each([
+  ["a missing image", request(`${base}/inventory/3.webp`), false],
+  ["a missing image's console error", script(load, `${base}/inventory/3.webp`), false],
+  ["another console error", script("Hydration mismatch"), false],
+  [
+    "a page error",
+    scriptFailure(place, base, { type: "pageerror", message: "x is not a function", url: "" }),
+    false,
+  ],
+  ["a page problem", displayFailure(place, "本文を確認できません。"), true],
+  ["a missing build file", request(`${base}/_next/static/chunks/AbCd1234.js`, "script"), true],
+  ["a failed purchase request", request(`${base}/api/gacha/quote`, "fetch", 500), true],
+  ["its console error", script(load, `${base}/api/gacha/quote`), true],
+  ["a sign-in request", request("https://auth.privy.io/api/v1/apps", "fetch", 500), true],
+  ["another site's /cdn-cgi/", request("https://auth.privy.io/cdn-cgi/rum", "xhr"), true],
+  ["an unknown request", request("https://rpc.example.invalid/", "fetch", 500), true],
+  ["a request without a response", script(load, "https://rpc.example.invalid/"), true],
+  ["a message about the API", script("POST /api/gacha/quote failed"), true],
+])("%s is always undone: %s", (_name, failure, mustRestore) => {
+  expect(failure.mustRestore).toBe(mustRestore)
+})
+
+test("a failure is the previous version's only when every part is the same", () => {
+  const seen = mergeFailures([[request(`${base}/inventory/3.webp`)], []])
+  expect(seen).toMatchObject([{ seen: 1 }])
+  const judge = (failure: ReturnType<typeof request>) => judgeFailures([failure], seen)
+  // The coin number and the hash of a build file change without the failure being new.
+  expect(judge(request(`${base}/inventory/12.webp`))).toMatchObject({
+    existing: [{ seen: 1 }],
+    blocking: [],
+  })
+  const same = request(`${base}/inventory/3.webp`)
+  for (const change of [
+    { engine: "webkit" as const },
+    { screen: "sp" },
+    { step: "coin" },
+    { kind: "pageerror" as const },
+    { target: "example.org/inventory/[n].webp" },
+    { message: "HTTP 500" },
+  ])
+    expect(judge({ ...same, ...change }).blocking).toHaveLength(1)
+  expect(script("Broken /_next/static/chunks/AbCd1234.js:1").message).toBe(
+    script("Broken /_next/static/chunks/Zz_9-x12.js:1").message,
+  )
+})
+
+test("a failure that must be undone counts even if the previous version had it", () => {
+  const failure = displayFailure(place, "本文を確認できません。")
+  expect(judgeFailures([failure], mergeFailures([[failure], [failure]]))).toMatchObject({
+    existing: [],
+    blocking: [failure],
+  })
 })

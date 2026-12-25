@@ -23,6 +23,8 @@ type CommandOptions = {
   lockDescriptor?: number
   /** The queued command creates `started` when its turn comes. */
   queue?: { started: string; timeout: number }
+  /** Runs when a wrapper gives the command its turn, or at once without a wrapper. */
+  onStart?: () => void
 }
 
 export const quietEnv = {
@@ -35,7 +37,16 @@ export const quietEnv = {
 export function command(
   label: string,
   args: string[],
-  { cwd, timeout = 30_000, input, env, queue, lockDescriptor, signal: abort }: CommandOptions = {},
+  {
+    cwd,
+    timeout = 30_000,
+    input,
+    env,
+    queue,
+    lockDescriptor,
+    signal: abort,
+    onStart,
+  }: CommandOptions = {},
 ): Promise<string> {
   if (abort?.aborted) return Promise.reject(new ReleaseError("シグナルを受けて中断しました。"))
   return new Promise((resolve, reject) => {
@@ -89,6 +100,7 @@ export function command(
       setInterval(() => {
         if (stopped || !existsSync(queue.started)) return
         started = true
+        onStart?.()
         clearInterval(poll)
         clearTimeout(timer)
         timer = setTimeout(stop, timeout)
@@ -132,7 +144,10 @@ export function command(
 
 export async function heavyCommand(label: string, args: string[], options: CommandOptions = {}) {
   const wrapper = process.env.LUSTER_RELEASE_HEAVY
-  if (!wrapper) return command(label, args, options)
+  if (!wrapper) {
+    options.onStart?.()
+    return command(label, args, options)
+  }
   // A wrapper may hold back the output until the end, so a file reports the start.
   // Removing its folder also keeps an abandoned job from starting later.
   const turn = mkdtempSync(join(tmpdir(), "luster-release-turn-"))

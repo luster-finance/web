@@ -4,24 +4,21 @@ import { join } from "node:path"
 import { chromium, devices, webkit, type BrowserType } from "@playwright/test"
 
 import { productionFrame } from "../../src/analytics/events"
+import {
+  displayFailure,
+  failuresText,
+  httpFailure,
+  isOwnEdgePath,
+  redactDiagnostic,
+  scriptFailure,
+  type Engine,
+  type PageFailure,
+} from "./page-failures"
 import { ReleaseError, requireCheck } from "./process"
 
 const fullscreen =
   "Permission policy 'Fullscreen' check failed for document with origin 'https://auth.privy.io'."
-type Engine = "chromium" | "webkit"
 type PageError = { type: "console.error" | "pageerror"; message: string; url: string }
-
-export function redactDiagnostic(message: string) {
-  return message
-    .replace(
-      /(?<![\w+./-])(["'`]?)((?:[a-z][a-z\d+.-]*:\/\/|(?:about|blob|data|mailto|urn):|(?:[\w.~-]*\/)+|www\.)[^\s<>]+)/gi,
-      (whole, quote: string, url: string) => {
-        const clean = url.split(/[?#]/, 1)[0]
-        return quote + clean + (clean !== url && quote && whole.endsWith(quote) ? quote : "")
-      },
-    )
-    .slice(0, 1000)
-}
 
 export function exceptionDetails(error: unknown) {
   return error instanceof Error
@@ -70,7 +67,13 @@ export async function checkPages(
   {
     signal,
     measurement,
-  }: { signal?: AbortSignal; measurement?: { id: string; frame: string } } = {},
+    skipMissing = false,
+  }: {
+    signal?: AbortSignal
+    measurement?: { id: string; frame: string }
+    /** Skips an extra page that this version does not have yet. */
+    skipMissing?: boolean
+  } = {},
 ) {
   mkdirSync(output, { recursive: true })
   const engines: [Engine, BrowserType][] = bothEngines
@@ -91,10 +94,13 @@ export async function checkPages(
             {
               engine,
               screen: "",
-              failedAt: "browser",
-              reason: "ブラウザーを起動できません。",
               exception: browser.exception,
-              passed: false,
+              failures: [
+                displayFailure(
+                  { engine, screen: "", step: "browser" },
+                  `ブラウザーを起動できません。 ${browser.exception.message}`,
+                ),
+              ],
             },
           ]
         }
@@ -135,11 +141,23 @@ export async function checkPages(
                   bodyLength: number
                 }[] = []
                 const errors: (PageError & { step: string })[] = []
-                const http: { step: string; status: number; host: string; path: string }[] = []
+                const http: {
+                  step: string
+                  status: number
+                  host: string
+                  path: string
+                  ignored: boolean
+                }[] = []
+                const failures: PageFailure[] = []
+                const skipped: string[] = []
                 let emailEntered = false
                 let exception: ReturnType<typeof exceptionDetails> | undefined
-                let failureReason: string | undefined
                 let step = "gacha"
+                const place = () => ({ engine, screen, step })
+                page.on("framenavigated", (frame) => {
+                  if (frame === page.mainFrame() && isOwnEdgePath(frame.url(), base))
+                    failures.push(displayFailure(place(), "ページが/cdn-cgi/へ移動しました。"))
+                })
                 page.on("console", (event) => {
                   if (event.type() === "error")
                     errors.push({
@@ -155,12 +173,27 @@ export async function checkPages(
                 page.on("response", (response) => {
                   if (response.status() < 400) return
                   const url = new URL(response.url())
+                  const ignored =
+                    isOwnEdgePath(url.href, base) &&
+                    !(
+                      response.request().isNavigationRequest() &&
+                      response.frame() === page.mainFrame()
+                    )
                   http.push({
                     step,
                     status: response.status(),
                     host: url.host,
                     path: url.pathname,
+                    ignored,
                   })
+                  if (!ignored)
+                    failures.push(
+                      httpFailure(place(), base, {
+                        url: url.href,
+                        status: response.status(),
+                        resource: response.request().resourceType(),
+                      }),
+                    )
                 })
                 const visit = async (path: string) => {
                   const response = await page.goto(`${base}${path}?lang=en`, { timeout: 20_000 })
@@ -264,6 +297,13 @@ export async function checkPages(
                   }
                   for (const [index, path] of ["/trade-demo", ...extra].entries()) {
                     step = index === 0 ? "trade-demo" : `extra-${index}`
+                    if (skipMissing && index > 0) {
+                      const found = await context.request.get(`${base}${path}?lang=en`)
+                      if (found.status() === 404) {
+                        skipped.push(path)
+                        continue
+                      }
+                    }
                     await visit(path)
                     await check(step, path)
                   }
@@ -294,37 +334,38 @@ export async function checkPages(
                   )
                 } catch (error) {
                   exception = exceptionDetails(error)
-                  failureReason =
+                  const reason =
                     error instanceof ReleaseError
                       ? error.message
                       : exception.name === "TimeoutError"
                         ? "画面の応答を待つ上限に達しました。"
-                        : "ブラウザー操作に失敗しました。"
+                        : `ブラウザー操作に失敗しました。 ${exception.message}`
+                  failures.push(displayFailure(place(), reason))
                 }
                 const diagnostics = errors.map((error) => ({
                   ...error,
                   allowed: isKnownPageError(engine, error, emailEntered),
-                  message: redactDiagnostic(error.message),
-                  url: error.url.split(/[?#]/, 1)[0],
+                  ignored: error.type === "console.error" && isOwnEdgePath(error.url, base),
                 }))
-                const unexpected = diagnostics.find((error) => !error.allowed)
-                const badResponse = http[0]
-                const failedAt = exception ? step : (badResponse?.step ?? unexpected?.step)
-                const reason =
-                  failureReason ?? (badResponse ? `HTTP ${badResponse.status}` : unexpected?.type)
+                for (const error of diagnostics)
+                  if (!error.allowed && !error.ignored)
+                    failures.push(scriptFailure({ engine, screen, step: error.step }, base, error))
                 return {
                   engine,
                   screen,
                   rows,
-                  failedAt,
+                  skipped,
                   exception,
-                  reason,
+                  failures,
                   emailEntered,
                   stubbed,
                   known: diagnostics.filter(({ allowed }) => allowed).length,
                   http,
-                  errors: diagnostics,
-                  passed: !failedAt,
+                  errors: diagnostics.map((error) => ({
+                    ...error,
+                    message: redactDiagnostic(error.message),
+                    url: error.url.split(/[?#]/, 1)[0],
+                  })),
                 }
               } finally {
                 await context.close()
@@ -338,14 +379,11 @@ export async function checkPages(
       }),
     )
   ).flat()
-  const failed = rows.find(({ passed }) => !passed)
-  const extraIndex = failed?.failedAt?.match(/^extra-(\d+)$/)?.[1]
-  const screen = extraIndex === undefined ? failed?.failedAt : extra[Number(extraIndex)]
+  const failures = rows.flatMap((row) => row.failures)
   return {
-    passed: !failed,
+    passed: !failures.length,
     rows,
-    summary: failed
-      ? [failed.engine, failed.screen, screen, failed.reason].filter(Boolean).join(" ")
-      : undefined,
+    failures,
+    summary: failures.length ? failuresText(failures) : undefined,
   }
 }

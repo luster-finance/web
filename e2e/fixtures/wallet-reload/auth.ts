@@ -160,6 +160,11 @@ export function useConnectWallet(callbacks: ConnectCallbacks) {
     },
   }
 }
+const siws = {
+  generateSiwsMessage: () => Promise.reject(new Error("Not part of this fixture")),
+  loginWithSiws: () => Promise.reject(new Error("Not part of this fixture")),
+}
+export const useLoginWithSiws = () => siws
 export function useModalStatus() {
   return { isOpen: useSyncExternalStore(subscribe, () => !!modal) }
 }

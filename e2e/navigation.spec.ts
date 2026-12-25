@@ -742,6 +742,28 @@ test("the visible Market coin opens even when new detail requests stop respondin
   }
 })
 
+test("Gacha has the first coin's detail before the visitor scrolls to its card", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto("/?lang=en")
+  const card = page.locator(".pool a.prize[data-serial]").first()
+  const path = await card.getAttribute("data-locale-path")
+  const fetched = () =>
+    page.evaluate(
+      (path) =>
+        performance.getEntriesByType("resource").some((entry) => {
+          const url = new URL(entry.name)
+          const { responseEnd } = entry as PerformanceResourceTiming
+          return url.pathname === path && url.searchParams.has("_rsc") && responseEnd > 0
+        }),
+      path,
+    )
+  await expect.poll(fetched, { timeout: 10_000 }).toBe(true)
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await expect(card, "less than half of the card shows").not.toBeInViewport({ ratio: 0.5 })
+})
+
 test("a confirmed Market card press is visible until detail arrives and clears on Back", async ({
   page,
 }) => {
@@ -1336,15 +1358,4 @@ test.describe("Market prefetch queue", () => {
     }, path)
     expect(starts).toEqual(["low"])
   })
-})
-
-test("the document check fails after a reload and passes after a menu press", async ({ page }) => {
-  await page.goto("/?lang=en")
-  await expect(page.locator(".account .sign-in")).toBeEnabled()
-  const sameDocument = await markDocument(page)
-  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
-  await expect(page).toHaveURL(/\/profile\?lang=en$/)
-  expect(await sameDocument()).toBe(true)
-  await page.reload()
-  expect(await sameDocument()).toBe(false)
 })

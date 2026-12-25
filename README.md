@@ -39,8 +39,10 @@ Both pages are indexable, each with its own title, description, canonical URL an
 - **Index** (`worker/v3/`): an event-backed, persistent index in Cloudflare D1 (`INDEX_DB`). Each run re-reads all 100 asset accounts and the pool, so ownership and escrow availability equal chain state at the reported slot, then pulls new signatures for the pool and the collection from saved cursors and stores every transaction as an event and every Core transfer with its previous owner. In production it runs on a one-minute cron and on `POST /api/v3/refresh`; ordinary browsing reads the stored snapshot and its age, and rereads while a run is in progress. When an update is already scheduled or recent, the API can return the stored snapshot. After a confirmed draw, the browser reads the available snapshot and follows up for the next one when needed. Plain reads never start a run in production (only `bun run dev`, which has no cron, starts one from a stale read). One run at a time (D1 lease). The owner read is one `getMultipleAccounts` call committed on its own; history follows at most 4 transactions per run, so a rate-limited history read never holds back ownership. Successful API answers carry the index slot, age, history backlog and update status; Market shows the age and flags a delayed index. Production needs `V3_RPC_URLS` (Cloudflare secret, comma-separated, tried in order): `api.devnet.solana.com` and `devnet.rpcpool.com` refuse Cloudflare Workers, and keyless OnFinality rate-limits cron runs.
   - `GET /api/v3/inventory?page&limit&status=all|escrow|claimed&owner=` · `GET /api/v3/assets/:serial` (with ownership history) · `GET /api/v3/tx/:signature` · `GET /api/v3/events` · `POST /api/v3/refresh`
   - `bun run dev` serves the same API with a local D1 database persisted by Wrangler.
-- **Sign-in**: Privy (`src/privy.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`, email login; `VITE_PRIVY_LOGIN_METHODS` adds methods once enabled in the Privy dashboard). Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key.
-- **Real Devnet purchase**: `DRAW_BUYER=<public address> DRAW_SIGNER='{"cwd":"...","command":["..."]}' BASE_URL=<site> bunx playwright test purchase.devnet --project=desktop-chromium` declines once, buys once, and writes the signatures asked for, the price, the change in balance and the slots until settlement to `shots/purchase-devnet/`. The command gets one unsigned transaction in base64 on its standard input and returns the signed one.
+- **Sign-in**: Privy (`src/privy-provider.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`) shows email, Google, Phantom, Solflare, and More options for other Solana wallets. To add a method after enabling it in the Privy dashboard, update `loginMethodsAndOrder.primary`. Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key.
+- **Real Devnet purchase**: `DRAW_BUYER=<public address> DRAW_SIGNER='{"cwd":"...","command":["..."]}' BASE_URL=<site> bunx playwright test purchase.devnet --project=desktop-chromium` declines once, buys once, and writes `shots/purchase-devnet/purchase.json`. `DRAW_EXPECT=won` is the default. Set `DRAW_EXPECT=refund` for a scheduled refund drill. The report records the observed outcome, ticket, signatures asked for and price, with the change in balance and the slots until settlement for a win or amounts and elapsed time for a refund. If the test fails after approval, `purchase-failure.json` records the purchase signature, ticket and observed stages. The signer receives one unsigned transaction in base64 on standard input and returns the signed one.
+  For a refund, the test checks the buyer's credit in the finalized payout transaction. It adds back the payout fee if the buyer paid it and records any credit above the price separately. Verifying the credit normally takes one public RPC request and at most three, with 4 and 11 seconds between attempts. If the credit cannot be verified, the failure report marks it `unverified`.
+  Use a fresh `DRAW_OUT` for each run. An existing empty directory is fine. If it already holds `purchase.json`, `purchase-failure.json`, or `result.png`, the test stops before opening the page or asking for a signature.
 
 ## Commands
 
@@ -59,10 +61,11 @@ BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
 bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: videos and per-frame checks
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run db:prepare --remote  # migrate the index database and check it, before any version upload
+bun run release [<40-digit-sha>]  # publish the newest release commit that passed check
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 
-Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md): `bun .agents/skills/verify-luster-web/scripts/verify.ts up`, `doctor`, `drive <spec> -g <title>`, `look <path>` and `down`, with evidence under `shots/verify-luster-web/`.
+Agents verify UI changes and capture evidence with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md).
 
 Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The suite that sends real Devnet transactions (`purchase.devnet`) runs only when asked, with a test buyer whose key stays in another program; each run takes one coin of the shared stock.
 
@@ -79,7 +82,7 @@ WALLET_RELOAD_E2E=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-r
 ```
 
 See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
-See [Testnet deployment](docs/DEPLOYMENT.md) for the bridge, promotion and rollback steps.
+See [Testnet deployment](docs/DEPLOYMENT.md) for release setup, holds and recovery.
 
 Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立したフレーム Worker は `bun run build:analytics-frame` でビルドする。
 

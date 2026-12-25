@@ -1,20 +1,32 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
-import { expect, test, type Page, type Request } from "@playwright/test"
-import { ComputeBudgetProgram } from "@solana/web3.js"
+import { expect, test, type Page, type Request, type Route } from "@playwright/test"
+import {
+  ComputeBudgetProgram,
+  Keypair,
+  PublicKey,
+  SYSVAR_SLOT_HASHES_PUBKEY,
+} from "@solana/web3.js"
+import bs58 from "bs58"
 
+import { clusters } from "../src/clusters"
+import { restoreEcvrfProof } from "../src/contracts/idl/sdk/gacha.mts"
 import { balanceForDraw } from "../src/edition/draw-balance"
+import { purchaseRecord, SHARE_MS } from "../src/gacha/purchase-record"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
-import { assertWalletLamports } from "../tests/purchase-fixture"
+import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
-/** What screen readers hear about the buyer's own purchase. */
+/** What the panel says to screen readers. */
 const spoken = (page: Page) => action(page).getByRole("status")
+const atStep = (page: Page, step: string) =>
+  expect(action(page)).toHaveAttribute("data-purchase-step", step)
 const toast = (page: Page) => page.locator(".operation-toast")
 const transaction = (page: Page) => toast(page).getByRole("link", { name: "Transaction" })
+const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 
 /** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
 const press = (page: Page) => button(page).dispatchEvent("click")
@@ -25,6 +37,174 @@ async function connect(page: Page) {
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
+
+async function closeWaitingPack(page: Page) {
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await page.clock.fastForward(10_100)
+  await pack(page).getByRole("button", { name: "Close", exact: true }).click()
+  await expect(pack(page)).toHaveCount(0)
+}
+
+test("a closed pack does not repeat arrival reads when its result is opened", async ({ page }) => {
+  const { chain, control, signed } = await serve(page)
+  let refreshed = 0
+  let proofReads = 0
+  let purchaseSlot = 0
+  const respond = async (route: Route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getAccountInfo" || params?.[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+      return route.fallback()
+    proofReads++
+    const account = Buffer.alloc(8 + 512 * 40)
+    account.writeBigUInt64LE(1n, 0)
+    account.writeBigUInt64LE(BigInt(purchaseSlot), 8)
+    account.fill(6, 16, 48)
+    return route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          context: { slot: chain.slot() },
+          value: {
+            owner: "Sysvar1111111111111111111111111111111111111",
+            data: [account.toString("base64"), "base64"],
+            executable: false,
+            lamports: 1,
+            rentEpoch: 0,
+          },
+        },
+      },
+    })
+  }
+  await page.route("https://api.devnet.solana.com/**", respond)
+  await page.route("https://solana-devnet.api.onfinality.io/**", respond)
+  await page.route("**/api/v3/refresh?force=1", (route) => {
+    refreshed++
+    return route.fulfill({ json: { result: { skipped: false } } })
+  })
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  purchaseSlot = chain.slot()
+  await closeWaitingPack(page)
+  const before = control.asked.getBalance!
+  await chain.settle()
+  const see = toast(page).getByRole("button", { name: "See it" })
+  await expect(see).toBeVisible()
+  await expect
+    .poll(() => [refreshed, proofReads, control.asked.getBalance! - before])
+    .toEqual([1, 2, 1])
+  await see.click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect([refreshed, proofReads, control.asked.getBalance! - before]).toEqual([1, 2, 1])
+  expect(signed).toHaveLength(1)
+})
+
+test("an older tab cannot reopen the coin already shown in another tab", async ({
+  page,
+  context,
+}) => {
+  const { chain, signed } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await closeWaitingPack(page)
+  await chain.settle()
+  const see = toast(page).getByRole("button", { name: "See it" })
+  await expect(see).toBeVisible()
+
+  const other = await context.newPage()
+  const following = await serve(other, chain)
+  await connect(other)
+  await pack(other).getByRole("button", { name: "Skip" }).click()
+  await expect(other.locator(".result-card")).toBeVisible()
+  await expect
+    .poll(() =>
+      other.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) => key.startsWith("luster-draw:") && JSON.parse(value).open,
+        ),
+      ),
+    )
+    .toBe(false)
+  expect(following.signed).toHaveLength(0)
+  await other.close()
+
+  await see.click()
+  await expect(pack(page)).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  expect(signed).toHaveLength(1)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(2)
+  expect(signed).toHaveLength(2)
+})
+
+// If this breaks, a pack that never gets its coin opens over the page, for a coin the buyer has already seen.
+test("a read that began before another tab showed the coin does not open its pack again", async ({
+  page,
+  context,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await closeWaitingPack(page)
+  // From here this tab's reads hang, as on a poor line.
+  const reads = ["getSignatureStatuses", "getMultipleAccounts", "getAccountInfo"]
+  const asked = () => reads.reduce((sum, method) => sum + (control.asked[method] ?? 0), 0)
+  for (const method of reads) control.silent.add(method)
+  const before = asked()
+  await expect.poll(asked).toBeGreaterThan(before)
+
+  await chain.settle()
+  const other = await context.newPage()
+  await serve(other, chain)
+  await connect(other)
+  await pack(other).getByRole("button", { name: "Skip" }).click()
+  await expect(other.locator(".result-card")).toBeVisible()
+  await expect
+    .poll(() =>
+      other.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) => key.startsWith("luster-draw:") && JSON.parse(value).open,
+        ),
+      ),
+    )
+    .toBe(false)
+  await other.close()
+
+  await atStep(page, "drawing")
+  await press(page)
+  // The hanging read gives up. The next one finds the coin that was already shown.
+  await page.clock.fastForward(15_000)
+  await atStep(page, "ready")
+  await expect(pack(page)).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  control.silent.clear()
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(2)
+  expect(signed).toHaveLength(2)
+})
+
+test("the public proof route keeps missing and malformed keys out of the HTML renderer", async ({
+  request,
+}) => {
+  const { genesisHash, programId } = clusters.devnet
+  const ticket = Keypair.generate().publicKey.toBase58()
+  const signature = bs58.encode(new Uint8Array(64).fill(7))
+  const path = `/ecvrf-proofs/${genesisHash}/${programId}/${ticket}/${signature}.json`
+  for (const url of [path, path.replace(".json", ".html"), "/ecvrf-proofs"]) {
+    const response = await request.get(url, { headers: { accept: "text/html" } })
+    expect(response.status()).toBe(404)
+    expect(response.headers()["cache-control"]).toBe("no-store")
+    expect(response.headers()["access-control-allow-origin"]).toBe("*")
+    expect(await response.text()).toBe("")
+  }
+})
 
 for (const failure of [
   "constructor",
@@ -85,7 +265,7 @@ for (const failure of [
     await connect(page)
     expect(requests).toHaveLength(0)
     await button(page).click()
-    await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
     await expect(page.locator("html")).toHaveAttribute("data-test-audio", "click")
     await expect(page.locator("html")).toHaveAttribute("data-test-session", "ambient")
     // Chrome may start a context that the click creates before anyone resumes it.
@@ -94,10 +274,11 @@ for (const failure of [
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)
     expect(chain.calls.sent).toBe(1)
-    expect(requests).toHaveLength(0)
 
     await chain.settle()
-    await page.getByRole("button", { name: "Open", exact: true }).click()
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toHaveAttribute("data-phase", "idle")
+    await pack.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
     await expect(page.locator(".result-card")).toBeVisible()
     await expect(page.locator("html")).not.toHaveAttribute("data-test-early-recording", "yes")
     // While the device is still on its way, the pack opens without the recording.
@@ -117,7 +298,7 @@ test("one wallet approval with added instructions sends a purchase", async ({ pa
   })
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await atStep(page, "drawing")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
@@ -125,13 +306,29 @@ test("one wallet approval with added instructions sends a purchase", async ({ pa
 
 test("one approval buys one coin, for the price on the page", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
+  const rateLimits: string[] = []
+  page.on("response", (response) => {
+    if (response.status() !== 429) return
+    const url = new URL(response.url())
+    const destination =
+      url.hostname === new URL(clusters.devnet.rpc).hostname
+        ? "primary public RPC"
+        : url.hostname === "solana-devnet.api.onfinality.io"
+          ? "second block-value provider"
+          : url.origin === new URL(page.url()).origin
+            ? url.pathname.startsWith("/ecvrf-proofs/")
+              ? "published proof"
+              : url.pathname
+            : "other origin"
+    rateLimits.push(`${response.request().method()} ${destination}`)
+  })
   await connect(page)
   await expect(page.locator("#m-price")).toHaveText(sol(price))
   await expect(action(page).locator(".network-cost dd")).toHaveText(
     aboutSol((381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002),
   )
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
@@ -139,18 +336,32 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   // The buyer leaves while the draw runs. The next visit follows the same purchase.
   await page.reload()
   await page.locator(".account button").click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
+  // The coin has arrived, so its reads do not count as reads of the proof below.
+  await atStep(page, "ready")
   await page
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Skip" })
     .click()
   const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+  const errors: string[] = []
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text())
+  })
+  page.on("pageerror", (error) => errors.push(error.message))
+  const beforeProof = { ...control.asked }
   await result.getByText("Proof", { exact: true }).click()
   await expect(result.locator(".draw-checks .ok").first()).toHaveText(
     /Draw calculation verified with Luster’s proof/,
   )
   await expect(result).toContainText("1/100")
+  await expect.poll(() => control.asked.secondBlockProvider ?? 0).toBeGreaterThan(0)
+  expect((control.asked.getSlot ?? 0) - (beforeProof.getSlot ?? 0)).toBe(2)
+  expect((control.asked.getTransaction ?? 0) - (beforeProof.getTransaction ?? 0)).toBe(4)
+  expect(control.asked.proof ?? 0).toBe(0)
+  expect(rateLimits, "requests that returned HTTP 429").toEqual([])
+  expect(errors).toEqual([])
   expect(signed).toHaveLength(1)
   await page.keyboard.press("Escape")
   await page.goto("/profile?lang=en&signer=injected")
@@ -158,6 +369,447 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await page.getByText("Pulls", { exact: true }).click()
   await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
 })
+
+test("a silent wallet returns focus and a late approval cannot start a second purchase", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  const first = Promise.withResolvers<void>()
+  control.waitForSignature = first.promise
+  try {
+    await button(page).click()
+    await expect.poll(() => signed.length).toBe(1)
+    await page.clock.fastForward(91_000)
+    await expect(button(page)).toHaveText("Draw now")
+    await expect(button(page)).toBeFocused()
+    await expect(toast(page)).toContainText("Your wallet didn’t respond")
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    expect(chain.calls.sent).toBe(0)
+
+    control.waitForSignature = undefined
+    await button(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    first.resolve()
+    await chain.settle()
+    await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+    expect(signed).toHaveLength(2)
+    expect(chain.calls.sent).toBe(1)
+  } finally {
+    first.resolve()
+  }
+})
+
+test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  const id = await pack.getAttribute("data-opening-id")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(pack).toHaveAttribute("data-opening-id", id!)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+for (const kind of ["matched", "mismatched"] as const) {
+  test(`shows the saved ${kind} block proof in the first result card after reload`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    const buyer = chain.buyer.toBase58()
+    const saved = savedPurchase(buyer, {
+      check: kind === "matched" ? { kind } : { kind, value: null },
+    })
+    await savePurchases(page, buyer, [saved], [], {
+      requestId: "0".repeat(32),
+      ticket: saved.ticket,
+      signature: saved.signature,
+      lastValidBlockHeight: 300,
+      paid: price,
+    })
+    const checks: string[] = []
+    await page.route("https://solana-devnet.api.onfinality.io/**", (route) => {
+      checks.push(route.request().url())
+      return route.abort()
+    })
+    await connect(page)
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await pack.getByRole("button", { name: "Skip" }).click()
+    const card = page.locator(".result-card")
+    if (kind === "matched") await card.getByText("Proof", { exact: true }).click()
+    await expect(card).toContainText(
+      kind === "matched"
+        ? "Block value matches 2 network providers"
+        : "Block value doesn’t match. This result can’t be confirmed.",
+    )
+    expect(checks).toEqual([])
+    expect(signed).toHaveLength(0)
+  })
+}
+
+test("viewing the saved result in Pulls clears a pack that could not show it", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  // Pulls lists a coin once it has arrived.
+  await atStep(page, "ready")
+  await pack.evaluate((dialog) => dialog.remove())
+
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  await page.locator("#p-pulls .rows li").getByRole("button").click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  // The result is on the page before it is saved as seen.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        Object.entries(localStorage)
+          .filter(([key]) => key.startsWith("luster-draw:"))
+          .some(([, value]) => JSON.parse(value).open),
+      ),
+    )
+    .toBe(false)
+
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await expect(pack).toHaveCount(0)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+for (const state of ["verified", "mismatch", "unavailable"] as const) {
+  test(`an older saved purchase opens its closed result with proof ${state}`, async ({ page }) => {
+    const { chain, control, signed } = await serve(page)
+    const saved = await chain.startLegacy(price)
+    await chain.settle()
+    await chain.claim(new PublicKey(chain.facts.treasury))
+    await chain.close()
+    const published = await restoreEcvrfProof(chain.connection, {
+      ticket: new PublicKey(saved.ticket),
+      purchaseSignature: saved.signature,
+    })
+    if (state === "mismatch") {
+      published.admission.root = "00".repeat(32)
+      control.proof = published
+    } else if (state === "unavailable") {
+      control.proof = published
+    }
+    await page.addInitScript(
+      ({ key, record }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+      },
+      {
+        key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+        record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+      },
+    )
+    await connect(page)
+    const opening = page.getByRole("dialog", { name: "Open your pack" })
+    await opening.getByRole("button", { name: "Skip" }).click()
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await expect(result).toContainText("1/100")
+    if (state === "verified") {
+      control.forbiddenAccount = saved.ticket
+    } else if (state === "mismatch") {
+      const readTransaction = chain.transaction.bind(chain)
+      chain.transaction = (signature) => {
+        const tx = readTransaction(signature)
+        return signature === saved.signature && tx?.meta
+          ? { ...tx, meta: { ...tx.meta, logMessages: [] } }
+          : tx
+      }
+    } else {
+      chain.pruneHistory()
+    }
+    const copyReads = control.asked.proof ?? 0
+    await result.getByText("Proof", { exact: true }).click()
+    const line = {
+      verified: "Draw calculation verified with Luster’s proof",
+      mismatch: "Draw proof doesn’t match the purchase",
+      unavailable: "Proof not verified. History unavailable",
+    }[state]
+    await expect(result.locator(".draw-checks")).toContainText(line)
+    expect(control.forbiddenReads).toBe(0)
+    expect(control.asked.proof ?? 0).toBe(copyReads + (state === "verified" ? 0 : 1))
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("an unread confirmed result keeps its receipt and recovers without a new signature", async ({
+  page,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  const saved = await chain.startLegacy(price)
+  await chain.settle()
+  await chain.claim(new PublicKey(chain.facts.treasury))
+  await chain.close()
+  control.proof = await restoreEcvrfProof(chain.connection, {
+    ticket: new PublicKey(saved.ticket),
+    purchaseSignature: saved.signature,
+  })
+  const readTransaction = chain.transaction.bind(chain)
+  chain.transaction = () => null
+  chain.pass({ blocks: 200 })
+  await page.addInitScript(
+    ({ key, record }) => {
+      if (!localStorage.getItem(key)) localStorage.setItem(key, record)
+    },
+    {
+      key: ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":"),
+      record: JSON.stringify({ open: saved, results: [], refunds: [] }),
+    },
+  )
+  await connect(page)
+  const cost = action(page).locator(".network-cost dd")
+  await expect(cost).toHaveText("—")
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(toast(page)).toContainText("Purchase confirmed. Result unavailable.")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  expect(signed).toHaveLength(0)
+  await page.reload()
+  await page.locator(".account button").click()
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Purchase confirmed. Result unavailable.",
+  )
+  await expect(toast(page).locator(".toast-detail")).toHaveText("Checking again won’t charge you.")
+  await expect(cost).toHaveText("—")
+  await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+  await atStep(page, "resultUnknown")
+  await expect(page.getByRole("button", { name: "Draw again", exact: true })).toHaveCount(0)
+  chain.transaction = readTransaction
+  await toast(page).getByRole("button", { name: "Check again" }).click()
+  await page
+    .getByRole("dialog", { name: "Open your pack" })
+    .getByRole("button", { name: "Skip" })
+    .click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  await expect(cost).toContainText("SOL")
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+})
+
+for (const stage of ["drawing", "result unavailable"] as const) {
+  test(`reloading from a rejected legacy quote preserves an open purchase (${stage})`, async ({
+    page,
+  }) => {
+    const { chain, signed } = await serve(page)
+    await connect(page)
+    let quotes = 0
+    await page.route("**/api/gacha/quote", (route) => {
+      quotes++
+      return route.fulfill({ status: 409, json: { state: "reload", reason: "LegacyRequestId" } })
+    })
+    const looks = () =>
+      button(page).evaluate((element) => [element.outerHTML, getComputedStyle(element).color])
+    const before = await looks()
+    await button(page).click()
+    await atStep(page, "reload")
+    await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
+    await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+    expect(await looks()).toEqual(before)
+    await toast(page).getByRole("button", { name: "Close" }).click()
+    await expect(toast(page)).toHaveCount(0)
+    await button(page).click()
+    await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
+    expect(await looks()).toEqual(before)
+    expect(quotes).toBe(1)
+
+    // Another tab can save an open purchase while this one still shows the rejected quote.
+    const saved = await chain.startLegacy(price)
+    const unknown = stage === "result unavailable"
+    if (unknown) {
+      await chain.settle()
+      await chain.claim(new PublicKey(chain.facts.treasury))
+      await chain.close()
+      chain.pruneHistory()
+      chain.pass({ blocks: 200 })
+    }
+    const key = ["luster-draw", clusters.devnet.programId, chain.buyer.toBase58()].join(":")
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+      key,
+      value: JSON.stringify({ open: { ...saved, confirmed: true }, results: [], refunds: [] }),
+    })
+    const navigated = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
+    await toast(page).getByRole("button", { name: "Reload this page" }).click()
+    await navigated
+    await page.locator(".account button").click()
+    if (unknown) {
+      await pack(page).getByRole("button", { name: "Skip" }).click()
+      await expect(toast(page).locator(".toast-title")).toHaveText(
+        "Purchase confirmed. Result unavailable.",
+      )
+      await expect(transaction(page)).toHaveAttribute("href", new RegExp(saved.signature))
+    } else {
+      await atStep(page, "drawing")
+    }
+    expect(
+      await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).open.signature, key),
+    ).toBe(saved.signature)
+    expect(signed).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+}
+
+test("each press during a clock pause reads the intake again and asks for no wallet approval", async ({
+  page,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  await connect(page)
+  let quotes = 0
+  await page.route("**/api/gacha/quote", (route) => {
+    quotes++
+    return route.fulfill({
+      status: 503,
+      json: { state: "stopped", reason: "QuoteTtlTooLong" },
+    })
+  })
+  await button(page).click()
+  await atStep(page, "clockPaused")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(toast(page).locator(".toast-title")).toHaveText(
+    "Draws are paused because the network clock is behind.",
+  )
+  await expect(toast(page).locator(".toast-detail")).toHaveText(
+    "You weren’t charged for the draw. Wait a moment, then draw again.",
+  )
+  const reads = control.asked.status ?? 0
+  await button(page).click()
+  await expect.poll(() => quotes).toBe(2)
+  await atStep(page, "clockPaused")
+  expect(control.asked.status).toBeGreaterThan(reads)
+  await expect(toast(page)).toHaveCount(1)
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+})
+
+for (const limited of [0, 1, 2] as const) {
+  test(`one press with ${limited} HTTP 429 responses before the quote`, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await connect(page)
+    control.rateLimits.set("getLatestBlockhash", { remaining: limited, retryAfter: "1" })
+    await button(page).click()
+    await expect.poll(() => control.asked.getLatestBlockhash).toBeGreaterThanOrEqual(1)
+    if (limited) {
+      expect(control.asked.quote ?? 0).toBe(0)
+      await press(page)
+    }
+    await atStep(page, limited === 2 ? "unreadable" : "drawing")
+    expect({
+      genesis: control.asked.getGenesisHash,
+      config: control.asked.getAccountInfo,
+      blockhash: control.asked.getLatestBlockhash,
+      quotes: control.asked.quote ?? 0,
+      approvals: signed.length,
+      sends: control.asked.sendTransaction ?? 0,
+    }).toEqual({
+      genesis: 1,
+      config: 1,
+      blockhash: limited === 0 ? 1 : 2,
+      quotes: limited === 2 ? 0 : 1,
+      approvals: limited === 2 ? 0 : 1,
+      sends: limited === 2 ? 0 : 1,
+    })
+    if (limited === 2) {
+      await atStep(page, "ready")
+      expect(control.asked.quote ?? 0).toBe(0)
+    }
+  })
+}
+
+test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("getLatestBlockhash", {
+    remaining: 10,
+    retryAfter: "10",
+    exposeRetryAfter: false,
+    forMs: 10_000,
+  })
+  const statuses: number[] = []
+  page.on("response", (response) => {
+    if (
+      response.request().method() === "POST" &&
+      response.request().postData()?.includes('"getLatestBlockhash"')
+    )
+      statuses.push(response.status())
+  })
+  await button(page).click()
+  await expect.poll(() => statuses.slice(), { timeout: 5_000 }).toEqual([429, 429])
+  await atStep(page, "preparing")
+  expect(control.asked.quote ?? 0).toBe(0)
+  await press(page)
+  await atStep(page, "drawing")
+  expect(statuses).toEqual([429, 429, 200])
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+})
+
+test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  await atStep(page, "ready")
+  // Background account reads share this RPC method. Keep it limited until the press is resolved.
+  control.rateLimits.set("getMultipleAccounts", { remaining: Infinity, retryAfter: "1" })
+  await button(page).click()
+  await atStep(page, "unreadable")
+  control.rateLimits.delete("getMultipleAccounts")
+  await atStep(page, "ready")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(control.asked.sendTransaction ?? 0).toBe(0)
+})
+
+for (const [limited, title] of [
+  [1, "HTTP 429 once on the balance alone allows one purchase"],
+  [Infinity, "HTTP 429 that stays on the balance stops before the quote"],
+] as const)
+  test(title, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await page.addInitScript(() => {
+      document.addEventListener("luster-balance", () => {
+        document.documentElement.dataset.initialBalance = "ready"
+      })
+    })
+    await connect(page)
+    await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
+    const readAt: number[] = []
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.postData()?.includes('"getBalance"'))
+        readAt.push(performance.now())
+    })
+    control.rateLimits.set("getBalance", { remaining: limited, retryAfter: "2" })
+    await button(page).click()
+    if (limited === 1) await atStep(page, "drawing")
+    else {
+      await expect(toast(page)).toContainText("Can’t check now")
+      await atStep(page, "ready")
+      await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+    }
+    expect(readAt).toHaveLength(2)
+    // Retry-After, not the shorter wait for other failures.
+    expect(readAt[1]! - readAt[0]!).toBeGreaterThan(1_500)
+    const times = limited === 1 ? 1 : 0
+    expect(control.asked.quote ?? 0).toBe(times)
+    expect(signed).toHaveLength(times)
+    expect(control.asked.sendTransaction ?? 0).toBe(times)
+  })
 
 for (const oldAnswer of ["times out", "arrives late"] as const) {
   test(`the purchase keeps the new pool count when the old read ${oldAnswer}`, async ({ page }) => {
@@ -192,13 +844,28 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
     try {
       await connect(page)
       const oldRequest = await started.promise
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
       await expect(page.locator("#m-left")).toHaveText("—")
       await button(page).press("Enter")
-      await expect(button(page)).toHaveText("Drawing your coin…")
-      const refresh = page.waitForRequest((request) => request.url().includes("/api/v3/refresh?"))
+      await expect.poll(() => chain.calls.sent).toBe(1)
+      await expect(button(page)).toHaveText("Draw now")
+      let refreshed = false
+      const refresh = page.waitForRequest((request) => {
+        refreshed ||= request.url().includes("/api/v3/refresh?")
+        return refreshed
+      })
       await chain.settle()
       await page.clock.runFor(3_000)
+      // A save keeps its lock for SHARE_MS of the paused clock, and the refresh waits for the saves before it.
+      await expect
+        .poll(async () => {
+          const saving = await page.evaluate(async () =>
+            (await navigator.locks.query()).held?.some(({ name }) => name?.endsWith(":update")),
+          )
+          if (saving) await page.clock.runFor(SHARE_MS)
+          return refreshed
+        })
+        .toBe(true)
       expect((await refresh).method()).toBe("POST")
       const left = page.locator("#m-left")
       await expect(left).toHaveText("2/100", { timeout: 5_000 })
@@ -296,7 +963,7 @@ for (const earlier of ["available", "unavailable"] as const) {
     await expect(page.locator("#m-left")).toHaveText("100/100")
     await page.screenshot({ path: info.outputPath("pool-before.png") })
     await button(page).click()
-    await expect(button(page)).toHaveText("Drawing your coin…")
+    await atStep(page, "drawing")
     draw = await chain.settle()
     const settledAt = Date.now()
     const pack = page.getByRole("dialog", { name: "Open your pack" })
@@ -347,14 +1014,14 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   const { chain, signed } = await serve(page)
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   chain.pass({ slots: 96 })
-  await expect(button(page)).toHaveText("Refunding…")
-  await expect(spoken(page)).toContainText(`Returning ${sol(price)} to you.`)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "refunding")
+  await expect(toast(page)).toContainText(`Returning ${sol(price)}`)
   await chain.refund()
   await page.waitForTimeout(3_000)
-  await expect(button(page)).toHaveText("Refunding…")
-  await expect(toast(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "refunding")
+  await expect(toast(page)).toContainText(`Returning ${sol(price)}`)
   const refund = await chain.claim()
   await expect(toast(page)).toContainText(`${sol(price)} returned`)
   // Now it is the transaction that paid the price back.
@@ -388,6 +1055,127 @@ test("a purchase that is not completed returns what it paid", async ({ page }) =
   await expect(other.locator("#p-pulls")).toContainText("No pulls from this browser yet")
 })
 
+test("two tabs that save at the same time keep the new purchase and the proof of an earlier coin", async ({
+  page,
+}) => {
+  const { chain, signed } = await serve(page)
+  const buyer = chain.buyer.toBase58()
+  const hash = Buffer.alloc(32, 6)
+  const coin = savedPurchase(buyer, { blockValue: bs58.encode(hash), check: undefined })
+  const recent = Buffer.alloc(8 + 512 * 40)
+  recent.writeBigUInt64LE(1n, 0)
+  recent.writeBigUInt64LE(BigInt(coin.slot), 8)
+  hash.copy(recent, 16)
+  const { key } = purchaseRecord(
+    { getItem: () => null, setItem() {} },
+    { program: clusters.devnet.programId, buyer },
+  )
+
+  // The first tab has its signature, and gets it once both tabs may save. It marks that it sent something.
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const fetch = window.fetch.bind(window)
+    Object.defineProperty(window, "fetch", {
+      writable: true,
+      value(resource: RequestInfo | URL, init?: RequestInit) {
+        if (typeof init?.body === "string" && init.body.includes('"sendTransaction"'))
+          document.documentElement.dataset.testSent = "yes"
+        return fetch(resource, init)
+      },
+    })
+    const sign = window.__lusterTestSign.bind(window)
+    window.__lusterTestSign = async (transaction) => {
+      const save = new Promise((resolve) =>
+        new BroadcastChannel("test-save").addEventListener("message", resolve, { once: true }),
+      )
+      const bytes = await sign(transaction)
+      document.documentElement.dataset.testSigned = "yes"
+      await save
+      return bytes
+    }
+  })
+  await connect(page)
+  await button(page).click()
+  await expect(page.locator("html")).toHaveAttribute("data-test-signed", "yes")
+
+  // From here the tabs only wait for each other. A slow test runner cannot use up the wait for the lock.
+  const before = page.evaluate(
+    async ({ key, name }) => {
+      await new Promise((resolve, reject) => {
+        new BroadcastChannel("test-ready").addEventListener("message", resolve, { once: true })
+        setTimeout(() => reject(new Error("The second tab got no block values")), 60_000)
+      })
+      return navigator.locks.request(name, async () => {
+        new BroadcastChannel("test-save").postMessage("")
+        const waiting = async () =>
+          (await navigator.locks.query()).pending?.filter((lock) => lock.name === name).length
+        // Shorter than the pages wait for the lock.
+        const end = performance.now() + 4_000
+        while ((await waiting()) !== 2) {
+          if (performance.now() > end) throw new Error("The two tabs did not both ask to save")
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        return {
+          saved: localStorage.getItem(key),
+          sent: document.documentElement.dataset.testSent,
+        }
+      })
+    },
+    { key, name: key + ":update" },
+  )
+
+  // The second one has the answers of two providers about the block value of an earlier coin.
+  const checking = await page.context().newPage()
+  await serve(checking, chain)
+  await savePurchases(checking, buyer, [coin])
+  await checking.addInitScript((account) => {
+    if (window !== window.top) return
+    const fetch = window.fetch.bind(window)
+    const save = new Promise((resolve) =>
+      new BroadcastChannel("test-save").addEventListener("message", resolve, { once: true }),
+    )
+    let answers = 0
+    Object.defineProperty(window, "fetch", {
+      async value(resource: RequestInfo | URL, init?: RequestInit) {
+        const response = await fetch(resource, init)
+        if (typeof init?.body !== "string" || !init.body.includes(account)) return response
+        if (++answers === 2) new BroadcastChannel("test-ready").postMessage("")
+        await save
+        return response
+      },
+    })
+  }, SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+  await checking.route(/api\.devnet\.solana\.com|onfinality\.io/, async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getAccountInfo" || params[0] !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58())
+      return route.fallback()
+    const value = {
+      owner: "Sysvar1111111111111111111111111111111111111",
+      data: [recent.toString("base64"), "base64"],
+      executable: false,
+      lamports: 1,
+      rentEpoch: 0,
+      space: recent.length,
+    }
+    await route.fulfill({
+      json: { jsonrpc: "2.0", id, result: { context: { slot: coin.slot + 40 }, value } },
+    })
+  })
+  await connect(checking)
+
+  // Both waited behind the lock. Neither had saved anything, and the purchase was not sent before it was saved.
+  const { saved: unchanged, sent } = await before
+  expect(JSON.parse(unchanged!)).toEqual({ results: [coin], refunds: [] })
+  expect(sent).toBeUndefined()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await expect(page.locator("html")).toHaveAttribute("data-test-sent", "yes")
+  await atStep(page, "drawing")
+  const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
+  await expect.poll(async () => (await saved()).results[0].check).toEqual({ kind: "matched" })
+  expect((await saved()).open).toMatchObject({ paid: price })
+  expect(signed).toHaveLength(1)
+})
+
 test("nothing opens the wallet while the buyer cannot draw", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await connect(page)
@@ -398,17 +1186,18 @@ test("nothing opens the wallet while the buyer cannot draw", async ({ page }) =>
   await expect(button(page)).toHaveText("Draw now")
   await chain.set({ busy: true })
   await press(page)
-  await expect(button(page)).toHaveText("Someone is drawing")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy")
   await chain.set({ busy: false })
   await expect(button(page)).toHaveText("Draw now")
   control.unreadable = true
   await press(page)
-  await expect(button(page)).toHaveText("Check again")
-  // While nothing can be read, this press only reads again. Later the page finds out on its own.
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
+  // While nothing can be read, Draw now explains why it cannot start the purchase.
   await button(page).click()
-  await expect(button(page)).toHaveText("Check again")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
+  await expect(toast(page)).toContainText("Can’t check now")
   control.unreadable = false
-  await expect(button(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
 })
@@ -418,18 +1207,19 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await connect(page)
   control.silent.add("getMinimumBalanceForRentExemption")
   await press(page)
-  await expect(button(page)).toHaveText("Checking…")
-  await expect(button(page)).toHaveText("Check again")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
-  // The read that hangs is not waited for again.
+  // Once the cost can be read again, the next press stops before the wallet because the balance never answers.
   control.silent.clear()
-  await press(page)
-  await expect(button(page)).toHaveText("Draw now")
+  await atStep(page, "ready")
   control.silent.add("getBalance")
   await press(page)
-  await expect(button(page)).toHaveText("Checking…")
-  await expect(toast(page)).toContainText("Can’t check now", { timeout: 15_000 })
-  await expect(button(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 15_000 })
+  await expect(toast(page)).toContainText("Can’t check now")
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page)).toContainText("You weren’t charged for the draw.")
   await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
   expect(control.quoted).toHaveLength(0)
   expect(signed).toHaveLength(0)
@@ -457,8 +1247,68 @@ test("a hidden tab stops asking whether the buyer can draw until it is back", as
   expect(control.asked.status).toBe(before)
   await chain.set({ busy: true })
   await show(true)
-  await expect(button(page)).toHaveText("Someone is drawing", { timeout: 2_000 })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy", { timeout: 2_000 })
   expect(control.asked.status).toBe(before + 1)
+})
+
+const devnetTitle = "You weren’t charged for the draw"
+const devnetDetail =
+  "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account)."
+
+test("an external signing failure stays until dismissed, retried, left, or signed out", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page)
+  await connect(page)
+  const notice = toast(page).getByRole("status")
+  async function expectNotice() {
+    await expect(toast(page)).toHaveCount(1)
+    await expect(notice.getByText(devnetTitle, { exact: true })).toBeVisible()
+    await expect(notice.getByText(devnetDetail, { exact: true })).toBeVisible()
+    await expect(spoken(page)).toBeEmpty()
+    await expect(button(page)).toHaveText("Draw now")
+    expect(chain.calls.sent).toBe(0)
+  }
+
+  control.decline = true
+  await button(page).click()
+  await expectNotice()
+  // A timed toast would disappear by now.
+  await page.waitForTimeout(15_000)
+  await expectNotice()
+  await toast(page).getByRole("button", { name: "Close" }).click()
+  await expect(toast(page)).toHaveCount(0)
+
+  control.decline = false
+  control.signing = async () => {
+    throw new Error("Wallet cannot complete the request.")
+  }
+  await button(page).click()
+  await expectNotice()
+
+  const asked = Promise.withResolvers<void>()
+  const refusal = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return refusal.promise
+  }
+  await button(page).click()
+  await asked.promise
+  await expect(toast(page)).toHaveCount(0)
+  refusal.reject(new Error("Wallet cannot complete the request."))
+  await expectNotice()
+
+  const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  await tab("/market").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await expect(toast(page)).toHaveCount(0)
+  await tab("/").click()
+  await expect(button(page)).toHaveText("Draw now")
+  await button(page).click()
+  await expectNotice()
+  await page.locator(".account-trigger").click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await expect(toast(page)).toHaveCount(0)
 })
 
 test("a declined signature and a refusal both leave the draw to the buyer", async ({ page }) => {
@@ -480,7 +1330,10 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
       }
     }
     Object.assign(window, {
-      testDrawAudio: () => ({ states: contexts.map((context) => context.state), suspends }),
+      testDrawAudio: () => ({
+        states: contexts.map((context) => context.state).filter((state) => state !== "closed"),
+        suspends,
+      }),
     })
   })
   const audio = () =>
@@ -492,15 +1345,17 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await connect(page)
   control.decline = true
   await button(page).click()
-  await expect(spoken(page)).toHaveText("Draw now Signature cancelled. Nothing was sent.")
+  await expect.poll(() => control.declined).toBe(1)
+  await atStep(page, "ready")
+  await expect(toast(page)).toContainText(devnetTitle)
+  await expect(spoken(page)).toBeEmpty()
   await expect(button(page)).toHaveText("Draw now")
-  await expect(toast(page)).toHaveCount(0)
   expect(chain.calls.sent).toBe(0)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 1 })
   control.decline = false
   chain.network.send = 7005
   await button(page).click()
-  await expect(toast(page)).toContainText("You can draw now")
+  await expect(toast(page)).toContainText("A network fee may have been charged.")
   await expect(toast(page)).toHaveCount(1)
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 2 })
   await page.waitForTimeout(1_000)
@@ -508,19 +1363,25 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
 })
 
 test("another wallet never sees or continues this wallet's purchase", async ({ page }) => {
-  const { signed } = await serve(page)
+  const chain = testChain()
+  const { signed } = await serve(page, chain)
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
-  await page.locator(".account-trigger").click()
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await expect(button(page)).toHaveText("Draw now")
-  await page.locator(".account button").click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+
+  const otherPage = await page.context().newPage()
+  const other = await serve(otherPage, testChain())
+  await connect(otherPage)
+  await expect(action(otherPage)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(otherPage.getByRole("dialog", { name: "Open your pack" })).toHaveCount(0)
+  expect(other.signed).toHaveLength(0)
+  expect(other.chain.calls.sent).toBe(0)
   expect(signed).toHaveLength(1)
 })
 
-for (const from of ["/market", "/coins/10", "/profile"])
+for (const from of ["/market", "/coins/10", "/profile"]) {
   test(`Draw now on ${from} goes on to the one approval`, async ({ page }) => {
     const { signed, control } = await serve(page)
     await page.goto(from + "?lang=en&signer=injected")
@@ -528,7 +1389,7 @@ for (const from of ["/market", "/coins/10", "/profile"])
     await expect(page.locator(".account-trigger")).toBeVisible()
     await page.locator("#content a[data-free-draw]").first().click()
     await expect(page).toHaveURL((url) => url.pathname === "/")
-    await expect(button(page)).toHaveText("Drawing your coin…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)
     // The press is used up: coming back later starts nothing.
@@ -536,6 +1397,51 @@ for (const from of ["/market", "/coins/10", "/profile"])
     await expect(button(page)).toHaveText("Draw now")
     expect(signed).toHaveLength(1)
   })
+
+  for (const result of ["pending", "saved"] as const) {
+    test(`Draw now on ${from} follows a ${result} purchase without another approval`, async ({
+      page,
+    }) => {
+      const { chain, signed, control } = await serve(page)
+      await page.clock.install()
+      await connect(page)
+      await button(page).click()
+      await expect.poll(() => chain.calls.sent).toBe(1)
+      const pack = page.getByRole("dialog", { name: "Open your pack" })
+      let id: string | null = null
+      if (result === "saved") {
+        await chain.settle()
+        await expect(pack).toBeVisible()
+        id = await pack.getAttribute("data-opening-id")
+      }
+      await page.goto(from + "?lang=en&signer=injected")
+      await page.locator(".account button").click()
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await page.clock.fastForward(3_100)
+      const balance = Promise.withResolvers<void>()
+      try {
+        control.waitForBalance = balance.promise
+        await page.locator("#content a[data-free-draw]").first().click()
+        await expect(page).toHaveURL((url) => url.pathname === "/")
+        if (result === "pending") {
+          await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+          await chain.settle()
+        }
+        await expect(pack).toBeVisible()
+        if (id) await expect(pack).toHaveAttribute("data-opening-id", id)
+        await pack.getByRole("button", { name: "Skip" }).click()
+        await expect(page.locator(".result-card")).toBeVisible()
+        balance.resolve()
+        await page.clock.runFor(5_100)
+        await expect(pack).toHaveCount(0)
+        expect(signed).toHaveLength(1)
+        expect(control.quoted).toEqual([BigInt(price)])
+      } finally {
+        balance.resolve()
+      }
+    })
+  }
+}
 
 test("a direct draw URL leaves the wallet alone until the button is pressed", async ({ page }) => {
   const { signed, control } = await serve(page)
@@ -546,7 +1452,7 @@ test("a direct draw URL leaves the wallet alone until the button is pressed", as
   expect(control.quoted).toHaveLength(0)
   expect(signed).toHaveLength(0)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(signed).toHaveLength(1)
 })
@@ -570,7 +1476,7 @@ test("a cancelled linked draw leaves a later Gacha visit ready for a manual draw
   expect(control.quoted).toHaveLength(0)
   expect(signed).toHaveLength(0)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
 })
 
@@ -593,7 +1499,70 @@ test("unavailable shared intent storage leaves a manual purchase available", asy
   expect(control.quoted).toHaveLength(0)
   expect(signed).toHaveLength(0)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+  expect(signed).toHaveLength(1)
+})
+
+/** Holds the script that reads and starts purchases until `fail`, which ends that load as a dropped connection. */
+async function holdPurchaseScript(page: Page) {
+  const requested = Promise.withResolvers<void>()
+  const failed = Promise.withResolvers<void>()
+  let failing = true
+  let loaded = 0
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch()
+    const body = await response.text()
+    if (!body.includes("The RPC is on another network")) return route.fulfill({ response, body })
+    if (!failing) {
+      loaded++
+      return route.fulfill({ response, body })
+    }
+    requested.resolve()
+    await failed.promise
+    return route.abort()
+  })
+  return {
+    requested: requested.promise,
+    fail: () => failed.resolve(),
+    recover: () => (failing = false),
+    loaded: () => loaded,
+  }
+}
+
+test("after a failed load is read again, only a new press starts a purchase", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  const script = await holdPurchaseScript(page)
+  await page.goto("/?lang=en&signer=injected")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await script.requested
+  const pressedAt = Date.now()
+  await button(page).click()
+  script.fail()
+  await expect(toast(page)).toContainText("Can’t check now")
+  await expect(toast(page).getByRole("button", { name: "Check again" })).toHaveCount(0)
+  await expect(button(page)).toHaveText("Draw now")
+  expect(signed).toHaveLength(0)
+
+  // Coming back to Gacha reads everything again without a press.
+  script.recover()
+  const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  await tab("/market").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await tab("/").click()
+  await expect.poll(script.loaded).toBeGreaterThan(0)
+  expect(Date.now() - pressedAt).toBeLessThan(30_000)
+  // Three more reads of the intake with the draw on offer, or a request for a signature, whichever comes first.
+  const reads = control.asked.status ?? 0
+  await expect.poll(() => signed.length > 0 || (control.asked.status ?? 0) >= reads + 3).toBe(true)
+  expect(signed, "signature requests without a new press").toHaveLength(0)
+  await expect(action(page).locator(".network-cost dd")).toContainText("SOL")
+  await expect(button(page)).toHaveText("Draw now")
+  await atStep(page, "ready")
+  await button(page).click()
+  await expect.poll(() => signed.length).toBe(1)
+  await atStep(page, "drawing")
   expect(signed).toHaveLength(1)
 })
 
@@ -605,9 +1574,9 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   await expect(button(page)).toHaveText("Draw now")
   await button(page).click()
   await expect(page.locator(".account-trigger")).toBeVisible()
-  await expect(button(page)).toHaveText("Someone is drawing")
-  await expect(spoken(page)).toContainText("You can draw here when it finishes.")
-  await expect(toast(page)).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "busy")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(toast(page)).toContainText("Someone is drawing")
   expect(signed).toHaveLength(0)
   expect(control.quoted).toHaveLength(0)
 })
@@ -630,7 +1599,7 @@ test("one lamport decides between buying and adding SOL", async ({ page }) => {
   await expect(button(page)).toHaveText("Draw now")
   expect(signed).toHaveLength(0)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
 })
 
@@ -639,7 +1608,7 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await connect(page)
   await button(page).click()
-  await expect(button(page)).toHaveText("Drawing your coin…")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
   await page.getByRole("button", { name: "Skip", exact: true }).click()
 
@@ -660,7 +1629,7 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await expect(deposit).toHaveAttribute("data-closing", "")
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   await expect(deposit).toHaveCount(0)
-  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 5_000 })
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 5_000 })
   expect(signed).toHaveLength(2)
   expect(chain.calls.sent).toBe(2)
 })
@@ -676,28 +1645,50 @@ test("an unreadable result keeps its transaction and asks for no second signatur
     return sendRawTransaction(raw)
   }
   await button(page).click()
-  await expect(button(page)).toHaveText("Check again")
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await pack.getByRole("button", { name: "Skip", exact: true }).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "resultUnknown")
   await expect(toast(page)).toContainText("Checking again won’t charge you.")
   const purchase = await transaction(page).getAttribute("href")
-  // The sample chain can answer between two looks from outside the page.
-  const checking = button(page).evaluate(
-    (element) =>
-      new Promise((resolve) =>
-        new MutationObserver(() => {
-          if (element.textContent === "Checking…") resolve(true)
-        }).observe(element, { childList: true }),
-      ),
-  )
-  await button(page).click()
-  expect(await checking).toBe(true)
-  await expect(button(page)).toHaveText("Check again")
-  // Told once, however often it is checked, and taken back once the purchase can be read.
+  await page.reload()
+  await page.locator(".account button").click()
+  await pack.getByRole("button", { name: "Skip", exact: true }).click()
+  await atStep(page, "resultUnknown")
+  await expect(toast(page)).toContainText("We can’t confirm the result yet")
   await expect(toast(page)).toHaveCount(1)
   await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  await expect(action(page).locator(".network-cost dd")).toHaveText("—")
   control.unreadable = false
-  await expect(button(page)).toHaveText("Drawing your coin…", { timeout: 60_000 })
+  await toast(page).getByRole("button", { name: "Check again" }).click()
+  await expect(pack).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 60_000 })
   await expect(toast(page)).toHaveCount(0)
+  expect(purchase).toMatch(/\/tx\//)
   expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
+})
+
+test("HTTP 429 on send keeps the same purchase for checking and does not send again", async ({
+  page,
+}) => {
+  const { signed, control } = await serve(page)
+  await connect(page)
+  control.rateLimits.set("sendTransaction", { remaining: 10, retryAfter: "0" })
+  control.rateLimits.set("getSignatureStatuses", { remaining: 10, retryAfter: "0" })
+  await button(page).click()
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await atStep(page, "resultUnknown")
+  const purchase = await transaction(page).getAttribute("href")
+  expect(purchase).toMatch(/\/tx\//)
+  await toast(page).getByRole("button", { name: "Check again" }).click()
+  await expect(pack(page)).toBeVisible()
+  await atStep(page, "resultUnknown")
+  await expect(transaction(page)).toHaveAttribute("href", purchase!)
+  expect(signed).toHaveLength(1)
+  expect(control.asked.sendTransaction).toBe(1)
+  expect(control.asked.quote).toBe(1)
 })
 
 test("a result tells its value and chance in the buyer's language, whole on every screen", async ({

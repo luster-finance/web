@@ -7,7 +7,6 @@ import type { Page } from "@playwright/test"
 export type Card = { opacity: number; box: number[]; inView: number }
 export type Frame = {
   t: number
-  mainLeft: number
   mainOffsetX: number
   rootX: number
   overflowX: number
@@ -42,7 +41,7 @@ export type Frame = {
   // How far the body's running fade is, in ms, or null when none runs.
   fadeTime: number | null
 }
-// A fade's start: its name, the page clock and the animation's id, or null when it was already gone.
+// A fade's start: its name, the page clock and the animation's id, or null when it was gone before any frame.
 export type Start = { name: string; at: number; id: number | null }
 export type Recorder = {
   motion: {
@@ -108,6 +107,8 @@ export function installRecorder() {
   let at: number | null = null
   let shown: ViewTransition | null = null
   const seen = new Set<Animation>()
+  // The counted fades whose animationstart has come.
+  const announced = new WeakSet<Animation>()
   const hooked = new WeakSet<Element>()
   const count = (content: Element) => {
     if (at === null) return
@@ -203,18 +204,26 @@ export function installRecorder() {
       hooked.add(content)
       // Counted when each fade starts, so a runner that paints after it ended still records it.
       content.addEventListener("animationstart", (event) => {
-        if (event.target !== content || at === null) return
-        const animation = content
-          .getAnimations()
-          .find((running) => (running as CSSAnimation).animationName === event.animationName)
+        if (event.target !== content) return
+        const named = (animation: Animation) =>
+          (animation as CSSAnimation).animationName === event.animationName
+        // The event can come after the fade has ended and left the list. A frame may have counted it before that.
+        const animation =
+          content.getAnimations().find(named) ??
+          [...seen].find(
+            (counted) =>
+              named(counted) && counted.playState === "finished" && !announced.has(counted),
+          )
+        if (animation) announced.add(animation)
+        if (at === null) return
         motion.starts.push({
           name: event.animationName,
           at: performance.now(),
           id: animation ? motion.idOf(animation) : null,
         })
         if (animation) return count(content)
-        // A runner that paints rarely can start and finish a 120 ms fade in one update, so the animation is gone
-        // by now. Its computed duration still says what ran.
+        // A runner that paints rarely can start and finish a fade in one update, before any frame counts it. Its
+        // computed duration still says what ran.
         const style = getComputedStyle(content)
         if (style.animationName === event.animationName)
           motion.fades.push(Math.round(Number.parseFloat(style.animationDuration) * 1000))
@@ -232,7 +241,6 @@ export function installRecorder() {
     const root = document.documentElement
     motion.frames.push({
       t: Math.round(performance.now() - at),
-      mainLeft: main.left,
       // Body layout excludes the reserved scrollbar gutter even when the page is too short to scroll.
       mainOffsetX: main.left - (document.body.clientWidth - main.width) / 2,
       rootX: root.getBoundingClientRect().x,

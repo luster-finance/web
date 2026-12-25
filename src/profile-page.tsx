@@ -1,3 +1,4 @@
+import { DrawCost } from "./draw-cost"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 
@@ -20,7 +21,7 @@ export function ProfilePage({ display }: { display: Display }) {
         <div className="session-out">
           <div>
             <p className="wallet-address">{copy("Not signed in")}</p>
-            <p className="wallet-sub">{copy("Sign in with email or a Solana wallet.")}</p>
+            <p className="wallet-sub">{copy("Sign in with email, Google or a Solana wallet.")}</p>
           </div>
           {signIn}
         </div>
@@ -34,18 +35,22 @@ export function ProfilePage({ display }: { display: Display }) {
               <span className="sk">0000…0000 · Devnet</span>
             </p>
           </div>
-          <div className="wallet-actions">
-            <button type="button" className="btn btn-secondary" aria-disabled="true">
-              {copy("Add SOL")}
-            </button>
-            <a
-              className="btn btn-secondary"
-              href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
-              data-locale-path="/"
-              data-free-draw=""
-            >
-              {copy("Draw now")}
-            </a>
+          <div className="wallet-purchase">
+            <DrawCost id="profile-draw-cost" display={display} stacked />
+            <div className="wallet-actions">
+              <button type="button" className="btn btn-secondary" aria-disabled="true">
+                {copy("Add SOL")}
+              </button>
+              <a
+                className="btn btn-secondary"
+                href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
+                data-locale-path="/"
+                data-free-draw=""
+                aria-describedby="profile-draw-cost"
+              >
+                {copy("Draw now")}
+              </a>
+            </div>
           </div>
         </div>
       </section>

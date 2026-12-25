@@ -31,13 +31,26 @@ export function bindAnalytics(id: unknown, open: (id: string) => Transport) {
     currentSession = undefined
   }
 }
+const loginKey = "luster:analytics:login"
+/** For a login that reloads the page. The next page view sends it, because this page can close before the tag does. */
+export function countLoginAfterReload() {
+  try {
+    if (currentSession) sessionStorage.setItem(loginKey, "1")
+  } catch {
+    /* Measurement is best effort. */
+  }
+}
 export function view(screen: Screen | null, path: string | null = null) {
   try {
     const session = currentSession
     if (!session || (session.last === screen && session.path === path)) return
     session.last = screen
     session.path = path
-    if (screen) emit("page_view", { screen_name: screen })
+    if (!screen) return
+    emit("page_view", { screen_name: screen })
+    if (sessionStorage.getItem(loginKey) === null) return
+    sessionStorage.removeItem(loginKey)
+    emit("login", {})
   } catch {
     /* Measurement cannot interrupt navigation. */
   }

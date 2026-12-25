@@ -32,6 +32,39 @@ test("empty ID makes no tag or collect request after a saved demo listing", asyn
   expect([...cap.names, ...cap.tags, ...cap.unexpected]).toEqual([])
   await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
 })
+test("an automated browser opens no analytics frame", async ({ page, displayURL }) => {
+  const cap = await capture(page, new URL(displayURL).origin, fakeId, false, undefined, "native")
+  await page.goto(displayURL + "/trade-demo?lang=en")
+  expect(await page.evaluate(() => navigator.webdriver)).toBe(true)
+  // A saved listing proves that the page's effects have run.
+  await list(page)
+  await expect(page.locator(".demo-facts")).toContainText("Asking price")
+  await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
+  expect([...cap.names, ...cap.tags, ...cap.unexpected]).toEqual([])
+})
+for (const [automation, value] of [
+  ["off", false],
+  ["missing", undefined],
+] as const) {
+  test(`a browser with navigator.webdriver ${value} opens the analytics frame`, async ({
+    page,
+    displayURL,
+  }) => {
+    const cap = await capture(
+      page,
+      new URL(displayURL).origin,
+      fakeId,
+      false,
+      undefined,
+      automation,
+    )
+    await page.goto(displayURL + "/trade-demo?lang=en")
+    expect(await page.evaluate(() => navigator.webdriver)).toBe(value)
+    await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(1)
+    await expect.poll(() => cap.names).toEqual(["page_view"])
+    expect([...cap.leaks, ...cap.unexpected]).toEqual([])
+  })
+}
 for (const real of [false, true]) {
   test(`${real ? "real offline tag" : "isolated tag"} captures demo actions and fixed pages without a consent step`, async ({
     page,

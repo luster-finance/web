@@ -92,8 +92,10 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
   let slowOwners = 0
   let reads = 0
   await page.route("https://api.devnet.solana.com/**", async (route) => {
-    reads++
-    await route.fulfill({ json: { result: { value: 42000000 } } })
+    const { id, method } = route.request().postDataJSON()
+    if (method === "getBalance") reads++
+    const result = method === "getBalance" ? { value: 42000000 } : 3_000_000
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
     const owner = new URL(route.request().url()).searchParams.get("owner")

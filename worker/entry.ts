@@ -1,5 +1,7 @@
 import renderer from "vinext/server/fetch-handler"
 export * from "vinext/server/fetch-handler"
+import { proofPrefix, publishedProof } from "./ecvrf-proofs"
+import type { ProofEnv } from "./env"
 import { json } from "./index"
 import { setPageHeaders } from "./response-headers"
 import { staticAssetMiss, staticAssetPrefix } from "./static-assets"
@@ -30,9 +32,11 @@ function pageResponse(page: Response, url: URL) {
 
 export default {
   ...renderer,
-  async fetch(request: Request, env: IndexEnv, ctx: Context) {
+  async fetch(request: Request, env: IndexEnv & ProofEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (path === proofPrefix || path.startsWith(proofPrefix + "/"))
+      return publishedProof(request, env.ECVRF_PROOFS)
     // The assets router serves matches before invoking this Worker.
     if (path.startsWith(staticAssetPrefix)) return new Response(null, staticAssetMiss)
     if (
@@ -56,21 +60,22 @@ export default {
     } else if (path === "/design-review" || path === "/api/design-rpc") {
       return new Response(null, { status: 404 })
     }
-    if (
-      path === "/" ||
-      /^\/coins\/\d{1,3}\/?$/.test(path) ||
-      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
-    ) {
+    if (!path.startsWith("/api/")) {
+      // An unknown address follows the URL's language too. Its 404 page reads this header.
       const pageRequest = new Request(request)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
       const page = await renderer.fetch(pageRequest, env, ctx)
+      const known =
+        path === "/" ||
+        /^\/coins\/\d{1,3}\/?$/.test(path) ||
+        ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
+      if (!known) return pageResponse(page, url)
       const response = new Response(page.body, page)
       response.headers.set("Cache-Control", "private, no-store")
       response.headers.append("Vary", "Accept-Language, Cookie")
       return pageResponse(response, url)
     }
-    if (!url.pathname.startsWith("/api/v3/"))
-      return pageResponse(await renderer.fetch(request, env, ctx), url)
+    if (!path.startsWith("/api/v3/")) return renderer.fetch(request, env, ctx)
     try {
       const { status, body } = await handleV3(request, env, {
         local: ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),

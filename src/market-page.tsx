@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react"
 
 import { CoinGrid } from "./coin-grid"
+import { DrawCost } from "./draw-cost"
 import { marketDepartureScript } from "./edition/market-departure-entry"
 import { drawPrice } from "./gacha/draw-price"
 import { poolOdds } from "./gacha/prizes"
@@ -13,7 +14,15 @@ import { assets, PACK_NAME } from "./inventory/v3"
 // decides (coins left, drop rates, expected value, recent pulls, the signed-in wallet) arrives later, into
 // placeholders (`.sk`) that already have the final size.
 const odds = poolOdds(assets.map((a) => a.serial))
-export function MarketPage({ display, first }: { display: Display; first?: number }) {
+export function MarketPage({
+  display,
+  first,
+  rentReturns,
+}: {
+  display: Display
+  first?: number
+  rentReturns?: boolean
+}) {
   const { copy, attrs, price } = labels(display)
   const lamports = drawPrice()
   const amount = lamports === null ? "—" : solAmount(lamports)
@@ -62,7 +71,16 @@ export function MarketPage({ display, first }: { display: Display; first?: numbe
           </dl>
           <div id="m-action" className="action">
             <dl className="network-cost">
-              <dt>{copy("+ Network costs (non-refundable)")}</dt>
+              <dt>
+                {rentReturns ? (
+                  <>
+                    {copy("purchase.networkCosts")}
+                    <span className="rent-return-detail">{copy("purchase.rentReturnedLater")}</span>
+                  </>
+                ) : (
+                  copy("+ Network costs (non-refundable)")
+                )}
+              </dt>
               <dd>
                 <span className="sk" aria-hidden="true">
                   {copy("≈0.003 SOL")}
@@ -143,10 +161,17 @@ export function DrawBar({ display }: { display: Display }) {
   const { copy } = labels(display)
   return (
     <div className="draw-bar" id="draw-bar" hidden>
-      <img src="/gacha/pack.webp" width="40" height="54" alt="" />
+      <DrawCost id="bar-draw-cost" display={display} />
+      <img src="/gacha/pack.webp" width="36" height="48" alt="" />
       {/* The button fills the bar, so its longest label keeps one line. */}
       <b className="sr-only">{PACK_NAME}</b>
-      <button type="button" className="btn btn-primary" data-look="draw" aria-disabled="true">
+      <button
+        type="button"
+        className="btn btn-primary"
+        data-look="draw"
+        aria-disabled="true"
+        aria-describedby="bar-draw-cost"
+      >
         {copy("Draw now")}
       </button>
     </div>

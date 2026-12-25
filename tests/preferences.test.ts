@@ -47,6 +47,17 @@ test("CNY and JPY stay distinct across all picker languages and compact card pri
     }
 })
 
-test("the chart change uses its own translation", () => {
-  expect(message("+5% in 30d", "ja")).toBe(message("30d", "ja") + "間で +5%")
-})
+for (const [locale, week, month, all] of [
+  ["en", "in 7D", "in 30D", "all time"],
+  ["ja", "7日間", "30日間", "全期間"],
+  ["zh-CN", "7天内", "30天内", "全部时间"],
+  ["ko", "7일간", "30일간", "전체 기간"],
+] as const) {
+  test(`chart periods stay localized without translating unrelated sentences (${locale})`, () => {
+    expect(message("in 7D", locale)).toBe(week)
+    expect(message("in 30D", locale)).toBe(month)
+    expect(message("all time", locale)).toBe(all)
+    for (const text of ["The index could not answer. Try again in a moment.", "in a moment"])
+      expect(message(text, locale)).toBe(text)
+  })
+}

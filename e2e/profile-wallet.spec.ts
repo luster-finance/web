@@ -11,6 +11,69 @@ const profile = (page: Page, lang: string, state = "funded") =>
   page.goto(new URL(`/profile?lang=${lang}&review=${state}`, review).href)
 const wallet = (page: Page) => page.locator("#p-wallet")
 const toast = (page: Page) => page.locator(".operation-toast")
+const walletChanging = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event("design-review:wallet-changing")))
+
+test("a purchase delivered while the wallet is changing is not shown or consumed", async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto(new URL("/?lang=en&review=funded&wait=4", review).href)
+  const action = page.locator("#m-action")
+  await action.locator("button").click()
+  await page.getByRole("button", { name: "Approve once", exact: true }).click()
+  await expect(action).toHaveAttribute("data-purchase", "sample-1")
+  await walletChanging(page)
+  await page.clock.runFor(9_000)
+  await expect(page.getByRole("dialog", { name: "Open your pack" })).toHaveCount(0)
+  await expect(action).not.toHaveAttribute("data-review-seen")
+})
+
+test("an open pack closes as soon as its wallet is removed", async ({ page }) => {
+  await page.goto(new URL("/?lang=en&review=opening", review).href)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  await walletChanging(page)
+  await expect(pack).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+})
+
+test("an open pack survives a ready change for the same wallet", async ({ page }) => {
+  await page.goto(new URL("/?lang=en&review=opening", review).href)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  for (const ready of [false, true]) {
+    await page.evaluate(
+      (detail) => document.dispatchEvent(new CustomEvent("design-review:wallet-ready", { detail })),
+      ready,
+    )
+    await expect(pack).toBeVisible()
+  }
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+})
+
+test("a refund from the removed wallet never produces a toast", async ({ page }) => {
+  await page.clock.install()
+  await page.goto(new URL("/?lang=en&review=funded&ending=refunded&wait=4", review).href)
+  const action = page.locator("#m-action button")
+  await action.click()
+  await page.getByRole("button", { name: "Approve once", exact: true }).click()
+  await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "refunding")
+  await walletChanging(page)
+  await page.clock.runFor(10_000)
+  await expect(toast(page)).toHaveCount(0)
+})
+
+test("an old Pulls row cannot open a result while the wallet is changing", async ({ page }) => {
+  await profile(page, "en", "history")
+  const pull = page.locator("#p-pulls .rows li").getByRole("button")
+  await expect(pull).toBeVisible()
+  await walletChanging(page)
+  await pull.click()
+  await expect(page.locator("dialog[open] .result-card")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveAttribute("data-review-seen")
+})
 
 async function openAccountCopy(page: Page, name: string) {
   const avatar = page.locator(".account-trigger")
@@ -226,7 +289,7 @@ for (const lang of ["en", "ja"] as const) {
     })
     const signIn = wallet(page).getByRole("button", { name: message("Sign in", lang), exact: true })
     const description = wallet(page).locator(".wallet-sub")
-    const descriptionText = message("Sign in with email or a Solana wallet.", lang)
+    const descriptionText = message("Sign in with email, Google or a Solana wallet.", lang)
     const tabs = page.locator(".profile .tabs")
     const geometry = async () => ({
       description: await description.boundingBox(),
@@ -331,6 +394,171 @@ for (const sample of balanceSamples) {
     }
   })
 }
+
+// The cost row and the wallet card use the same answer, so an amount in the row has also reached the card.
+const costRead = async (page: Page) => {
+  const fee = page.locator("#profile-draw-cost .draw-cost-fee")
+  await expect(fee.locator(".sk")).toHaveCount(0)
+  await expect(fee).toHaveText(/^≈/)
+}
+
+for (const [arrives, costReads] of [
+  ["before the balance", 1],
+  ["from an earlier visit", 0],
+  ["after the balance", 1],
+  ["on its second read", 2],
+] as const)
+  test(`Profile keeps a missing balance actionable when the cost arrives ${arrives}`, async ({
+    page,
+  }) => {
+    const retried = arrives === "on its second read"
+    if (retried) await page.clock.install()
+    if (arrives === "from an earlier visit") {
+      await profile(page, "en")
+      await costRead(page)
+    }
+    const costReply = Promise.withResolvers<void>()
+    const balanceReply = Promise.withResolvers<void>()
+    const recoveryReply = Promise.withResolvers<void>()
+    const reads = { cost: 0, balance: 0 }
+    await page.route("**/api/design-rpc?**", async (route) => {
+      const { method } = route.request().postDataJSON() as { method: string }
+      if (method === "getMinimumBalanceForRentExemption") {
+        const first = ++reads.cost === 1
+        await costReply.promise
+        return retried && first ? route.fulfill({ status: 503 }) : route.continue()
+      }
+      if (method !== "getBalance") return route.continue()
+      if (++reads.balance === 1) {
+        await balanceReply.promise
+        return route.fulfill({ status: 503 })
+      }
+      await recoveryReply.promise
+      return route.fulfill({ json: { result: { value: 0 } } })
+    })
+    try {
+      await profile(page, "en")
+      const fee = page.locator("#profile-draw-cost .draw-cost-fee")
+      const balance = wallet(page).locator(".wallet-balance")
+      const add = wallet(page).getByRole("button", { name: "Add SOL", exact: true })
+      const draw = wallet(page).getByRole("link", { name: "Draw now", exact: true })
+      const missing = async () => {
+        await expect(balance).toHaveText("— SOL", { timeout: 2000 })
+        await expect(draw).toHaveClass(/btn-primary/)
+        await expect(add).toHaveClass(/btn-secondary/)
+      }
+      if (arrives === "before the balance") costReply.resolve()
+      if (arrives === "before the balance" || arrives === "from an earlier visit")
+        await costRead(page)
+      else await expect(fee.locator(".sk")).toBeVisible()
+      await expect(balance.locator(".sk")).toHaveText("0.0000 SOL")
+
+      balanceReply.resolve()
+      await missing()
+      costReply.resolve()
+      if (retried) {
+        await expect(fee).toHaveText("—")
+        await missing()
+        await page.clock.fastForward(5_000)
+      }
+      await costRead(page)
+      await missing()
+      await page.evaluate(() => document.dispatchEvent(new Event("luster-balance")))
+      await missing()
+
+      await add.click()
+      recoveryReply.resolve()
+      await expect(balance).toHaveText("0.0000 SOL")
+      await expect(balance.locator(".sk")).toHaveCount(0)
+      await expect(add).toHaveClass(/btn-primary/)
+      await expect(draw).toHaveClass(/btn-secondary/)
+      expect(reads.cost).toBe(costReads)
+    } finally {
+      costReply.resolve()
+      balanceReply.resolve()
+      recoveryReply.resolve()
+    }
+  })
+
+test("Profile shows a balance again when it reads the same after a failure", async ({ page }) => {
+  let failing = false
+  await page.route("**/api/design-rpc?**", (route) =>
+    failing && route.request().postDataJSON().method === "getBalance"
+      ? route.fulfill({ status: 503 })
+      : route.continue(),
+  )
+  await page.clock.install()
+  await profile(page, "en")
+  const balance = wallet(page).locator(".wallet-balance")
+  const draw = wallet(page).getByRole("link", { name: "Draw now", exact: true })
+  await expect(balance).toHaveText("0.4200 SOL")
+  const menu = page.locator("#main-navigation")
+  await menu.getByRole("link", { name: "Market", exact: true }).click()
+  await expect(page).toHaveURL(/\/market/)
+  await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+
+  // The answer from the first visit is no longer reused, so the second visit reads again.
+  failing = true
+  await page.clock.fastForward(4000)
+  await menu.getByRole("link", { name: "Profile", exact: true }).click()
+  await expect(balance).toHaveText("— SOL")
+  await expect(draw).toHaveClass(/btn-primary/)
+
+  failing = false
+  await wallet(page).getByRole("button", { name: "Add SOL", exact: true }).click()
+  await expect(balance).toHaveText("0.4200 SOL")
+  await expect(draw).toHaveClass(/btn-primary/)
+})
+
+for (const failure of ["already shown", "still on its way"] as const)
+  test(`Profile drops the previous wallet's balance failure, ${failure}, when the wallet changes`, async ({
+    page,
+  }) => {
+    const oldReply = Promise.withResolvers<void>()
+    const newReply = Promise.withResolvers<void>()
+    const oldRead = Promise.withResolvers<void>()
+    await page.route("**/api/design-rpc?**", async (route) => {
+      const { method, params } = route.request().postDataJSON() as {
+        method: string
+        params: unknown[]
+      }
+      if (method !== "getBalance") return route.continue()
+      if (params[0] === fixtureWallet) {
+        oldRead.resolve()
+        await oldReply.promise
+        return route.fulfill({ status: 503 })
+      }
+      await newReply.promise
+      return route.continue()
+    })
+    try {
+      await profile(page, "en", "result")
+      await oldRead.promise
+      const balance = wallet(page).locator(".wallet-balance")
+      const oldResponse = page.waitForResponse(
+        (response) => response.url().includes("/api/design-rpc?") && response.status() === 503,
+      )
+      if (failure === "already shown") {
+        oldReply.resolve()
+        await expect(balance).toHaveText("— SOL")
+      }
+      await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+      await expect(wallet(page).locator(".wallet-id a")).not.toHaveAttribute(
+        "href",
+        new RegExp(fixtureWallet),
+      )
+      oldReply.resolve()
+      await (await oldResponse).finished()
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+      await expect(balance.locator(".sk")).toHaveText("0.0000 SOL")
+      newReply.resolve()
+      await expect(balance).toHaveText("0.4200 SOL")
+      await expect(wallet(page).getByRole("link", { name: "Draw now" })).toHaveClass(/btn-primary/)
+    } finally {
+      oldReply.resolve()
+      newReply.resolve()
+    }
+  })
 
 test("Profile discards an old copy result and hides wallet data after Account signs out", async ({
   page,

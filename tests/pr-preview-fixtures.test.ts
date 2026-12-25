@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from "bun:test"
 
 import { frameDocument } from "../src/analytics/document"
+import { SIZE } from "../src/inventory/v3"
 
 const analyticsFrame = () => frameDocument("https://testnet.luster.finance", "/frame.js")
 const htmlStatus: Partial<Record<string, number>> = {
@@ -14,6 +15,11 @@ const htmlStatus: Partial<Record<string, number>> = {
 const render = mock((request: Request) => {
   const { pathname } = new URL(request.url)
   if (pathname === "/analytics/frame") return analyticsFrame()
+  // Observe only what the Worker passes to the renderer.
+  if (pathname === "/")
+    return new Response(request.headers.get("x-luster-preview-rent-return"), {
+      headers: { "Content-Type": "text/html" },
+    })
   if (pathname === "/rsc-route")
     return new Response("0:[]\n", {
       status: 202,
@@ -37,6 +43,35 @@ await mock.module("virtual:vinext-worker-entry", () => ({
 
 const asset = (serial: number) => new Request(`https://example.test/api/v3/assets/${serial}`)
 const context = { waitUntil() {} }
+
+test("only the preview URL switches the rent policy passed to the renderer for this request", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const fetchPage = (query: string, header: string) =>
+    preview.fetch(
+      new Request("https://example.test/" + query, {
+        headers: { "x-luster-preview-rent-return": header },
+      }),
+      {},
+      context,
+    )
+  expect(await (await fetchPage("?rent=returned", "0")).text()).toBe("1")
+  expect(await (await fetchPage("?rent=before", "1")).text()).toBe("0")
+  expect(await (await fetchPage("", "1")).text()).toBe("0")
+})
+
+test("the preview lists the three draw proof states in each language", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const response = await preview.fetch(
+    new Request("https://example.test/purchase-review"),
+    {},
+    context,
+  )
+  expect(response.status).toBe(200)
+  const html = await response.text()
+  for (const status of ["checking", "unavailable", "mismatch"])
+    for (const locale of ["en", "ja", "zh-CN", "ko"])
+      expect(html).toContain(`href="/?draw-proof=${status}&amp;lang=${locale}"`)
+})
 
 for (const method of ["GET", "HEAD"]) {
   test(`${method} uses the testnet HTTPS address and retains the path and query`, async () => {
@@ -198,6 +233,31 @@ test("ordinary PR previews return fixture data for the unavailable and slow desi
     timing.mockRestore()
   }
 }, 10_000)
+
+test("the page accepts the PR preview fixture of every coin", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("https://example.test/"),
+  })
+  const reading = spyOn(globalThis, "fetch").mockImplementation(((path: string) =>
+    preview.fetch(new Request(new URL(path, "https://example.test")), {}, context)) as typeof fetch)
+  try {
+    const { assetBySerial, invalidateIndex } = await import("../src/v3/api")
+    const ids = new Set<string>()
+    for (let serial = 1; serial <= SIZE; serial++) {
+      const { asset } = await assetBySerial(serial, false)
+      ids.add(asset.id)
+    }
+    expect(ids.size).toBe(SIZE)
+    invalidateIndex()
+  } finally {
+    reading.mockRestore()
+    if (location) Object.defineProperty(globalThis, "location", location)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
+})
 
 test("PR previews reject writes to fixture APIs", async () => {
   const { default: preview } = await import("../scripts/pr-preview/worker")

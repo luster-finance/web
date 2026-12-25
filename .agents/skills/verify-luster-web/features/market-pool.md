@@ -1,30 +1,26 @@
 # Market prize pool
 
-`/market` lists all 100 coins with their pool status and draw odds from the index, with tier, filter and sort controls. `/` shows the same pool as tiers, drop rates, coins left and the expected value.
+Market lists the 100 coins and shows which are available to draw. The pool data supplies the per-coin odds.
 
 ## Sub-features
 
-- `pool-odds` marks coins still in the pool with `Draw odds: 1/N` and drawn coins with `Drawn`.
-- `pool-filter` narrows to `In gacha` and by metal; `pool-sort` orders by serial.
-- `pool-refresh` rereads every 10 s while the index reports a run in progress.
-- `pool-unavailable` shows `Pool unavailable` with a retry when the API fails.
+- Available coins show **Draw odds: 1/N**. Coins no longer in the pool show **Drawn**.
+- **In gacha** narrows the list. **Sort & filter** offers **Coin number** sorting and other controls.
+- The price and network cost stay beside **Draw now**, which leads to Gacha.
+- A running index prompts another read. An unavailable inventory shows **Pool unavailable** and **Retry**.
 
 ## How to get to it (user POV)
 
-- Choose `Market` in the header, or open `/market`.
-- From `/`, read the coins left and drop rates in the machine and the prize pool below it.
+Choose **Market** in the navigation or open `/market?lang=en`.
 
 ## Driving it with verify.ts
 
-Preconditions:
+```sh
+verify drive sort-filter.spec.ts -g 'Market settings preview counts and only commit on Apply' --label market-settings
+```
 
-- Baseline preview is healthy. The test routes `/api/v3/inventory` and `/api/v3/refresh` itself.
-
-- **Odds, filters, sort, refresh, failure.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "Market shows the actual pool odds on available coins" --label market-pool`. Coin 7 reads `Draw odds: 1/3`, then `Drawn` after the fixture removes it and the clock advances 10 s; a 503 shows `Pool unavailable`.
-- **Recent pulls failure.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "Recent pulls reports its own failure while the prize pool is still loading" --label market-recent`.
-- **Look.** Run `bun .agents/skills/verify-luster-web/scripts/verify.ts look '/market?lang=en' --width 1440` and `--width 390`.
+In **Sort & filter**, changing a metal updates the preview count while leaving the list intact. Closing the sheet discards the pending choices. Applying Gold, Silver and **Coin number** changes the shown metals and orders the cards by number. Applying **Reset** returns to 100 coins.
 
 ## Gotchas
 
-- Without the fixture, stock reads `—` until the local index run finishes, and `Pool unavailable` if public Devnet RPC refuses it. Neither is a page failure; use the fixture for assertions.
-- A real index needs `V3_RPC_URLS` and a run; production reads never start one.
+- A regular local load can show placeholders or unavailable stock while the local index waits for public Devnet reads. [The route suite's inventory fixtures](../../../../e2e/routes.spec.ts) cover odds, stock changes and the unavailable state.

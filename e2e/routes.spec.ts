@@ -94,7 +94,7 @@ test("public metadata, images and uncached draw responses share one origin", asy
   expect(bad.status()).toBe(400)
   expect(await bad.json()).toMatchObject({ code: "bad_request" })
   const drawQuote = await request.post("/api/gacha/quote", {
-    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(32) },
+    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(16) },
   })
   expect(drawQuote.status()).toBe(503)
   expect(await drawQuote.json()).toEqual({ state: "unavailable" })
@@ -130,7 +130,9 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
   const price = page.locator("#m-price")
   await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
-  await expect(page.locator(".network-cost dt")).toHaveText("+ Network costs (non-refundable)")
+  await expect(page.locator(".network-cost dt")).toHaveText(
+    "+ Network costs (account rent is returned later)",
+  )
   // The limits of a draw belong to its proof. Nothing here explains them before a purchase.
   await expect(page.locator("main")).not.toContainText(/stop a draw|refund the price/)
   await expect(page.getByRole("switch")).toHaveCount(0)
@@ -160,7 +162,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
   await coin.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/(\?lang=en)?(#m-action)?$/)
+  await expect(page).toHaveURL(/\/(\?lang=en)?$/)
   await expect(page.locator("#privy-modal-content")).toBeVisible()
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
 
@@ -366,7 +368,12 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
   await page.route("**/api/v3/assets/1", async (route) => {
     await ownership.promise
     await route.fulfill({
-      json: { index: { indexedAt: Date.now() }, asset: { serial: 1, inEscrow: true }, history: [] },
+      json: {
+        pool: "pool",
+        index: { indexedAt: Date.now() },
+        asset: { serial: 1, id: "coin", minted: true, inEscrow: true },
+        history: [],
+      },
     })
   })
   // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.
@@ -1021,7 +1028,7 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
   await page.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page).toHaveURL(/\/\?lang=en$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
@@ -1552,7 +1559,9 @@ async function checkGachaLoading(
 }
 
 for (const lang of locales) {
-  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+  // At 430px the English cost label fits on one line in some fallback fonts and on two in Geist.
+  const phones = { en: [390, 430], ja: [390], "zh-CN": [360, 390], ko: [390] }[lang]
+  for (const width of [...phones, 1440]) {
     for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
@@ -1604,7 +1613,8 @@ test("the mobile Profile tabs stay in place when the Japanese guest session reso
   try {
     await page.goto("/profile?lang=ja", { waitUntil: "commit" })
     const tabs = page.locator(".profile .tabs")
-    await expect(page.locator("#p-wallet .sk")).toHaveCount(2)
+    await expect(page.locator("#p-wallet .wallet-summary .sk")).toHaveCount(2)
+    await expect(page.locator("#p-wallet .draw-cost-fee .sk")).toHaveCount(1)
     await expect(tabs).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const before = await tabs.boundingBox()
@@ -1794,10 +1804,10 @@ if (designReview) {
       await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
       await draw.click()
-      // Pending states show only inside the button; the pack keeps its place and size.
-      await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "wallet")
+      await expect(draw).toHaveText("Draw now")
       await sheet.getByRole("button", { name: "Approve once", exact: true }).click()
-      await expect(page.locator("#m-action button")).toHaveText("Checking purchase…")
+      await expect(draw).toHaveText("Draw now")
       expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
       await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       const opening = page.getByRole("dialog", { name: "Open your pack" })

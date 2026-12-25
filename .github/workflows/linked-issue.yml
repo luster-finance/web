@@ -38,8 +38,7 @@ jobs:
           from xml.etree import ElementTree
 
           issue_url = re.compile(
-              r"https://(?:github\.com/luster-finance/[A-Za-z0-9_.-]+/issues/[1-9][0-9]*"
-              r"|linear\.app/luster-finance/issue/LUS-[1-9][0-9]*(?:/[^/?#\s]+)?)/?(?:[?#]\S*)?"
+              r"https://github\.com/luster-finance/[A-Za-z0-9_.-]+/issues/[1-9][0-9]*/?(?:[?#]\S*)?"
           )
 
           def sections(markdown):
@@ -127,5 +126,5 @@ jobs:
                   fail(f"Copy the template checkboxes under '## {title}' with their original wording and order.")
 
           if not has_issue_link(dict(actual)[("2", "Linked Issue")]):
-              fail("Paste a full Luster GitHub or Linear issue URL under '## Linked Issue'.")
+              fail("Paste a full Luster GitHub issue URL under '## Linked Issue'.")
           print("PR headings, checkboxes, and Linked Issue URL match the template requirements.")

@@ -59,13 +59,23 @@ export function blockedTagDiagnostic(message: string) {
   )
 }
 
+// Automated browsers set navigator.webdriver, and the app does not measure them. "off" and "missing" look like
+// a visitor's browser; "native" keeps the browser's own value.
+type Automation = "off" | "missing" | "native"
+
 export async function capture(
   page: Page,
   origin: string,
   id: string | null,
   real = false,
   rpc?: string,
+  automation: Automation = "off",
 ) {
+  if (automation !== "native")
+    await page.addInitScript(
+      (value) => Object.defineProperty(navigator, "webdriver", { configurable: true, value }),
+      automation === "off" ? false : undefined,
+    )
   let collectRequests = 0
   const names: string[] = [],
     operations: string[] = [],

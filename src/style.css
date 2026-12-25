@@ -26,7 +26,7 @@
   --headline-md: 400 40px/1.1 var(--serif); --headline-sm: 400 28px/1.2 var(--serif);
   --label-md: 500 12px/1 var(--mono); --data-md: 400 14px/1.4 var(--mono);
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 9999px;
-  --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
+  --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 72px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
   /* The focus ring's reach, 5px offset and 2px line. A row that clips pads by it and takes it back as margin. */
   --ring: 7px;
@@ -57,7 +57,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .skip { position: absolute; left: 16px; top: -80px; background: var(--surface); padding: 16px; border-radius: var(--r-sm); z-index: 60 }
 .skip:focus { top: 16px }
 :focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
-[data-pack-result-heading]:focus-visible { outline: none }
+[data-pack-result-heading]:focus-visible, [data-pack-pointer-focus]:focus-visible { outline: none }
 .fine { font-size: 13px; color: var(--secondary) }
 .muted { color: var(--secondary); font-size: 14px }
 .warn { color: var(--negative) }
@@ -70,7 +70,15 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .sk-button { display: block; height: 56px; border-radius: var(--r-full) }
 
 /* Header */
-.site-header { position: sticky; top: 0; z-index: 40; background: var(--neutral); border-bottom: 1px solid var(--outline) }
+@media (max-width: 767px) { :root { --header: 64px } }
+/* Clear at the top of the page; once it scrolls (src/header-scroll.ts) the lp surface fades in. The surface is a layer behind
+   the contents: a backdrop-filter on the header itself would hold the phone's fixed tab bar inside it. */
+.site-header { position: sticky; top: 0; z-index: 40 }
+.site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; border-bottom: 1px solid var(--outline); background: color-mix(in srgb, var(--neutral) 60%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); opacity: 0; transition: opacity 450ms var(--ease) }
+html[data-scrolled] .site-header::before, .site-header:has(.site-menu-panel[data-open])::before { opacity: 1 }
+html[data-scrolled=at-once] .site-header::before { transition: none }
+/* The open menu continues the header, so what is behind the header must not show through it. */
+.site-header:has(.site-menu-panel[data-open]), .site-header:has(.site-menu-panel[data-open])::before { background: var(--neutral) }
 .bar, main, footer { width: min(var(--max), calc(100% - 2 * var(--margin))); margin: 0 auto }
 .bar { height: var(--header); display: flex; align-items: center; gap: 20px }
 .header-controls { position: relative; margin-inline-start: auto; display: flex; flex: none; align-items: center; gap: 12px }
@@ -78,8 +86,11 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .brand { display: flex; align-items: center; flex: none }
 .brand .lockup { height: 26px; width: 116px }
 .brand .mark { display: none; height: 28px; width: 28px }
-.bar nav { display: flex; gap: 4px; margin-right: auto }
-.bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: var(--secondary); padding: 10px 0; border-radius: var(--r-full) }
+/* The links take the nav's colour, so only the scroll fades it: hover and the current page still change at once. */
+.bar nav { display: flex; gap: 4px; margin-right: auto; color: var(--secondary); transition: color 450ms var(--ease) }
+@media (min-width: 640px) { html[data-scrolled] .bar nav { color: var(--primary) } }
+html[data-scrolled=at-once] .bar nav { transition: none }
+.bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: inherit; padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }
 .bar nav a[aria-current] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { flex: none; width: 96px; height: 40px }
@@ -132,6 +143,9 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .btn.small { height: 40px; font-size: 14px; padding: 0 14px }
 .btn-primary.sign-in { transition: background-color 150ms var(--quick), transform 200ms var(--quick) }
 .btn-primary.sign-in:hover { background: #2e2b24 }
+/* Privy makes only its wallet rows 4px narrower than the rest of the sign-in list. Its class names are generated, so this
+   finds the rows by the box-sizing that Privy sets inline on nothing else. */
+#privy-modal-content button[style*="box-sizing"] { width: 100% }
 .btn-draw { width: 100%; height: 56px; font-size: 16px }
 .link-button { background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit; text-align: left; text-decoration: underline; text-decoration-color: var(--outline); text-underline-offset: 3px }
 .link-button:hover, .ext:hover { text-decoration-color: var(--primary) }
@@ -139,7 +153,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: var(--r-full); animation: spin .8s linear infinite; flex: none }
 @keyframes spin { to { transform: rotate(360deg) } }
 .toast-stack {
-  --toast-top: calc(var(--header) + 1px + 12px);
+  --toast-top: calc(var(--header) + 12px);
   position: fixed; z-index: 39; inset: var(--toast-top) max(var(--margin), calc((100% - var(--max)) / 2)) auto auto; margin: 0;
   display: grid; gap: 8px; width: 360px; max-height: calc(100dvh - var(--toast-top) - 16px - env(safe-area-inset-bottom));
   border: 0; padding: 0 0 16px; background: transparent; overflow: visible; pointer-events: none;
@@ -153,7 +167,8 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .operation-toast[data-kind=success] svg { stroke: var(--positive) }
 .operation-toast[data-kind=info] svg { stroke: var(--tertiary) }
 .toast-content { flex: 1; min-width: 0 }
-.toast-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+.toast-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600 }
+.toast-title[data-wrap] { display: block }
 .toast-detail { display: block; overflow-wrap: anywhere; font-size: 12px; color: var(--secondary) }
 .toast-content .ext { display: flex; align-items: center; width: max-content; min-height: 32px; font-size: 12px; color: var(--on-surface) }
 .toast-card button { flex: none; min-width: 32px; min-height: 32px; border-radius: var(--r-full); background: var(--surface); cursor: pointer }
@@ -162,7 +177,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 @keyframes notice-in { from { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @keyframes notice-out { to { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @media (max-width: 639px) {
-  .toast-stack { --toast-top: calc(var(--header) + 1px + 8px); inset-inline: 16px; width: auto }
+  .toast-stack { --toast-top: calc(var(--header) + 8px); inset-inline: 16px; width: auto }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast-stack { transition: none }
@@ -458,6 +473,9 @@ dd { overflow-wrap: anywhere }
 /* A sentence that wraps keeps its start in line with the others. */
 .draw-checks li { display: grid; grid-template-columns: 1em minmax(0, 1fr) }
 .result-card .notice { justify-self: stretch; text-align: start; text-wrap: balance }
+/* Japanese and Korean start each sentence on its own line and never break inside a word that fits. */
+.result-card .notice.error p:lang(ja, ko) { word-break: keep-all; overflow-wrap: anywhere }
+.result-card .notice.error p:lang(ja, ko) span { display: block }
 .proof-limits { margin-top: 12px; font-size: 13px; line-height: 20px; color: var(--secondary) }
 .support-link { display: block; margin-inline: -8px; padding: 12px 8px; line-height: 20px; color: inherit; text-decoration: none }
 .support-link span { text-decoration: underline; text-underline-offset: 3px }
@@ -495,7 +513,8 @@ select:disabled { cursor: not-allowed; opacity: .55 }
 .wallet-id { display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; font: 400 14px/20px var(--mono); font-feature-settings: "tnum" 1 }
 .wallet-id .ext { text-decoration: none; white-space: nowrap }
 .wallet-network { margin-inline-start: 6px; font: 400 13px/20px var(--sans); color: var(--secondary) }
-.wallet-actions { display: flex; gap: 8px; align-self: flex-end }
+.wallet-purchase { display: grid; gap: 4px; align-self: flex-end }
+.wallet-actions { display: flex; gap: 8px }
 /* Add SOL and Draw now trade primary and secondary when the balance arrives, so both keep one padding and neither moves. */
 .wallet-actions .btn { padding-inline: 22px }
 .copy-button:not(.btn) { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--secondary); cursor: pointer; transition: transform 160ms var(--quick) }
@@ -520,8 +539,8 @@ html:not([data-session=out]) .session-out, html[data-session=out] .session-other
 
 @media (max-width: 639px) {
   .wallet-card:not(:has(.wallet-actions)), html[data-session=out] .wallet-card { display: grid; grid-template-rows: minmax(48px, auto) 48px; align-content: center; justify-content: stretch; justify-items: start }
-  .wallet-card { padding: 16px 20px; min-height: 198px }
-  .wallet-actions { width: 100% }
+  .wallet-card { padding: 16px 20px; min-height: 238px }
+  .wallet-purchase { width: 100% }
   .wallet-actions .btn { flex: 1; padding-inline: 12px }
 }
 @media (min-width: 640px) {
@@ -586,8 +605,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .menu-trigger[aria-expanded=true] span:first-child { transform: rotate(45deg) }
 .menu-trigger[aria-expanded=true] span:nth-child(2) { opacity: 0 }
 .menu-trigger[aria-expanded=true] span:last-child { transform: rotate(-45deg) }
-/* Hangs from .site-header: 100% is the header's height without its bottom line, so the panel covers that line. */
-.site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: 100%; inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 240px; max-height: calc(100dvh - 100% - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
+/* Hangs from .site-header, 1px up so the panel covers the header's bottom line. */
+.site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: calc(100% - 1px); inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 240px; max-height: calc(100dvh - 100% + 1px - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 200ms var(--quick), transform 200ms var(--quick), display 200ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none }
 @starting-style {
@@ -682,8 +701,18 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine h1 {font:var(--headline-sm);text-align:center}
 .machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
-.stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
-.stage > video {width:calc(var(--pack-width) / .447);transform:translate(-50%,-50.4%)}
+.stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}
+.stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
+@media(prefers-reduced-motion:no-preference) {
+  /* Room for the raised pack, short of the card's top border: the video has its own background. */
+  #m-stage {overflow:visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
+  #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
+  #m-stage > video {transform-origin:50% 79.2%;transition:scale 200ms var(--ease-out),opacity 200ms var(--ease-out)}
+  #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}
+  /* The loop floats up and down. The opening takes over from the still pack under it. */
+  #m-stage[data-purchase-lift] > video {opacity:0}
+}
+#m-stage[data-pack-in-opening] > :is(img, video) {visibility:hidden}
 .gacha-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--outline);margin:0}
 .gacha-stats div {min-width:0;padding:8px 5px}
 .gacha-stats div+div {border-left:1px solid var(--outline);padding-left:12px}
@@ -726,10 +755,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-catalog .prize-row {align-items:flex-start;flex-direction:column;gap:3px}
 .market-catalog .prize-row b {white-space:normal;font-size:12px}
 .market-catalog>.btn {justify-self:start}
-.catalog-head,.pack-link {display:flex;align-items:center;justify-content:space-between;gap:16px}
-.catalog-head {padding:12px 0 20px;border-bottom:1px solid var(--outline)}
-.pack-link {padding:6px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
-.catalog-head .pack-link {min-height:74px}
+.catalog-head {display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0 20px;border-bottom:1px solid var(--outline)}
+.pack-link {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 16px;padding:8px 12px;background:var(--surface);border:1px solid var(--outline);border-radius:var(--r-lg)}
 .catalog-head .pack-link:not(:has(.btn)) {visibility:hidden}
 .pack-link small {display:block;color:var(--secondary)}
 .market-catalog .prizes {grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -737,7 +764,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-view {gap:32px}
 /* At 40px a two-word coin name wraps on a phone and pushes Draw now under the tab bar. */
-@media (max-width: 767px) { #coin-page h1 { font: var(--headline-sm) } }
+@media (max-width: 767px) {
+  #coin-page h1 {font:var(--headline-sm)}
+  .back-link:has(+ #coin-page) {margin-bottom:8px}
+  #coin-page .coin-view {gap:16px}
+}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
@@ -750,24 +781,26 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .market-grid {gap:24px}
   .machine {padding:8px 14px;gap:7px}
   .machine .stage {--pack-width:118px}
-  .draw-bar:not([hidden]) {display:flex;position:fixed;inset:auto 0 0;z-index:30;align-items:center;gap:12px;min-height:calc(72px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);border-top:1px solid var(--outline)}
+  .draw-bar:not([hidden]) {display:grid;position:fixed;inset:auto 0 0;z-index:30;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 12px;min-height:calc(88px + env(safe-area-inset-bottom));padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--neutral);box-shadow:inset 0 1px var(--outline)}
   /* Room for the fixed Draw bar after the footer, so the whole footer scrolls clear of it. */
-  #app:has(#draw-bar) {padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+  #app:has(#draw-bar) {padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   .market-catalog .prizes {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+/* Beside the pack, the Japanese title and its button have no room for one line below 834px. */
+@media(max-width:833px){
+  .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
 }
 @media(max-width:767px){
   .market .prizes,.market-catalog .prizes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .catalog-head {align-items:stretch;flex-direction:column;gap:8px}
-  .pack-link {gap:8px}
-  .pack-link > div {flex:1;min-width:0}
-  .pack-link > .btn {flex:none;max-width:50%;height:auto;min-height:48px;padding:8px 12px;white-space:normal;text-align:center}
+  .pack-link {column-gap:8px}
+  .pack-link > .btn {padding-inline:12px;text-align:center}
   dialog.sheet.framed-sheet[data-sheet-full] {width:100%;height:100dvh;max-height:100dvh;border-radius:0}
   .coin-filters {gap:4px}
 }
 @media(max-width:639px){
   #app {--tab-bar:calc(56px + env(safe-area-inset-bottom));padding-bottom:var(--tab-bar)}
-  #app:has(#draw-bar) {padding-bottom:calc(72px + var(--tab-bar))}
-  .draw-bar:not([hidden]) {bottom:var(--tab-bar);min-height:72px;padding-bottom:8px}
+  #app:has(#draw-bar) {padding-bottom:calc(88px + var(--tab-bar))}
+  .draw-bar:not([hidden]) {bottom:var(--tab-bar);min-height:88px;padding-bottom:8px}
   .bar {width:calc(100% - 32px);gap:8px}
   .bar .brand .lockup {display:none}
   .bar .brand .mark {display:block}
@@ -786,7 +819,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
 .machine .action {position:relative}
-/* The purchase: one line of cost and one button, the same size in every state. */
+/* The cost and button keep their sizes while the purchase state changes. */
 /* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */
 .gacha-stats div:has(.sol-price) {container-type:inline-size}
 /* The number sits on the line of the two beside it, and the unit stays where it was. */
@@ -797,8 +830,34 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .network-cost dt {color:var(--secondary)}
 /* Room for every two-digit amount, so the answer takes the place of its placeholder. */
 .network-cost dd {min-width:11ch;margin:0;font:500 13px/20px var(--mono);text-align:right}
-.btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
-.draw-bar > .btn {flex:1;min-width:0}
+.draw-cost {display:grid;grid-column:1 / -1;grid-template-columns:minmax(0,1fr) auto auto;column-gap:6px;height:20px;line-height:20px;white-space:nowrap}
+.draw-cost-price {container-type:inline-size;color:var(--on-surface);font:500 14px/20px var(--mono)}
+.draw-cost-price > span {font-size:clamp(11px,calc((100cqi/var(--characters) - .5px)/.6),14px)}
+.draw-cost-label {color:var(--secondary);font-size:12px}
+.draw-cost-fee {width:11ch;color:var(--on-surface);font:500 12px/20px var(--mono);text-align:right}
+/* Ten mono characters and one full-width approximation character. */
+.draw-cost-fee:is(:lang(zh),:lang(ko)) {width:calc(10ch + 1em)}
+.draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+.draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+.draw-cost-stacked .draw-cost-price {width:100%}
+@media (640px <= width <= 1023px) {
+  .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
+  .draw-bar .draw-cost-label {margin-left:10px}
+}
+.btn-primary[data-look=blocked] {background:var(--secondary);border-color:var(--secondary)}
+[data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
+/* Aligned at the top: aligned baselines make the row 1px taller while a fallback font shows. */
+[data-rent-returns="1"] .network-cost {container-type:inline-size;height:auto;align-items:start}
+[data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
+[data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
+.rent-return-detail {display:inline-block}
+/* English and Japanese break by the width of the row, not of the text, so the web font keeps the line count. Chinese and
+   Korean are set in a system font, which stays. */
+[data-rent-returns="1"] .network-cost dt:is(:lang(en),:lang(ja)) {white-space:nowrap}
+@container (width < 374px) {.rent-return-detail:lang(en) {display:block}}
+@container (width < 347px) {.rent-return-detail:lang(ja) {display:block}}
+[data-rent-returns="1"] .network-cost dd {flex:none}
+.draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
@@ -836,6 +895,12 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-content label {min-height:44px}
 }
 #coin-page .pack-link {margin-block:12px}
+@media (max-width: 767px) { #coin-page .pack-link {margin-top:8px} }
+@media (max-width: 374px) {
+  .back-link:has(+ #coin-page) {margin-bottom:4px}
+  #coin-page .coin-view {gap:8px}
+  #coin-page .pack-link {margin-top:4px}
+}
 .btn-draw[data-look=draw]::before,.draw-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}
 .gacha-stats div {display:grid;grid-template-rows:16px 25px 4px;gap:3px;align-items:end}
@@ -865,7 +930,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}
 @media(max-width:639px){
-  .pack-link {gap:6px}
+  .pack-link {column-gap:6px}
   .pack-link b,.pack-link small,.pack-link>.btn,.draw-bar>.btn {white-space:nowrap}
   .pack-link b {font-size:14px}
   .pack-link small {font-size:11px}
@@ -888,24 +953,12 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 #content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }
+/* An inline box with no height still takes a line, which would push the opening screen down. */
+#content[data-pending] > .back-link { display: none }
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
 
-.site-header { view-transition-name: site-header }
-#content { view-transition-name: route-content }
-@media (max-width:639px) { #main-navigation { view-transition-name: bottom-tabs } }
-::view-transition { pointer-events: none }
-::view-transition-group(root), ::view-transition-group(route-content),
-::view-transition-group(site-header), ::view-transition-group(bottom-tabs),
-::view-transition-old(root), ::view-transition-new(root),
-::view-transition-old(site-header), ::view-transition-new(site-header),
-::view-transition-old(bottom-tabs), ::view-transition-new(bottom-tabs) { animation: none; mix-blend-mode: normal }
-::view-transition-old(root), ::view-transition-old(site-header), ::view-transition-new(bottom-tabs) { display: none }
-::view-transition-old(route-content) { animation: route-out 120ms var(--ease) both }
-::view-transition-new(route-content) { animation: route-in 160ms var(--ease-out) both }
-@keyframes route-out { to { opacity: 0 } }
-@keyframes route-in { from { opacity: 0 } }
-/* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
+/* Inside the document only the new body moves (LUS-115). A full document load has no motion except coin-native. */
 #content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
 #content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
 @keyframes route-enter-a { from { opacity: .4 } }
@@ -926,8 +979,3 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
-  ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }
-  ::view-transition-new(bottom-tabs) { display: block }
-}

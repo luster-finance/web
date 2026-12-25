@@ -7,6 +7,9 @@ import { activityFixture, activityStates } from "./coin-activity"
 import { available, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
 
+// One call derives the addresses of all 100 coins, so later reads reuse the first result.
+let coinIds: string[] | undefined
+
 export async function designRequest(
   request: Request,
   { includeActivityScenarios = true } = {},
@@ -87,7 +90,7 @@ export async function designRequest(
         reviewTrades: activity.reviewTrades,
       })
     }
-    const { assets } = await addresses(clusters.devnet)
+    coinIds ??= (await addresses(clusters.devnet)).assets
     return json({
       pool,
       index,
@@ -96,7 +99,7 @@ export async function designRequest(
           ? item
           : {
               ...asset(n),
-              id: assets[n - 1],
+              id: coinIds[n - 1],
               minted: true,
               indexed: true,
               inEscrow: true,

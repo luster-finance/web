@@ -142,6 +142,54 @@ test("an older tab cannot reopen the coin already shown in another tab", async (
   expect(signed).toHaveLength(2)
 })
 
+// If this breaks, a pack that never gets its coin opens over the page, for a coin the buyer has already seen.
+test("a read that began before another tab showed the coin does not open its pack again", async ({
+  page,
+  context,
+}) => {
+  const { chain, control, signed } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await closeWaitingPack(page)
+  // From here this tab's reads hang, as on a poor line.
+  const reads = ["getSignatureStatuses", "getMultipleAccounts", "getAccountInfo"]
+  const asked = () => reads.reduce((sum, method) => sum + (control.asked[method] ?? 0), 0)
+  for (const method of reads) control.silent.add(method)
+  const before = asked()
+  await expect.poll(asked).toBeGreaterThan(before)
+
+  await chain.settle()
+  const other = await context.newPage()
+  await serve(other, chain)
+  await connect(other)
+  await pack(other).getByRole("button", { name: "Skip" }).click()
+  await expect(other.locator(".result-card")).toBeVisible()
+  await expect
+    .poll(() =>
+      other.evaluate(() =>
+        Object.entries(localStorage).some(
+          ([key, value]) => key.startsWith("luster-draw:") && JSON.parse(value).open,
+        ),
+      ),
+    )
+    .toBe(false)
+  await other.close()
+
+  await atStep(page, "drawing")
+  await press(page)
+  // The hanging read gives up. The next one finds the coin that was already shown.
+  await page.clock.fastForward(15_000)
+  await atStep(page, "ready")
+  await expect(pack(page)).toHaveCount(0)
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  control.silent.clear()
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(2)
+  expect(signed).toHaveLength(2)
+})
+
 test("the public proof route keeps missing and malformed keys out of the HTML renderer", async ({
   request,
 }) => {

@@ -26,7 +26,7 @@
   --headline-md: 400 40px/1.1 var(--serif); --headline-sm: 400 28px/1.2 var(--serif);
   --label-md: 500 12px/1 var(--mono); --data-md: 400 14px/1.4 var(--mono);
   --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-full: 9999px;
-  --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 64px;
+  --margin: clamp(16px, 4vw, 48px); --max: 1200px; --header: 72px;
   --shadow: 0 12px 32px rgba(22, 20, 15, .08);
   /* The focus ring's reach, 5px offset and 2px line. A row that clips pads by it and takes it back as margin. */
   --ring: 7px;
@@ -70,7 +70,15 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .sk-button { display: block; height: 56px; border-radius: var(--r-full) }
 
 /* Header */
-.site-header { position: sticky; top: 0; z-index: 40; background: var(--neutral); border-bottom: 1px solid var(--outline) }
+@media (max-width: 767px) { :root { --header: 64px } }
+/* Clear at the top of the page; once it scrolls (src/header-scroll.ts) the lp surface fades in. The surface is a layer behind
+   the contents: a backdrop-filter on the header itself would hold the phone's fixed tab bar inside it. */
+.site-header { position: sticky; top: 0; z-index: 40 }
+.site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; border-bottom: 1px solid var(--outline); background: color-mix(in srgb, var(--neutral) 60%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); opacity: 0; transition: opacity 450ms var(--ease) }
+html[data-scrolled] .site-header::before, .site-header:has(.site-menu-panel[data-open])::before { opacity: 1 }
+html[data-scrolled=at-once] .site-header::before { transition: none }
+/* The open menu continues the header, so what is behind the header must not show through it. */
+.site-header:has(.site-menu-panel[data-open]), .site-header:has(.site-menu-panel[data-open])::before { background: var(--neutral) }
 .bar, main, footer { width: min(var(--max), calc(100% - 2 * var(--margin))); margin: 0 auto }
 .bar { height: var(--header); display: flex; align-items: center; gap: 20px }
 .header-controls { position: relative; margin-inline-start: auto; display: flex; flex: none; align-items: center; gap: 12px }
@@ -78,8 +86,11 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .brand { display: flex; align-items: center; flex: none }
 .brand .lockup { height: 26px; width: 116px }
 .brand .mark { display: none; height: 28px; width: 28px }
-.bar nav { display: flex; gap: 4px; margin-right: auto }
-.bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: var(--secondary); padding: 10px 0; border-radius: var(--r-full) }
+/* The links take the nav's colour, so only the scroll fades it: hover and the current page still change at once. */
+.bar nav { display: flex; gap: 4px; margin-right: auto; color: var(--secondary); transition: color 450ms var(--ease) }
+@media (min-width: 640px) { html[data-scrolled] .bar nav { color: var(--primary) } }
+html[data-scrolled=at-once] .bar nav { transition: none }
+.bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: inherit; padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }
 .bar nav a[aria-current] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { flex: none; width: 96px; height: 40px }
@@ -142,7 +153,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: var(--r-full); animation: spin .8s linear infinite; flex: none }
 @keyframes spin { to { transform: rotate(360deg) } }
 .toast-stack {
-  --toast-top: calc(var(--header) + 1px + 12px);
+  --toast-top: calc(var(--header) + 12px);
   position: fixed; z-index: 39; inset: var(--toast-top) max(var(--margin), calc((100% - var(--max)) / 2)) auto auto; margin: 0;
   display: grid; gap: 8px; width: 360px; max-height: calc(100dvh - var(--toast-top) - 16px - env(safe-area-inset-bottom));
   border: 0; padding: 0 0 16px; background: transparent; overflow: visible; pointer-events: none;
@@ -166,7 +177,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 @keyframes notice-in { from { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @keyframes notice-out { to { opacity: 0; transform: translateX(var(--toast-slide)) } }
 @media (max-width: 639px) {
-  .toast-stack { --toast-top: calc(var(--header) + 1px + 8px); inset-inline: 16px; width: auto }
+  .toast-stack { --toast-top: calc(var(--header) + 8px); inset-inline: 16px; width: auto }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast-stack { transition: none }
@@ -595,8 +606,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .menu-trigger[aria-expanded=true] span:first-child { transform: rotate(45deg) }
 .menu-trigger[aria-expanded=true] span:nth-child(2) { opacity: 0 }
 .menu-trigger[aria-expanded=true] span:last-child { transform: rotate(-45deg) }
-/* Hangs from .site-header: 100% is the header's height without its bottom line, so the panel covers that line. */
-.site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: 100%; inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 240px; max-height: calc(100dvh - 100% - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
+/* Hangs from .site-header, 1px up so the panel covers the header's bottom line. */
+.site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: calc(100% - 1px); inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 240px; max-height: calc(100dvh - 100% + 1px - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 200ms var(--quick), transform 200ms var(--quick), display 200ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none }
 @starting-style {

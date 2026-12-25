@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { networkCost } from "../src/edition/draw-balance"
 import { mountDrawCost, readUntilKnown } from "../src/edition/draw-cost"
 import { drawPrice } from "../src/gacha/draw-price"
 import { NetworkCostRateLimit } from "../src/gacha/network-cost"
@@ -137,6 +138,8 @@ test("a fee that cannot be read shows a dash and leaves its draw button as it wa
   const answer = spyOn(globalThis, "fetch").mockRejectedValue(new Error("No fee answer"))
   const left = new AbortController()
   try {
+    // A failed read also drops a fee that an earlier test left in memory.
+    await networkCost(false).catch(() => {})
     Object.assign(globalThis, { document: page, HTMLAnchorElement: class {}, Node: class {} })
     const mounted = mountDrawCost(
       { querySelector: () => fee } as unknown as HTMLElement,

@@ -72,6 +72,32 @@ export const purchaseList =
       ),
     ],
   )}
+<h2>結果画面で費用が出ていない時</h2><p>コインが届いた結果画面から始まります。パックは自動で飛ばします。「もう一度引く」を押すと、読み込み中の時は費用が読めて承認画面が出ます。「—」の時は読めないままで、購入は始まらず案内が出ます。</p>${list(
+    [
+      item("費用が読み込み中のまま(外部のウォレットの人)", "/", {
+        purchase: "ready",
+        review: "draw-again",
+        fee: "pending",
+      }),
+      item("費用が「—」のまま(外部のウォレットの人)", "/", {
+        purchase: "ready",
+        review: "draw-again",
+        fee: "unavailable",
+      }),
+      item("費用が読み込み中のまま(メールかGoogleでログインした人)", "/", {
+        purchase: "ready",
+        review: "draw-again",
+        fee: "pending",
+        login: "email",
+      }),
+      item("費用が「—」のまま(メールかGoogleでログインした人)", "/", {
+        purchase: "ready",
+        review: "draw-again",
+        fee: "unavailable",
+        login: "email",
+      }),
+    ],
+  )}
 <h2>待っている間に別の画面を開く</h2><p>押して承認した後、20秒のうちに、最近の抽選からコインを開いて待ちます。</p>${list(
     [item("コインのシートを開いて待つ", "/", { purchase: "ready", wait: "20" })],
   )}

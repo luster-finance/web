@@ -1,17 +1,31 @@
 import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
 
+import { clusters } from "../../src/clusters"
 import { displayedSol } from "../../src/gacha/draw-wallet-ui"
 import { purchaseFlow } from "../../src/gacha/purchase"
 import { aboutSol, initialPurchase, purchaseView, sol } from "../../src/gacha/purchase-view"
 
 const price = 120_000
 const action = { dataset: {} as Record<string, string> }
+const skip = { click: mock() }
+/** What the page adds to its body reaches the preview as in a browser. */
+let packAppears = () => {}
 Object.assign(globalThis, {
   location: new URL("https://preview.example/?purchase=ready"),
   document: Object.assign(new EventTarget(), {
     documentElement: { dataset: {} },
     getElementById: () => action,
+    querySelector: (selector: string) => (selector === ".pack-skip" ? skip : null),
   }),
+  MutationObserver: class {
+    constructor(changed: () => void) {
+      packAppears = changed
+    }
+    observe() {}
+    disconnect() {
+      packAppears = () => {}
+    }
+  },
 })
 let approvals: string[]
 // The preview build puts its own session in the place of Privy (vite.config.ts).
@@ -29,18 +43,27 @@ await mock.module("../../src/edition/sheet", () => ({
   },
 }))
 const balance = await import("../../src/edition/draw-balance")
+const { networkCost } = balance
+let readCost: typeof networkCost
 await mock.module("../../src/edition/draw-balance", () => ({
   ...balance,
-  networkCost: async () => ({ cost: 3_000_000, reserve: 1_000_000 }),
+  networkCost: (reuse?: boolean) => readCost(reuse),
 }))
 await mock.module("../../src/edition/deposit", () => ({ readBalance: async () => 420_000_000 }))
 
-const { purchaseSource } = await import("../../scripts/pr-preview/purchase-source")
+let documents = 0
+/** A new document. The sample coin that is already there belongs to its first visit. */
+const load = () =>
+  import(`../../scripts/pr-preview/purchase-source?document=${++documents}`) as Promise<
+    typeof import("../../scripts/pr-preview/purchase-source")
+  >
 
 let page: AbortController
 beforeEach(() => {
   jest.useFakeTimers()
   approvals = []
+  skip.click.mockClear()
+  readCost = async () => ({ cost: 3_000_000, reserve: 1_000_000 })
   action.dataset = {}
   page = new AbortController()
 })
@@ -60,6 +83,7 @@ async function time(ms: number) {
 async function open(query: string) {
   Object.assign(globalThis, { location: new URL("https://preview.example/?" + query) })
   const { signal } = page
+  const { purchaseSource } = await load()
   const source = await purchaseSource({
     wallet: "buyer",
     price,
@@ -141,3 +165,41 @@ for (const [query, early, late] of [
     await time(4_000)
     expect(detail()).toBe(late)
   })
+
+for (const login of ["", "&login=email"])
+  for (const [fee, approved, notice] of [
+    ["pending", 1, undefined],
+    ["unavailable", 0, "Can’t check now"],
+  ] as const)
+    test(`the sample result keeps its fee ${fee} until Draw again (${login || "no sign-in named"})`, async () => {
+      readCost = networkCost
+      clusters.devnet.rpc = `https://preview.example/api/design-rpc?fee=${fee}${login}`
+      const { fetch } = globalThis
+      const answer = async () =>
+        fee === "unavailable"
+          ? new Response(null, { status: 503 })
+          : Response.json({ result: 2_600_000 })
+      globalThis.fetch = answer as unknown as typeof fetch
+      try {
+        const { flow, shown } = await open(`purchase=ready&review=draw-again&fee=${fee}${login}`)
+        expect(shown.delivered).toBe(1)
+        packAppears()
+        // The second pack is the buyer's to open.
+        packAppears()
+        expect(skip.click).toHaveBeenCalledTimes(1)
+        // What the result asks for its own row, and for far longer than the page waits for one answer.
+        let row: number | "—" | undefined
+        void networkCost().then(
+          ({ cost }) => (row = cost),
+          () => (row = "—"),
+        )
+        await time(60_000)
+        expect(row).toBe(fee === "unavailable" ? "—" : undefined)
+        void flow.draw(undefined, { price: displayedSol(sol(price)), cost: null })
+        await time(3_000)
+        expect(approvals).toHaveLength(approved)
+        expect(purchaseView(shown.state).notice?.title).toBe(notice)
+      } finally {
+        globalThis.fetch = fetch
+      }
+    })

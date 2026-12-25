@@ -155,7 +155,7 @@ test("only a call that asks for it skips the confirmation", async () => {
   expect(provider.sign).toHaveBeenLastCalledWith(bytes, embedded.address, false)
 })
 
-test("signing out, another buyer and a wallet sign-in each end what an email sign-in allowed", async () => {
+test("signing out, another buyer and a sign-in by any other method each end what an email sign-in allowed", async () => {
   const left = await visit()
   await signIn(left, "buyer", both, "email")
   await left.signOut()
@@ -170,15 +170,17 @@ test("signing out, another buyer and a wallet sign-in each end what an email sig
   signedIn(changed, "buyer", both)
   expect(await confirmation(changed)).toBe("shown")
 
-  const ended = await visit()
-  await signIn(ended, "buyer", both, "email")
-  signedOut(ended)
-  await signIn(ended, "buyer", both, "siws")
-  expect(storage.values.has(key)).toBe(false)
-  storage.values.delete(walletKey)
-  const reloaded = await visit()
-  signedIn(reloaded, "buyer", both)
-  expect(await confirmation(reloaded)).toBe("shown")
+  for (const method of ["siws", "passkey", "sms", "twitter"]) {
+    const ended = await visit()
+    await signIn(ended, "buyer", both, "email")
+    signedOut(ended)
+    await signIn(ended, "buyer", both, method)
+    expect(storage.values.has(key), method).toBe(false)
+    storage.values.delete(walletKey)
+    const reloaded = await visit()
+    signedIn(reloaded, "buyer", both)
+    expect(await confirmation(reloaded), method).toBe("shown")
+  }
 })
 
 test("a sign-in that is cut off before Privy names its method leaves nothing saved", async () => {

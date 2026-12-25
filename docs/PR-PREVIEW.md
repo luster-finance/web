@@ -53,6 +53,12 @@ page's own decision, so it stays away only while the price and the fee are on sc
 `fee=late` to press before the fee is on screen, or `fee=raised` for a fee that goes up after the press. Without
 `login=email` the simulated approval always opens.
 
+`/?purchase=ready&review=draw-again` starts at the result of a delivered coin: the preview skips the first pack with the
+pack's own Skip button. Add `fee=pending` for a fee that stays loading, or `fee=unavailable` for one that stays "—". Draw
+again then works as in the live site. With `fee=pending` the press lets the fee answer, and the simulated approval opens.
+With `fee=unavailable` no purchase starts and a notice says that the page can't check now. Both also open with
+`login=email`.
+
 The list also opens the result's expanded Proof with `?draw-proof=checking`,
 `?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.
 

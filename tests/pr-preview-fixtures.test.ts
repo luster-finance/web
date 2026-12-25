@@ -74,6 +74,12 @@ test("the preview lists the draw proof states in each language and the purchase 
     expect(html).toContain(`href="/?purchase=ready&amp;login=email${fee}&amp;lang=ja"`)
   for (const locale of ["en", "ja", "zh-CN", "ko"])
     expect(html).toContain(`href="/?purchase=signature-timeout&amp;login=email&amp;lang=${locale}"`)
+  for (const fee of ["pending", "unavailable"])
+    for (const login of ["", "&amp;login=email"])
+      for (const locale of ["en", "ja", "zh-CN", "ko"])
+        expect(html).toContain(
+          `href="/?purchase=ready&amp;review=draw-again&amp;fee=${fee}${login}&amp;lang=${locale}"`,
+        )
 })
 
 for (const method of ["GET", "HEAD"]) {

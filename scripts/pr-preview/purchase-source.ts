@@ -49,7 +49,7 @@ const sampleCheck = (check: Check): BlockCheck =>
     : { kind: check }
 
 /** The design review names its samples with one word. These are the ones that show a purchase. */
-const reviews: Record<string, { check?: Check; delivers?: number; press?: true }> = {
+const reviews: Record<string, { check?: Check; delivers?: number; press?: true; opened?: true }> = {
   result: { check: "matched" },
   opening: { delivers: 10 },
   "opening-alt": { delivers: 62 },
@@ -59,6 +59,7 @@ const reviews: Record<string, { check?: Check; delivers?: number; press?: true }
   "pack-common": { delivers: 35 },
   "pack-measure": { delivers: 55 },
   approval: { press: true },
+  "draw-again": { delivers: 35, opened: true },
 }
 
 /** How the sample buyer can sign in, as Privy lists it. */
@@ -83,7 +84,10 @@ function params() {
     ending: (query.get("ending") ?? "delivered") as Ending,
     external,
     signIn: signIns[query.get("login") === "email" && !external ? "email" : "wallet"],
-    /** "late" keeps the fee off the screen until a press. "raised" costs more at the press than on the screen. */
+    /**
+     * "late" keeps the fee off the panel until a press. "raised" costs more at the press than on the screen.
+     * "loading", "unavailable" and "pending" (until a press) answer the page's own reads, so they reach every fee row.
+     */
     fee: query.get("fee"),
     paid: Number(query.get("paid")) || undefined,
     /**
@@ -92,6 +96,8 @@ function params() {
      */
     wait: Number(query.get("wait")) || 5,
     delivers: review.delivers,
+    /** Starts at the result of the coin it delivers, with the pack already skipped. */
+    opened: review.opened,
     /** Presses the button once the page is ready, to open what only a press shows. */
     press: review.press ?? query.get("press") === "1",
   }
@@ -133,6 +139,34 @@ function approve(price: number, signal: AbortSignal) {
   const dispose = () => sheet.dispose()
   signal.addEventListener("abort", dispose, { once: true })
   return approval.promise
+}
+
+/** Skips the first pack as its own button does. The next one is the buyer's to open. */
+function skipPack(signal: AbortSignal) {
+  const observer = new MutationObserver(() => {
+    const skip = document.querySelector<HTMLElement>(".pack-skip")
+    if (!skip) return
+    observer.disconnect()
+    skip.click()
+  })
+  observer.observe(document.body, { childList: true })
+  signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+}
+
+/** Holds the page's reads of the fee until `answerFee`, past the time limit that would turn them into a dash. */
+let answerFee = () => {}
+function holdFee() {
+  const { fetch } = globalThis
+  const { promise, resolve } = Promise.withResolvers<void>()
+  answerFee = resolve
+  const held = async (...[input, init]: Parameters<typeof fetch>) => {
+    const { body } = init ?? {}
+    if (typeof body !== "string" || !body.includes("getMinimumBalanceForRentExemption"))
+      return fetch(input, init)
+    await promise
+    return fetch(input, { ...init, signal: null })
+  }
+  globalThis.fetch = Object.assign(held, fetch)
 }
 
 type Chain = { pool: Pool; intake: Intake; cost: number | null }
@@ -338,6 +372,8 @@ export async function purchaseSource({
   moves = {}
   if (wallet && !opened) {
     opened = true
+    if (options.fee === "pending") holdFee()
+    if (options.opened) skipPack(signal)
     if (options.check && !options.scenario)
       showResult(options.check, buyer, signal, options.drawProof)
     // After the page has started the purchase this source belongs to.
@@ -348,9 +384,10 @@ export async function purchaseSource({
   replace = replaced.resolve
   const { fee } = options
   if (fee === "late") state.cost = undefined
-  const fixtureCost = fee === "loading" || fee === "unavailable"
+  const fixtureCost = fee === "loading" || fee === "unavailable" || fee === "pending"
+  const action = document.getElementById("m-action")!
   const services = sampleServices(state, chain, options, {
-    action: document.getElementById("m-action")!,
+    action,
     buyer,
     signal,
   })
@@ -358,7 +395,10 @@ export async function purchaseSource({
     state.after = { ...state.after, embedded: services.embeddedSession() }
   if (fixtureCost) {
     state.cost = fee === "unavailable" ? null : undefined
-    services.readCost = async () => (await networkCost()).cost
+    services.readCost = async () => {
+      if (action.dataset.purchaseStep === "preparing") answerFee()
+      return (await networkCost()).cost
+    }
   }
   return {
     start: options.delivers

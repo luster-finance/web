@@ -538,3 +538,104 @@ test("Japanese headings wrap between phrases", async ({ page }) => {
     }
   }
 })
+
+for (const width of [1440, 390])
+  test(`the header gains its surface on scroll without moving anything at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto("/?lang=en")
+    await page.evaluate(() => document.fonts.ready)
+    const surface = () =>
+      page.evaluate(
+        () => getComputedStyle(document.querySelector(".site-header")!, "::before").opacity,
+      )
+    const boxes = () =>
+      page.evaluate(() =>
+        [".site-header", ".brand", "#main-navigation", ".menu-trigger", "main"].map((selector) => {
+          const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+          const scrolled = selector === "main" ? scrollY : 0
+          return [selector, ...[x, y + scrolled, width, height].map((value) => Math.round(value))]
+        }),
+      )
+    const top = await boxes()
+    expect(await surface(), "clear at the top of the page").toBe("0")
+    await page.evaluate(() => scrollTo(0, 300))
+    await expect.poll(surface).toBe("1")
+    // On a phone this includes the tab bar, which a backdrop-filter on the header itself would pull up into it.
+    expect(await boxes()).toEqual(top)
+    await page.evaluate(() => scrollTo(0, 0))
+    await expect.poll(surface).toBe("0")
+  })
+
+test("Back to a scrolled page never shows its text through a clear header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  // The least the surface showed while the page was scrolled: in every frame, and before the page itself hears of
+  // its position, because a restored one is painted a frame before the page's events.
+  await page.addInitScript(() => {
+    const state = Object.assign(window, { leastSurface: null as number | null })
+    const sample = () => {
+      const header = document.querySelector(".site-header")
+      if (!header || scrollY <= 30) return
+      const shown = Number(getComputedStyle(header, "::before").opacity)
+      state.leastSurface = Math.min(state.leastSurface ?? 1, shown)
+    }
+    const frame = () => {
+      sample()
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    addEventListener("scroll", sample, { passive: true })
+    addEventListener("pageshow", sample)
+  })
+  await page.goto("/market?lang=en")
+  await page.evaluate(() => scrollTo(0, 600))
+  await expect(page.locator("html")).toHaveAttribute("data-scrolled")
+  await page.evaluate(() => Object.assign(window, { leastSurface: null }))
+  await page.goto("/profile?lang=en")
+  // The surface may not wait for the page's modules.
+  await page.route(/\.js(?:\?|$)/, (route) => route.abort())
+  await page.goBack()
+  const least = () =>
+    page.evaluate(() => (window as unknown as { leastSurface: number | null }).leastSurface)
+  await expect.poll(least).not.toBeNull()
+  expect(await least()).toBe(1)
+})
+
+test("Back inside the app to a page scrolled only a little brings its header surface at once", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto("/market?lang=en")
+  await expect(page.locator("#market-sort-filter")).toBeEnabled()
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }))
+  await page.evaluate(() => scrollTo(0, 50))
+  await expect(page.locator("html")).toHaveAttribute("data-scrolled")
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+  await expect(page).toHaveURL(/\/profile/)
+  const surface = () =>
+    page.evaluate(() =>
+      Number(getComputedStyle(document.querySelector(".site-header")!, "::before").opacity),
+    )
+  await expect.poll(surface).toBe(0)
+  const least = page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let shown = 1
+        let until = Infinity
+        const frame = () => {
+          if (scrollY > 30) {
+            until = Math.min(until, performance.now() + 300)
+            const header = document.querySelector(".site-header")!
+            shown = Math.min(shown, Number(getComputedStyle(header, "::before").opacity))
+          }
+          if (performance.now() < until) requestAnimationFrame(frame)
+          else resolve(shown)
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
+  await page.evaluate(() => history.back())
+  expect(await least).toBe(1)
+  expect(await page.evaluate(() => "sameDocument" in window)).toBe(true)
+})

@@ -470,7 +470,7 @@ for (const [from, width] of [
       }
     })
 
-/** How far the fee's text lies over the end of its own name, and the price's past the end of its row, in CSS pixels. */
+/** How far the fee's text lies over the end of its own name, and the amounts past either end of their row, in CSS pixels. */
 const crowding = (page: Page) =>
   page.locator(".pack-link .draw-cost").evaluate((row) => {
     const box = (selector: string) => {
@@ -478,9 +478,12 @@ const crowding = (page: Page) =>
       range.selectNodeContents(row.querySelector(selector)!)
       return range.getBoundingClientRect()
     }
+    const [price, fee] = [box(".draw-cost-price"), box(".draw-cost-fee")]
+    const { left, right } = row.getBoundingClientRect()
     return {
-      fee: box(".draw-cost-label:not(.sr-only)").right - box(".draw-cost-fee").left,
-      price: box(".draw-cost-price").right - row.getBoundingClientRect().right,
+      overName: box(".draw-cost-label:not(.sr-only)").right - fee.left,
+      pastLeft: left - Math.min(price.left, fee.left),
+      pastRight: Math.max(price.right, fee.right) - right,
     }
   })
 
@@ -499,10 +502,10 @@ const enlargeText = (page: Page, scale: number) =>
   }, scale)
 
 // At 320px, text a little larger pushes the price out of its row, and text larger still also moves the fee.
-for (const [amount, width, scale] of [
-  ["fee", 223, 1],
-  ["price", 320, 1.35],
-  ["fee", 320, 1.5],
+for (const [amount, crowded, width, scale] of [
+  ["fee", "overName", 223, 1],
+  ["price", "pastRight", 320, 1.35],
+  ["fee", "overName", 320, 1.5],
 ] as const)
   test(`a Market press beside a ${amount} without room keeps the confirmation (${width}px, text ${Math.round(scale * 100)}%)`, async ({
     page,
@@ -515,7 +518,44 @@ for (const [amount, width, scale] of [
     await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
     await page.evaluate(() => document.fonts.ready)
     if (scale !== 1) await enlargeText(page, scale)
-    expect((await crowding(page))[amount]).toBeGreaterThan(1)
+    expect((await crowding(page))[crowded]).toBeGreaterThan(1)
+    await drawLink(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+    await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+  })
+
+// Each of these leaves the check one single reason, in a row that otherwise skips the confirmation.
+for (const [name, selector, shift, only] of [
+  ["a fee over its name", ".draw-cost-fee", -24, "overName"],
+  ["a fee past the right end of its row", ".draw-cost-fee", 8, "pastRight"],
+  ["a price past the left end of its row", ".draw-cost-price", -8, "pastLeft"],
+  ["a fee with its lower part covered", ".draw-cost-fee", 0, null],
+] as const)
+  test(`a Market press beside ${name} keeps the confirmation`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await page.evaluate(() => document.fonts.ready)
+    await drawLink(page).scrollIntoViewIfNeeded()
+    await page.locator(`.pack-link ${selector}`).evaluate((amount, shift) => {
+      if (shift) {
+        ;(amount as HTMLElement).style.transform = `translateX(${shift}px)`
+        return
+      }
+      const range = document.createRange()
+      range.selectNodeContents(amount)
+      const { left, top, width, height } = range.getBoundingClientRect()
+      const cover = document.createElement("div")
+      cover.style.cssText = `position:fixed;z-index:1;background:#fff;left:${left}px;top:${top + height * 0.7}px;width:${width}px;height:${height * 0.3}px`
+      document.body.append(cover)
+    }, shift)
+    for (const [reason, by] of Object.entries(await crowding(page)))
+      if (reason === only) expect(by, reason).toBeGreaterThan(2)
+      else expect(by, reason).toBeLessThan(1)
     await drawLink(page).click()
     await expect.poll(() => calls.signatures).toHaveLength(1)
     await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")

@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { productionFrame, validId } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
 import { requestRentReturn } from "../gacha/rent-return.server"
+import { headerScrollScript } from "../header-scroll"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
 import { documentMotionScript } from "../route-motion"
@@ -42,7 +43,11 @@ export default async function Layout({ children }: { children: ReactNode }) {
       data-rates={JSON.stringify(d.rates)}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: documentMotionScript + sessionHintScript }} />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: documentMotionScript + headerScrollScript + sessionHintScript,
+          }}
+        />
         <meta name="luster-ga4" content={id} data-frame={id ? frameOrigin : ""} />
         <link
           rel="preload"

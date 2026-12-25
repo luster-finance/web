@@ -103,6 +103,7 @@ export function installFreeDrawIntent(
         source: location.href,
         target: destination.href,
         route: "document",
+        pointer: event.detail > 0,
       }
       sessionStorage.setItem(key, JSON.stringify(intent))
       doc.linkedDraw = intent

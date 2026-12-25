@@ -13,6 +13,8 @@ export type LinkedDraw = DrawPress & {
   target: string
   route: "client" | "document"
   noticeOnly?: true
+  /** Whether a pointer pressed the link, which the next page cannot see. */
+  pointer?: boolean
 }
 type UsedPresses = { checkedAt: number; intents: [id: string, deadline: number][] }
 type Tab = Document & {

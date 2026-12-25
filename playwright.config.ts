@@ -34,6 +34,7 @@ export default defineConfig({
       testMatch: [
         "draw-cost.spec.ts",
         "opening.spec.ts",
+        "pack-submission.spec.ts",
         "profile-wallet.spec.ts",
         "response-headers.spec.ts",
         "route-motion.spec.ts",

@@ -93,3 +93,16 @@ test("a press that expires replaces the balance notice still on screen", async (
   expect(notices).toHaveLength(2)
   expect(removed).toBe(1)
 })
+
+test("the same answer to another press keeps the notice on screen, and closing it is final", async () => {
+  const { flow, tick } = await balanceUnknown()
+  const draw = flow.draw()
+  await settle()
+  jest.advanceTimersByTime(700)
+  await draw
+  expect(notices).toHaveLength(1)
+  expect(removed).toBe(0)
+  notices[0]!.onVisibility?.("dismissed")
+  await tick()
+  expect(notices).toHaveLength(1)
+})

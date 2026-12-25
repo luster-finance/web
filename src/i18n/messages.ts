@@ -1,10 +1,9 @@
 import type { Locale } from "./preferences"
 const messages = {
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
-  Open: ["開封する", "拆包", "열기"],
+  "Open the pack": ["パックを開封する", "打开卡包", "팩 개봉하기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
   "Pack opening sound": ["開封時の音", "拆包音效", "팩 열기 소리"],
-  "Checking your result…": ["結果を確認しています…", "正在确认抽取结果…", "결과를 확인하는 중…"],
   Filters: ["絞り込み", "筛选", "필터"],
   "Sort & filter": ["並び替え・絞り込み", "排序与筛选", "정렬 및 필터"],
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
@@ -252,45 +251,28 @@ const messages = {
   "Luster VRF, verifiable": ["Luster VRF(検証可)", "Luster VRF(可验证)", "Luster VRF(검증 가능)"],
   "Draw now": ["今すぐ引く", "立即抽取", "지금 뽑기"],
   now: ["現在", "现价", "현재"],
+  "You can close this and come back later.": [
+    "閉じても大丈夫です。続きはあとで見られます。",
+    "可以先关闭，稍后再回来查看。",
+    "닫아도 괜찮습니다. 나중에 이어서 볼 수 있습니다.",
+  ],
+  "Your coin is here": ["コインが届きました", "硬币已送达", "코인이 도착했습니다"],
+  "See it": ["見る", "查看", "보기"],
+  "{1} You can draw again.": [
+    "{1}もう一度引けます。",
+    "{1}可以再次抽取。",
+    "{1} 다시 뽑을 수 있습니다.",
+  ],
+  "Returning {1} SOL": ["{1} SOLを返金します", "将退还 {1} SOL", "{1} SOL을 환불합니다"],
+  "You weren’t charged for the draw. Wait a moment, then draw again.": [
+    "代金はかかっていません。少し待って、もう一度引いてください。",
+    "未扣除抽取费用。请稍候再抽取。",
+    "대금은 결제되지 않았습니다. 잠시 후 다시 뽑아 주세요.",
+  ],
   "Draw again": ["もう一度引く", "再次抽取", "다시 뽑기"],
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
   "Not open now": ["準備中", "准备中", "준비 중"],
   "Check again": ["もう一度確認", "再次确认", "다시 확인"],
-  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
-  "Checking purchase…": ["購入を確認中…", "正在确认购买…", "구매 확인 중…"],
-  "Drawing your coin…": ["コインを抽選中…", "正在抽取硬币…", "코인을 추첨하는 중…"],
-  "Refunding…": ["返金中…", "正在退款…", "환불 중…"],
-  "You can draw here when it finishes.": [
-    "終わると、このボタンで引けます。",
-    "结束后即可点击此按钮抽取。",
-    "끝나면 이 버튼으로 뽑을 수 있습니다.",
-  ],
-  "You can draw here once it opens.": [
-    "準備ができると、ここで引けます。",
-    "开放后即可在此抽取。",
-    "준비가 끝나면 여기에서 뽑을 수 있습니다.",
-  ],
-  "Waiting for purchase confirmation.": [
-    "購入の確定をお待ちください。",
-    "正在等待购买确认。",
-    "구매가 확인되기를 기다리는 중입니다.",
-  ],
-  "Purchase confirmed. Waiting for the result.": [
-    "購入が確定しました。抽選の結果をお待ちください。",
-    "购买已确认，正在等待抽取结果。",
-    "구매가 확인되었습니다. 추첨 결과를 기다려 주세요.",
-  ],
-  "Signature cancelled. Nothing was sent.": [
-    "署名をキャンセルしました。送信はありません。",
-    "签名已取消，未发送交易。",
-    "서명이 취소되어 전송하지 않았습니다.",
-  ],
-  "You can draw now": ["抽選できます", "现在可以抽取", "이제 뽑을 수 있습니다"],
-  "You weren’t charged for the earlier draw. A network fee may have been charged.": [
-    "先ほどの代金は支払われていません。ネットワーク手数料がかかった場合があります。",
-    "刚才未扣除抽取费用。可能已产生网络手续费。",
-    "앞서 시도한 뽑기의 대금은 결제되지 않았습니다. 네트워크 수수료가 들었을 수 있습니다.",
-  ],
   "You weren’t charged for the draw": [
     "代金はかかっていません",
     "未扣除抽取费用",
@@ -326,6 +308,16 @@ const messages = {
     "ネットワーク手数料がかかった場合があります。",
     "可能已产生网络手续费。",
     "네트워크 수수료가 들었을 수 있습니다.",
+  ],
+  "Signature cancelled. Nothing was sent.": [
+    "署名をキャンセルしました。送信はありません。",
+    "签名已取消，未发送交易。",
+    "서명이 취소되어 전송하지 않았습니다.",
+  ],
+  "Wallet not connected. Nothing was sent.": [
+    "ウォレットに接続していません。送信はありません。",
+    "钱包未连接，未发送交易。",
+    "지갑이 연결되지 않아 전송하지 않았습니다.",
   ],
   "Can’t check now": ["今は確認できません", "暂时无法确认", "지금은 확인할 수 없습니다"],
   "You weren’t charged for the draw.": [
@@ -394,11 +386,6 @@ const messages = {
     "返金済み {1}\u00a0SOL",
     "已退款 {1}\u00a0SOL",
     "환불 완료 {1}\u00a0SOL",
-  ],
-  "The draw didn’t finish in time. Returning {1} SOL to you.": [
-    "時間内に抽選が終わりませんでした。{1} SOLを返金しています。",
-    "抽取未能按时完成，正在退还 {1} SOL。",
-    "제시간에 추첨이 끝나지 않아 {1} SOL을 환불하고 있습니다.",
   ],
   "+ Fee (no refund)": ["+ 費用(返金なし)", "+ 费用(不退还)", "+ 비용(환불 안 됨)"],
   "+ Fee (part returned)": ["+ 費用(一部は戻る)", "+ 费用(部分退还)", "+ 비용(일부 반환)"],
@@ -636,11 +623,6 @@ const messages = {
     "请在钱包中切换到 {1}，然后重试。",
     "지갑에서 {1} 계정으로 전환한 후 다시 시도하세요.",
   ],
-  "Wallet not connected. Nothing was sent.": [
-    "ウォレットに接続していません。送信はありません。",
-    "钱包未连接，未发送交易。",
-    "지갑이 연결되지 않아 전송하지 않았습니다.",
-  ],
   "Wallet not connected": [
     "ウォレットが接続されていません",
     "钱包未连接",
@@ -703,13 +685,6 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
-  // The Japanese text is shorter than the English, so the button keeps one line on a 360 px phone.
-  "purchase.wallet": [
-    "Confirm in your wallet…",
-    "ウォレットで承認…",
-    "请在钱包中确认…",
-    "지갑에서 확인하세요…",
-  ],
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
   "purchase.networkCosts": [

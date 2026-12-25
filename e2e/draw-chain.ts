@@ -36,6 +36,7 @@ export async function serve(
     forbiddenAccount: undefined as string | undefined,
     forbiddenReads: 0,
     decline: false,
+    declined: 0,
     waitForSignature: undefined as Promise<void> | undefined,
     waitForBalance: undefined as Promise<void> | undefined,
     signing: undefined as (() => Promise<void>) | undefined,
@@ -61,7 +62,10 @@ export async function serve(
     await injectWallet(page, chain.wallet, {
       augment,
       async beforeSign(bytes) {
-        if (control.decline) throw new Error("User rejected the request.")
+        if (control.decline) {
+          control.declined++
+          throw new Error("User rejected the request.")
+        }
         await control.signing?.()
         signed.push(bytes)
         await control.waitForSignature

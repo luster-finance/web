@@ -136,7 +136,7 @@ test("the coin lands at the result image while the fee resolves", async ({ page 
   try {
     await page.goto(origin + "/?lang=en&purchase=ready&review=pack-common&fee=loading")
     const opening = page.getByRole("dialog", { name: "Open your pack" })
-    await expect(opening.getByRole("button", { name: "Open", exact: true })).toBeVisible()
+    await expect(opening.getByRole("button", { name: "Open the pack" })).toBeVisible()
     const flight = page.evaluate(
       () =>
         new Promise<DOMRect>((resolve) => {
@@ -156,7 +156,7 @@ test("the coin lands at the result image while the fee resolves", async ({ page 
           observer.observe(document.body, { subtree: true, childList: true })
         }),
     )
-    await opening.getByRole("button", { name: "Open", exact: true }).click()
+    await opening.getByRole("button", { name: "Open the pack" }).click()
     const endpoint = await flight
     resume.resolve()
     const sheet = page.locator("dialog[open]:has(.result-card)")

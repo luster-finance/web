@@ -682,8 +682,13 @@ export function testChain(options: { buyer?: PublicKey } = {}) {
 /** What a browser keeps between visits. `full` refuses to save, as a private window can. */
 export function memoryStorage(full = false) {
   const values = new Map<string, string>()
+  /** Tabs that share this storage share its locks. */
+  const locks = tabLocks()
   return {
     values,
+    locks,
+    /** One update at a time, without the wait after a write that only a real browser needs. */
+    alone: (name: string, update: () => boolean) => locks.request(name, {}, update),
     getItem: (key: string) => values.get(key) ?? null,
     setItem(key: string, value: string) {
       if (full) throw new DOMException("Full", "QuotaExceededError")
@@ -691,4 +696,50 @@ export function memoryStorage(full = false) {
     },
     removeItem: (key: string) => void values.delete(key),
   }
+}
+
+/** The Web Locks of one browser, for exclusive requests: one holder per name until its answer settles, the others in order. */
+export function tabLocks() {
+  /** Who waits behind the holder. A name without an entry is free. */
+  const queues = new Map<string, (() => void)[]>()
+  return {
+    async request<T>(
+      name: string,
+      { ifAvailable = false, signal }: { ifAvailable?: boolean; signal?: AbortSignal },
+      run: (held: { name: string } | null) => T | Promise<T>,
+    ): Promise<T> {
+      signal?.throwIfAborted()
+      const queue = queues.get(name)
+      if (queue && ifAvailable) return run(null)
+      if (queue)
+        await new Promise<void>((granted, reject) => {
+          queue.push(granted)
+          // As in a browser, giving up only takes back a request that still waits.
+          signal?.addEventListener("abort", () => {
+            const place = queue.indexOf(granted)
+            if (place < 0) return
+            queue.splice(place, 1)
+            reject(signal.reason)
+          })
+        })
+      else {
+        queues.set(name, [])
+        await Promise.resolve()
+      }
+      try {
+        return await run({ name })
+      } finally {
+        const next = queues.get(name)!.shift()
+        if (next) next()
+        else queues.delete(name)
+      }
+    },
+  }
+}
+
+/** Another tab that holds this lock until the returned function is called. */
+export function holdLock(locks: ReturnType<typeof tabLocks>, name: string) {
+  const held = Promise.withResolvers<void>()
+  void locks.request(name, {}, () => held.promise)
+  return held.resolve
 }

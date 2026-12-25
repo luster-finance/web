@@ -686,10 +686,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}
 .stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
 @media(prefers-reduced-motion:no-preference) {
-  #m-stage {overflow:visible;clip-path:inset(-12px 0 0 round var(--r-md))}
+  /* Room for the raised pack, short of the card's top border: the video has its own background. */
+  #m-stage {overflow:visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
   #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
-  #m-stage > video {transform-origin:50% 79.2%}
+  #m-stage > video {transform-origin:50% 79.2%;transition:scale 200ms var(--ease-out),opacity 200ms var(--ease-out)}
   #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}
+  /* The loop floats up and down. The opening takes over from the still pack under it. */
+  #m-stage[data-purchase-lift] > video {opacity:0}
 }
 #m-stage[data-pack-in-opening] > :is(img, video) {visibility:hidden}
 .gacha-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--outline);margin:0}

@@ -194,7 +194,7 @@ function noticeOf(
       detail:
         quoteIssue === "reload"
           ? "No payment was made."
-          : "No payment was made. Wait a moment, then press Draw now again.",
+          : "You weren’t charged for the draw. Wait a moment, then draw again.",
       stays: true,
     }
   if (after?.kind === "walletDidNotSign")

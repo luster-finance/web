@@ -23,6 +23,8 @@ export type PhantomControl = {
   drop(how: "event" | "silent"): void
   /** What `connect` does next. */
   mode: "approve" | "refuse" | "fail"
+  /** Whether `disconnect` works. A failure leaves the page with the account it holds. */
+  disconnect: "works" | "fails"
   /** The network the buyer switched the app to. */
   network: "mainnet" | "devnet"
   /** What the buyer does with the next signature request. "hold" leaves it open until `answer`. */
@@ -78,6 +80,7 @@ export async function injectPhantom(
         },
         async disconnect() {
           await window.phantomAsked("disconnect")
+          if (control.disconnect === "fails") throw failure(4100, "Unauthorized")
           connection = false
           provider.publicKey = null
           emit("disconnect")
@@ -110,6 +113,7 @@ export async function injectPhantom(
       const control: PhantomControl = {
         mode: "approve",
         network: "mainnet",
+        disconnect: "works",
         sign: "approve",
         answer() {},
         drop(how) {

@@ -1,8 +1,12 @@
 import { getWallets } from "@wallet-standard/app"
 import type { Wallet, WalletAccount, WalletEventsWindow } from "@wallet-standard/base"
 
-type Connect = { connect(): Promise<{ accounts: readonly WalletAccount[] }> }
+type Connect = {
+  connect(input?: { silent?: boolean }): Promise<{ accounts: readonly WalletAccount[] }>
+}
 type Disconnect = { disconnect(): Promise<void> }
+type Change = (change: { accounts?: readonly WalletAccount[] }) => void
+type Events = { on(event: "change", listener: Change): () => void }
 type Input = { account: WalletAccount; message?: Uint8Array }
 type Sign = (...inputs: Input[]) => Promise<readonly unknown[]>
 
@@ -41,14 +45,48 @@ async function release(wallet: Wallet) {
   ])
 }
 
+/** Asks the app itself, for a wallet that still holds an account the app has dropped. */
+function connectApp() {
+  const provider = (window as { phantom?: { solana?: { connect(): Promise<unknown> } } }).phantom
+    ?.solana
+  if (!provider) throw new Error("Phantom is not available.")
+  return provider.connect()
+}
+
 /** The same Phantom, except after it refuses a request as unauthorized. A sign-in message then connects once and
  * asks again, for the same account only. A transaction is never asked for twice: the buyer's next press connects.
  * A mainnet message that a Phantom on Devnet refuses is replaced once. */
-export function reconnectingWallet(wallet: Wallet, signIn: SignIn): Wallet {
+export function reconnectingWallet(
+  wallet: Wallet,
+  signIn: SignIn,
+  askApp: () => Promise<unknown> = connectApp,
+): Wallet {
   // Set from an unauthorized refusal until the same account is connected again.
   let lost = false
-  const current = (address: string) =>
-    wallet.accounts.find((account) => account.address === address)
+  // Set while the wallet holds an account that it could not release. The page then sees no account.
+  let stale = false
+  const listeners = new Set<Change>()
+  const accounts = () => (stale ? [] : wallet.accounts)
+  const current = (address: string) => accounts().find((account) => account.address === address)
+  const setStale = (next: boolean) => {
+    if (stale === next) return
+    stale = next
+    for (const listener of listeners) listener({ accounts: accounts() })
+  }
+
+  async function drop() {
+    if (!stale) await release(wallet)
+    if (wallet.accounts.length) setStale(true)
+  }
+
+  async function connect(...input: Parameters<Connect["connect"]>) {
+    if (stale) {
+      if (input[0]?.silent) return { accounts: [] }
+      await askApp()
+      setStale(false)
+    }
+    return (wallet.features["standard:connect"] as Connect).connect(...input)
+  }
 
   const signMessage =
     (sign: Sign): Sign =>
@@ -92,8 +130,9 @@ export function reconnectingWallet(wallet: Wallet, signIn: SignIn): Wallet {
         }
       }
       lost = true
-      await release(wallet)
-      await (wallet.features["standard:connect"] as Connect).connect()
+      await drop()
+      check()
+      await connect()
       check()
       if (!known()) throw new Error("A different wallet is connected.")
       lost = false
@@ -106,7 +145,7 @@ export function reconnectingWallet(wallet: Wallet, signIn: SignIn): Wallet {
       try {
         return await sign(...inputs)
       } catch (error) {
-        if (isUnauthorized(error)) await release(wallet)
+        if (isUnauthorized(error)) await drop()
         throw error
       }
     }
@@ -117,16 +156,35 @@ export function reconnectingWallet(wallet: Wallet, signIn: SignIn): Wallet {
     icon: wallet.icon,
     chains: wallet.chains,
     get accounts() {
-      return wallet.accounts
+      return accounts()
     },
     get features() {
       const { features } = wallet
+      const events = features["standard:events"] as Events | undefined
       const message = features["solana:signMessage"] as { signMessage: Sign } | undefined
       const transaction = features["solana:signTransaction"] as
         | { signTransaction: Sign }
         | undefined
       return {
         ...features,
+        "standard:connect": { ...(features["standard:connect"] as Connect), connect },
+        ...(events && {
+          "standard:events": {
+            ...events,
+            on(event: "change", listener: Change) {
+              listeners.add(listener)
+              const off = events.on(event, (change) => {
+                // The wallet knows its account again, or knows that it has none.
+                stale = false
+                listener(change)
+              })
+              return () => {
+                listeners.delete(listener)
+                off()
+              }
+            },
+          },
+        }),
         ...(message && {
           "solana:signMessage": { ...message, signMessage: signMessage(message.signMessage) },
         }),

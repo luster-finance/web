@@ -20,7 +20,11 @@ const account = (address: string): WalletAccount => ({
 
 /** A wallet that answers `standard:connect` with the account it holds, and asks the app only without one. */
 function phantom(
-  answers: { connect?: (string | Error)[]; sign: (Error | "signed")[] },
+  answers: {
+    connect?: (string | Error)[]
+    disconnect?: "fails" | "hangs"
+    sign: (Error | "signed")[]
+  },
   signIn: SignIn = { attempt: () => 0, onDevnet: () => Promise.reject(new Error("Not expected")) },
 ) {
   const asked: string[] = []
@@ -37,6 +41,13 @@ function phantom(
       if (answer !== "signed") throw answer
       return [{ signature: new Uint8Array(64) }]
     }
+  // The app answers with an account. A wallet that holds the same one keeps it.
+  const connectApp = async () => {
+    asked.push("connect")
+    const answer = answers.connect?.shift()
+    if (typeof answer !== "string") throw answer
+    if (held[0]?.address !== answer) held = [account(answer)]
+  }
   const wallet = reconnectingWallet(
     {
       name: "Phantom",
@@ -49,18 +60,16 @@ function phantom(
       features: {
         "standard:connect": {
           async connect() {
-            if (!held.length) {
-              asked.push("connect")
-              const answer = answers.connect?.shift()
-              if (typeof answer !== "string") throw answer
-              held = [account(answer)]
-            }
+            if (!held.length) await connectApp()
             return { accounts: held }
           },
         },
+        "standard:events": { on: () => () => {} },
         "standard:disconnect": {
           async disconnect() {
             asked.push("disconnect")
+            if (answers.disconnect === "fails") throw refusal(4100)
+            if (answers.disconnect === "hangs") await new Promise(() => {})
             held = []
           },
         },
@@ -69,6 +78,7 @@ function phantom(
       },
     } satisfies Wallet,
     signIn,
+    connectApp,
   )
   const [signedIn] = wallet.accounts
   const ask = (feature: string, method: string) =>
@@ -78,8 +88,18 @@ function phantom(
         (input: object) => Promise<unknown>
       >
     )[method]!({ account: signedIn, message: siws("mainnet") })
+  const changes: number[] = []
+  const events = wallet.features["standard:events"] as {
+    on(event: string, listener: (change: { accounts: unknown[] }) => void): void
+  }
+  events.on("change", ({ accounts }) => changes.push(accounts.length))
+  const connect = () =>
+    (wallet.features["standard:connect"] as { connect(): Promise<unknown> }).connect()
   return {
     asked,
+    changes,
+    connect,
+    wallet,
     message: () => ask("solana:signMessage", "signMessage"),
     transaction: () => ask("solana:signTransaction", "signTransaction"),
   }
@@ -120,6 +140,54 @@ describe("a sign-in message", () => {
     expect(await message()).toHaveLength(1)
     expect(asked).toEqual(["message", "disconnect", "connect", "connect", "message"])
   })
+})
+
+describe.each(["fails", "hangs"] as const)("a wallet whose disconnect %s", (disconnect) => {
+  test("signs in after the app itself connects", async () => {
+    const { asked, message, wallet } = phantom({
+      disconnect,
+      connect: ["buyer"],
+      sign: [refusal(4100), "signed"],
+    })
+    expect(await message()).toHaveLength(1)
+    expect(asked).toEqual(["message", "disconnect", "connect", "message"])
+    expect(wallet.accounts).toHaveLength(1)
+  })
+
+  test("shows no account until a connection succeeds", async () => {
+    const { asked, changes, connect, transaction, wallet } = phantom({
+      disconnect,
+      connect: [refusal(-32603), "buyer"],
+      sign: [refusal(4100), "signed"],
+    })
+    expect(await failure(transaction())).toMatchObject({ code: 4100 })
+    expect(wallet.accounts).toEqual([])
+    expect(await failure(connect())).toMatchObject({ code: -32603 })
+    expect(wallet.accounts).toEqual([])
+    await connect()
+    expect(wallet.accounts).toHaveLength(1)
+    expect(changes).toEqual([0, 1])
+    await transaction()
+    expect(asked).toEqual(["transaction", "disconnect", "connect", "connect", "transaction"])
+  })
+
+  test("does not sign with another account", async () => {
+    const { asked, message } = phantom({ disconnect, connect: ["other"], sign: [refusal(4100)] })
+    expect(await failure(message())).toHaveProperty("message", "A different wallet is connected.")
+    expect(asked).toEqual(["message", "disconnect", "connect"])
+  })
+})
+
+test("no connection is asked for after the buyer closes the sign-in", async () => {
+  let attempt = 0
+  const { asked, message } = phantom(
+    { connect: ["buyer"], sign: [refusal(4100)] },
+    { attempt: () => attempt, onDevnet: () => Promise.reject(new Error("Not expected")) },
+  )
+  const answer = failure(message())
+  attempt++
+  expect(await answer).toHaveProperty("message", "User cancelled the sign-in.")
+  expect(asked).toEqual(["message", "disconnect"])
 })
 
 describe("a mainnet sign-in message refused by a Phantom on Devnet", () => {

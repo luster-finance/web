@@ -1086,6 +1086,16 @@ describe("after the purchase", () => {
     expect(p.delivered).toEqual([])
   })
 
+  test("a refund without a known payout never links the purchase instead", async () => {
+    const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
+    p.reads({ refunded: { paid: 120_000 } })
+    await settle()
+    await p.tick()
+    const { notice } = p.view()
+    expect(notice).toMatchObject({ about: "refunded", title: "0.00012 SOL returned" })
+    expect(notice?.signature).toBeUndefined()
+  })
+
   test("an expired press preserves the amount and link of a restored refund", async () => {
     const p = setup({ own: { stage: "sent", paid: 120_000, signature: "purchase" } })
     p.reads({ refunded: { paid: 120_000, signature: "refund" } })

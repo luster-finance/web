@@ -437,7 +437,8 @@ export function purchaseChain({
           return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"
         approvedAt = approvalClock()
         if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
-        bytes = new Uint8Array(answer)
+        // Over an ArrayBuffer the constructor is only a view, so slice makes the copy that is checked and sent.
+        bytes = new Uint8Array(answer).slice()
       } catch (error) {
         if (error instanceof NoAnswer) return "signatureTimeout"
         return isCancellation(error) ? "cancelled" : "unprepared"
@@ -557,8 +558,8 @@ export function purchaseChain({
         return true
       },
     })
-    const refund = (paid: number, signature: string) => {
-      const refunded = { paid, signature }
+    const refund = (paid: number, signature?: string) => {
+      const refunded = { paid, ...(signature && { signature }) }
       const saved = {
         ...refunded,
         ticket: open.ticket,

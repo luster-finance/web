@@ -719,6 +719,8 @@ test.describe("submitted pack opening", () => {
       await page.goto(new URL("/?review=funded&wait=1&lang=en", review).href)
       const draw = page.locator("#m-action button")
       const approve = page.getByRole("button", { name: "Approve once", exact: true })
+      // A key press does not wait for the button like a click does.
+      await expect(draw).toBeEnabled()
       if (input === "keyboard") {
         await draw.press("Enter")
         await approve.focus()
@@ -971,6 +973,8 @@ test.describe("submitted pack opening", () => {
           observer.observe(document.body, { childList: true, subtree: true })
         }),
     )
+    // The pack takes no input until it has arrived.
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await packButton(page).press("Enter")
     const flight = await endpoint
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
@@ -1088,7 +1092,10 @@ test.describe("submitted pack opening", () => {
     expect(Math.abs(handoff.at - handoff.start - fanfares.rare.hits[0])).toBeLessThan(100)
     await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
     const [sound] = reveals((await audio.read()).sources)
-    expect(sound!.duration).toBeCloseTo((fanfares.rare.end + soundTail) / 1_000, 1)
+    // The file is 50 ms longer than the table, and WebKit can also count the AAC frame that comes before the sound.
+    const length = (fanfares.rare.end + soundTail) / 1_000
+    expect(sound!.duration).toBeGreaterThan(length - 0.01)
+    expect(sound!.duration).toBeLessThan(length + 0.1)
     await proof(page, id, "rare")
   })
 
@@ -1405,11 +1412,21 @@ test.describe("submitted pack opening", () => {
     })
     await page.emulateMedia({ reducedMotion: "reduce" })
     try {
+      await pauseClockBeforeNavigation(page)
       const id = await visit(page, "pack-rare")
       await page.keyboard.press("Enter")
+      await page.clock.runFor(1)
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
       await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "0")
+      await page.clock.runFor(1_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
+      await expect(modal(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0)
+      const pack = opening(page).locator(".scene")
+      expect(await pack.evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(
+        0.7,
+      )
       release.resolve()
       await proof(page, id, "rare")
     } finally {
@@ -1640,6 +1657,7 @@ test.describe("submitted pack opening", () => {
 
   test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
     page,
+    isMobile,
   }) => {
     const id = await visit(page, "pack-grail")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
@@ -1649,12 +1667,12 @@ test.describe("submitted pack opening", () => {
     for (const part of [".glowset", ".blast", ".dim", ".fx", ".tier-name"])
       await expect(opening(page).locator(part)).toBeHidden()
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "0")
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await proof(page, id, "grail")
     await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
   })
 
-  test("with reduced motion nothing of the reveal is set up", async ({ page }) => {
+  test("with reduced motion nothing of the reveal is set up", async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
     const id = await visit(page, "pack-grail")
@@ -1664,7 +1682,7 @@ test.describe("submitted pack opening", () => {
     await expect(opening(page)).not.toHaveAttribute("data-tier")
     await expect(opening(page).locator(".coin-spin img")).toHaveCount(0)
     await expect(opening(page).locator(".name-text")).toBeEmpty()
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await proof(page, id, "grail")
   })
 

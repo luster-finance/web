@@ -19,24 +19,27 @@ class ElementStub {
 class EffectStub {
   constructor(
     readonly target: ElementStub,
-    public frames: Keyframe[],
+    readonly frames: Keyframe[],
   ) {}
-
-  setKeyframes(frames: Keyframe[]) {
-    this.frames = frames
-  }
 }
 
 test("resizing at reveal start keeps the resumed light's position and updates its landing", () => {
   const animations: AnimationStub[] = []
   class AnimationStub {
     startTime = 0
+    live = true
 
     constructor(readonly effect: EffectStub) {
       animations.push(this)
     }
 
-    cancel() {}
+    commitStyles() {
+      expect(this.live).toBe(true)
+    }
+
+    cancel() {
+      this.live = false
+    }
   }
   const globals = {
     document: { createElement: () => new ElementStub(), timeline: {} },
@@ -57,17 +60,29 @@ test("resizing at reveal start keeps the resumed light's position and updates it
     const from = "translateY(234px) scale(1.039)"
     const to = "translateY(235px) scale(1)"
     stage.play("rare", 1000, { from, to: "translateY(234px) scale(1)", size: 0.53 }, until.signal)
-    const rise = animations.find(
-      ({ effect }) => Object.is(effect.target, stage.orb) && effect.frames[0]?.transform,
-    )!
+    const rises = () =>
+      animations.filter(
+        ({ effect, live }) =>
+          live && Object.is(effect.target, stage.orb) && effect.frames[0]?.transform,
+      )
+    const running = () => animations.filter(({ live }) => live).length
+    const [rise] = rises()
+    const count = running()
+    if (!rise) throw new Error("The light does not rise")
     expect(rise.effect.frames[0]?.transform).toBe(from)
     const frames = rise.effect.frames
     const startTime = rise.startTime
 
     stage.aim(to)
 
-    expect(rise.effect.frames).toEqual([frames[0], { ...frames[1], transform: to }])
-    expect(rise.startTime).toBe(startTime)
+    const again = rises()
+    expect(again).toHaveLength(1)
+    expect(again[0]!.effect.frames).toEqual([frames[0]!, { ...frames[1], transform: to }])
+    expect(again[0]!.startTime).toBe(startTime)
+    expect(running()).toBe(count)
+
+    until.abort()
+    expect(running()).toBe(0)
   } finally {
     until.abort()
     for (const [key, descriptor] of previous) {

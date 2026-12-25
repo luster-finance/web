@@ -38,6 +38,8 @@ type PreparedPrize = {
   card: PackCard
   art: () => Promise<HTMLImageElement | null>
   decoded: Promise<HTMLImageElement | null>
+  /** Whether the wait for the art is over, with it or without it. */
+  settled: boolean
   tier: PackResult["tier"]
 }
 
@@ -1010,7 +1012,8 @@ export function playOpening(
       await Promise.all([...light.back, light.name].map(fade))
       return handoff(ready, source, stage)
     }
-    const keepPack = reduceMotion() && !ready
+    // Without motion the pack itself waits, for the result and for its art alike.
+    const keepPack = reduceMotion() && !ready?.settled
     const exit = Promise.all(
       [...(keepPack ? [] : [scene]), flash, ambient, pillar, ...light.back, ...light.front].map(
         fade,
@@ -1022,6 +1025,8 @@ export function playOpening(
     let stopWaiting: ReturnType<typeof startWaiting> | undefined
     void wait(keepPack || fromLight ? 0 : 350, pending).then(() => {
       if (pending.aborted) return
+      // The outgoing fade may still be running when the waiting light takes over. At its end it would write its dark.
+      for (const animation of orb.getAnimations()) animation.cancel()
       orb.style.transform = orbTransform(coinTop, 1)
       light.calm()
       swell.style.transform = `scale(${orbRestScale})`
@@ -1040,11 +1045,9 @@ export function playOpening(
     await exit
     light.field.clear()
     if (!prize || stage.aborted) return
-    if (stopWaiting) {
-      stopWaiting()
-      if (keepPack) await fade(scene)
-      else await fade(orb)
-    }
+    stopWaiting?.()
+    if (keepPack) await fade(scene)
+    else if (stopWaiting) await fade(orb)
     if (stage.aborted) return
     setPhase("skip")
     let placed: HTMLImageElement | null = null
@@ -1124,10 +1127,12 @@ export function playOpening(
       card,
       art: () => bounded.then((value) => value ?? decodedArt),
       decoded,
+      settled: false,
       tier: value.tier,
     }
+    const prize = ready
+    void bounded.then(() => (prize.settled = true))
     if (!reduceMotion()) {
-      const prize = ready
       const tier = prize.tier ?? "common"
       light.prepare(tier)
       void prize.art().then((image) => {

@@ -472,6 +472,21 @@ test("skipping after a tear keeps the ten-second close deadline", async ({ page 
   await expect(pack(page).getByRole("status")).toHaveText(waitMessage)
 })
 
+test("a skipped wait shows its light again after it was closed and opened", async ({ page }) => {
+  await page.clock.install()
+  await begin(page, { wait: "40", sendMs: "20" })
+  await skip(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await expect(pack(page).locator(".orb")).toHaveCSS("opacity", "1")
+  await page.clock.fastForward(10_000)
+  await close(page).click()
+  await expect(pack(page)).toHaveCount(0)
+  await draw(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await expect(pack(page).locator(".orb")).toHaveCSS("opacity", "1")
+  await expect(action(page)).toHaveAttribute("data-signatures", "1")
+})
+
 test("reduced motion hides the dotted tear guide while waiting", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await begin(page, { wait: "40", sendMs: "20" })

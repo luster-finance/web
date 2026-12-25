@@ -63,7 +63,7 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
       await press(page, path, isMobile)
       const first = await observer.evaluate(({ finished }) => finished)
       expect(Number(first?.opacity)).toBe(0.4)
-      expect(first?.filter).toBe("blur(2px)")
+      expect(first?.filter).toBeUndefined()
       await observer.dispose()
     },
     0,
@@ -374,9 +374,8 @@ function expectFade(
         ? /^route-enter-coin-[ab] 0\.2s cubic-bezier\(0\.2, 0, 0, 1\)$/
         : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
-  expect(arrived.at(-1)!.filter).toBe("none")
   if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
-  if (!menu) for (const frame of arrived) expect(frame.filter).toBe("none")
+  for (const frame of arrived) expect(frame.filter).toBe("none")
   expect(
     arrived.find((frame) => frame.opacity === 1),
     "reaches full opacity",

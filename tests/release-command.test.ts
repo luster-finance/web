@@ -69,7 +69,7 @@ function fixture() {
   )
   writeFileSync(join(root, "cloud.json"), JSON.stringify({ live: id(1), latest: 1 }))
   writeFileSync(join(root, "events"), "")
-  const history = (...commits: { sha: string; ci?: string; pr?: number }[]) =>
+  const history = (...commits: { sha: string; ci?: string; pr?: number; side?: boolean }[]) =>
     writeFileSync(join(root, "history.json"), JSON.stringify(commits))
   history({ sha, pr: 2 }, live)
   for (const cli of ["bun", "gh", "git", "wrangler"]) {
@@ -289,6 +289,29 @@ test.each([
   },
   25_000,
 )
+
+const side = (digit: string, pr: number) => ({ sha: digit.repeat(40), pr, side: true })
+
+test("a pull request merged through another one is published with it", async () => {
+  const f = await prepared()
+  f.history({ sha, pr: 4 }, side("1", 3), side("2", 2), live)
+  expect(await f.run("")).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ sha, published: [2, 3, 4], unpublished: [] })
+}, 25_000)
+
+test("a pull request merged through an unpublished one stays unpublished", async () => {
+  const f = await prepared()
+  const waiting = [{ sha: newerSha, ci: "running", pr: 5 }, side("1", 4)]
+  f.history(...waiting, live)
+  expect(await f.run("")).toMatchObject({
+    code: 12,
+    err: expect.stringContaining("未公開のPR #4 #5"),
+  })
+  expect(f.events()).toEqual([])
+  f.history(...waiting, { sha, pr: 3 }, side("2", 2), live)
+  expect(await f.run("")).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ sha, published: [2, 3], unpublished: [4, 5] })
+}, 25_000)
 
 test("a live commit outside the branch's history blocks the release", async () => {
   const f = await prepared()

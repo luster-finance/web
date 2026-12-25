@@ -41,22 +41,24 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
       const observer = await page.evaluateHandle(() => {
         const content = document.getElementById("content")!
         const finished = new Promise<ComputedKeyframe | undefined>((resolve, reject) => {
-          const start = (event: AnimationEvent) => {
-            if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName))
-              return
-            content.removeEventListener("animationstart", start)
+          // The press writes the attribute that starts the fade, so the fade is read then, before it runs. WebKit can
+          // deliver animationstart after the fade has ended and left getAnimations().
+          const watch = new MutationObserver(() => {
+            if (!/^menu-[ab]$/.test(content.dataset.routeEnter ?? "")) return
+            watch.disconnect()
             const animation = content
               .getAnimations()
               .find(
                 (item) =>
-                  item instanceof CSSAnimation && item.animationName === event.animationName,
+                  item instanceof CSSAnimation &&
+                  item.animationName === `route-enter-${content.dataset.routeEnter}`,
               )
             if (!(animation?.effect instanceof KeyframeEffect))
               return reject(new Error("Menu entrance has no keyframes"))
             const first = animation.effect.getKeyframes()[0]
             void animation.finished.then(() => requestAnimationFrame(() => resolve(first)), reject)
-          }
-          content.addEventListener("animationstart", start)
+          })
+          watch.observe(content, { attributeFilter: ["data-route-enter"] })
         })
         return { finished }
       })
@@ -1836,6 +1838,19 @@ for (const motion of ["no-preference", "reduce"] as const) {
     }
   })
 }
+
+for (const from of ["/market", "/coins/10"])
+  test(`Draw now from ${from} opens Gacha at the top with the pack in view`, async ({ page }) => {
+    await page.goto(from + "?lang=en")
+    await page.locator("#content a[data-free-draw]").first().click()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    const pack = page.locator("#m-stage")
+    await expect(pack).toBeVisible()
+    // Seeing the pack in view takes a drawn frame, which WebKit on Linux can hold back for seconds. So the position is
+    // read after it, and without waiting for more frames.
+    await expect(pack).toBeInViewport({ ratio: 0.9 })
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(0)
+  })
 
 for (const hydrated of [false, true]) {
   test(`the first visible Market coin accepts Draw now and sends one intent (${hydrated ? "router" : "document"})`, async ({

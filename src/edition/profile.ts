@@ -243,7 +243,7 @@ export default function profile(signal: AbortSignal) {
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
     if (historySheet.isOpen && walletScope() === wallet)
-      seeSavedPurchase(wallet.address, pull.ticket)
+      void seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {

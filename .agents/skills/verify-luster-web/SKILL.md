@@ -1,103 +1,90 @@
 ---
 name: verify-luster-web
-description: Drive Luster Web (Gacha `/`, Market `/market`, coin sheet, Profile `/profile`, trade demo) the way a user does in a locally built Cloudflare Worker preview or a pinned preview URL, with Playwright in Chromium and WebKit, and keep screenshots, traces, console and URL evidence. Use to reproduce a UI bug, prove a fix, or check pages before a PR.
+description: Verify Luster Web whenever you change a page, component, styling, navigation or browser-facing API. Use after implementing UI changes, when asked to check a screen or reproduce a bug, and before reporting a fix. Start a local Worker, exercise the affected journeys, and report PC 1440 and SP 390 screenshots, URLs and console results.
 ---
 
 # Verify Luster Web
 
-The surface is the browser UI served by the built Worker (`vite preview`), backed by the same `/api/*` handlers as production. Drive it with the repository's Playwright suite (`e2e/`, `playwright.config.ts`) and the helper `scripts/verify.ts`. Run every command from the repository root. Paths below are relative to it. `.claude/skills` and `.codex/skills` both link to `.agents/skills`, so the skill works the same in Claude Code and Codex.
+Run from the repository root. Use a fresh browser context.
 
-Never send a Devnet transaction, sign, pay, deploy to production or change production bindings from this skill. `v3-draw.devnet` and `pay.devnet` spend shared stock and run only on an explicit owner request.
+- Uncommitted changes are fine. `doctor` lists them in the build identity.
+- `up` and `drive` refuse to start if the checkout has local `.env*` or `.dev.vars*` files. Leave those files in place and do not open, move or delete them. Use a clean worktree (`git worktree add --detach <path>`). It holds only committed work, so commit first if you are allowed to, or report the check as blocked.
+- Do not open keys.
+- Stop at the login form or at simulated wallet approval. Never submit a login, sign, fund a wallet, buy real assets, send a transaction, deploy or switch a public version.
 
 ## Launch
 
-Prerequisites: Node 24+, Bun 1.4.4, `bun install --frozen-lockfile`, and `bunx playwright install chromium webkit` once per machine.
+Use the Node and Bun versions in [README → Commands](../../../README.md#commands). A new worktree needs these once:
 
 ```sh
-bun .agents/skills/verify-luster-web/scripts/verify.ts up            # bun run build, then preview on 127.0.0.1:5180
-bun .agents/skills/verify-luster-web/scripts/verify.ts up --no-build # reuse the dist/ the last up built
-bun .agents/skills/verify-luster-web/scripts/verify.ts up --port 5181 # second worktree on the same machine
+bun install --frozen-lockfile
+bunx playwright install chromium webkit
 ```
 
-`up` refuses a port it did not take and refuses a second run while one is up. It prints `"ready": true` once `/` answers 200 and `/api/v3/inventory?limit=1` answers `edition: "V3"`. On `127.0.0.1` a stale read starts an index run (`worker/v3/api.ts`) that reads public Devnet RPC and writes only the local D1 in `.wrangler/`, so live stock appears after the first load and can change between runs. Journeys that need fixed stock route `/api/v3/inventory` to a fixture (see the feature files). Port 5179 belongs to `bun run test:e2e`; do not use it here.
+Then start the Worker:
+
+```sh
+verify() { bun --no-env-file .agents/skills/verify-luster-web/scripts/verify.ts "$@"; }
+verify up
+verify doctor
+```
+
+Define `verify` again in each new shell. Some agents start one per command.
+
+`up` builds the Worker and starts it on `http://127.0.0.1:5180`. It prints `ready: true` after the page returns 200 and the inventory endpoint reports `edition: "V3"`. Use `up --port 5181` if the default port is taken. Run one preview at a time per worktree. For the isolated purchase screens, run `down` then `up --mode pr-preview`. This mode checks the fixture inventory and `/purchase-review`. See [Web PR previews](../../../docs/PR-PREVIEW.md).
 
 ## Doctor
 
-```sh
-bun .agents/skills/verify-luster-web/scripts/verify.ts doctor
-```
+`drive` and `look` run this check first and stop if it fails. Run `verify doctor` yourself after every unexpected result. Check `ok`, `portOwnedByRun`, `mode`, `builtSha`, and `build`.
 
-Read-only. Exit 0 means the preview process is alive, it owns the port, the build is `clean-head`, `/` answers 200 and the inventory API answers V3. Run it first, and again whenever a result looks wrong.
+- `clean-head` means the build matches HEAD. Use it for proof of a commit.
+- `modified-inputs` means the build includes the local edits in `builtWithChanges`. Report those edits when verifying an uncommitted change.
+- `stale` or `unstamped` means rebuild with `down` then `up`. Reuse a matching build only with `up --no-build` and the same mode.
 
-Build inputs are everything `bun run build` reads from the checkout: `src/`, `worker/`, `public/`, `scripts/`, `package.json`, `bun.lock`, `vite.config.ts`, `next.config.ts`, `next-env.d.ts`, `tsconfig.json`, `wrangler.jsonc`, `.env*` and `.dev.vars*`. Before each build `up` writes `dist/.verify-luster-web-build.json` with HEAD, every input git reports as modified, staged, untracked (`??`) or ignored (`!!`), and a hash of those files' contents. `doctor` compares that stamp with the checkout now and reports `checks.build`:
-
-- `clean-head`: built from HEAD with no changed input, and nothing changed since. This is the only state that counts as proof of a commit.
-- `modified-inputs`: built from HEAD plus the files in `builtWithChanges`, which are still the same. Valid for local experiments (a mutation, a new asset), never as proof of a commit.
-- `stale`: HEAD or an input changed after the build; `changedSinceBuild` lists the inputs now differing from HEAD. Run `down` and `up`.
-- `unstamped`: `dist/` was built outside `up`, for example by `bun run build`. Run `down` and `up` without `--no-build`.
-
-A local `.env` makes every build `modified-inputs`, because Vite and the Cloudflare plugin read it. Move it aside when the run must prove a commit. Installed `node_modules` are not fingerprinted; run `bun install --frozen-lockfile` first.
+The fingerprint covers HEAD and changed build inputs. For local `.env*` and `.dev.vars*` files, it uses presence and file metadata. `.env.example` is not a build input.
 
 ## Drive
 
-Run a mapped journey against the run started by `up`, or against a pinned preview with `--base`:
+Read the [feature map](features/README.md) and run the journeys for the surfaces you changed. For a general smoke check, cover every feature file. The listed commands use the shell function defined under Launch.
 
 ```sh
-bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "<test title>" [--project desktop-chromium|mobile-webkit] [--label <name>]
-bun .agents/skills/verify-luster-web/scripts/verify.ts drive routes.spec.ts -g "<test title>" --base https://<8hex>-luster-lus69-preview.yamadaasuma.workers.dev
+verify look '/?lang=en' --width 1440
+verify look '/?lang=en' --width 390
+verify drive routes.spec.ts -g 'Profile asks a signed-out visitor to sign in' --label profile-signed-out
 ```
 
-`drive` runs `bunx playwright test` with `BASE_URL` set, `--trace on`, a screenshot of every test's final state, and a JSON report. The screenshot setting comes from a run-local overlay of `playwright.config.ts` in `.local/verify-luster-web/`. Both projects run unless `--project` narrows them: `desktop-chromium` (1440×1000) and `mobile-webkit` (iPhone 14, 390 wide). Prefer the titles listed in [features/README.md](features/README.md). A new journey goes into the matching `e2e/*.spec.ts`, using roles, names and ids the page already exposes (`#m-action`, `#m-left`, `#draw-bar`, `#privy-modal-content`, `dialog[open]`).
+`look` uses Chromium at 1440 and iPhone WebKit at 390. Capture both widths for each affected route. Add `--dialog <name>` when the screen opens a dialog. The command waits for it and fails if it does not open. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
 
-To look at a page the way a person does and record what the browser saw:
-
-```sh
-bun .agents/skills/verify-luster-web/scripts/verify.ts look '/?lang=en' --width 1440   # Chromium
-bun .agents/skills/verify-luster-web/scripts/verify.ts look '/market?lang=en' --width 390  # WebKit, phone
-```
-
-`look` writes a screenshot and a JSON record with the final URL, whether it stayed on the expected origin, the title and h1, the start of `main`'s text, console warnings and errors, page errors, and same-origin 4xx/5xx responses.
+For an existing fixed PR preview, check its SHA using [Web PR previews](../../../docs/PR-PREVIEW.md), then pass its URL to `look --base`. That report says `not checked: --base`, so add the preview SHA yourself. Use the local run for `drive`.
 
 ## Evidence
 
-Everything a run proves lands in `shots/verify-luster-web/<run-id>/` (git-ignored, kept by `down`). With `--base`, it lands in `shots/verify-luster-web/preview-<first host label>/` instead:
+Keep the artifacts in `shots/verify-luster-web/<run-id>/`. An existing fixed preview uses `shots/verify-luster-web/preview-<host-label>/`.
 
-- `drive/<label>/report.json`: pass/fail per test and engine. `drive/<label>/results/<test>/` holds `test-finished-1.png` (final state, pass or fail), `test-failed-1.png` on failure, and `trace.zip` with DOM snapshots, console and network for every step (`bunx playwright show-trace <zip>`).
-- `look/<path>-<width>.png` and `.json`: rendered page, final URL, origin, console and errors.
+- `look/` has PNGs and JSON with the result, build, requested and final URLs, viewport, title, console warning and error text and sources, page errors and same-origin HTTP errors.
+- `drive/<label>/report.json` lists the build and outcomes per project. `drive/<label>/results/` has final screenshots and traces with actions, console, network and intermediate pages. Read a trace without a window: `bun --no-env-file x --no-install playwright trace open <trace.zip>`, then `trace actions`, `trace console`, `trace requests` and `trace close`.
+- `preview.log` has the local server output.
 
-Proof standards:
-
-- Drive the real user path: pointer and keyboard on visible controls, never internal setters or test-only endpoints. Routing `/api/v3/*` to a fixture is allowed because the API is the production boundary between the page and the chain index.
-- Capture the action and the resulting state. For a bug, run the same journey on the base build and on the fix and keep both reports.
-- Check side effects a user sees in a second place (the Privy modal opened, the sheet's heading, the URL), not only the absence of an error.
-- A journey that cannot reach its precondition fails and says why. Never weaken it to pass.
-
-## Pinned preview
-
-A PR's preview is a Worker version of `luster-lus69-preview`, with its own D1 (`luster-testnet-lus69-index`), no routes, no cron and no secrets. Upload it only when the task asks for a preview. It needs `wrangler` logged in with Workers write. Build first, then upload the same `dist/`:
-
-```sh
-bun run build
-jq '.name="luster-lus69-preview" | .preview_urls=true | .workers_dev=false | del(.routes, .triggers)
-  | .d1_databases=[{binding:"INDEX_DB",database_name:"luster-testnet-lus69-index",database_id:"4b126d44-b1b2-4286-87f5-d2681b5293e3"}]
-  | .vars += {MARKETPLACE_ENABLED:"false",TRADE_DEMO:"true"}' dist/server/wrangler.json > dist/server/verify-preview.json
-bunx wrangler versions upload -c dist/server/verify-preview.json --tag "$(git rev-parse HEAD)" --message "<issue> preview $(git rev-parse --short HEAD)"
-bunx wrangler versions view <version-id> --name luster-lus69-preview --json | jq '.annotations["workers/tag"], [.resources.bindings[].name]'
-```
-
-The `Version Preview URL` printed by the upload is immutable. Check that its tag equals the PR head before using it as evidence, and upload again if the head moves.
+Report the change and build identity, the actions driven and their visible results, PC 1440 and SP 390 images, final URLs, and console, page and HTTP results. Compare the same screen and width before and after when a before image exists. Otherwise say why there is only an after image. List what failed or could not be checked and the concrete reason. Include fixture-only coverage and any expected errors triggered by a failure-path fixture. Share only reviewed images with fixture data and keep raw traces local.
 
 ## Cleanup
 
 ```sh
-bun .agents/skills/verify-luster-web/scripts/verify.ts down
+verify down
 ```
 
-`down` stops only the process group `up` started (from `.local/verify-luster-web/run.json`), waits for the port to close, and deletes `.local/verify-luster-web/`. It prints `portFree` and `evidenceKept`; both must be `true`. It never touches `shots/`, `dist/` or another worktree's preview. Run it after every failed attempt too.
+Use it after the last check and after failed launches. It fails while the port is still in use. Confirm `portFree: true` and `evidenceKept: true` for the run, then check the evidence files still exist. It stops only the processes `up` started and removes its scratch state under `.local/verify-luster-web/`.
 
 ## Gotchas
 
-- The suite's `webServer` builds and serves on 5179 when `BASE_URL` is unset. `drive` always sets `BASE_URL`, so it never starts a second server.
-- Signed out, the panel button reads `Draw now` and opens Privy (`#privy-modal-content`), which needs network access to `auth.privy.io`.
-- `?signer=injected` with `e2e/wallet.ts` signs with a test keypair instead of Privy. It is for wallet journeys only and is labelled "direct, not Privy" in the UI.
-- `vite preview` serves what `dist/` holds. A source edit, a new file under `public/` or a config change without a new build is invisible to the page; `doctor` reports it as `stale`.
+- The repo suite starts its own Worker on 5179 when `BASE_URL` is unset. `drive` sets it. [Trade demo](features/trade-demo.md) uses its own fixture Worker.
+- Exit code 0 is a pass. `look` fails on a wrong status, another site, a missing h1, an unexpected console error, a page error or a same-origin HTTP error, and lists the reasons in `failures`. `drive` fails if a test is skipped or none ran.
+- `placeholdersLeft` counts loading placeholders still on the page after 15 seconds. It does not fail `look`. If it is not 0, open the image and report what was still loading.
+- `verify` fails on an option it does not know. Put a space before a value: `--dialog 'Add SOL'`.
+- `knownPrivyErrors` counts errors that Privy's own frames log in WebKit after sign-in opens. Report that count each time, including zero.
+- Typing in the email field does not verify sign-in completion.
+- Automated browsers never open the analytics frame, so `look` cannot show it. After changing analytics, run the test below on a default build. It turns the frame on with `capture` in [e2e/analytics-capture.ts](../../../e2e/analytics-capture.ts) and sends nothing to Google.
+
+  ```sh
+  verify drive analytics.spec.ts -g 'every page view measures from the first visit' --label analytics
+  ```

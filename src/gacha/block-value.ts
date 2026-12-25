@@ -93,10 +93,7 @@ export async function checkSavedBlockValue(
   // The result may only fit when the buyer sees it and the open record is removed.
   result.check = finished ?? answer
   if (finished) return finished
-  try {
-    record.check(ticket, answer)
-  } catch (error) {
-    reportError(error)
-  }
+  // The buyer sees the answer at once. Saving it can wait for another tab.
+  record.check(ticket, answer).catch((error: unknown) => reportError(error))
   return answer
 }

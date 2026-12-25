@@ -42,7 +42,7 @@ export function purchaseResultCard(
   const proof = h(
     "details",
     { className: "proof" },
-    h("summary", {}, "Proof"),
+    h("summary", {}, "purchase.proof"),
     checks,
     facts,
     h(

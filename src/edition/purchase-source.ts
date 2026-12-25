@@ -17,6 +17,8 @@ export type PurchaseSource = {
   /** What is already known before the first read. */
   start: Partial<PurchaseState>
   services: PurchaseServices<SavedPurchase>
+  /** Whether this wallet's browser record still has the same purchase to open. */
+  hasOpen?(ticket: string): boolean
   /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
   checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
   /** Asks for an index run, so the lists show the coin before the next scheduled one. */
@@ -45,14 +47,14 @@ const recordOf = (wallet: string) =>
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
 
 /** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
-export function seeSavedPurchase(wallet: string, ticket: string) {
+export async function seeSavedPurchase(wallet: string, ticket: string) {
   const record = recordOf(wallet)
   const result = record
     .read()
     .results.find((entry) => entry.ticket === ticket && entry.buyer === wallet)
   if (!result) return
   try {
-    record.deliver(ticket, result, true)
+    await record.deliver(ticket, result, true)
   } catch (error) {
     reportError(error)
   }
@@ -105,7 +107,7 @@ export async function purchaseSource({
   const options = { commitment: "confirmed", disableRetryOnRateLimit: true } as const
   return {
     start: open
-      ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
+      ? { own: { stage: "sent", paid: open.paid, signature: open.signature, ticket: open.ticket } }
       : { pool: indexedPool(), cost: displayCost },
     services: {
       ...shared,
@@ -135,6 +137,7 @@ export async function purchaseSource({
         lock,
       }),
     },
+    hasOpen: record.hasOpen,
     checkBlock: (result) => block.checkSavedBlockValue(result, record, { active }),
     indexDelivery: (readLists) => refreshAfterDraw(signal, readLists),
     unchecked: results[0]?.check || results[0]?.ticket === open?.ticket ? undefined : results[0],

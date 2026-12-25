@@ -18,7 +18,8 @@ const REFUND_TIMEOUT_MS = 250_000
 
 type Outcome = "won" | "refunded"
 export type PurchaseId = { signature: string; ticket: string }
-type Stage = { label: string; at: string }
+/** `data-purchase-step` of the draw panel. */
+type Stage = { step: string; at: string }
 export type RefundTransaction = {
   transaction: { message: { accountKeys: { pubkey: string }[] } }
   meta: { err: unknown; preBalances: number[]; postBalances: number[]; fee: number } | null
@@ -91,14 +92,13 @@ export async function recordPurchase({
   const action = page.locator("#m-action")
   let shownCost = await action.locator(".network-cost dd").textContent()
   await page.exposeFunction("__lusterPurchaseStage", (stage: Stage, cost: string | null) => {
-    if (stage.label === stages.at(-1)?.label) return
-    if (stage.label === "Checking purchase…") shownCost = cost
+    if (stage.step === stages.at(-1)?.step) return
+    if (stage.step === "confirming") shownCost = cost
     stages.push(stage)
   })
   // A finalized read can go straight from confirming to delivery. Keep observations in the test runner
   // so a page failure after signing cannot take the timeline with it.
   const observer = await action.evaluateHandle((element) => {
-    const button = element.querySelector("button")!
     const cost = element.querySelector(".network-cost dd")!
     const stage = (
       window as typeof window & {
@@ -107,11 +107,11 @@ export async function recordPurchase({
     ).__lusterPurchaseStage
     const observer = new MutationObserver(() => {
       void stage(
-        { label: button.textContent?.trim() ?? "", at: new Date().toISOString() },
+        { step: element.getAttribute("data-purchase-step") ?? "", at: new Date().toISOString() },
         cost.textContent,
       )
     })
-    observer.observe(button, { childList: true, characterData: true, subtree: true })
+    observer.observe(element, { attributeFilter: ["data-purchase-step"] })
     return observer
   })
 
@@ -125,10 +125,8 @@ export async function recordPurchase({
   )
   const pack = page.getByRole("dialog", { name: "Open your pack" })
   const toast = page.locator(".operation-toast")
-  // The rest of the sentence depends on whether this site returns account rent.
-  const refund = toast.getByText(
-    /^The draw didn’t finish in time\. (?:Network costs aren’t refunded|Account rent is returned)/,
-  )
+  const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+  const refund = toast.getByText(/^[\d.]+ SOL returned$/)
   const refusal = toast.getByText(/You weren’t charged for the (?:earlier )?draw/)
   const pressed = Date.now()
   let outcome: Outcome | null = null
@@ -136,11 +134,17 @@ export async function recordPurchase({
   try {
     await approve()
     const limit = expected === "won" ? WIN_TIMEOUT_MS : REFUND_TIMEOUT_MS
-    await expect(pack.or(refund).or(refusal).first()).toBeVisible({
-      timeout: Math.max(1, limit - (Date.now() - pressed)),
-    })
+    const left = () => Math.max(1, limit - (Date.now() - pressed))
+    await expect(pack.or(refund).or(refusal).first()).toBeVisible({ timeout: left() })
+    // The pack opens as soon as the purchase is sent, so what follows it tells how the purchase ended. The pack may
+    // already have closed for a refund.
+    await pack
+      .getByRole("button", { name: "Skip" })
+      .click({ timeout: 5_000 })
+      .catch(() => {})
+    await expect(result.or(refund).or(refusal).first()).toBeVisible({ timeout: left() })
     const ended = Date.now()
-    outcome = (await pack.isVisible()) ? "won" : (await refund.isVisible()) ? "refunded" : null
+    outcome = (await result.isVisible()) ? "won" : (await refund.isVisible()) ? "refunded" : null
     expect(outcome, `Expected ${expected}, saw ${outcome ?? "a refused purchase"}`).toBe(expected)
     await verifySubmission()
 
@@ -166,9 +170,9 @@ export async function recordPurchase({
       ticket: id.ticket,
       times: {
         pressed: new Date(pressed).toISOString(),
-        confirming: stages.find(({ label }) => label === "Checking purchase…")?.at ?? null,
-        drawing: stages.find(({ label }) => label === "Drawing your coin…")?.at ?? null,
-        refunding: stages.find(({ label }) => label === "Refunding…")?.at ?? null,
+        confirming: stages.find(({ step }) => step === "confirming")?.at ?? null,
+        drawing: stages.find(({ step }) => step === "drawing")?.at ?? null,
+        refunding: stages.find(({ step }) => step === "refunding")?.at ?? null,
         refunded: outcome === "refunded" ? new Date(ended).toISOString() : null,
       },
     }
@@ -200,9 +204,7 @@ export async function recordPurchase({
       return
     }
 
-    await pack.getByRole("button", { name: "Skip" }).click()
-    const delivered = new Date().toISOString()
-    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    const delivered = new Date(ended).toISOString()
     const proof = result.locator("details.proof")
     await expect(proof).toBeVisible()
     // In the mismatch case the page may already have opened Proof.

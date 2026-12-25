@@ -30,6 +30,7 @@ async function expectRightControls(page: Page) {
   )
   expect(brand!.left).toBeCloseTo(bar!.left, 0)
   expect(menu!.right).toBeCloseTo(bar!.right, 0)
+  await expect(page.locator(".account > button")).toBeVisible()
   await expectNoOverlap(page)
   await page.locator(".menu-trigger").click({ trial: true })
   await page.locator(".account > button").click({ trial: true })

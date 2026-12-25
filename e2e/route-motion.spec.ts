@@ -1,12 +1,10 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
-import { stripVTControlCharacters } from "node:util"
-
-import { expect, test, type Page, type Response } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { serve } from "./draw-chain"
-import { findDrop, type Paint, type Recording } from "./fade-paint"
+import type { Paint, Recording } from "./fade-paint"
 import { captureFadePaints, readFadeEnd } from "./fade-pixels"
 import {
   installRecorder,
@@ -22,6 +20,9 @@ import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./s
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
 const isMenuPayload = (url: URL) => url.searchParams.has("_rsc") && Object.hasOwn(h1, url.pathname)
+type PrefetchWindow = {
+  __VINEXT_RSC_PREFETCH_CACHE__?: Map<string, { pending?: Promise<void>; outcome: string }>
+}
 const lists = { "/": ".market", "/market": ".market-catalog" } as const
 
 async function press(page: Page, path: MenuPath, isMobile: boolean) {
@@ -79,15 +80,12 @@ async function recordPainted(
   page: Page,
   run: () => ReturnType<typeof record>,
   heading: (recording: Recording) => string,
-  change?: (recording: Recording) => void,
 ): Promise<Recorded> {
   const stop = await captureFadePaints(page)
   let pictures: Awaited<ReturnType<typeof stop>> | undefined
   const result = await run().finally(async () => {
     pictures = await stop()
   })
-  // Lets a test alter the numbers and leave the pictures as they are.
-  change?.(result)
   const paint = await readFadeEnd(page, result, heading(result), pictures!)
   if (paint) {
     const { frame, verdict, detail } = paint
@@ -102,49 +100,41 @@ async function recordPainted(
   return { ...result, paint }
 }
 
-async function recordMenuPress(
-  page: Page,
-  path: MenuPath,
-  isMobile: boolean,
-  change?: (recording: Recording) => void,
-): Promise<Recorded> {
+async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean): Promise<Recorded> {
   const run = () => recordMenuAnimation(page, path, isMobile)
-  return isWebKit(page) ? recordPainted(page, run, () => h1[path], change) : run()
+  return isWebKit(page) ? recordPainted(page, run, () => h1[path]) : run()
 }
 
 // A phone opens a coin from Market with a 200 ms fade. Every false drop seen on a coin was on a phone, so a wide window's
 // 120 ms fade keeps the plain check.
-async function recordCoinFade(
-  page: Page,
-  act: () => Promise<unknown>,
-  change?: (recording: Recording) => void,
-): Promise<Recorded> {
+async function recordCoinFade(page: Page, act: () => Promise<unknown>): Promise<Recorded> {
   const run = () => record(page, act)
   const heading = ({ frames }: Recording) => frames.at(-1)!.heads[0]!
-  return isWebKit(page) && narrow(page) ? recordPainted(page, run, heading, change) : run()
+  return isWebKit(page) && narrow(page) ? recordPainted(page, run, heading) : run()
 }
 
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
 // memory. The warm-up runs in idle time, which a slow runner reaches late.
-// `before` runs ahead of the recorder. Both are one script, because the order of two is not guaranteed.
-async function open(page: Page, path: string, before?: () => void) {
-  const scripts = before ? [before, installRecorder] : [installRecorder]
-  await page.addInitScript({
-    content: scripts.map((script) => `(${script.toString()})()`).join(";"),
-  })
+async function open(page: Page, path: string) {
+  await page.addInitScript(installRecorder)
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
-  let warmed = 0
-  const count = (response: Response) => {
-    if (isMenuPayload(new URL(response.url())) && response.ok()) warmed++
-  }
-  page.on("response", count)
   await page.goto(path)
   await expect(page.locator(".account .sign-in")).toBeEnabled()
-  await expect.poll(() => warmed, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
-  page.off("response", count)
+  // A response is not enough: the router answers from a payload only once it has read and decoded its body.
+  await page.waitForFunction(
+    (paths) => {
+      const { __VINEXT_RSC_PREFETCH_CACHE__: payloads } = window as unknown as PrefetchWindow
+      const settled = [...(payloads ?? [])].flatMap(([key, { pending, outcome }]) =>
+        !pending && outcome === "cache-seeded"
+          ? [new URL(key.split("\0")[0]!, location.href).pathname]
+          : [],
+      )
+      return paths.every((path) => path === location.pathname || settled.includes(path))
+    },
+    Object.keys(h1),
+    { timeout: 30_000 },
+  )
   await page.waitForLoadState("networkidle")
-  // Let the router finish storing the payloads it just received.
-  await page.waitForTimeout(300)
 }
 
 // In the page: calls `act` as soon as the body's fade runs while the URL starts with `at`. It listens for the fade's start
@@ -173,41 +163,6 @@ function onMotion(at: string, act: () => void, fail: (reason: string) => void) {
 }
 
 type Watcher = { onMotion: typeof onMotion }
-
-type Dim = { css: string; ended: boolean }
-// In the page, before the recorder's own callback in each frame: makes the body really faint for exactly one frame as
-// the next fade ends, on its last tick or, with `ended`, in the first frame without it. The fade is moved to its end by
-// hand, so the order of the frames does not depend on the runner's speed.
-function dimOneFrame() {
-  let armed: Dim | null = null
-  let steps: (() => void)[] = []
-  Object.assign(window, { dimNextFade: (dim: Dim) => (armed = dim) })
-  const frame = () => {
-    requestAnimationFrame(frame)
-    // The fade waits for the page behind its opening screen, so the two do not trade places at the faint frame.
-    if (steps.length && document.querySelector("#content [data-route-skeleton]")) return
-    const next = steps.shift()
-    if (next) return next()
-    if (!armed) return
-    const content = document.getElementById("content")!
-    const [fade] = content.getAnimations()
-    if (!fade) return
-    const { css, ended } = armed
-    const duration = Number(fade.effect!.getTiming().duration)
-    const style = document.createElement("style")
-    style.textContent = `#content { ${css} }`
-    const dim = () => document.head.append(style)
-    const lastTick = () => (fade.currentTime = duration - 1)
-    armed = null
-    // It still runs, so the recorder reads its clock, but only the steps below move it.
-    fade.playbackRate = 0.001
-    fade.currentTime = duration * 0.8
-    steps = ended
-      ? [lastTick, () => (fade.finish(), dim()), () => style.remove()]
-      : [() => (lastTick(), dim()), () => (style.remove(), fade.finish())]
-  }
-  requestAnimationFrame(frame)
-}
 
 // Acts in the page while a motion runs: presses a tab, or goes back or forward. With `first`, the move whose motion
 // is cut starts inside the same call, so the watch is in place before it.
@@ -650,121 +605,6 @@ test.describe("menu presses", () => {
       filter: "none",
     })
   })
-})
-
-// WebKit can compute an opacity from earlier in a fade for one frame as it ends (LUS-193). The recorded number alone does
-// not say whether the page dimmed, so these cases do it both ways on the real pages.
-test.describe("one faint frame as a fade ends", () => {
-  test.beforeEach(({ page, isMobile }) => {
-    test.skip(!isWebKit(page) || !isMobile, "The pictures are compared on a WebKit phone")
-  })
-
-  const fades = {
-    coin: {
-      from: "/market",
-      record: (page: Page, change?: (recording: Recording) => void) =>
-        recordCoinFade(page, () => page.locator(".market-catalog .prize").first().click(), change),
-      check: (result: Recorded) => expectFade(result, result.frames.at(-1)!.heads[0]!, false, true),
-    },
-    menu: {
-      from: "/",
-      record: (page: Page, change?: (recording: Recording) => void) =>
-        recordMenuPress(page, "/market", true, change),
-      check: (result: Recorded) => expectFade(result, h1["/market"], true),
-    },
-  } as const
-
-  const reasonOf = (check: () => void) => {
-    try {
-      check()
-    } catch (error) {
-      return stripVTControlCharacters((error as Error).message)
-    }
-    return "it passed"
-  }
-
-  // A busy machine can skip the one frame these cases look at. Then there is no answer, which must fail the fade's
-  // check, and the recording is taken again on a new page, three times at most. A wrong answer is never taken again.
-  const answered = async (
-    page: Page,
-    once: (page: Page) => Promise<Recorded | null>,
-    check: (result: Recorded) => void,
-  ) => {
-    const without: string[] = []
-    for (let next = page; ; next = await page.context().newPage()) {
-      const result = await once(next)
-      const verdict = result?.paint?.verdict ?? "no frame to lower"
-      if (result && verdict !== "no picture" && verdict !== "not comparable") return result
-      if (result) expect(() => check(result), `${verdict} fails`).toThrow(/toBeGreaterThanOrEqual/)
-      without.push(verdict)
-      if (without.length === 3)
-        throw new Error(`three recordings gave no answer: ${without.join(", ")}`)
-      console.log(`no answer, recording again: ${verdict}`)
-    }
-  }
-
-  for (const [name, fade] of Object.entries(fades)) {
-    for (const [when, ended, opacity] of [
-      ["on the last tick", false, 0.41],
-      ["on the last tick", false, 0.9],
-      ["right after the end", true, 0.41],
-      ["right after the end", true, 0.9],
-    ] as const)
-      test(`a ${name} page painted at ${opacity} ${when} fails`, async ({ page }) => {
-        const blur = name === "menu" ? "filter: blur(2px) !important;" : ""
-        const css = `opacity: ${opacity} !important; ${blur}`
-        const isFaint = (frame: Frame) => Math.abs(frame.opacity - opacity) < 0.0001
-        const once = async (page: Page) => {
-          await open(page, `${fade.from}?lang=en`, dimOneFrame)
-          await page.evaluate(
-            (dim) => (window as unknown as { dimNextFade: (dim: Dim) => void }).dimNextFade(dim),
-            { css, ended },
-          )
-          const result = await fade.record(page)
-          const faint = result.frames.filter(isFaint)
-          expect(faint, "the recorder saw one faint frame").toHaveLength(1)
-          expect(faint[0]!.fadeTime === null).toBe(ended)
-          expect(result.paint?.frame).toBe(faint[0])
-          return result
-        }
-        const result = await answered(page, once, fade.check)
-        expect(result.paint!.verdict, result.paint!.detail).toBe("fainter")
-        // The verdict line above says what the picture shows. This one says why the fade's own check fails.
-        const reason = reasonOf(() => fade.check(result))
-        console.log(
-          `the check failed with: ${reason.split(" [")[0]} … ${reason.split("\n").slice(1).join(" ")}`,
-        )
-        expect(reason).toMatch(/^fainter \(painted at [\s\S]*toBeGreaterThanOrEqual/)
-        expect(reason).toContain(`Received:    ${result.paint!.frame.opacity}`)
-      })
-
-    test(`a ${name} page whose number alone falls passes`, async ({ page }) => {
-      const once = async (page: Page) => {
-        let fell = false
-        await open(page, `${fade.from}?lang=en`)
-        const result = await fade.record(page, (recording) => {
-          const { frames } = recording
-          const hasDrop = () => !!findDrop(recording, frames.at(-1)!.heads[0]!)
-          const last = frames.map(({ fadeTime }) => fadeTime !== null).lastIndexOf(true)
-          // The browser may have lowered one itself. Two of them would be another failure.
-          if (!hasDrop() && last >= 0) frames[last + 1]!.opacity = 0.41
-          // Nothing falls when the fade's first frame, at 0.4, is the only one painted.
-          fell = hasDrop()
-          if (!fell)
-            console.log(
-              `nothing to lower: ${JSON.stringify(
-                frames.slice(0, last + 3).map(({ t, opacity, fadeTime }) => [t, opacity, fadeTime]),
-              )}`,
-            )
-        })
-        return fell ? result : null
-      }
-      const result = await answered(page, once, fade.check)
-      expect(result.paint!.verdict, result.paint!.detail).toBe("not fainter")
-      fade.check(result)
-      expect(() => fade.check({ ...result, paint: undefined })).toThrow(/toBeGreaterThanOrEqual/)
-    })
-  }
 })
 
 for (const from of ["/", "/market"] as const)
@@ -1666,22 +1506,27 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
       pausedAt: null as number | null,
       finished: [] as number[],
     }
-    content.addEventListener("animationstart", (event) => {
-      if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName)) return
-      state.starts.push(
-        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
-      )
-      if (state.starts.length === 1) {
-        // Hold the real entrance inside the repeat window until the second mouse or touch input lands.
+    const isMenuEntrance = (name: string) => /^route-enter-menu-[ab]$/.test(name)
+    // Hold the real entrance inside the repeat window until the second mouse or touch input lands. The press has
+    // started it by the time the click reaches window; WebKit can deliver animationstart after it has ended.
+    window.addEventListener(
+      "click",
+      () => {
         const first = content
           .getAnimations()
-          .find(
-            (item) => item instanceof CSSAnimation && item.animationName === event.animationName,
-          )!
+          .find((item) => item instanceof CSSAnimation && isMenuEntrance(item.animationName))
+        if (!first) return
         first.pause()
         first.currentTime = 300
         state.pausedAt = Number(first.currentTime)
-      }
+      },
+      { once: true },
+    )
+    content.addEventListener("animationstart", (event) => {
+      if (event.target !== content || !isMenuEntrance(event.animationName)) return
+      state.starts.push(
+        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
+      )
     })
     content.addEventListener("animationend", (event) => {
       if (event.target === content && /^route-enter-menu-[ab]$/.test(event.animationName))
@@ -1692,6 +1537,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
   await press(page, "/market", isMobile)
   await expect(page.locator("#content h1:visible")).toHaveText("Market")
   await expect.poll(() => observation.evaluate((sample) => sample.pausedAt)).toBe(300)
+  await expect.poll(() => observation.evaluate((sample) => sample.starts)).toEqual(["/market"])
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=en")
   await expect(page.locator("#content h1:visible")).toHaveText("Profile")

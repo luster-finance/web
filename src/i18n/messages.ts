@@ -353,11 +353,6 @@ const messages = {
     "抽取证明与购买记录不符",
     "뽑기 증명이 구매 기록과 일치하지 않습니다",
   ],
-  "Draw proof doesn’t match the purchase. This result can’t be confirmed.": [
-    "抽選の証明が購入記録と一致しません。この結果は確認できません。",
-    "抽取证明与购买记录不符，无法确认此结果。",
-    "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
-  ],
   "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply.":
     [
       "時間内に抽選が終わりませんでした。保管料は、この抽選用のアカウントが閉じられた後に戻ります。あなたの操作は要りません。ネットワーク手数料は戻りません。",
@@ -424,11 +419,6 @@ const messages = {
     "ブロックの値が一致しません",
     "区块值不一致",
     "블록 값이 일치하지 않습니다",
-  ],
-  "Block value doesn’t match. This result can’t be confirmed.": [
-    "ブロックの値が一致しません。この結果は確認できません。",
-    "区块值不一致，无法确认此结果。",
-    "블록 값이 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
   ],
   "The draw was calculated with the value that doesn’t match": [
     "抽選の計算には、一致しなかった値が使われています",
@@ -688,6 +678,25 @@ const messages = {
 const keyedMessages = {
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
+  // One entry per sentence, so Japanese and Korean can break between them. The space between belongs to each language.
+  "purchase.proofMismatch": [
+    "Draw proof doesn’t match the purchase. ",
+    "抽選の証明が購入記録と一致しません。",
+    "抽取证明与购买记录不符，",
+    "뽑기 증명이 구매 기록과 일치하지 않습니다. ",
+  ],
+  "purchase.blockMismatch": [
+    "Block value doesn’t match. ",
+    "ブロックの値が一致しません。",
+    "区块值不一致，",
+    "블록 값이 일치하지 않습니다. ",
+  ],
+  "purchase.unconfirmed": [
+    "This result can’t be confirmed.",
+    "この結果は確認できません。",
+    "无法确认此结果。",
+    "이 결과를 확인할 수 없습니다.",
+  ],
   "purchase.networkCosts": [
     "+ Network costs ",
     "+ ネットワーク費用",

@@ -25,6 +25,7 @@ export interface IndexRow {
   ok: number
   assets: string
   asset: string
+  address: string
   misses: number
   metadata_retry_at: number
 }
@@ -53,6 +54,7 @@ export type Instruction = { programIdIndex: number; accounts: number[]; data: st
 export type ChainTransaction = {
   slot: number
   blockTime?: number | null
+  version?: "legacy" | number
   transaction: { message: { accountKeys: string[]; instructions: Instruction[] } }
   meta?: {
     err?: unknown

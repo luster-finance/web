@@ -2,7 +2,9 @@ import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 
 export const drawIntentKey = "luster-open-free"
 export const drawAccountKey = "luster-draw-account"
+// Tabs of another version share this list and its lock, so its name and its shape must stay as they are.
 const usedIntentsKey = "luster-used-draw-intents"
+const intentsCheckedKey = "luster-draw-intents-checked-at"
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
@@ -16,7 +18,7 @@ export type LinkedDraw = DrawPress & {
   /** Whether a pointer pressed the link, which the next page cannot see. */
   pointer?: boolean
 }
-type UsedPresses = { checkedAt: number; intents: [id: string, deadline: number][] }
+type UsedPress = [id: string, deadline: number]
 type Tab = Document & {
   linkedDrawAccount?: () => DrawAccount | null | undefined
   linkedDrawAmounts?: (button: Element) => ShownDrawAmounts | undefined
@@ -159,24 +161,40 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
   }
 }
 
+function isUsedPress(value: unknown): value is UsedPress {
+  return Array.isArray(value) && typeof value[0] === "string" && Number.isFinite(value[1])
+}
+
+function readUsedPresses(raw: string | null): { presses: UsedPress[]; readable: boolean } {
+  if (raw === null) return { presses: [], readable: true }
+  try {
+    const saved: unknown = JSON.parse(raw)
+    if (Array.isArray(saved)) {
+      const presses = saved.filter(isUsedPress)
+      return { presses, readable: presses.length === saved.length }
+    }
+  } catch {}
+  return { presses: [], readable: false }
+}
+
 /** Duplicate tabs have separate pending storage but must agree which press was used. */
 export async function claimLinkedDraw(intent: LinkedDraw) {
   try {
     return await navigator.locks.request(usedIntentsKey, () => {
       const now = Date.now()
       if (!pressIsCurrent(intent, now)) return false
-      const saved = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as
-        | UsedPresses
-        | UsedPresses["intents"]
-      const used = Array.isArray(saved) ? { checkedAt: 0, intents: saved } : saved
       // Once a deadline has passed in this store, a reset device clock cannot make it live again.
-      if (!Number.isFinite(used.checkedAt) || now < used.checkedAt) return false
-      const live = used.intents.filter(([, until]) => until > now)
+      const checkedAt = Number(localStorage.getItem(intentsCheckedKey))
+      if (Number.isSafeInteger(checkedAt) && now < checkedAt) return false
+      const { presses, readable } = readUsedPresses(localStorage.getItem(usedIntentsKey))
+      const live = presses.filter(([, until]) => until > now)
       if (live.some(([id]) => id === intent.id)) return false
       live.push([intent.id, drawDeadline(intent)])
-      const next: UsedPresses = { checkedAt: now, intents: live }
-      localStorage.setItem(usedIntentsKey, JSON.stringify(next))
-      return true
+      // The time goes first: without it, a press dropped from the list could be used again.
+      localStorage.setItem(intentsCheckedKey, String(now))
+      localStorage.setItem(usedIntentsKey, JSON.stringify(live))
+      // An unreadable list may have held this press. It ends here, and the list is whole for the next one.
+      return readable
     })
   } catch {
     return false

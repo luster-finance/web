@@ -6,6 +6,7 @@ import {
   claimLinkedDraw,
   discardLinkedDraw,
   drawAccountKey,
+  drawDeadline,
   drawIntentKey,
   pressIsCurrent,
   rememberDrawAccount,
@@ -13,7 +14,7 @@ import {
   type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
-import { memoryStorage } from "./purchase-fixture"
+import { memoryStorage, tabLocks } from "./purchase-fixture"
 
 const account = { user: "buyer", address: "wallet" }
 
@@ -97,52 +98,69 @@ test("signing out clears an earlier signed-in press without clearing a guest's p
   }
 })
 
-test("one pending press can be claimed across tabs and needs shared storage", async () => {
+/** A verbatim copy of the claim in the version before this one, which a tab or a rollback can still run. */
+async function claimInPreviousVersion(intent: LinkedDraw) {
+  const usedIntentsKey = "luster-used-draw-intents"
+  try {
+    return await navigator.locks.request(usedIntentsKey, () => {
+      const now = Date.now()
+      if (!pressIsCurrent(intent, now)) return false
+      const used = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as [string, number][]
+      const live = used.filter(([, until]) => until > now)
+      if (live.some(([id]) => id === intent.id)) return false
+      live.push([intent.id, drawDeadline(intent)])
+      localStorage.setItem(usedIntentsKey, JSON.stringify(live))
+      return true
+    })
+  } catch {
+    return false
+  }
+}
+
+const usedKey = "luster-used-draw-intents"
+const checkedKey = "luster-draw-intents-checked-at"
+const start = 1_800_000_000_000
+const linkedPress = (id: string, at = start): LinkedDraw => ({
+  id,
+  source: "https://luster.test/market",
+  target: "https://luster.test/",
+  route: "document",
+  account,
+  at,
+})
+
+/** Tabs that share one storage, one device clock and one set of locks. */
+async function withSharedTabs(
+  run: (shared: {
+    storage: ReturnType<typeof memoryStorage>
+    lockNames: Set<string>
+    setClock: (now: number) => void
+    useStorage: (storage: Pick<Storage, "getItem" | "setItem">) => void
+  }) => Promise<void>,
+) {
   const descriptors = {
     locks: Object.getOwnPropertyDescriptor(navigator, "locks"),
     storage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
   }
-  const intent: LinkedDraw = {
-    id: "one-press",
-    source: "https://luster.test/market",
-    target: "https://luster.test/",
-    route: "document",
-    account,
-    at: Date.now(),
-  }
-  let now = intent.at
+  let now = start
   const clock = spyOn(Date, "now").mockImplementation(() => now)
-  let held: Promise<unknown> = Promise.resolve()
+  const locks = tabLocks()
+  const lockNames = new Set<string>()
+  const useStorage = (value: Pick<Storage, "getItem" | "setItem">) =>
+    void Object.defineProperty(globalThis, "localStorage", { configurable: true, value })
   Object.defineProperty(navigator, "locks", {
     configurable: true,
     value: {
-      request<T>(_key: string, run: () => T) {
-        const next = held.then(run)
-        held = next.catch(() => {})
-        return next
+      request(name: string, claim: () => boolean) {
+        lockNames.add(name)
+        return locks.request(name, {}, claim)
       },
     },
   })
+  const storage = memoryStorage()
   try {
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: memoryStorage(),
-    })
-    const claimed = await Promise.all([claimLinkedDraw(intent), claimLinkedDraw({ ...intent })])
-    expect(claimed.filter(Boolean)).toHaveLength(1)
-    expect(await claimLinkedDraw({ ...intent, id: "next-press" })).toBe(true)
-    now = intent.at + 30_001
-    expect(await claimLinkedDraw({ ...intent, id: "later-press", at: now })).toBe(true)
-    now = intent.at + 1
-    expect(await claimLinkedDraw({ ...intent })).toBe(false)
-    now = intent.at + 30_002
-    expect(await claimLinkedDraw({ ...intent, id: "new-press", at: now })).toBe(true)
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: memoryStorage(true),
-    })
-    expect(await claimLinkedDraw(intent)).toBe(false)
-    expect(await claimLinkedDraw({ ...intent, at: Date.now() - 30_001 })).toBe(false)
+    useStorage(storage)
+    await run({ storage, lockNames, setClock: (value) => void (now = value), useStorage })
   } finally {
     clock.mockRestore()
     if (descriptors.locks) Object.defineProperty(navigator, "locks", descriptors.locks)
@@ -150,4 +168,72 @@ test("one pending press can be claimed across tabs and needs shared storage", as
     if (descriptors.storage) Object.defineProperty(globalThis, "localStorage", descriptors.storage)
     else Reflect.deleteProperty(globalThis, "localStorage")
   }
-})
+}
+
+test("one pending press can be claimed across tabs and needs shared storage", () =>
+  withSharedTabs(async ({ setClock, useStorage }) => {
+    const intent = linkedPress("one-press")
+    const claimed = await Promise.all([claimLinkedDraw(intent), claimLinkedDraw({ ...intent })])
+    expect(claimed.filter(Boolean)).toHaveLength(1)
+    expect(await claimLinkedDraw(linkedPress("next-press"))).toBe(true)
+    setClock(start + 30_001)
+    expect(await claimLinkedDraw(linkedPress("later-press", start + 30_001))).toBe(true)
+    setClock(start + 1)
+    expect(await claimLinkedDraw({ ...intent })).toBe(false)
+    setClock(start + 30_002)
+    expect(await claimLinkedDraw(linkedPress("new-press", start + 30_002))).toBe(true)
+    useStorage(memoryStorage(true))
+    expect(await claimLinkedDraw(linkedPress("unsaved-press", start + 30_002))).toBe(false)
+    expect(await claimLinkedDraw(linkedPress("expired-press", start + 1))).toBe(false)
+  }))
+
+for (const [order, first, second] of [
+  ["this version, then the previous one", claimLinkedDraw, claimInPreviousVersion],
+  ["the previous version, then this one", claimInPreviousVersion, claimLinkedDraw],
+] as const)
+  test(`each press continues once in ${order}`, () =>
+    withSharedTabs(async ({ lockNames }) => {
+      const press = linkedPress("shared-press")
+      const claimed = await Promise.all([first(press), second({ ...press })])
+      expect(claimed).toEqual([true, false])
+      expect(await second(linkedPress("next-press"))).toBe(true)
+      expect(await first(linkedPress("next-press"))).toBe(false)
+      expect(await first(linkedPress("last-press"))).toBe(true)
+      expect([...lockNames]).toEqual([usedKey])
+    }))
+
+for (const checkedAt of [null, "", "not a time", "Infinity", "{}"])
+  test(`a press continues once when the last checked time is ${JSON.stringify(checkedAt)}`, () =>
+    withSharedTabs(async ({ storage }) => {
+      if (checkedAt !== null) storage.setItem(checkedKey, checkedAt)
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(true)
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(false)
+      expect(storage.getItem(checkedKey)).toBe(String(start))
+    }))
+
+for (const key of [usedKey, checkedKey])
+  test(`a press is not used when ${key} cannot be written`, () =>
+    withSharedTabs(async ({ storage, useStorage }) => {
+      useStorage({
+        getItem: storage.getItem,
+        setItem(name, value) {
+          if (name === key) throw new Error("full")
+          storage.setItem(name, value)
+        },
+      })
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(false)
+      expect(storage.getItem(usedKey)).toBeNull()
+    }))
+
+for (const saved of ["{", "null", '{"intents":[]}', "[null]", '[["used"]]'])
+  test(`presses continue again after one meets the unreadable record ${saved}`, () =>
+    withSharedTabs(async ({ storage }) => {
+      storage.setItem(usedKey, saved)
+      const press = linkedPress("press")
+      // Whether this press was used cannot be known, so it ends here in every tab and version.
+      expect(await claimLinkedDraw(press)).toBe(false)
+      expect(await claimLinkedDraw({ ...press })).toBe(false)
+      expect(await claimInPreviousVersion({ ...press })).toBe(false)
+      expect(await claimLinkedDraw(linkedPress("next-press"))).toBe(true)
+      expect(await claimInPreviousVersion(linkedPress("last-press"))).toBe(true)
+    }))

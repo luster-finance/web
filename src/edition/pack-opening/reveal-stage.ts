@@ -46,7 +46,7 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
     ornament("orb-wisp"),
   )
   const ripple = ornament("orb-ripple")
-  const orb = div("orb", ripple, swell, ornament("orb-wait"))
+  const orb = div("orb", ripple, swell)
   const glint = ornament("sweep")
   const coinFx = div("coin-fx", glint)
   const spin = div("coin-spin", coinFx)
@@ -92,7 +92,7 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
   let unset: (() => void)[] = []
   let working = false
   let arranged: { key: string; players: Player[]; late: Track[] } | undefined
-  let rising: { tier: TierId; players: Player[] } | undefined
+  let rising: { tier: TierId; light: Light; players: Player[] } | undefined
 
   const paintings = (tier: TierId): (() => void)[] => {
     const bright = tier === "rare" || tier === "grail"
@@ -144,6 +144,7 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
     front: [orb, coin, name],
     stage,
     orb,
+    swell,
     coin,
     spin,
     name,
@@ -208,13 +209,15 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
           : { players: [], late: choreography(tier, light) }
       const late = show.late.map(({ part, stops }) => player(parts[part], stops))
       start([...show.players, ...late], origin, until)
-      rising = { tier, players: late.filter((_, i) => !early(show.late[i]!)) }
+      rising = { tier, light, players: late.filter((_, i) => !early(show.late[i]!)) }
       field.play(tier, origin, nameBox)
     },
     /** The page changed its size during the show: the light goes to where the coin is now. */
-    aim(light: Light) {
+    aim(to: string) {
       if (!rising) return
-      const tracks = choreography(rising.tier, light).filter((track) => !early(track))
+      const tracks = choreography(rising.tier, { ...rising.light, to }).filter(
+        (track) => !early(track),
+      )
       for (const [i, { animation }] of rising.players.entries())
         (animation.effect as KeyframeEffect).setKeyframes(keyframes(tracks[i]!.stops))
     },

@@ -70,7 +70,7 @@ export function installFanfareReview() {
       {
         speaker,
         isCurrent: () => turn === shown,
-        onOpeningDone() {},
+        onExit() {},
         onResultClose: () => rest(),
       },
     )

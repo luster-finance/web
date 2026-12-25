@@ -57,7 +57,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .skip { position: absolute; left: 16px; top: -80px; background: var(--surface); padding: 16px; border-radius: var(--r-sm); z-index: 60 }
 .skip:focus { top: 16px }
 :focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
-[data-pack-result-heading]:focus-visible { outline: none }
+[data-pack-result-heading]:focus-visible, [data-pack-pointer-focus]:focus-visible { outline: none }
 .fine { font-size: 13px; color: var(--secondary) }
 .muted { color: var(--secondary); font-size: 14px }
 .warn { color: var(--negative) }
@@ -690,8 +690,18 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .machine h1 {font:var(--headline-sm);text-align:center}
 .machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
-.stage > img {width:calc(var(--pack-width) / .545);transform:translate(-50%,-49.3%)}
-.stage > video {width:calc(var(--pack-width) / .447);transform:translate(-50%,-50.4%)}
+.stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}
+.stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
+@media(prefers-reduced-motion:no-preference) {
+  /* Room for the raised pack, short of the card's top border: the video has its own background. */
+  #m-stage {overflow:visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
+  #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
+  #m-stage > video {transform-origin:50% 79.2%;transition:scale 200ms var(--ease-out),opacity 200ms var(--ease-out)}
+  #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}
+  /* The loop floats up and down. The opening takes over from the still pack under it. */
+  #m-stage[data-purchase-lift] > video {opacity:0}
+}
+#m-stage[data-pack-in-opening] > :is(img, video) {visibility:hidden}
 .gacha-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-block:1px solid var(--outline);margin:0}
 .gacha-stats div {min-width:0;padding:8px 5px}
 .gacha-stats div+div {border-left:1px solid var(--outline);padding-left:12px}
@@ -823,13 +833,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
   .draw-bar .draw-cost-label {margin-left:10px}
 }
+.btn-primary[data-look=blocked] {background:var(--secondary);border-color:var(--secondary)}
 [data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
 [data-rent-returns="1"] .network-cost {height:auto;min-height:20px;align-items:baseline}
 [data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
 [data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
 .rent-return-detail {display:inline-block}
 [data-rent-returns="1"] .network-cost dd {flex:none}
-.btn-primary:is([data-look=blocked],[data-look=working]) {background:var(--secondary);border-color:var(--secondary)}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}

@@ -115,7 +115,7 @@ for (const browser of [
     }
     const draw = page.locator("#m-action button")
     await draw.click()
-    await expect(draw).toHaveText("Drawing your coin…")
+    await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "drawing")
     expect(signed).toHaveLength(1)
     await expect.poll(audio).toEqual({
       contexts: [{ click: !prepared, device: browser !== "switches the output" }],

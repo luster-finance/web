@@ -171,6 +171,26 @@ describe("the number falls as the fade ends", () => {
       expect(verdict(rows[2]![1] - 0.05)).toBe("fainter")
     })
 
+  // The values of CI run 51717910389 (#144): a wide window's 120 ms fade, with only two frames painted while it ran.
+  test("a wide window's 120 ms fade: the real failure is a candidate, and a faint picture still fails", () => {
+    const wide = { animation: "route-enter-a 0.12s cubic-bezier(0.23, 1, 0.32, 1)" }
+    const frames = [
+      frame(500, 1, null, { heads: ["Market"], animation: "", opening: true }),
+      frame(569, 0.761332, 19, wide),
+      frame(669, 0.747985, 119, wide),
+      frame(754, 1, null, wide),
+      frame(814, 1, null, wide),
+    ]
+    expect(findDrop({ frames, fades: [120], starts: [{ name: "route-enter-a" }] }, "Coin")).toEqual(
+      { at: 2, reason: null },
+    )
+    const verdict = (strength: number) =>
+      judgeDrop(frames, 2, [picture(3, strength), picture(4, 1)], viewport, background).verdict
+    expect(verdict(1)).toBe("not fainter")
+    // The limit is 0.02 below the strongest frame before it, here 0.741.
+    expect(verdict(0.7)).toBe("fainter")
+  })
+
   test("a page that still grows stronger is not fainter", () => {
     const fade = recording({ before: 0.983 })
     expect(findDrop(fade, "Coin")).toEqual({ at: 4, reason: null })

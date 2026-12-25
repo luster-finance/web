@@ -55,11 +55,12 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 - 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
 - 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
 - 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
-- 読めなかった取引: 読み取る版の上限は `MAX_TRANSACTION_VERSION`（`src/clusters.ts`）で決める。それより新しい版の取引は、内容を空にして `v3_events` に種類 `unsupported-version` で残し、署名、slot、理由、見つけた所（`pool` か `collection` の署名の一覧、読み直しでは `requeue`）を Worker のエラーログ `Index transaction not read` に出す。RPC が返さなかった取引の種類は `unavailable`。読めなかった取引をまたぐ移転は、前の持ち主を不明（`null`）にする。
-- 読み直し: 上限を上げた Worker を配信した後に、次のコマンドを実行する。以後の cron が古い順に読み、前の持ち主も計算し直す。何度実行しても記録は重複しない。
+- 読めなかった取引: 読み取る版の上限は `MAX_TRANSACTION_VERSION`（`src/clusters.ts`）で決める。`V3_RPC_URLS` のどの RPC も版が新しいと答えた取引は、内容を空にして `v3_events` に種類 `unsupported-version` で残し、署名、slot、理由、見つけた所（`pool` か `collection` の署名の一覧、読み直しでは `requeue`）を Worker のエラーログ `Index transaction not read` に出す。RPC が返さなかった取引の種類は `unavailable`。読めなかった取引をまたぐ移転は、前の持ち主を不明（`null`）にする。プールが送った移転の前の持ち主は、いつもプールになる。
+- 読み直し: 上限を上げた Worker を配信した後や、RPC が取引を返すようになった後に、1つ目のコマンドを実行する。以後の cron が古い順に読み、前の持ち主も計算し直す。何度実行しても記録は重複しない。索引の更新と重なると残ることがあるので、すぐに2つ目で数え、0件でなければもう一度1つ目を実行する。
 
   ```sh
   bunx wrangler d1 execute INDEX_DB --remote --command="$(cat worker/v3/requeue-unread.sql)"
+  bunx wrangler d1 execute INDEX_DB --remote --command="SELECT COUNT(*) FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable')"
   ```
 
 列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。

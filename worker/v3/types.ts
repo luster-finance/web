@@ -59,7 +59,7 @@ export type ChainTransaction = {
   meta?: {
     err?: unknown
     loadedAddresses?: { writable: string[]; readonly: string[] }
-    innerInstructions?: { instructions: Instruction[] }[]
+    innerInstructions?: { index: number; instructions: Instruction[] }[]
     logMessages?: string[]
   }
 }

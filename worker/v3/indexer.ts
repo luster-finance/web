@@ -123,6 +123,8 @@ export async function addresses(config: { programId: string }) {
 const RATE_LIMIT_CODES = new Set([429, -32429, -32029])
 // JSON-RPC errors that mean "this node cannot answer now" (internal error, unhealthy or behind): try the next URL.
 const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
+// Providers can differ in the transaction versions they accept, so one answer like this does not decide.
+const VERSION_REPLIES = new Set([UNSUPPORTED_VERSION, -32602])
 
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
 // Several URLs fail over in order: some public endpoints refuse requests from Cloudflare Workers (HTTP 403).
@@ -188,13 +190,15 @@ export function rpcClient(
       throw new RpcFailure("Invalid RPC response")
     if (reply.error) {
       if (RATE_LIMIT_CODES.has(reply.error.code)) return null
-      if (RETRYABLE.has(reply.error.code)) throw new RpcFailure(`RPC ${reply.error.code}`)
+      const { code } = reply.error
+      if (RETRYABLE.has(code) || (body.method === "getTransaction" && VERSION_REPLIES.has(code)))
+        throw new RpcFailure(`RPC ${code}`, code)
     }
     return reply
   }
   const send = async (body: RpcRequest) => {
     let candidates = list.map((_, n) => (current + n) % list.length)
-    const errors = new Map<number, string>()
+    const errors = new Map<number, RpcFailure>()
     for (let attempt = 0; candidates.length && attempt < 3; attempt++) {
       if (attempt) await wait(2000 * 2 ** (attempt - 1))
       const limitedEndpoints = []
@@ -206,14 +210,19 @@ export function rpcClient(
             return reply
           }
           limitedEndpoints.push(i)
-          errors.set(i, "RPC rate limit (429)")
+          errors.set(i, new RpcFailure("RPC rate limit (429)"))
         } catch (error) {
-          errors.set(i, error instanceof RpcFailure ? error.message : "RPC request failed")
+          errors.set(i, error instanceof RpcFailure ? error : new RpcFailure("RPC request failed"))
         }
       }
       candidates = limitedEndpoints
     }
-    throw new RpcFailure([...errors].map(([i, error]) => `Endpoint ${i + 1}: ${error}`).join("; "))
+    // The code of the failure is one that every endpoint gave.
+    const [code, ...others] = new Set([...errors.values()].map((error) => error.code))
+    throw new RpcFailure(
+      [...errors].map(([i, { message }]) => `Endpoint ${i + 1}: ${message}`).join("; "),
+      others.length ? undefined : code,
+    )
   }
   const unwrap = (reply: Reply) => {
     if (reply.error) throw new RpcFailure(`RPC ${reply.error.code}`, reply.error.code)
@@ -366,21 +375,22 @@ async function discover(db: IndexDb, rpc: Rpc, name: string, address: string) {
 
 // Sets the previous owner of every transfer from `slot` on to the receiver of the coin's transfer before it. A
 // transaction that was not read, or is still queued, can hold a transfer of any coin. When one lies in between,
-// the previous owner is unknown (null) rather than guessed. So is that of an asset without an earlier transfer.
-const linkOwners = (db: IndexDb, slot: number) =>
+// the previous owner is unknown (null) rather than guessed. So is that of an asset without an earlier transfer. A
+// transfer that the pool authorized names the pool itself, so that value stays.
+const linkOwners = (db: IndexDb, pool: string, slot: number) =>
   db
     .prepare(
       `WITH unread AS MATERIALIZED (
          SELECT slot FROM v3_events WHERE kind IN ('unavailable', 'unsupported-version') UNION SELECT slot FROM v3_queue
        )
-       UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL ELSE (
+       UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL WHEN from_owner = ? THEN from_owner ELSE (
          SELECT p.to_owner FROM v3_transfers p
          WHERE p.asset = t.asset AND (p.slot, p.signature) < (t.slot, t.signature)
            AND NOT EXISTS (SELECT 1 FROM unread WHERE slot BETWEEN p.slot AND t.slot)
          ORDER BY p.slot DESC, p.signature DESC LIMIT 1
        ) END WHERE slot >= ?`,
     )
-    .bind(slot)
+    .bind(pool, slot)
 
 export async function runIndex({
   db,
@@ -566,15 +576,19 @@ export async function runIndex({
           if (!read.ok) continue
           for (const c of read.core) {
             if (!addr.serialOf.has(c.asset)) continue
+            // A coin that moves twice in one transaction keeps one row, from its first owner to its last.
             writes.push(
               db
                 .prepare(
-                  `INSERT OR IGNORE INTO v3_transfers (signature, asset, serial, to_owner, kind, slot, block_time) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                  `INSERT INTO v3_transfers (signature, asset, serial, from_owner, to_owner, kind, slot, block_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT(signature, asset) DO UPDATE SET to_owner = excluded.to_owner,
+                  kind = CASE WHEN kind = 'create' THEN kind ELSE excluded.kind END`,
                 )
                 .bind(
                   s.signature,
                   c.asset,
                   addr.serialOf.get(c.asset)!,
+                  c.kind === "transfer" && c.authority === addr.pool ? addr.pool : null,
                   c.owner,
                   c.kind,
                   read.slot,
@@ -592,7 +606,7 @@ export async function runIndex({
       await fenced(db, lease, [
         ...writes,
         db.prepare("DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)"),
-        ...(queue.length ? [linkOwners(db, queue[0].slot)] : []),
+        ...(queue.length ? [linkOwners(db, addr.pool, queue[0].slot)] : []),
         db.prepare(
           `UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`,
         ),

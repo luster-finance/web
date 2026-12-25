@@ -330,7 +330,7 @@ const messages = {
     "购买已确认，结果暂不可查。",
     "구매가 확인되었습니다. 결과를 확인할 수 없습니다.",
   ],
-  "Reload this page": ["ページを再読み込み", "重新加载此页面", "페이지 새로고침"],
+  "Reload this page": ["再読み込み", "重新加载此页面", "페이지 새로고침"],
   "This page is out of date": ["画面が古くなっています", "此页面已过时", "페이지가 오래되었습니다"],
   "No payment was made.": ["代金は支払われていません。", "尚未支付款项。", "결제되지 않았습니다."],
   "Draws are paused because the network clock is behind.": [

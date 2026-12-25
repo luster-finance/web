@@ -120,7 +120,7 @@ describe("what the buyer is told", () => {
       label: "Draw now",
       notice: {
         title: "Draws are paused because the network clock is behind.",
-        detail: "No payment was made.",
+        detail: "You weren’t charged for the draw. Wait a moment, then draw again.",
       },
     })
   })

@@ -393,7 +393,7 @@ for (const lang of languages)
         message(
           returned
             ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
-            : "The draw didn’t finish in time. Network costs aren’t refunded.",
+            : "The draw didn’t finish in time. Network costs aren’t refunded. You can draw again.",
           lang,
         ),
       )

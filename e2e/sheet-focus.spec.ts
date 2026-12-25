@@ -702,7 +702,7 @@ for (const dismissal of ["Escape", "pointer"] as const) {
     await page.goto(new URL("/?review=pack-common&lang=en", reviewURL).href)
     const pack = page.getByRole("dialog", { name: "Open your pack" })
     const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
-    await pack.getByRole("button", { name: "Open", exact: true }).press("Enter")
+    await pack.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
     const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
     await expect(result.getByRole("heading")).toBeFocused()
     const close = closeButton(result)

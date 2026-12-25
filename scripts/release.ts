@@ -702,6 +702,7 @@ class Release {
         )
         measurementValues(config(targetConfig), "wrangler.jsonc")
         await this.cloud.triggers(targetConfig, triggers)
+        await this.cloud.buckets(targetConfig)
         await guardChanges(live, secrets, previous, sha, targetConfig, checkout, options.approvals)
       })
       baseline = this.readBaseline(record, options.pages, signal)

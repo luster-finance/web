@@ -179,7 +179,15 @@ async function local(rollout: string, extra: string[]) {
       )
       await command(
         `${stage}のversions upload dry run`,
-        [wrangler, "versions", "upload", "--config", path, "--dry-run"],
+        [
+          wrangler,
+          "versions",
+          "upload",
+          "--no-experimental-provision",
+          "--config",
+          path,
+          "--dry-run",
+        ],
         { timeout: 90_000, signal: cancellation.signal },
       )
       const persist = join(checks, `state-${stage}`)

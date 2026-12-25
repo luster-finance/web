@@ -120,6 +120,30 @@ export class Cloud {
     )
   }
 
+  /** Wrangler never creates a bucket here, so every one that the version uses must exist. */
+  async buckets(settings: string) {
+    const names = (config(settings).r2_buckets ?? []).map(({ bucket_name }) => bucket_name)
+    const found = await Promise.all(
+      names.map((name) =>
+        command("R2バケットの読み取り", [
+          this.wrangler,
+          "r2",
+          "bucket",
+          "info",
+          name,
+          "--json",
+          "--config",
+          this.settings,
+        ]).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    )
+    const missing = names.filter((_, index) => !found[index])
+    requireCheck(!missing.length, `R2バケットがないか、読み取れません。${missing.join(" ")}`)
+  }
+
   async upload(settings: string, tag: string, message: string, signal: AbortSignal) {
     const reply = await command(
       "バージョン登録",
@@ -127,6 +151,7 @@ export class Cloud {
         this.wrangler,
         "versions",
         "upload",
+        "--no-experimental-provision",
         "--tag",
         tag,
         "--message",

@@ -42,6 +42,11 @@ function candidate() {
     next.ratelimits[0].simple.limit = 7
     next.vars.RELEASE_FLAG = "fixture-private-value"
   }
+  if (scenario === "bucket-missing")
+    next.r2_buckets = ["maps", "proofs"].map((name) => ({
+      binding: name.toUpperCase(),
+      bucket_name: `fixture-${name}`,
+    }))
   if (scenario !== "measurement-missing") next.vars.GA4_MEASUREMENT_ID = "G-ABCDEFGHIJ"
   next.vars.GA4_FRAME_ORIGIN =
     scenario === "measurement-missing" ? "  " : "https://frame.example.invalid"
@@ -185,6 +190,9 @@ if (cli === "git") {
         script: { handlers: ["fetch"], etag: n >= 3 ? "next" : "old" },
       },
     })
+  } else if (key === "r2 bucket") {
+    if (scenario === "bucket-missing" && args[3] === "fixture-proofs") fail()
+    json({ name: args[3] })
   } else if (key === "triggers deploy") {
     if (!args.includes("--dry-run")) fail()
     console.log(
@@ -192,6 +200,7 @@ if (cli === "git") {
     )
   } else if (key === "versions upload") {
     if (args.includes("--dry-run")) process.exit(0)
+    if (!args.includes("--no-experimental-provision")) fail()
     const tag = args[args.indexOf("--tag") + 1]
     event(`upload ${tag}`)
     state.latest++

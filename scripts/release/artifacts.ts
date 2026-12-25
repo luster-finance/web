@@ -31,6 +31,7 @@ export type WorkerConfig = {
   vars?: Record<string, unknown>
   migrations?: { tag: string }[]
   d1_databases?: { binding: string; migrations_dir?: string }[]
+  r2_buckets?: { binding: string; bucket_name: string }[]
 } & Record<string, unknown>
 
 export const sha256 = (data: string | Buffer) => Bun.SHA256.hash(data, "hex")

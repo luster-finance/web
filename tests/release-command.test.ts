@@ -459,7 +459,10 @@ test("binding changes require approval by name before any writes", async () => {
   expect(f.live()).toBe(id(3))
 }, 25_000)
 
-test.each([["live-buyers", "vars", "QUOTE_BUYERS"]])(
+test.each([
+  ["live-buyers", "vars", "QUOTE_BUYERS"],
+  ["bucket-missing", "R2バケット", "fixture-proofs"],
+])(
   "%s stops releases and dry runs before any writes",
   async (scenario, label, name) => {
     const f = await prepared()
@@ -469,6 +472,7 @@ test.each([["live-buyers", "vars", "QUOTE_BUYERS"]])(
       expect(err).toContain(label)
       expect(err).toContain(name)
       expect(err).not.toContain("fixture-private-buyer")
+      expect(err).not.toContain("fixture-maps")
     }
     expect(f.events()).toEqual(["check observers", "check observers"])
     expect(f.live()).toBe(id(1))

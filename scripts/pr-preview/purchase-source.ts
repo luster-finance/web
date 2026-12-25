@@ -77,6 +77,8 @@ function params() {
     paid: Number(query.get("paid")) || undefined,
     /** Seconds from the approval to the end, to do something else on the page in between. */
     wait: Number(query.get("wait")) || 5,
+    /** Seconds from there until the money of an `ending=refunded` is back. */
+    refund: Number(query.get("refund")) || 4,
     delivers: review.delivers,
     /** Presses the button once the page is ready, to open what only a press shows. */
     press: review.press ?? query.get("press") === "1",
@@ -127,7 +129,7 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, external, price, paid = price, delivers, wait }: Options,
+  { refused, ending, external, price, paid = price, delivers, wait, refund }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
   let approvedAt: number | undefined
@@ -151,7 +153,7 @@ function sampleServices(
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
-    async buy({ walletOpens, signed }) {
+    async buy({ walletOpens, signed, submitted }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
       walletOpens()
@@ -159,9 +161,18 @@ function sampleServices(
       count()
       if (!(await approve(paid, signal))) return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
+      const signedAt = performance.now()
       action.dataset.purchase = `sample-${signatures}`
-      signed(String(signatures + 1).repeat(88))
-      await after(1_200)
+      const signature = String(signatures + 1).repeat(88)
+      signed(signature, sample.ticket)
+      const sending = after(Number(new URLSearchParams(location.search).get("sendMs") ?? 1_200))
+      submitted({
+        ticket: sample.ticket,
+        signature,
+        signedAt,
+        accepted: sending.then(() => !refused),
+      })
+      await sending
       if (refused && refusals < (refused === "twice" ? 2 : 1)) {
         refusals++
         if (refused === "sold-out") chain.pool = "soldOut"
@@ -178,7 +189,8 @@ function sampleServices(
     },
     async readPurchase() {
       if (approvedAt === undefined) {
-        if (delivers) return { delivered: { ...sample, serial: delivers, buyer }, close }
+        if (delivers && !resultHeld)
+          return { delivered: { ...sample, serial: delivers, buyer }, close }
         if (start.checking) return never
         if (start.own!.unread) return unavailable()
         return { stage: start.own!.stage }
@@ -198,7 +210,8 @@ function sampleServices(
           },
         }
       }
-      if (elapsed < (wait + 4) * 1_000) return { stage: "refunding", paid }
+      if (ending === "expired") return { notReceived: true, close }
+      if (elapsed < (wait + refund) * 1_000) return { stage: "refunding", paid }
       return { refunded: { paid, signature: "4".repeat(88) }, close }
     },
   }
@@ -216,6 +229,8 @@ function startOf(name: ScenarioName, { paid, price }: Options) {
   } satisfies Partial<PurchaseState>
 }
 
+/** `result=held` opens a review pack before its result, which then waits for a "purchase-preview" event. */
+let resultHeld = new URLSearchParams(location.search).get("result") === "held"
 let scenario: ScenarioName | undefined
 let chain: Chain
 let moves: Partial<Chain> = {}
@@ -232,12 +247,14 @@ document.addEventListener("purchase-preview", (event) => {
     check?: Check
     drawProof?: DrawProofAnswer
     move?: Partial<Chain>
+    deliver?: true
   }>
   // With a new state, the move belongs to the chain that state is about to start.
   if (detail.scenario) moves = detail.move ?? {}
   else if (detail.move) Object.assign(chain, detail.move)
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
   if (detail.drawProof) answerDrawProof?.(detail.drawProof)
+  if (detail.deliver) resultHeld = false
   if (!detail.scenario) return
   scenario = detail.scenario
   // Another sample is another visit.
@@ -317,7 +334,15 @@ export async function purchaseSource({
   }
   return {
     start: options.delivers
-      ? { ...state, own: { stage: "drawing", paid: price, signature: "2".repeat(88) } }
+      ? {
+          ...state,
+          own: {
+            stage: "drawing",
+            paid: price,
+            signature: "2".repeat(88),
+            ...(resultHeld && { ticket: sample.ticket }),
+          },
+        }
       : state,
     services,
     async checkBlock() {

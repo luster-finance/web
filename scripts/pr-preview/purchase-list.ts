@@ -46,6 +46,24 @@ export const purchaseList =
       item(label, "/", { purchase: "ready", ending }),
     ),
   )}
+<h2>メールでログインした人</h2><p>「今すぐ引く」を押します。押した時に価格と費用が見えていて、額が上がらなければ、承認画面は出ません。結果の「もう一度引く」も同じです。</p>${list(
+    [
+      item("メールでログインした人の購入(確認画面なし)", "/", {
+        purchase: "ready",
+        login: "email",
+      }),
+      item("費用が見える前に押す(1回目は承認画面が出る)", "/", {
+        purchase: "ready",
+        login: "email",
+        fee: "late",
+      }),
+      item("押した後に費用が上がる(承認画面が出る)", "/", {
+        purchase: "ready",
+        login: "email",
+        fee: "raised",
+      }),
+    ],
+  )}
 <h2>待っている間に別の画面を開く</h2><p>押して承認した後、20秒のうちに、最近の抽選からコインを開いて待ちます。</p>${list(
     [item("コインのシートを開いて待つ", "/", { purchase: "ready", wait: "20" })],
   )}

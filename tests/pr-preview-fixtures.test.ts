@@ -58,7 +58,7 @@ test("only the preview URL switches the rent policy passed to the renderer for t
   expect(await (await fetchPage("", "1")).text()).toBe("0")
 })
 
-test("the preview lists the three draw proof states in each language", async () => {
+test("the preview lists the draw proof states in each language and the purchase of an email buyer", async () => {
   const { default: preview } = await import("../scripts/pr-preview/worker")
   const response = await preview.fetch(
     new Request("https://example.test/purchase-review"),
@@ -70,6 +70,8 @@ test("the preview lists the three draw proof states in each language", async () 
   for (const status of ["checking", "unavailable", "mismatch"])
     for (const locale of ["en", "ja", "zh-CN", "ko"])
       expect(html).toContain(`href="/?draw-proof=${status}&amp;lang=${locale}"`)
+  for (const fee of ["", "&amp;fee=late", "&amp;fee=raised"])
+    expect(html).toContain(`href="/?purchase=ready&amp;login=email${fee}&amp;lang=ja"`)
 })
 
 for (const method of ["GET", "HEAD"]) {

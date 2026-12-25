@@ -46,6 +46,11 @@ fee and refund notice, and `?check=matched&rent=returned` for the Proof note. Us
 `rent=before` or omit `rent` for the current policy. The preview chooses the policy
 before rendering the page. The production Worker uses its rollout settings.
 
+A buyer who signed in by email is at `/?purchase=ready&login=email`. The simulated approval follows the page's own
+decision, so it stays away only while the price and the fee are on screen and have not gone up. Add `fee=late` to press
+before the fee is on screen, or `fee=raised` for a fee that goes up after the press. Without `login=email` the
+simulated approval always opens.
+
 The list also opens the result's expanded Proof with `?draw-proof=checking`,
 `?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.
 

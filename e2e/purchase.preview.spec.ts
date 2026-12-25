@@ -891,6 +891,36 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   expect(await signatures()).toBe("2")
 })
 
+test("a buyer who signed in by email goes from Draw now and Draw again straight to the pack", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", login: "email", wait: "3" })
+  const { action, button, wallet, signatures } = panel(page)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  const result = page.getByRole("dialog", { name: "Theron Owl" })
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+  await button.click()
+  await expect(pack).toBeVisible()
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(result.locator("#result-draw-cost .draw-cost-fee")).toHaveText(expectedFee.en)
+  await result.getByRole("button", { name: "Draw again" }).click()
+  await expect(result).toHaveCount(0)
+  // A simulated approval would hold the second pack back.
+  await expect(pack).toBeVisible()
+  await expect(wallet).toHaveCount(0)
+  expect(await signatures()).toBe("2")
+})
+
+for (const fee of ["late", "raised"])
+  test(`a buyer who signed in by email approves a fee that is ${fee}`, async ({ page }) => {
+    await open(page, { purchase: "ready", login: "email", fee })
+    const { action, button, wallet } = panel(page)
+    if (fee === "late") await expect(action.locator(".network-cost .sk")).toBeVisible()
+    else await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+    await button.click()
+    await expect(wallet).toBeVisible()
+  })
+
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,
 }) => {

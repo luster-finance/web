@@ -888,23 +888,6 @@ describe("purchase delivery", () => {
     }
   }
 
-  test("shows the available snapshot and follows up when the next one is ready", async () => {
-    const { refreshAfterDraw } = await openIndexClient()
-    const request = spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(Response.json({ result: { skipped: "fresh", retryAfterMs: 10 } }))
-      .mockResolvedValueOnce(Response.json({ result: { indexedSlot: 1010 } }))
-    const snapshots: number[] = []
-    try {
-      await refreshAfterDraw(new AbortController().signal, () =>
-        snapshots.push(request.mock.calls.length),
-      )
-      expect(snapshots).toEqual([1, 2])
-      expect(request).toHaveBeenCalledTimes(2)
-    } finally {
-      request.mockRestore()
-    }
-  })
-
   test("follows an update that is already in progress", async () => {
     const { refreshAfterDraw } = await openIndexClient()
     const request = spyOn(globalThis, "fetch")

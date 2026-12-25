@@ -54,6 +54,7 @@ import * as evidence from "../src/gacha/purchase-evidence"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
+import type { WalletSignature } from "../src/wallet-access"
 import { v3Config } from "../worker/v3/api"
 import {
   assertWalletLamports,
@@ -95,7 +96,7 @@ async function visit(
     program: gachaProgram.toBase58(),
     buyer,
   })
-  const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<Uint8Array> }
+  const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<WalletSignature> }
   let active = true
   const services = purchaseChain({
     connection: chain.connection,
@@ -129,6 +130,7 @@ async function visit(
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
   let showResult = (): void => {}
+  const connectionFailures: string[] = []
   let wait = Promise.withResolvers<void>()
   const { open } = record.read()
   const flow = purchaseFlow({
@@ -148,12 +150,14 @@ async function visit(
       if (autoShow) showResult()
     },
     onShort: () => {},
+    onConnectionFailure: (result) => connectionFailures.push(result),
     signal: page.signal,
     sleep: () => wait.promise,
   })
   await settle()
   return {
     chain,
+    connectionFailures,
     storage,
     record,
     wallet,
@@ -185,7 +189,7 @@ async function visit(
 describe("one purchase", () => {
   test("repeated presses during signature request save and send exactly one purchase", async () => {
     const tab = await visit()
-    const signed = Promise.withResolvers<Uint8Array>()
+    const signed = Promise.withResolvers<WalletSignature>()
     const saves = spyOn(tab.record, "open")
     const sign = tab.wallet.answer
     let bytes: Uint8Array | undefined
@@ -311,6 +315,24 @@ describe("one purchase", () => {
     } finally {
       clock.mockRestore()
     }
+  })
+
+  test("a signature refused by a lost connection lets the next press ask again", async () => {
+    let connected = true
+    const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
+    tab.wallet.answer = async () => {
+      connected = false
+      return "walletDidNotSign"
+    }
+    await tab.press()
+    expect(tab.connectionFailures).toEqual(["unavailable"])
+    expect(tab.view().step).toBe("ready")
+    expect(tab.record.read().open).toBeUndefined()
+    connected = true
+    tab.wallet.answer = tab.chain.sign
+    await tab.press()
+    expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent).toBe(1)
   })
 
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
@@ -2521,7 +2543,7 @@ describe("an answer that never comes from the wallet", () => {
 
   test("gives the wallet time, then a late approval cannot buy or interfere with a retry", async () => {
     const tab = await visit()
-    const first = Promise.withResolvers<Uint8Array>()
+    const first = Promise.withResolvers<WalletSignature>()
     const sign = tab.wallet.answer
     let bytes: Uint8Array | undefined
     tab.wallet.answer = (unsigned) => {
@@ -2711,6 +2733,26 @@ describe("the saved record", () => {
     expect(pulls.read().results).toMatchObject([
       { buyer: result.buyer, ticket: result.ticket, check },
     ])
+  })
+
+  test("saves a confirmed purchase once the browser accepts it again, and reports the refusal once", async () => {
+    const storage = memoryStorage()
+    const tab = await visit(testChain(), storage)
+    const write = storage.setItem.bind(storage)
+    storage.setItem = (key, value) => {
+      if (value.includes('"confirmed":true')) throw new DOMException("Full", "QuotaExceededError")
+      write(key, value)
+    }
+    await tab.press()
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBeUndefined()
+    expect(reported).toHaveBeenCalledTimes(1)
+    storage.setItem = write
+    await tab.tick()
+    expect(tab.view().step).toBe("drawing")
+    expect(tab.record.read().open?.confirmed).toBe(true)
+    expect(reported).toHaveBeenCalledTimes(1)
   })
 
   for (const newOpen of [false, true]) {

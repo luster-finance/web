@@ -77,7 +77,8 @@ export function purchasePanel({
       view.notice,
       !!(shown?.own || shown?.checking || state.after?.kind === "expiredPress"),
     )
-    if (view.notice?.about === "walletDidNotSign") {
+    // The notice reads itself out when it appears. A later press is announced as usual.
+    if (view.notice?.about === "walletDidNotSign" && before?.notice?.about !== "walletDidNotSign") {
       announcement.textContent = ""
       pressed = false
     } else if (

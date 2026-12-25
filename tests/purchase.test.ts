@@ -442,6 +442,17 @@ describe("a press", () => {
     expect(tab.view().notice).toMatchObject({ title: "Can’t check now" })
   })
 
+  test("a press that expires while the wallet is open still tells the buyer about Devnet", async () => {
+    const p = setup()
+    let expired = false
+    void p.flow.draw(() => (expired ? "expired" : null))
+    await settle()
+    expect(p.state().own?.stage).toBe("wallet")
+    expired = true
+    await p.answer("walletDidNotSign")
+    expect(p.view().notice?.about).toBe("walletDidNotSign")
+  })
+
   test("checks first and opens the wallet only when the buyer can draw", async () => {
     const p = setup()
     await settle()
@@ -499,8 +510,14 @@ describe("a press", () => {
         const p = setup()
         p.chain.funded = unknown
         await p.press()
-        await pass(700)
-        expect(p.view().notice?.about).toBe("unreadable")
+        await pass(1_000)
+        expect(p.view().notice).toEqual({
+          about: "unreadable",
+          kind: "error",
+          title: "Can’t check now",
+          detail: "You weren’t charged for the draw.",
+          stays: true,
+        })
         expect(p.view().step).toBe("ready")
         expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
         p.chain.funded = true
@@ -516,9 +533,47 @@ describe("a press", () => {
         return true
       }
       await p.press()
-      await pass(700)
+      await pass(1_000)
       expect(p.view().step).toBe("wallet")
       expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 1, wallet: 1 })
+    })
+
+    for (const [first, second] of [
+      [new RpcRateLimit("1"), failure],
+      [new RpcRateLimit("1"), null],
+      [failure, new RpcRateLimit("1")],
+      [null, new RpcRateLimit("1")],
+    ] as const)
+      test(`reads it twice at most: ${first?.message ?? "discarded"}, then ${second?.message ?? "discarded"}`, async () => {
+        const p = setup()
+        p.chain.funded = async () => {
+          const answer = p.calls.balance === 1 ? first : second
+          if (answer) throw answer
+          return answer
+        }
+        await p.press()
+        await pass(1_000)
+        expect(p.view().notice?.about).toBe("unreadable")
+        await pass(READ_MS)
+        expect(p.calls).toMatchObject({ balance: 2, short: 0, buy: 0, wallet: 0 })
+      })
+
+    test("stops at once if Retry-After does not fit", async () => {
+      const p = setup()
+      p.chain.funded = new RpcRateLimit("20")
+      await p.press()
+      expect(p.view().notice?.about).toBe("unreadable")
+      await pass(20_000)
+      expect(p.calls).toMatchObject({ balance: 1, short: 0, buy: 0, wallet: 0 })
+    })
+
+    test("leaving while HTTP 429 waits starts no other read", async () => {
+      const p = setup()
+      p.chain.funded = new RpcRateLimit("1")
+      await p.press()
+      page.abort()
+      await pass(READ_MS)
+      expect(p.calls).toMatchObject({ balance: 1, short: 0, buy: 0, wallet: 0 })
     })
 
     test("stays in preparation while the balance retry waits and opens Add SOL if short", async () => {
@@ -643,6 +698,30 @@ describe("a press", () => {
       notice: null,
       spoken: "Signature cancelled. Nothing was sent.",
     })
+  })
+
+  test("Check again reads the pool without bringing back an earlier Devnet notice", async () => {
+    const p = setup()
+    await p.press()
+    await p.answer("walletDidNotSign")
+    p.chain.pool = failure
+    await p.tick()
+    await p.tick()
+    expect(p.view()).toMatchObject({
+      step: "unreadable",
+      notice: { about: "walletDidNotSign", kind: "info" },
+    })
+
+    p.chain.pool = "open"
+    await p.flow.check()
+    await p.tick()
+    expect(p.view()).toMatchObject({ step: "ready", notice: null })
+    expect(p.calls.wallet).toBe(1)
+
+    await p.press()
+    await p.answer("walletDidNotSign")
+    expect(p.view().notice?.about).toBe("walletDidNotSign")
+    expect(p.calls.wallet).toBe(2)
   })
 })
 

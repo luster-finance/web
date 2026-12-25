@@ -1,0 +1,90 @@
+name: Compare
+on:
+  workflow_dispatch:
+    inputs:
+      base_sha:
+        description: 基準のコミット。このリポジトリのブランチに含まれる40桁のSHA
+        type: string
+        required: true
+      candidate_sha:
+        description: 候補のコミット。specとPlaywrightの設定もここから使う
+        type: string
+        required: true
+      specs:
+        description: e2e/直下のspecファイル名。空白区切りで10件まで
+        type: string
+        required: true
+      grep:
+        description: 試験名の絞り込み(Playwrightの--grep)。空なら全件
+        type: string
+      browser:
+        description: ブラウザ
+        type: choice
+        options: [chromium, webkit, both]
+        default: chromium
+      rounds:
+        description: 基準と候補をそれぞれ動かす回数。1から10
+        type: string
+        default: "3"
+      paths:
+        description: スクリーンショットを撮るパス。空白区切りで5件まで。空なら撮らない
+        type: string
+        default: /
+      build:
+        description: アプリのビルド。/design-reviewが要るspecはdesign-review
+        type: choice
+        options: [public, design-review]
+        default: public
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      COMPARE_DIR: /tmp/compare
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+          no-cache: true
+      - name: Validate the inputs and check out both commits
+        env:
+          BASE_SHA: ${{ inputs.base_sha }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          SPECS: ${{ inputs.specs }}
+          GREP: ${{ inputs.grep }}
+          BROWSER: ${{ inputs.browser }}
+          ROUNDS: ${{ inputs.rounds }}
+          PATHS: ${{ inputs.paths }}
+          BUILD: ${{ inputs.build }}
+        run: bun scripts/compare/run.ts prepare
+      - name: Build both commits
+        run: bun scripts/compare/run.ts build
+      - name: Take screenshots and run the tests in turn
+        timeout-minutes: 70
+        run: bun scripts/compare/run.ts measure
+      # The organization's artifact storage may be full. The summary below reports a failed upload.
+      - name: Save the screenshots and the counts
+        id: upload
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: compare
+          path: /tmp/compare/out
+          retention-days: 1
+      - name: Write the summary
+        if: always()
+        env:
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: bun scripts/compare/run.ts summary

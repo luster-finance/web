@@ -317,9 +317,10 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!(await canSign()) || !active() || !canStart()) return null
+        if (!(await canSign()) || !active()) return null
         check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+        if (!canStart()) return null
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
         const quotedAt = approvalClock()

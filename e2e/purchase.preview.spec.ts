@@ -947,8 +947,9 @@ test("Draw again beside a dash for its fee asks a buyer who signed in by email t
   await button.click()
   await expect(pack).toHaveAttribute("data-phase", "idle")
   // The answer the pages share is now too old, so the result asks for its own.
+  // The clock keeps running, because the purchase may still be sending and measures its progress from then.
   unreadable = true
-  await page.clock.setFixedTime(Date.now() + 61_000)
+  await page.clock.setSystemTime(Date.now() + 61_000)
   await pack.getByRole("button", { name: "Skip" }).click()
   await expect(result.locator("#result-draw-cost .draw-cost-fee")).toHaveText("—")
   const again = result.getByRole("button", { name: "Draw again" })

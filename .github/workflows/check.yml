@@ -140,11 +140,19 @@ jobs:
           - name: opening, chromium
             server: design-review
             browsers: chrome chromium
-            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"
+            tests: bunx playwright test opening.spec.ts --project="*-chromium"
+          - name: pack submission, chromium
+            server: design-review
+            browsers: chrome chromium
+            tests: bunx playwright test pack-submission.spec.ts --project="*-chromium"
           - name: opening, webkit
             server: design-review
             browsers: webkit
-            tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-webkit"
+            tests: bunx playwright test opening.spec.ts --project="*-webkit"
+          - name: pack submission, webkit
+            server: design-review
+            browsers: webkit
+            tests: bunx playwright test pack-submission.spec.ts --project="*-webkit"
           - name: auth header
             server: design-review
             browsers: chrome webkit

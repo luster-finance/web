@@ -1015,9 +1015,18 @@ test("two tabs that save at the same time keep the new purchase and the proof of
     { program: clusters.devnet.programId, buyer },
   )
 
-  // The first tab has its signature, and gets it once both tabs may save.
+  // The first tab has its signature, and gets it once both tabs may save. It marks that it sent something.
   await page.addInitScript(() => {
     if (window !== window.top) return
+    const fetch = window.fetch.bind(window)
+    Object.defineProperty(window, "fetch", {
+      writable: true,
+      value(resource: RequestInfo | URL, init?: RequestInit) {
+        if (typeof init?.body === "string" && init.body.includes('"sendTransaction"'))
+          document.documentElement.dataset.testSent = "yes"
+        return fetch(resource, init)
+      },
+    })
     const sign = window.__lusterTestSign.bind(window)
     window.__lusterTestSign = async (transaction) => {
       const save = new Promise((resolve) =>
@@ -1036,15 +1045,24 @@ test("two tabs that save at the same time keep the new purchase and the proof of
   // From here the tabs only wait for each other. A slow test runner cannot use up the wait for the lock.
   const before = page.evaluate(
     async ({ key, name }) => {
-      await new Promise((resolve) =>
-        new BroadcastChannel("test-ready").addEventListener("message", resolve, { once: true }),
-      )
+      await new Promise((resolve, reject) => {
+        new BroadcastChannel("test-ready").addEventListener("message", resolve, { once: true })
+        setTimeout(() => reject(new Error("The second tab got no block values")), 60_000)
+      })
       return navigator.locks.request(name, async () => {
         new BroadcastChannel("test-save").postMessage("")
         const waiting = async () =>
           (await navigator.locks.query()).pending?.filter((lock) => lock.name === name).length
-        while ((await waiting()) !== 2) await new Promise((resolve) => setTimeout(resolve, 10))
-        return localStorage.getItem(key)
+        // Shorter than the pages wait for the lock.
+        const end = performance.now() + 4_000
+        while ((await waiting()) !== 2) {
+          if (performance.now() > end) throw new Error("The two tabs did not both ask to save")
+          await new Promise((resolve) => setTimeout(resolve, 10))
+        }
+        return {
+          saved: localStorage.getItem(key),
+          sent: document.documentElement.dataset.testSent,
+        }
       })
     },
     { key, name: key + ":update" },
@@ -1089,8 +1107,10 @@ test("two tabs that save at the same time keep the new purchase and the proof of
   })
   await connect(checking)
 
-  // Both waited behind the lock, and neither had saved anything.
-  expect(JSON.parse((await before)!)).toEqual({ results: [coin] })
+  // Both waited behind the lock. Neither had saved anything, and the purchase was not sent before it was saved.
+  const { saved: unchanged, sent } = await before
+  expect(JSON.parse(unchanged!)).toEqual({ results: [coin] })
+  expect(sent).toBeUndefined()
   await expect.poll(() => chain.calls.sent).toBe(1)
   await atStep(page, "drawing")
   const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)

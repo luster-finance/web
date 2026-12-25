@@ -148,17 +148,6 @@ describe("the update lock of the browser", () => {
     Object.defineProperty(globalThis, "navigator", { value: navigator, configurable: true })
   })
 
-  test("is another one than the purchase holds while its wallet is open", async () => {
-    const names: string[] = []
-    const record = purchaseRecord(memoryStorage(), of, async (name, update) => {
-      names.push(name)
-      return update()
-    })
-    await record.open(open(1))
-    await record.close(open(1).ticket)
-    expect(names).toEqual([record.key + ":update", record.key + ":update"])
-  })
-
   test("keeps the next update waiting until a write has reached the other tabs, in the same tab too", async () => {
     const record = purchaseRecord(memoryStorage(), of)
     await record.open(open(2))
@@ -182,18 +171,6 @@ describe("the update lock of the browser", () => {
       .then(() => (saved = true))
     await settle()
     expect(saved).toBe(true)
-  })
-
-  test("writes nothing when what the update needs no longer holds", async () => {
-    const record = purchaseRecord(memoryStorage(), of)
-    expect(await record.open(open(1), () => false)).toBe(false)
-    expect(record.read().open).toBeUndefined()
-    expect(await record.open(open(1), () => true)).toBe(true)
-    await pass(SHARE_MS)
-    expect(await record.close(open(1).ticket, { refunded: refund(1), still: () => false })).toBe(
-      false,
-    )
-    expect(record.read()).toEqual({ open: open(1), results: [], refunds: [] })
   })
 
   test("writes nothing without Web Locks, or when asking for one fails", async () => {

@@ -77,6 +77,7 @@ function setup(
   }
   const states: PurchaseState[] = []
   const delivered: string[] = []
+  let show = () => {}
   let wait = Promise.withResolvers<void>()
   let waited = 0
   const flow = purchaseFlow({
@@ -84,7 +85,10 @@ function setup(
     price: 120_000,
     start,
     onChange: (state) => states.push(state),
-    onDelivered: (result) => delivered.push(result),
+    onDelivered(result, seen) {
+      delivered.push(result)
+      show = seen
+    },
     onShort: () => calls.short++,
     signal: page.signal,
     hidden: () => tab.hidden,
@@ -125,9 +129,26 @@ function setup(
     reads(next: Answer<Read>) {
       purchase = next
     },
+    show: () => show(),
   }
 }
 const failure = new Error("Read failed")
+
+test("two presses while the last result is still being saved buy once", async () => {
+  const p = setup({ own: { stage: "sent", paid: 120_000 } })
+  const saved = Promise.withResolvers<boolean>()
+  await settle()
+  p.reads({ delivered: "coin", seen: () => saved.promise })
+  await p.tick()
+  expect(p.delivered).toEqual(["coin"])
+  p.show()
+  await p.press()
+  await p.press()
+  expect(p.calls.buy).toBe(0)
+  saved.resolve(true)
+  await settle()
+  expect(p.calls).toMatchObject({ buy: 1, wallet: 1 })
+})
 
 test("checking a clock pause rereads the intake without buying or opening the wallet", async () => {
   const p = setup()

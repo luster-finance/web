@@ -2113,6 +2113,51 @@ describe("coming back", () => {
     expect(tab.view().step).toBe("unreadable")
   })
 
+  test("two tabs that read the same refund at once tell it and keep it once", async () => {
+    const first = await visit()
+    const { chain, storage } = first
+    await first.press()
+    const second = await visit(chain, storage)
+    await endings.refund({ chain })
+    const release = holdLock(storage.locks, first.record.key + ":update")
+    await first.tick()
+    await second.tick()
+    expect(first.record.read().refunds).toEqual([])
+    release()
+    await settle()
+    for (const tab of [first, second]) expect(tab.view().notice?.about).toBe("refunded")
+    expect(first.record.read()).toEqual({
+      results: [],
+      refunds: [expect.objectContaining({ paid: PRICE })],
+    })
+  })
+
+  test("a purchase whose lock cannot be asked for says nothing was charged", async () => {
+    const chain = testChain()
+    const quote = mock((...request: Parameters<typeof chain.quote>) => chain.quote(...request))
+    let denied = true
+    const storage = memoryStorage()
+    const tab = await visit(chain, storage, {
+      quote,
+      lock: (key, run) => {
+        if (denied) throw new DOMException("Denied", "SecurityError")
+        return storage.locks.request(key, { ifAvailable: true }, (held) => (held ? run() : null))
+      },
+    })
+    await tab.press()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(tab.view()).toMatchObject({
+      step: "unreadable",
+      notice: { title: "Can’t check now", detail: "You weren’t charged for the draw." },
+    })
+    expect(reported.mock.calls).toEqual([[expect.objectContaining({ name: "SecurityError" })]])
+    denied = false
+    await tab.check()
+    await tab.press()
+    expect(chain.calls.sent).toBe(1)
+  })
+
   test("a denied lock follows the purchase already saved by another tab", async () => {
     const first = await visit()
     const second = await visit(first.chain, first.storage, { lock: async () => null })
@@ -2760,6 +2805,7 @@ describe("the saved record", () => {
       step: "unreadable",
       notice: { title: "Can’t check now", detail: "You weren’t charged for the draw." },
     })
+    expect(reported.mock.calls).toEqual([[expect.objectContaining({ name: "TimeoutError" })]])
     stuck = false
     await tab.check()
     await tab.press()

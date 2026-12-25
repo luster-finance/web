@@ -39,7 +39,7 @@ import { savedBlockValue } from "./block-value"
 import { NoAnswer, within } from "./deadline"
 import { DrawQuoteRejected } from "./draw-quote"
 import { DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from "./network-cost"
-import { PREPARE_MS, type PurchaseRead, type PurchaseServices } from "./purchase"
+import { PREPARE_MS, type BuyOutcome, type PurchaseRead, type PurchaseServices } from "./purchase"
 import { readDraw, type ReadPublished } from "./purchase-evidence"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 import {
@@ -376,14 +376,16 @@ export function purchaseChain({
       signed(saved.signature, saved.ticket)
       return "sent" as const
     }
-    const outcome = await lock(record.key, async () => {
+    let running = false
+    const purchase = async (): Promise<BuyOutcome> => {
+      running = true
       const saved = record.read().open
       if (saved) return follow(saved)
       try {
         // A purchase that could not be saved must not cost the buyer a quote and a signature first.
         await record.ready()
       } catch (error) {
-        console.warn("The purchase could not be saved", error)
+        reportError(error)
         return "unprepared"
       }
       let prepared: Awaited<ReturnType<typeof prepare>>
@@ -476,7 +478,16 @@ export function purchaseChain({
         return "refused"
       }
       return "sent"
-    })
+    }
+    let outcome: BuyOutcome | null
+    try {
+      outcome = await lock(record.key, purchase)
+    } catch (error) {
+      // Once it runs, nobody may know whether it was sent. Without the lock, nothing was asked for.
+      if (running) throw error
+      reportError(error)
+      return "unprepared"
+    }
     if (outcome !== null) return outcome
     // A tab may still hold its lock while it waits for the send to come back.
     const saved = active() ? record.read().open : undefined

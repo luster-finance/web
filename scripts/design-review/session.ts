@@ -63,6 +63,7 @@ export async function signOut() {
   }
   connected(false)
 }
+export function markPurchase(_open: boolean) {}
 export async function reconnectWallet(): Promise<"unavailable"> {
   return "unavailable"
 }

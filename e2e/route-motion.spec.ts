@@ -1746,8 +1746,12 @@ test.describe("a menu press before the page has started", () => {
     }
   }
 
-  for (const start of ["nothing", "hydrating"] as const)
-    test(`shows at once and stays until the next page (${start})`, async ({
+  for (const [start, input] of [
+    ["nothing", "pointer"],
+    ["hydrating", "pointer"],
+    ["hydrating", "Enter"],
+  ] as const)
+    test(`shows at once and stays until the next page (${start}, ${input})`, async ({
       page,
       browserName,
       isMobile,
@@ -1756,7 +1760,10 @@ test.describe("a menu press before the page has started", () => {
       const profile = await holdDocument(page, "/profile")
       const load = await openEarly(page, start)
       try {
-        await press(page, "/profile", isMobile)
+        if (input === "Enter") {
+          await page.locator('#main-navigation a[data-locale-path="/profile"]').focus()
+          await page.keyboard.press("Enter")
+        } else await press(page, "/profile", isMobile)
         await profile.requested
         await expect.poll(() => reports.length).toBeGreaterThan(10)
         expect(reports.at(-1)).toMatchObject({

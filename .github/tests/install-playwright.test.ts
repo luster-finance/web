@@ -5,23 +5,29 @@ import { join } from "node:path"
 
 setDefaultTimeout(60_000)
 
+const runnerMirrors =
+  "http://azure.archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n"
+
 // Replaces sudo, node and the package tools. The real script and the real timeout command run.
-async function install(node: string, browsers: string[], limit = 1) {
+async function install(node: string, browsers: string[], limit = 1, mirrorList = runnerMirrors) {
   const dir = mkdtempSync(join(tmpdir(), "install-playwright-"))
   const calls = join(dir, "calls")
   const mirrors = join(dir, "mirrors")
+  const owned = join(dir, "owned")
   const tool = (name: string, body: string) => {
     writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`)
     chmodSync(join(dir, name), 0o755)
   }
   writeFileSync(calls, "")
-  writeFileSync(
-    mirrors,
-    "http://near.example/ubuntu/\tpriority:1\nhttps://main.example/ubuntu/\tpriority:2\n",
-  )
+  writeFileSync(owned, "")
+  writeFileSync(mirrors, mirrorList)
   tool(
     "sudo",
-    'if [[ $1 == sed ]]; then tail -n +2 "$4" > "$4.new" && mv "$4.new" "$4"; else exec "$@"; fi',
+    `case $1 in
+sed) tail -n +2 "$4" > "$4.new" && mv "$4.new" "$4" ;;
+install) echo "$*" >> "${owned}" ;;
+*) exec "$@" ;;
+esac`,
   )
   tool("node", `shift; echo "$*" >> "${calls}"; count=$(grep -c install-deps "${calls}")\n${node}`)
   tool("google-chrome", "")
@@ -47,6 +53,7 @@ async function install(node: string, browsers: string[], limit = 1) {
       seconds: (Date.now() - started) / 1000,
       calls: readFileSync(calls, "utf8").trim().split("\n"),
       mirrors: readFileSync(mirrors, "utf8"),
+      owned: readFileSync(owned, "utf8").replaceAll(dir, ""),
     }
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -63,7 +70,16 @@ test("a stalled install is cut off and succeeds on the next attempt from another
     "install chromium webkit",
   ])
   expect(result.output).toContain("attempt 1 of 3 passed 5 seconds")
-  expect(result.mirrors).toBe("https://main.example/ubuntu/\tpriority:2\n")
+  expect(result.mirrors).toBe(runnerMirrors.slice(runnerMirrors.indexOf("\n") + 1))
+})
+
+test("the main archive stays when only the security archive follows it", async () => {
+  const mirrors =
+    "https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttps://security.ubuntu.com/ubuntu/\tpriority:2\n"
+  const result = await install("[[ $count == 1 ]] && exit 1; exit 0", ["webkit"], 30, mirrors)
+  expect(result.code).toBe(0)
+  expect(result.output).toContain("attempt 1 of 3 exited with 1")
+  expect(result.mirrors).toBe(mirrors)
 })
 
 test("an install that always stalls fails after three attempts with a clear message", async () => {
@@ -75,13 +91,18 @@ test("an install that always stalls fails after three attempts with a clear mess
     [1, 2, 3].map((attempt) => `attempt ${attempt} of 3 passed 1 seconds`),
   )
   expect(result.output).toContain("::error::The browsers could not be installed in 3 attempts.")
-  expect(result.mirrors).toContain("main.example")
+  expect(result.mirrors).toContain("https://archive.ubuntu.com/")
 })
 
 test("Chrome comes from the runner image", async () => {
   const result = await install("exit 0", ["chrome", "webkit"], 30)
   expect(result.code).toBe(0)
   expect(result.calls).toEqual(["install-deps chrome webkit", "install webkit"])
+})
+
+test("apt's download user owns the directory for partial packages", async () => {
+  const result = await install("exit 0", ["webkit"], 30)
+  expect(result.owned).toBe("install -d -o _apt -g root -m 700 /packages/partial\n")
 })
 
 test("every E2E job names the browsers it installs", async () => {

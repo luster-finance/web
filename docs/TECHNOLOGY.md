@@ -96,7 +96,7 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 `e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
-`browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗したら、パッケージの取得元をUbuntuの本家に切り替える。やり直すのは導入だけで、テストはやり直さない。
+`browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗し、取得元の一覧の2行目以降に`archive.ubuntu.com`があれば、1行目を外して切り替える。やり直すのは導入だけで、テストはやり直さない。
 
 Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivyに接続するので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
 

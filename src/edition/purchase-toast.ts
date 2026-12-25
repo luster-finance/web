@@ -72,11 +72,14 @@ export function tellPurchase(
     return
   }
   // An unreadable balance and an expired press read the same, but each answers a press of its own.
+  // A page that is out of date answers every press with the way to reload it.
   const answersPress =
-    notice.about === "unreadable" &&
-    !!state.after &&
-    state.after !== told?.after &&
-    (told?.closed || state.after.kind !== told?.after?.kind)
+    notice.about === "quoteIssue"
+      ? asked && !!told?.closed
+      : notice.about === "unreadable" &&
+        !!state.after &&
+        state.after !== told?.after &&
+        (told?.closed || state.after.kind !== told?.after?.kind)
   if (told && notice.about === told.notice.about && !answersPress) {
     told.after = state.after
     return setDetail(told, notice.detail)
@@ -84,23 +87,27 @@ export function tellPurchase(
   // Background reads alone do not tell the buyer why a press cannot start a purchase.
   if ((notice.about === "unreadable" || notice.about === "busy") && !asked) return
   clearPurchaseToast()
-  show(notice, state.after, check)
+  show(notice, state, check)
 }
 
-function show(notice: PurchaseNotice, after: PurchaseState["after"], check?: () => void) {
+function actionOf({ about }: PurchaseNotice, { quoteIssue }: PurchaseState, check?: () => void) {
+  if (about === "quoteIssue" && quoteIssue === "reload")
+    return { label: "Reload this page", run: () => location.reload() }
+  if ((about === "unread" || about === "resultUnavailable") && check)
+    return { label: "Check again", run: check }
+}
+
+function show(notice: PurchaseNotice, state: PurchaseState, check?: () => void) {
   const { kind, title, detail, stays, signature } = notice
   const scope = walletScope()
-  const next: Told = { notice, after, closed: false, remove: () => {} }
+  const next: Told = { notice, after: state.after, closed: false, remove: () => {} }
   const close = showToast({
     kind,
     title,
     wrapTitle: notice.about === "resultUnavailable" || notice.about === "quoteIssue",
     detail,
     stays,
-    action:
-      (notice.about === "unread" || notice.about === "resultUnavailable") && check
-        ? { label: "Check again", run: check }
-        : undefined,
+    action: actionOf(notice, state, check),
     ...(notice.detailWithoutRetry && { onDetail: (update) => (next.updateDetail = update) }),
     link: signature ? txLink(signature, "Transaction") : undefined,
     onVisibility(visibility) {

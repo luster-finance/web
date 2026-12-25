@@ -57,8 +57,6 @@ export const initialPurchase: PurchaseState = {
   held: false,
 }
 
-/** draw starts a purchase, blocked takes no press, and reload refreshes a page that is out of date. */
-export type Look = "draw" | "blocked" | "reload"
 export type PurchaseStep =
   | "ready"
   | "busy"
@@ -75,13 +73,6 @@ export type PurchaseStep =
   | "resultUnknown"
   | "checkingResult"
   | "refunding"
-
-/** Every other step keeps "Draw now". */
-const labels: Partial<Record<PurchaseStep, string>> = {
-  soldOut: "All coins drawn",
-  notOpen: "Not open now",
-  reload: "Reload this page",
-}
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
@@ -110,7 +101,7 @@ export type PurchaseNotice = {
 
 export type PurchaseView = {
   step: PurchaseStep
-  look: Look
+  look: "draw" | "blocked"
   label: string
   /** What the screen leaves out, for screen readers only. */
   spoken: string
@@ -267,10 +258,11 @@ function noticeOf(
 
 export function purchaseView(state: PurchaseState): PurchaseView {
   const step = stepOf(state)
-  const label = labels[step] ?? "Draw now"
+  const label =
+    step === "soldOut" ? "All coins drawn" : step === "notOpen" ? "Not open now" : "Draw now"
   return {
     step,
-    look: step === "reload" ? "reload" : label === "Draw now" ? "draw" : "blocked",
+    look: label === "Draw now" ? "draw" : "blocked",
     label,
     spoken: speak(state),
     notice: noticeOf(state, step),

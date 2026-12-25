@@ -584,13 +584,25 @@ for (const stage of ["drawing", "result unavailable"] as const) {
   }) => {
     const { chain, signed } = await serve(page)
     await connect(page)
-    await page.route("**/api/gacha/quote", (route) =>
-      route.fulfill({ status: 409, json: { state: "reload", reason: "LegacyRequestId" } }),
-    )
+    let quotes = 0
+    await page.route("**/api/gacha/quote", (route) => {
+      quotes++
+      return route.fulfill({ status: 409, json: { state: "reload", reason: "LegacyRequestId" } })
+    })
+    const looks = () =>
+      button(page).evaluate((element) => [element.outerHTML, getComputedStyle(element).color])
+    const before = await looks()
     await button(page).click()
-    await expect(button(page)).toHaveText("Reload this page")
+    await atStep(page, "reload")
     await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
     await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+    expect(await looks()).toEqual(before)
+    await toast(page).getByRole("button", { name: "Close" }).click()
+    await expect(toast(page)).toHaveCount(0)
+    await button(page).click()
+    await expect(toast(page).locator(".toast-title")).toHaveText("This page is out of date")
+    expect(await looks()).toEqual(before)
+    expect(quotes).toBe(1)
 
     // Another tab can save an open purchase while this one still shows the rejected quote.
     const saved = await chain.startLegacy(price)
@@ -608,7 +620,7 @@ for (const stage of ["drawing", "result unavailable"] as const) {
       value: JSON.stringify({ open: { ...saved, confirmed: true }, results: [], refunds: [] }),
     })
     const navigated = page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
-    await button(page).click()
+    await toast(page).getByRole("button", { name: "Reload this page" }).click()
     await navigated
     await page.locator(".account button").click()
     if (unknown) {

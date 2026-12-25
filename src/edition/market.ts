@@ -337,6 +337,9 @@ export default function market(signal: AbortSignal) {
       (resumePurchase(false, event?.isTrusted) || state?.own || state?.checking)
     )
       return
+    // Only a reload can start another purchase. The same notice answers the press.
+    if (flow && current === walletScope() && state?.quoteIssue === "reload")
+      return show(state, { asked: true })
     const account =
       walletScope() ??
       ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id

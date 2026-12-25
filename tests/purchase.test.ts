@@ -161,7 +161,7 @@ test("pressing again during a clock pause asks for a new quote, and an outdated 
   expect(p.state().quoteIssue).toBe("paused")
   p.quotes(Promise.resolve("reload"))
   await p.press()
-  expect(p.view()).toMatchObject({ step: "reload", look: "reload" })
+  expect(p.view()).toMatchObject({ step: "reload", look: "draw", label: "Draw now" })
   await p.press()
   expect(p.calls).toMatchObject({ buy: 3, wallet: 0 })
 })

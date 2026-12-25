@@ -111,8 +111,8 @@ describe("what the buyer is told", () => {
 
   test("a rejected quote tells the reason and offers a reload or another press without payment", () => {
     expect(view({ quoteIssue: "reload" })).toMatchObject({
-      look: "reload",
-      label: "Reload this page",
+      look: "draw",
+      label: "Draw now",
       notice: { title: "This page is out of date", detail: "No payment was made." },
     })
     expect(view({ quoteIssue: "paused" })).toMatchObject({

@@ -1,4 +1,4 @@
-import { aboutSol, purchaseView, type Look, type PurchaseState } from "../gacha/purchase-view"
+import { aboutSol, purchaseView, type PurchaseState } from "../gacha/purchase-view"
 import { setText, textNode } from "../i18n/browser"
 import { h } from "../ui"
 import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
@@ -28,14 +28,13 @@ export function purchasePanel({
   const announcement = action.querySelector<HTMLElement>("[role=status]")!
   const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
-  let look: Look = "blocked"
+  let look: "draw" | "blocked" = "blocked"
   let label: string | undefined
   signal.addEventListener("abort", leavePurchaseToast, { once: true })
 
   for (const control of controls) {
     control.onclick = (event) => {
       if (look === "draw") onDraw(event)
-      else if (look === "reload") location.reload()
     }
   }
 
@@ -67,8 +66,6 @@ export function purchasePanel({
       label = nextLabel
       for (const control of controls) {
         control.dataset.look = look
-        control.classList.toggle("btn-primary", look !== "reload")
-        control.classList.toggle("btn-secondary", look === "reload")
         if (look === "blocked") control.setAttribute("aria-disabled", "true")
         else control.removeAttribute("aria-disabled")
         control.replaceChildren(textNode(label))

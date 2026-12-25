@@ -115,6 +115,8 @@ let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
 let signatureFailure: "signatureTimeout" | "signatureExpired" | "cancelled" | undefined
 let unprepared = false
+let outdated = false
+let quotes = 0
 let balance: Promise<number> | undefined
 let funded: boolean | Promise<boolean>
 let deposits: number
@@ -346,6 +348,8 @@ await mock.module("../../src/edition/purchase-source", () => ({
       readCost: async () => 3_000_000,
       canPay: async () => funded,
       async buy({ walletOpens, signed, submitted }) {
+        quotes++
+        if (outdated) return "reload"
         if (unprepared) {
           pool = "busy"
           return "unprepared"
@@ -446,7 +450,8 @@ beforeEach(() => {
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
   signatureFailure = undefined
-  unprepared = false
+  unprepared = outdated = false
+  quotes = 0
   outage = false
   mockOpening = undefined
   resultSheet = undefined
@@ -1126,6 +1131,34 @@ test("an unprepared quote reports a newly busy pool for that press", async () =>
   await draw()
   expect(headlines()).toEqual(["Someone is drawing"])
   expect(signatures).toBe(0)
+})
+
+test("a page out of date keeps its button and tells each press how to reload, without a purchase", async () => {
+  outdated = true
+  await boot()
+  const reload = mock(() => {})
+  Object.assign(location, { reload })
+  const before = { text: button().textContent, attributes: new Map(button().attributes) }
+  const looks = () => ({ text: button().textContent, attributes: button().attributes })
+  await draw()
+  expect(headlines()).toEqual(["This page is out of date"])
+  expect(looks()).toEqual(before)
+  await draw()
+  expect(headlines()).toHaveLength(1)
+
+  toast!.dismiss()
+  await time(5_000)
+  expect(headlines()).toHaveLength(1)
+  await draw()
+  expect(headlines()).toEqual(["This page is out of date", "This page is out of date"])
+  expect(looks()).toEqual(before)
+  expect(quotes).toBe(1)
+  expect(signatures).toBe(0)
+
+  expect(reload).not.toHaveBeenCalled()
+  expect(toast!.action!.label).toBe("Reload this page")
+  toast!.action!.run()
+  expect(reload).toHaveBeenCalledTimes(1)
 })
 
 test("the busy notice does not return with a background pool read", async () => {

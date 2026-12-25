@@ -974,8 +974,8 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   #content[data-route-enter=menu-b] + .draw-bar-motion { animation: draw-bar-enter-b 400ms ease }
   @keyframes draw-bar-enter-a { from { opacity: .4 } }
   @keyframes draw-bar-enter-b { from { opacity: .4 } }
-  @keyframes route-enter-menu-a { from { opacity: .4; filter: blur(2px) } }
-  @keyframes route-enter-menu-b { from { opacity: .4; filter: blur(2px) } }
+  @keyframes route-enter-menu-a { from { opacity: .4 } }
+  @keyframes route-enter-menu-b { from { opacity: .4 } }
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }

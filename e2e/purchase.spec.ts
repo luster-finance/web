@@ -290,6 +290,8 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await page.locator(".account button").click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
+  // The coin has arrived, so its reads do not count as reads of the proof below.
+  await atStep(page, "ready")
   await page
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Skip" })
@@ -743,7 +745,7 @@ for (const [limited, title] of [
     if (limited === 1) await atStep(page, "drawing")
     else {
       await expect(toast(page)).toContainText("Can’t check now")
-      await expect(button(page)).toHaveText("Draw now")
+      await atStep(page, "ready")
       await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
     }
     expect(readAt).toHaveLength(2)
@@ -1019,8 +1021,9 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
-  // The next press reads the cost, then stops before the wallet because the balance never answers.
+  // Once the cost can be read again, the next press stops before the wallet because the balance never answers.
   control.silent.clear()
+  await atStep(page, "ready")
   control.silent.add("getBalance")
   await press(page)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")

@@ -255,7 +255,7 @@ for (const mode of ["locked", "late", "wrong", "cancel"] as const) {
     await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 18_000 })
     await expect(draw(page)).toHaveText("Draw now", { timeout: 18_000 })
     if (mode === "cancel") {
-      await expect(action(page).getByRole("status")).toHaveCount(0)
+      await expect(spoken(page)).toHaveText("Wallet not connected. Nothing was sent.")
       await expect(toast(page)).toHaveCount(0)
     } else {
       await expect(toast(page)).toContainText(
@@ -686,11 +686,10 @@ async function refuseSignature(page: Page, wallet: FixtureWallet, email?: string
   await signIn(page)
   await page.goto("/?lang=en")
   await page.evaluate(() => sessionStorage.setItem("wallet-test-refuse-signature", "true"))
-  const action = page.locator("#m-action")
-  await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await draw(page).click()
   await expect.poll(() => requests.signatures).toBe(1)
-  await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   expect(control.asked.quote).toBe(1)
   expect(control.asked.sendTransaction).toBeUndefined()
   return control
@@ -732,7 +731,7 @@ test("a late refusal is never told to the next buyer who signs in", async ({ pag
   }, linked(wrong))
   await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
   await expect(account(page)).toBeVisible()
-  await expect(draw(page)).toHaveText("Draw now")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-refuse")))
   await expect(page.locator("html")).toHaveAttribute("data-wallet-test-refused", "true")
   // Long enough for a notice to appear.
@@ -938,7 +937,7 @@ test("closing the Privy modal after a refusal allows another draw", async ({ pag
   await expect(page.getByRole("button", { name: "Retry test wallet" })).toBeVisible()
   await close(page).click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
-  await expect(action(page).getByRole("status")).toHaveCount(0)
+  await expect(spoken(page)).toHaveText("Wallet not connected. Nothing was sent.")
   await expect(toast(page)).toHaveCount(0)
   expect(control.asked.quote).toBeUndefined()
   await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))

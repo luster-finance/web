@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
+import { drawIntentKey } from "../src/edition/draw-intent"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
@@ -359,6 +360,90 @@ for (const { way, to, menu } of [
     } finally {
       balance.resolve()
       show()
+    }
+  })
+
+/** Gacha's own script, held until `release`. `shell` holds the page's other scripts as well. */
+async function holdGachaScript(page: Page) {
+  const gacha = Promise.withResolvers<void>()
+  const asked = Promise.withResolvers<void>()
+  const hold: { shell?: PromiseWithResolvers<void> } = {}
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    try {
+      const response = await route.fetch()
+      const body = await response.text()
+      if (body.includes("m-recent") && body.includes("Recent pulls unavailable.")) {
+        asked.resolve()
+        await gacha.promise
+      } else await hold.shell?.promise
+      await route.fulfill({ response, body })
+    } catch {
+      // The page that asked for this script is gone.
+    }
+  })
+  return { hold, asked: asked.promise, release: gacha.resolve }
+}
+
+for (const { from, signedIn, leave, back, early } of [
+  { from: "/market", signedIn: true, leave: "the menu", back: "the menu" },
+  { from: "/coins/10", signedIn: false, leave: "Back", back: "Forward" },
+  { from: "/profile", signedIn: true, leave: "Back", back: "the menu" },
+  { from: "/market", signedIn: false, leave: "a coin", back: "the menu" },
+  // Pressed before the page's scripts run, so Gacha opens as a new document.
+  { from: "/coins/10", signedIn: true, leave: "the menu", back: "the menu", early: true },
+])
+  test(`Gacha waits for a new press after leaving by ${leave} and returning by ${back} (${early ? "early press" : "press"} from ${from}, signed ${signedIn ? "in" : "out"})`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, signedIn ? alice : null, alice)
+    const { hold, asked, release } = await holdGachaScript(page)
+    const ready = () => expect(signedIn ? account(page) : signIn(page)).toBeVisible()
+    const menu = (path: string) =>
+      page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+    /** The press of a draw link that Gacha takes up when its script runs. */
+    const linkPress = () => page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)
+    // The held script keeps a new document from finishing, so this reads the address alone.
+    const at = (path: RegExp) => expect.poll(() => new URL(page.url()).pathname).toMatch(path)
+    try {
+      await page.goto(from + "?lang=en")
+      await ready()
+      if (early) {
+        hold.shell = Promise.withResolvers()
+        await page.reload({ waitUntil: "commit" })
+      }
+      await drawLink(page).click({ noWaitAfter: true })
+      await at(/^\/$/)
+      hold.shell?.resolve()
+      await asked
+      await ready()
+      expect(await linkPress()).not.toBeNull()
+
+      if (leave === "Back") await page.goBack({ waitUntil: "commit" })
+      else if (leave === "a coin") await page.locator(".pool a.prize").first().click()
+      else await menu("/market")
+      await at(leave === "Back" ? new RegExp(`^${from}$`) : /^\/(?:market|coins\/\d+)$/)
+      await expect(action(page)).toHaveCount(0)
+
+      if (back === "Forward") await page.goForward({ waitUntil: "commit" })
+      else await menu("/")
+      await at(/^\/$/)
+      await expect(action(page)).toBeVisible()
+      expect(await linkPress()).toBeNull()
+      release()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(calls.logins).toBe(0)
+
+      await panel(page).click()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(calls.logins).toBe(signedIn ? 0 : 1)
+    } finally {
+      hold.shell?.resolve()
+      release()
     }
   })
 

@@ -39,7 +39,9 @@ routes or cron.
 `/purchase-review` lists every state of the new purchase screens. They use the sample data in
 `scripts/pr-preview/purchase*.ts`, open by URL parameters and never reach a wallet or an RPC. The production build
 leaves them out, and `scripts/check-public-build.ts` fails when their markers appear in it.
-The wallet signature timeout is available at `/?purchase=signature-timeout`.
+The wallet signature timeout is available at `/?purchase=signature-timeout`. With `login=email` it shows what a buyer
+who signed in by email reads instead: the notice opens at once, and after about 5 seconds it adds that they can draw
+again. `wait=7` keeps the first sentence for 7 seconds.
 
 The review list links to both rent policies. Use `?purchase=refunded&rent=returned` for the
 fee and refund notice, and `?check=matched&rent=returned` for the Proof note. Use

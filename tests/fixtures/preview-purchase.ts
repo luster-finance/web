@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
 
 import { displayedSol } from "../../src/gacha/draw-wallet-ui"
 import { purchaseFlow } from "../../src/gacha/purchase"
-import { aboutSol, purchaseView, sol, type PurchaseState } from "../../src/gacha/purchase-view"
+import { aboutSol, initialPurchase, purchaseView, sol } from "../../src/gacha/purchase-view"
 
 const price = 120_000
 const action = { dataset: {} as Record<string, string> }
@@ -56,11 +56,9 @@ async function time(ms: number) {
   }
 }
 
-/** Opens the preview's page and buys twice, each time by the price and fee it shows. */
-async function buyTwice(query: string) {
-  Object.assign(globalThis, {
-    location: new URL("https://preview.example/?purchase=ready&wait=2&" + query),
-  })
+/** Opens the preview's page on a sample purchase. */
+async function open(query: string) {
+  Object.assign(globalThis, { location: new URL("https://preview.example/?" + query) })
   const { signal } = page
   const source = await purchaseSource({
     wallet: "buyer",
@@ -69,8 +67,7 @@ async function buyTwice(query: string) {
     indexedPool: () => "open",
     signal,
   })
-  let state: Partial<PurchaseState> = source.start
-  let delivered = 0
+  const shown = { state: { ...initialPurchase, ...source.start }, delivered: 0 }
   const flow = purchaseFlow({
     services: source.services,
     price,
@@ -78,19 +75,25 @@ async function buyTwice(query: string) {
     signal,
     onShort() {},
     onChange(next) {
-      state = next
+      shown.state = next
       action.dataset.purchaseStep = purchaseView(next).step
     },
     onDelivered(_result, seen) {
-      delivered++
+      shown.delivered++
       seen()
     },
   })
   await time(1_000)
+  return { flow, shown }
+}
+
+/** Buys twice, each time by the price and fee the page shows. */
+async function buyTwice(query: string) {
+  const { flow, shown } = await open("purchase=ready&wait=2&" + query)
   const confirmed: boolean[] = []
   for (let press = 0; press < 2; press++) {
     const before = approvals.length
-    const { cost } = state
+    const { cost } = shown.state
     void flow.draw(undefined, {
       price: displayedSol(sol(price)),
       cost: cost == null ? null : displayedSol(aboutSol(cost)),
@@ -98,7 +101,7 @@ async function buyTwice(query: string) {
     await time(12_000)
     confirmed.push(approvals.length > before)
   }
-  return { confirmed, delivered, signatures: action.dataset.signatures }
+  return { confirmed, delivered: shown.delivered, signatures: action.dataset.signatures }
 }
 
 for (const [query, confirmed, delivered] of [
@@ -115,4 +118,26 @@ for (const [query, confirmed, delivered] of [
       delivered,
       signatures: "2",
     })
+  })
+
+for (const [query, early, late] of [
+  // Time to read the first sentence before the page knows that the buyer can draw again.
+  [
+    "login=email",
+    "The purchase didn’t go through.",
+    "The purchase didn’t go through. You can draw again.",
+  ],
+  [
+    "",
+    "Your wallet didn’t respond, so we stopped the purchase. You can draw again.",
+    "Your wallet didn’t respond, so we stopped the purchase. You can draw again.",
+  ],
+] as const)
+  test(`the sample signature timeout speaks to its buyer (${query || "no sign-in named"})`, async () => {
+    const { shown } = await open("purchase=signature-timeout&" + query)
+    const detail = () => purchaseView(shown.state).notice?.detail
+    await time(2_000)
+    expect(detail()).toBe(early)
+    await time(4_000)
+    expect(detail()).toBe(late)
   })

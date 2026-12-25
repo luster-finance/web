@@ -86,7 +86,10 @@ function params() {
     /** "late" keeps the fee off the screen until a press. "raised" costs more at the press than on the screen. */
     fee: query.get("fee"),
     paid: Number(query.get("paid")) || undefined,
-    /** Seconds from the approval to the end, to do something else on the page in between. */
+    /**
+     * Seconds from the approval to the end, to do something else on the page in between. An email buyer whose
+     * signature timed out waits as long to hear that they can draw again, so both sentences can be read.
+     */
     wait: Number(query.get("wait")) || 5,
     delivers: review.delivers,
     /** Presses the button once the page is ready, to open what only a press shows. */
@@ -141,6 +144,11 @@ function sampleServices(
   { refused, ending, external, signIn, fee, price, paid = price, delivers, wait }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
+  const signedInByEmail = () => emailSignIn(signIn) === "only"
+  const poolAt =
+    start.after?.kind === "signatureTimeout" && signedInByEmail()
+      ? performance.now() + wait * 1_000
+      : 0
   let approvedAt: number | undefined
   let signatures = 0
   let refusals = 0
@@ -151,7 +159,12 @@ function sampleServices(
   }
   count()
   return {
-    readPool: () => (start.checking ? never : answer(chain.pool)),
+    async readPool() {
+      if (start.checking) return never
+      const held = poolAt - performance.now()
+      if (held > 0) await after(held)
+      return answer(chain.pool)
+    },
     readIntake: () => answer(chain.intake),
     async readCost() {
       const pressed = action.dataset.purchaseStep === "preparing"
@@ -165,7 +178,7 @@ function sampleServices(
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
-    signedInByEmail: () => emailSignIn(signIn) === "only",
+    signedInByEmail,
     async buy({ walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
@@ -173,7 +186,7 @@ function sampleServices(
       signatures++
       count()
       // The page decides by the amounts on screen and src/privy.ts by the sign-in, here as in the real purchase.
-      const confirms = !hideWalletUI || emailSignIn(signIn) !== "only"
+      const confirms = !hideWalletUI || !signedInByEmail()
       if (confirms && !(await approve(paid, signal)))
         return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
@@ -341,6 +354,8 @@ export async function purchaseSource({
     buyer,
     signal,
   })
+  if (state.after?.kind === "signatureTimeout")
+    state.after = { ...state.after, email: services.signedInByEmail() }
   if (fixtureCost) {
     state.cost = fee === "unavailable" ? null : undefined
     services.readCost = async () => (await networkCost()).cost

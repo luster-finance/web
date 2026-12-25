@@ -62,6 +62,14 @@ export const purchaseList =
         login: "email",
         fee: "raised",
       }),
+      item(
+        "署名が時間切れになった(押さなくても案内が出て、約5秒後に「もう一度引けます」が付く)",
+        "/",
+        {
+          purchase: "signature-timeout",
+          login: "email",
+        },
+      ),
     ],
   )}
 <h2>待っている間に別の画面を開く</h2><p>押して承認した後、20秒のうちに、最近の抽選からコインを開いて待ちます。</p>${list(

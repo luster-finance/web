@@ -100,7 +100,7 @@ const purchase: SavedPurchase = {
 type Toast = Parameters<typeof import("../../src/toast").showToast>[0]
 let notices: Toast[]
 let toast: (Toast & { dismiss(): void }) | undefined
-const receipt = { close() {} }
+const receipt = { async close() {} }
 let read: () => PurchaseRead<SavedPurchase>
 let pool: Pool
 let poolAnswer: Promise<Exclude<Pool, "unreadable">> | undefined
@@ -138,7 +138,7 @@ let holdResult: boolean
 const delivered = () => ({
   delivered: purchase,
   ...receipt,
-  seen() {
+  async seen() {
     seen++
     return true
   },

@@ -1522,7 +1522,8 @@ test.describe("submitted pack opening", () => {
     const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
-      await expect.poll(strength).toBeGreaterThan(0.3)
+      // The cut follows the finger, so its light is still growing for a moment after the finger stops.
+      await expect.poll(strength).toBeCloseTo(0.4, 2)
       const before = await strength()
       await resize(40)
       expect(await strength()).toBeCloseTo(before, 2)
@@ -1747,7 +1748,12 @@ test.describe("submitted pack opening", () => {
       await page.emulateMedia({ reducedMotion: "no-preference" })
       await page.clock.runFor(250)
       await page.emulateMedia({ reducedMotion: "reduce" })
-      await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+      // Without motion the pack waits for the art where it is.
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      const pack = opening(page).locator(".scene")
+      expect(await pack.evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(
+        0.7,
+      )
       await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     } finally {
       release.resolve()

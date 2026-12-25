@@ -7,6 +7,7 @@ import { isolatedOrigin, type Screen } from "./events"
 
 export function Analytics() {
   useEffect(() => {
+    if (navigator.webdriver) return
     const config = document.querySelector<HTMLMetaElement>('meta[name="luster-ga4"]')
     const origin = isolatedOrigin(config?.dataset.frame)
     if (!origin || origin === location.origin) return

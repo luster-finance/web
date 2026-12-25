@@ -31,10 +31,17 @@ let state: Session = {
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
+const STARTUP_MS = 12_000
+// Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
+// without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
+const OAUTH_RETURN_MS = 60_000
 function provider() {
   if (!loading) {
     publish({ ready: false })
     const startup = new AbortController()
+    const startupLimit = new URLSearchParams(location.search).has("privy_oauth_code")
+      ? OAUTH_RETURN_MS
+      : STARTUP_MS
     const sdk = import("./privy-provider").then(async (module) => {
       startup.signal.throwIfAborted()
       await module.start(rpc, startup.signal)
@@ -46,7 +53,7 @@ function provider() {
         const error = new Error("Sign-in timed out")
         startup.abort(error)
         reject(error)
-      }, 12_000)
+      }, startupLimit)
     })
     loading = Promise.race([sdk, timeout])
       .catch((error) => {

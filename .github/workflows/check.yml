@@ -129,11 +129,14 @@ jobs:
           - name: navigation, desktop
             server: public
             browsers: chromium webkit
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
+            tests: |
+              bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
+              bunx playwright test index-read-failure.spec.ts --project=desktop-chromium
+              bunx playwright test localized-errors.spec.ts --project=desktop-webkit
           - name: navigation, mobile
             server: public
             browsers: chromium webkit
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts localized-errors.spec.ts --project="mobile-*"
           - name: opening, chromium
             server: design-review
             browsers: chrome chromium
@@ -223,6 +226,18 @@ jobs:
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
+      # Artifacts of this repository are public. Only servers whose build replaces Privy with a
+      # fixture are listed. The public build, also used by the related job, reaches the real
+      # service, so it keeps only its logs. Check a new server's sign-in before listing it.
+      - name: Keep the traces and screenshots of failed tests
+        if: failure() && contains(fromJSON('["design-review", "pr-preview", "draw-account", "wallet-reload"]'), matrix.server)
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }} test-results ${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 5
 
   check:
     if: always()

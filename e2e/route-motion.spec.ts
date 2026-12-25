@@ -105,13 +105,30 @@ async function recordMenuPress(page: Page, path: MenuPath, isMobile: boolean): P
   return isWebKit(page) ? recordPainted(page, run, () => h1[path]) : run()
 }
 
-// A phone opens a coin from Market with a 200 ms fade. Every false drop seen on a coin was on a phone, so a wide window's
-// 120 ms fade keeps the plain check.
+// A fade to or from a coin: 200 ms when a phone opens one from Market, 120 ms on a wide window. WebKit has returned an
+// opacity from earlier in the fade at the end of both (#144).
 async function recordCoinFade(page: Page, act: () => Promise<unknown>): Promise<Recorded> {
   const run = () => record(page, act)
+  if (!isWebKit(page)) return run()
   const heading = ({ frames }: Recording) => frames.at(-1)!.heads[0]!
-  return isWebKit(page) && narrow(page) ? recordPainted(page, run, heading) : run()
+  if (narrow(page)) return recordPainted(page, run, heading)
+  // On a wide window the coin's photo, price chart and status can replace their placeholders right as the 120 ms fade
+  // ends. The pictures would then show different screens, so these parts stay hidden while they are taken. The rest of
+  // the body still shows how strong it is.
+  const hidden = await page.addStyleTag({
+    content:
+      "#coin-page :is(.coin-photo, .chart-slot, .chip-status) { visibility: hidden !important }",
+  })
+  try {
+    return await recordPainted(page, run, heading)
+  } finally {
+    await hidden.evaluate((style: HTMLStyleElement) => style.remove())
+  }
 }
+
+// A move that fades on a wide window only. A phone shows its page at once, so there is no fade to picture.
+const recordWideFade = (page: Page, act: () => Promise<unknown>): Promise<Recorded> =>
+  narrow(page) ? record(page, act) : recordCoinFade(page, act)
 
 // Opens a menu page and waits until the menu's warm-up has the other two pages' payloads, so a press answers from
 // memory. The warm-up runs in idle time, which a slow runner reaches late.
@@ -618,7 +635,7 @@ for (const from of ["/", "/market"] as const)
       const coin = new URL(href, page.url()).href
       const listHead = h1[from]
 
-      const recordOpen = from === "/market" ? recordCoinFade : record
+      const recordOpen = from === "/market" ? recordCoinFade : recordWideFade
       const opened = await recordOpen(page, () => card.click())
       await expect(page).toHaveURL(coin)
       const coinHead = opened.frames.at(-1)!.heads[0]!
@@ -629,7 +646,9 @@ for (const from of ["/", "/market"] as const)
         expectFade(opened, coinHead, false, narrow(page))
       }
 
-      const back = await record(page, () => page.goBack({ waitUntil: "commit" }))
+      // Back to Market never fades.
+      const recordBack = from === "/market" ? record : recordWideFade
+      const back = await recordBack(page, () => page.goBack({ waitUntil: "commit" }))
       await expect(page).toHaveURL(new RegExp(`${from === "/" ? "/" : "/market"}\\?lang=en$`))
       expectCleanFrames(back.frames, listHead)
       if (from === "/market")
@@ -638,7 +657,7 @@ for (const from of ["/", "/market"] as const)
       else expectFade(back, listHead)
       expect(Math.round(await page.evaluate(() => scrollY))).toBe(left.scroll)
 
-      const forward = await record(page, () => page.goForward({ waitUntil: "commit" }))
+      const forward = await recordWideFade(page, () => page.goForward({ waitUntil: "commit" }))
       await expect(page).toHaveURL(coin)
       expectCleanFrames(forward.frames, coinHead)
       if (narrow(page)) expectStationaryArrival(forward)
@@ -1233,7 +1252,7 @@ test("a coin pressed on a menu page's opening screen moves as a coin, not as the
   await page.locator('#main-navigation a[data-locale-path="/market"]').click()
   const card = page.locator("[data-route-skeleton] .market-catalog .prize").first()
   const coin = new URL((await card.getAttribute("href"))!, page.url()).href
-  const result = await record(page, async () => {
+  const result = await recordWideFade(page, async () => {
     await card.click()
     await page.waitForTimeout(200)
     gate.resolve()

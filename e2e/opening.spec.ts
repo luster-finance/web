@@ -516,6 +516,7 @@ test.describe("submitted pack opening", () => {
     test(`a reveal whose audio output is ${output} keeps its picture and its result`, async ({
       page,
       browserName,
+      isMobile,
     }) => {
       test.skip(browserName !== "chromium", "Only Chrome starts without an output and moves to one")
       const audio = await watchAudio(page)
@@ -526,7 +527,7 @@ test.describe("submitted pack opening", () => {
       })
       const id = await visit(page, "pack-grail")
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-      await packButton(page).click()
+      await tapPack(page, isMobile)
       await expect(opening(page)).toHaveAttribute("data-phase", "core")
       expect(await audio.read()).toMatchObject({ contexts: 1, sources: [] })
       if (output === "late") {
@@ -1466,13 +1467,14 @@ test.describe("submitted pack opening", () => {
     const { width, height } = page.viewportSize()!
     await page.setViewportSize({ width: width - 20, height: height - 40 })
     await hidden()
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await proof(page, id, "grail")
   })
 
   test("reduced motion turned off before the tear still draws the light of the reveal", async ({
     page,
+    isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
@@ -1482,7 +1484,7 @@ test.describe("submitted pack opening", () => {
     await page.waitForLoadState("networkidle")
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await expect(opening(page)).toHaveAttribute("data-rm", "0")
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     const drawn = await opening(page)
       .locator(".ray, .colours")
@@ -1526,7 +1528,7 @@ test.describe("submitted pack opening", () => {
       expect(await strength()).toBeCloseTo(before, 2)
     })
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await expect(light).toHaveCSS("opacity", "0")
     await resize(80)
@@ -1536,10 +1538,11 @@ test.describe("submitted pack opening", () => {
 
   test("the rising light goes to where the coin lands after the page changes its size", async ({
     page,
+    isMobile,
   }) => {
     const id = await visit(page, "pack-grail")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await packButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "core")
     const { width, height } = page.viewportSize()!
     const landing = () =>
@@ -1601,12 +1604,15 @@ test.describe("submitted pack opening", () => {
 
   for (const action of ["Skip", "Escape"] as const)
     for (const moment of ["before the tear", "after the tear", "after the hit"] as const)
-      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({ page }) => {
+      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({
+        page,
+        isMobile,
+      }) => {
         const id = await visit(page, "pack-grail")
         await expect(opening(page)).toHaveAttribute("data-phase", "idle")
         await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
         if (moment !== "before the tear") {
-          await packButton(page).click()
+          await tapPack(page, isMobile)
           await expect(opening(page)).toHaveAttribute(
             "data-phase",
             moment === "after the hit" ? "reveal" : "core",

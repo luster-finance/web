@@ -165,6 +165,19 @@ test("one image that loads before the others fail does not end the wait", async 
   expect(reload).not.toHaveBeenCalled()
 })
 
+test("an image that never answers is asked for again and decides nothing", async () => {
+  const importWhileStaying = await openDocument()
+  const component = watch(importWhileStaying(fails))
+  await flush()
+  expect(probes).toHaveLength(1)
+  jest.advanceTimersByTime(1000)
+  expect(probes).toHaveLength(2)
+  await imageLoads()
+  expect(component.state).toBe("pending")
+  await imageLoads()
+  expect(component.state).toBe("failed")
+})
+
 test("a page that stayed once is waited for again when it leaves later", async () => {
   const importWhileStaying = await openDocument()
   const first = watch(importWhileStaying(mock(async () => "module").mockImplementationOnce(fails)))

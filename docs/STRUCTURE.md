@@ -46,6 +46,8 @@
 
 [src/leaving-imports.ts](../src/leaving-imports.ts) は、WebKit がページを離れるときに取り消した React の部品の読み込みを、画面が残るか分かるまで保留にする。画面が残るかは [src/document-resume.ts](../src/document-resume.ts) で確かめる。
 
+[src/menu-press-entry.ts](../src/menu-press-entry.ts) は `<head>` に埋め込むスクリプトで、画面の起動が終わる前に押したメニューの項目を、次のページまで選択中の見た目にする。
+
 `src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 
 未登録URLの404画面は[src/app/(site)/[...path]/not-found.tsx](../src/app/%28site%29/%5B...path%5D/not-found.tsx)が共通レイアウト内に表示する。

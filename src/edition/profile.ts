@@ -79,11 +79,13 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
 export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
-    pullsBox = document.getElementById("p-pulls")
-  if (!walletBox || !coinsBox || !pullsBox) return
+    pullsBox = document.getElementById("p-pulls"),
+    drawCostRow = document.getElementById("profile-draw-cost")
+  if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
-  const drawCost = walletBox.querySelector<HTMLElement>("#profile-draw-cost")!
+  // The row stays in use after the wallet card replaces the server's markup.
+  const drawCost = drawCostRow
   let historySheet: Sheet | null = null,
     address: string | null = null,
     page = 1

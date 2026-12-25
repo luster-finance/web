@@ -104,7 +104,7 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 PRはマージ予定のコミットをその第1親と比較し、GitHubの変更件数と一致しない場合は全検査に戻す。`main`と`release/**`へのpushでは同じブランチでpushの`check`が成功した直近の祖先から差分を取る。途中のpushが取り消されても、それ以降の未検査の変更が残る。成功履歴の直近100件に該当する祖先がない場合、差分が空・不完全な場合、または対応するspecがなくなった場合は全検査に戻す。改名は1件として数え、旧名と新名の両方を判定する。
 
-`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
+`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、別ページからの抽選と口座の切り替えの試験用の`draw-account`(5180)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
 ### 開封のレビュー用 Worker
 

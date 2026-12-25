@@ -137,6 +137,7 @@ function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<voi
   const node = { isConnected: true, dataset: {} }
   Object.assign(globalThis, {
     document: Object.assign(new EventTarget(), {
+      documentElement: { dataset: {} },
       getElementById: () => node,
       referrer: handoff?.intent.source ?? "",
     }),

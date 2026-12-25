@@ -9,6 +9,7 @@ export type ToastVisibility = "visible" | "waiting" | "dismissed"
 type Toast = {
   kind: "success" | "info" | "error"
   title: string
+  wrapTitle?: boolean
   detail?: string
   action?: { label: string; run: () => void }
   /** A line of its own below the detail. */
@@ -173,6 +174,7 @@ const iconPaths = {
 export function showToast({
   kind,
   title,
+  wrapTitle,
   detail,
   action,
   link,
@@ -281,6 +283,7 @@ export function showToast({
   entries.unshift(entry)
   layout()
   const heading = h("span", { className: "toast-title", title })
+  if (wrapTitle) heading.dataset.wrap = ""
   const description = detail === undefined ? null : h("span", { className: "toast-detail" }, detail)
   setText(heading, title)
   feedback.append(heading)

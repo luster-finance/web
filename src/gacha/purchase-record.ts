@@ -20,11 +20,15 @@ export type OpenPurchase = {
   signature: string
   /** Past this block height the network no longer accepts the transaction. */
   lastValidBlockHeight: number
+  /** The finalized purchase was observed before the result was saved. */
+  confirmed?: true
 }
 
 export type SavedPurchase = PurchaseResult & {
   at: number
   signature: string
+  /** Older saved results only have the settlement signature. */
+  purchaseSignature?: string
   /** Missing until two providers gave a final answer. A saved answer is never read again. */
   check?: BlockAnswer
 }
@@ -35,6 +39,7 @@ export type RefundedPurchase = {
   /** Lamports that came back: what the purchase paid. */
   paid: number
   at: number
+  purchaseSignature?: string
   /** The transaction that paid it back. */
   signature: string
 }
@@ -95,6 +100,11 @@ export function purchaseRecord(
     key,
     read,
     open: (open: OpenPurchase) => write({ ...read(), open }),
+    confirm(signature: string) {
+      const record = read()
+      if (record.open?.signature === signature && record.open.confirmed !== true)
+        write({ ...record, open: { ...record.open, confirmed: true } })
+    },
     /** If shown, save the verified result and clear its open record in the same write. */
     deliver(ticket: string, result: SavedPurchase, shown = false) {
       const { open, results, refunds } = read()

@@ -51,6 +51,18 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 
 `GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
 
+契約更新前の事前版は、旧タブから受け取る16バイトのIDと、新版から受け取る8バイトの乱数を受理する。新版のIDは、Workerが署名する期限をリトルエンディアンの8バイトで表し、乱数を続けた16バイト。ブラウザーも署名された見積もりの期限から同じIDを組み立て、署名を求める前に券のアドレスを照合する。契約更新後に `QUOTE_REQUEST_ID=timed-only` を設定すると、旧16バイトの入力には `409` と `LegacyRequestId` を返す。
+
+見積もりの期限が確定済みClock sysvarの時刻より3,600秒を超えて先なら、予約と署名を行わず`QuoteTtlTooLong`を返す。試験者だけに発行する間、公開の受付表示は準備中になり、`DRAW_RENT_RETURN`は設定しない。接続済みの試験者の画面はウォレットの公開アドレスを受付照会に添え、見積もりの発行時にも同じ許可リストを照合する。一般再開時は契約と精算Workerの反映を確認し、`QUOTE_BUYERS=*`、`QUOTE_REQUEST_ID=timed-only`、`DRAW_RENT_RETURN=1`でWebを公開する。保管料を返す説明は`DRAW_RENT_RETURN`で切り替え、一般再開後の緊急停止中も表示を保つ。
+
+一般再開後は費用の行で保管料が後で戻ると案内する。返金通知には返金額を表示し、抽選用のアカウントが閉じられた後に保管料が戻ること、買い手側の操作が不要なこと、ネットワーク手数料は戻らないことを本文に記載する。Proofにも保管料が戻る条件を示す。
+
+公開の写しは `GET /ecvrf-proofs/<genesis>/<program>/<ticket>/<purchaseSignature>.json` にある。Web Workerは `ECVRF_PROOFS` で `luster-ecvrf-proofs` の同じキーを読み、保存された本文をそのまま返す。バケットを作成してからWeb、精算Workerの順に配備する。PRプレビューにはこのbindingを渡さない。
+
+Proofを開くと、まず確定済みの取引履歴からProofを組み立てて照合する。履歴だけで組み立てられず、抽選用の両アカウントの閉鎖を確認した時は公開の写しを読む。写しが読めなければ閉鎖イベントからの復元も試す。SDKで購入署名と取引履歴を照合し、写しの不一致と、履歴を取得できない結果を区別する。
+
+未着と判断するのは、期限切れが確定し、署名・券・証明の記録が見つからず、その後に公開の写しの経路が空の404を返した時。確定を知ったのに結果が読めない場合は、署名の状態が示すスロットか、現時点の確定済みスロットを下限として両アカウントを読み直す。結果が読めるまで、記録と署名を残して同じ購入を再確認する。
+
 代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
 
 | 設定                                                             | 種類            | 内容                                                                                                                      |

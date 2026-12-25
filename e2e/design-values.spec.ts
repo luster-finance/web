@@ -568,6 +568,55 @@ for (const width of [1440, 390])
     await expect.poll(surface).toBe("0")
   })
 
+test("a jump while the header surface fades in brings it at once, and plain scrolling keeps the fade", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await page.goto("/market?lang=en")
+  await expect(page.locator("#market-sort-filter")).toBeEnabled()
+  const root = page.locator("html")
+  const jump = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame)
+    const surface = () =>
+      Number(getComputedStyle(document.querySelector(".site-header")!, "::before").opacity)
+    scrollTo(0, 40)
+    await frame()
+    await frame()
+    const fading = surface()
+    scrollTo(0, 300)
+    await frame()
+    return { fading, landed: surface() }
+  })
+  expect(jump.fading, "the jump comes while the surface fades in").toBeLessThan(1)
+  expect(jump.landed, "the surface in the first frame after the jump").toBe(1)
+
+  await page.evaluate(() => scrollTo(0, 0))
+  await expect(root).not.toHaveAttribute("data-scrolled")
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => getComputedStyle(document.querySelector(".site-header")!, "::before").opacity,
+      ),
+    )
+    .toBe("0")
+  // Small steps, one a frame, until the surface is whole.
+  const fade = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame)
+    const header = document.querySelector<HTMLElement>(".site-header")!
+    let ended = 0
+    header.addEventListener("transitionend", (event) => {
+      if (event.pseudoElement === "::before") ended = event.elapsedTime
+    })
+    while (!ended && scrollY < 2000) {
+      scrollBy(0, 8)
+      await frame()
+    }
+    return ended
+  })
+  expect(fade, "seconds the surface takes while a visitor scrolls").toBeCloseTo(0.45)
+  await expect(root).toHaveAttribute("data-scrolled", "")
+})
+
 test("Back to a scrolled page never shows its text through a clear header", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 })
   // The least the surface showed while the page was scrolled: in every frame, and before the page itself hears of

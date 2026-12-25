@@ -1071,6 +1071,16 @@ test.describe("submitted pack opening", () => {
       }
       const records: { y?: number; size?: number; at?: number; start?: number } = {}
       Object.assign(window, { revealHandoff: records })
+      // A busy runner fires timers late, so the reveal is timed by when the timer that starts it was due.
+      let due: number | undefined
+      const setTimer = window.setTimeout.bind(window)
+      window.setTimeout = ((run: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) => {
+        const at = performance.now() + delay
+        return setTimer(() => {
+          due = at
+          run(...args)
+        }, delay)
+      }) as typeof window.setTimeout
       const dialog = orb.closest("dialog")!
       const firstTransform = (motion: Animation) =>
         (motion.effect as KeyframeEffect).getKeyframes()[0]?.transform
@@ -1085,7 +1095,7 @@ test.describe("submitted pack opening", () => {
           }
         }
         if (dialog.dataset.phase === "reveal") {
-          records.at = performance.now()
+          records.at = due
           observer.disconnect()
         }
       })
@@ -1108,7 +1118,7 @@ test.describe("submitted pack opening", () => {
     )
     expect(handoff.y).toBeCloseTo(start.y, 1)
     expect(handoff.size).toBeCloseTo(start.size, 2)
-    expect(Math.abs(handoff.at - handoff.start - fanfares.rare.hits[0])).toBeLessThan(100)
+    expect(Math.abs(handoff.at - handoff.start - fanfares.rare.hits[0])).toBeLessThan(20)
     await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
     const [sound] = reveals((await audio.read()).sources)
     // The file is 50 ms longer than the table, and WebKit can also count the AAC frame that comes before the sound.

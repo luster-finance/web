@@ -1,6 +1,28 @@
 import { describe, expect, test } from "bun:test"
 
-import { isolatedOrigin, payload, validId } from "../src/analytics/events"
+import { isolatedOrigin, measurement, payload, validId } from "../src/analytics/events"
+
+const { vars } = Bun.JSONC.parse(
+  await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text(),
+) as { vars: Record<string, string> }
+
+describe("the deployed GA4 settings", () => {
+  test("turn on measurement on the production host", () => {
+    expect(measurement("testnet.luster.finance", vars)).toEqual({
+      id: vars.GA4_MEASUREMENT_ID,
+      frame: vars.GA4_FRAME_ORIGIN,
+    })
+  })
+  test.each([
+    "127.0.0.1:5179",
+    "localhost:5179",
+    "2a864f48-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "testnet.luster.finance.example.invalid",
+    null,
+  ])("stay unused on %s", (host) => {
+    expect(measurement(host, vars)).toEqual({ id: "", frame: "" })
+  })
+})
 
 describe("GA4 wire contract", () => {
   test("accepts only a web measurement ID", () => {

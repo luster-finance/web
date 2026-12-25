@@ -376,7 +376,7 @@ export function purchaseChain({
   }) => {
     const follow = (saved: OpenPurchase) => {
       current = saved
-      signed(saved.signature)
+      signed(saved.signature, saved.ticket)
       return "sent" as const
     }
     const outcome = await lock(record.key, async () => {
@@ -453,12 +453,13 @@ export function purchaseChain({
         return "unprepared"
       }
       current = open
-      signed(open.signature)
+      signed(open.signature, open.ticket)
       try {
         const sending = connection.sendRawTransaction(bytes, { preflightCommitment: "confirmed" })
         submitted({
           ticket: open.ticket,
           signature: open.signature,
+          signedAt: approvedAt.monotonic,
           accepted: sending.then(
             (signature) => signature === open.signature,
             () => false,
@@ -504,6 +505,7 @@ export function purchaseChain({
     const open = current
     const delivery = (delivered: SavedPurchase) => ({
       delivered,
+      canReopen: () => record.hasOpen(open.ticket),
       close() {
         try {
           record.deliver(open.ticket, delivered)

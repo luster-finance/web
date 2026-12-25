@@ -1,12 +1,15 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { fanfares, soundTail } from "../src/edition/pack-opening/fanfare"
+
 const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
 const opening = (page: Page) => page.locator("dialog.pack-opening[open]")
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const resultDialog = (page: Page) => page.getByRole("dialog").filter({ has: result(page) })
 const audioButton = (page: Page) => modal(page).getByRole("button", { name: "Pack opening sound" })
-const openButton = (page: Page) => modal(page).getByRole("button", { name: "Open", exact: true })
+const packButton = (page: Page) =>
+  modal(page).getByRole("button", { name: "Open the pack", exact: true })
 const recording = /\/recorded(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
 const revealSound = /\/(common|scarce|rare|grail)(?:[.-][^/]+)?\.m4a(?:\?.*)?$/
 type Source = { duration: number; start: number; offset?: number; end?: number; cut?: number }
@@ -160,6 +163,30 @@ async function visit(page: Page, state = "pack-grail", lang = "en") {
   return (await opening(page).getAttribute("data-opening-id"))!
 }
 
+/**
+ * Opens the Rare pack before its result and holds the art. The page waits 4 s for art from the moment the result
+ * arrives, so `deliver` sends the result only once a test is ready for it, and ends when the page asks for the art.
+ */
+async function visitBeforeResult(page: Page) {
+  const requested = Promise.withResolvers<void>()
+  const art = Promise.withResolvers<void>()
+  await page.route(rareArt, async (route) => {
+    if (new URL(route.request().url()).pathname.startsWith("/inventory/")) requested.resolve()
+    await art.promise
+    await route.continue()
+  })
+  return {
+    id: await visit(page, "pack-rare&result=held"),
+    deliver: async () => {
+      await page.evaluate(() =>
+        document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
+      )
+      await requested.promise
+    },
+    releaseArt: () => art.resolve(),
+  }
+}
+
 async function pauseClockBeforeNavigation(page: Page) {
   const time = Date.now()
   await page.clock.install({ time })
@@ -180,6 +207,14 @@ async function proof(page: Page, id: string, tier: Winner, hasArt = true) {
     "href",
     new RegExp(`/${id}(?:\\?|$)`),
   )
+}
+
+async function tapPack(page: Page, isMobile: boolean) {
+  const pack = packButton(page)
+  const rect = (await pack.boundingBox())!
+  const position = { x: rect.width / 2, y: rect.height * 0.75 }
+  if (isMobile) await pack.tap({ position })
+  else await pack.click({ position })
 }
 
 async function swipe(
@@ -231,16 +266,14 @@ test.describe("submitted pack opening", () => {
     )
   })
 
-  for (const via of ["Open", "keyboard", "swipe", "flick", "full drag"] as const) {
+  for (const via of ["tap", "keyboard", "swipe", "flick", "full drag"] as const) {
     test(`recorded tear finishes once via ${via}`, async ({ page, browserName, isMobile }) => {
       const audio = await watchAudio(page)
       const id = await visit(page, "pack-common")
       await recordingReady(page, audio)
-      if (via === "Open") await openButton(page).click()
-      else if (via === "keyboard") {
-        await modal(page).focus()
-        await page.keyboard.press("Enter")
-      } else {
+      if (via === "tap") await tapPack(page, isMobile)
+      else if (via === "keyboard") await packButton(page).press("Enter")
+      else {
         const touch = isMobile && browserName === "chromium"
         const fraction = via === "flick" ? 0.72 : via === "full drag" ? 1 : 0.92
         await swipe(page, fraction, touch, undefined, 0.1, "touchEnd", via === "flick")
@@ -362,7 +395,7 @@ test.describe("submitted pack opening", () => {
       const audio = await watchAudio(page, setting === "off")
       if (setting === "reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
       const id = await visit(page, "pack-common")
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await proof(page, id, "common")
       expect([...audio.assets, ...audio.shows]).toEqual([])
       expect(await audio.read()).toEqual({ contexts: 0, buffers: 0, sources: [] })
@@ -386,7 +419,7 @@ test.describe("submitted pack opening", () => {
       expect(audio.assets).toHaveLength(0)
       await audioButton(page).click()
       await expect.poll(() => audio.assets.length).toBe(1)
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await proof(page, id, "common")
       late.resolve()
       const { sources } = await audio.read()
@@ -416,7 +449,7 @@ test.describe("submitted pack opening", () => {
             look()
           }),
       )
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       // The coin stands still at its largest for 90 ms, so the first frame after the hit shows it there.
       expect(await landed).toBeGreaterThan(1)
       await expect(opening(page).locator(".tier-name")).toHaveText(
@@ -435,7 +468,7 @@ test.describe("submitted pack opening", () => {
       const id = await visit(page, "pack-grail")
       await recordingReady(page, audio)
       await expect.poll(() => audio.shows).toEqual(["grail"])
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       if (moment === "climb")
         await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
       else await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
@@ -459,7 +492,7 @@ test.describe("submitted pack opening", () => {
     const id = await visit(page, "pack-grail")
     await recordingReady(page, audio)
     await expect.poll(() => audio.shows).toEqual(["grail"])
-    await openButton(page).click()
+    await packButton(page).press("Enter")
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await audioButton(page).click()
     await expect.poll(async () => reveals((await audio.read()).sources)[0]!.cut).toBeGreaterThan(0)
@@ -489,7 +522,7 @@ test.describe("submitted pack opening", () => {
       const id = await visit(page, "pack-grail")
       await recordingReady(page, audio)
       await expect.poll(() => audio.shows).toEqual(["grail"])
-      await openButton(page).click()
+      await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
       expect(reveals((await audio.read()).sources)).toHaveLength(0)
       late.resolve()
@@ -507,6 +540,7 @@ test.describe("submitted pack opening", () => {
     test(`a reveal whose audio output is ${output} keeps its picture and its result`, async ({
       page,
       browserName,
+      isMobile,
     }) => {
       test.skip(browserName !== "chromium", "Only Chrome starts without an output and moves to one")
       const audio = await watchAudio(page)
@@ -517,7 +551,7 @@ test.describe("submitted pack opening", () => {
       })
       const id = await visit(page, "pack-grail")
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-      await openButton(page).click()
+      await tapPack(page, isMobile)
       await expect(opening(page)).toHaveAttribute("data-phase", "core")
       expect(await audio.read()).toMatchObject({ contexts: 1, sources: [] })
       if (output === "late") {
@@ -563,8 +597,7 @@ test.describe("submitted pack opening", () => {
     await expect(page).toHaveURL(/tier=common/)
     await expect(opening(page)).toHaveCount(1)
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    if (isMobile) await openButton(page).tap()
-    else await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(result(page)).toHaveAttribute("data-tier", "common")
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
     await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
@@ -582,9 +615,7 @@ test.describe("submitted pack opening", () => {
       isMobile,
     }) => {
       const id = await visit(page, `pack-${tier}`)
-      const open = modal(page).getByRole("button", { name: "Open", exact: true })
-      if (isMobile) await open.tap()
-      else await open.click()
+      await tapPack(page, isMobile)
       await proof(page, id, tier)
       await page.getByRole("button", { name: "Close", exact: true }).click()
       await expect(page.locator("#m-action button")).toBeFocused()
@@ -602,7 +633,7 @@ test.describe("submitted pack opening", () => {
     )
     const id = await visit(page, "pack-rare")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    const open = modal(page).getByRole("button", { name: "Open", exact: true })
+    const open = packButton(page)
     const hint = opening(page).getByText("Swipe right to open")
     const expectTearAt = async (x: number) => {
       await expect
@@ -652,7 +683,7 @@ test.describe("submitted pack opening", () => {
   for (const key of ["Enter", "Space"] as const) {
     test(`${key} opens the same draw and held keys do not dismiss it`, async ({ page }) => {
       const id = await visit(page, "pack-scarce")
-      await expect(opening(page)).toBeFocused()
+      await expect(packButton(page)).toBeFocused()
       await page.keyboard.down(key)
       await page.keyboard.down(key)
       await page.keyboard.up(key)
@@ -660,7 +691,100 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("tap on the pack opens it", async ({ page, isMobile }) => {
+  for (const detail of [0, 1]) {
+    test(`a click with detail ${detail} and no pointer events opens the pack`, async ({ page }) => {
+      const id = await visit(page, "pack-common")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await packButton(page).dispatchEvent("click", { detail, bubbles: true, cancelable: true })
+      await proof(page, id, "common")
+    })
+  }
+
+  test("letting go of the seal restores pack focus without a pointer focus ring", async ({
+    page,
+    isMobile,
+    browserName,
+  }) => {
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await expect(packButton(page)).toBeFocused()
+    await opening(page).evaluate((dialog) => {
+      const pack = dialog.querySelector(".pack-control")!
+      dialog.addEventListener(
+        "pointerup",
+        () =>
+          queueMicrotask(() => {
+            pack.dispatchEvent(new MouseEvent("click", { detail: 1, bubbles: true }))
+          }),
+        { once: true },
+      )
+    })
+    await swipe(page, 0.3, isMobile && browserName === "chromium")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const pack = packButton(page)
+    await expect(pack).toBeFocused()
+    await expect
+      .poll(() => pack.evaluate((button) => getComputedStyle(button, "::after").opacity))
+      .toBe("0")
+    await expect(result(page)).toHaveCount(0)
+    await page.keyboard.press("Tab")
+    await expect(audioButton(page)).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(pack).toBeFocused()
+    await page.keyboard.press("Enter")
+    await proof(page, id, "common")
+  })
+
+  for (const input of ["keyboard", "pointer"] as const) {
+    test(`purchase puts focus on the pack with the ${input} focus treatment`, async ({
+      page,
+      isMobile,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await page.goto(new URL("/?review=funded&wait=1&lang=en", review).href)
+      const draw = page.locator("#m-action button")
+      const approve = page.getByRole("button", { name: "Approve once", exact: true })
+      // A key press does not wait for the button like a click does.
+      await expect(draw).toBeEnabled()
+      if (input === "keyboard") {
+        await draw.press("Enter")
+        await approve.focus()
+        await page.keyboard.down("Enter")
+      } else if (isMobile) {
+        await draw.tap()
+        await approve.tap()
+      } else {
+        await draw.click()
+        await approve.click()
+      }
+
+      const pack = packButton(page)
+      await expect(pack).toBeFocused()
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toHaveCount(0)
+      await expect(modal(page)).not.toHaveAttribute("aria-describedby")
+      await expect(modal(page).getByText("Swipe right to open")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      )
+      const outline = () => pack.evaluate((button) => getComputedStyle(button, "::after").opacity)
+      await expect.poll(outline).toBe(input === "keyboard" ? "1" : "0")
+
+      if (input === "keyboard") {
+        await page.keyboard.down("Enter")
+        await page.keyboard.up("Enter")
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await page.keyboard.press("Tab")
+        await expect(audioButton(page)).toBeFocused()
+        await page.keyboard.press("Shift+Tab")
+        await expect(pack).toBeFocused()
+        await page.keyboard.press("Space")
+        await expect(result(page)).toBeVisible()
+      }
+    })
+  }
+
+  test("tap on the upper half of the pack opens it", async ({ page, isMobile }) => {
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     const hit = opening(page).locator(".hit")
@@ -669,26 +793,27 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "common")
   })
 
-  test("a 94% swipe starting on the lower half leaves the pack intact", async ({
+  test("swipes starting on the lower half leave the pack intact even when they end on it", async ({
     page,
     browserName,
     isMobile,
   }) => {
-    test.skip(isMobile && browserName !== "chromium", "Touch drag uses Chromium's input protocol")
     const id = await visit(page, "pack-common")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await swipe(
-      page,
-      0.94,
-      isMobile,
-      async () => {
-        await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
-        await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeVisible()
-      },
-      0.75,
-    )
-    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+    for (const fraction of [0.4, 0.94]) {
+      await swipe(
+        page,
+        fraction,
+        isMobile && browserName === "chromium",
+        async () => {
+          await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+          await expect(packButton(page)).toBeVisible()
+        },
+        0.75,
+      )
+      await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle", { timeout: 1000 })
+    }
     await expect(opening(page).locator(".rest")).toHaveCSS(
       "transform",
       "matrix(1, 0, 0, 1, 0, 0)",
@@ -739,7 +864,7 @@ test.describe("submitted pack opening", () => {
         attributeFilter: ["data-pack-handoff"],
       })
     })
-    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    await packButton(page).press("Enter")
     await proof(page, id, "common")
     const sent = await page.locator("body").getAttribute("data-handoff-escape")
     expect(sent, "the handoff got Escape").not.toBeNull()
@@ -784,15 +909,17 @@ test.describe("submitted pack opening", () => {
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
     await visit(page)
-    await expect(modal(page)).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
     await expect(opening(page)).toHaveJSProperty("open", true)
     await expect(page.locator("html")).toHaveCSS("overflow", "hidden")
     await page.keyboard.press("Tab")
     await expect(modal(page).getByRole("button", { name: "Pack opening sound" })).toBeFocused()
     await page.keyboard.press("Shift+Tab")
-    await expect(modal(page).getByRole("button", { name: "Open", exact: true })).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
+    await page.keyboard.press("Shift+Tab")
+    await expect(modal(page).getByRole("button", { name: "Skip" })).toBeFocused()
     await page.keyboard.press("Tab")
-    await expect(modal(page).getByRole("button", { name: "Pack opening sound" })).toBeFocused()
+    await expect(packButton(page)).toBeFocused()
     const viewport = await opening(page).evaluate((dialog) => {
       const { x, y, width, height } = dialog.getBoundingClientRect()
       return {
@@ -871,7 +998,9 @@ test.describe("submitted pack opening", () => {
           observer.observe(document.body, { childList: true, subtree: true })
         }),
     )
-    await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+    // The pack takes no input until it has arrived.
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await packButton(page).press("Enter")
     const flight = await endpoint
     await expect(resultDialog(page).getByRole("heading")).toBeFocused()
     const target = await result(page)
@@ -893,23 +1022,109 @@ test.describe("submitted pack opening", () => {
   })
 
   test("uses the real card only after the slow winning image decodes", async ({ page }) => {
-    const held = Promise.withResolvers<void>()
-    await page.route("**/laureate.webp", async (route) => {
-      await held.promise
-      await route.continue()
-    })
-    const id = await visit(page, "pack-rare")
+    const { id, deliver, releaseArt } = await visitBeforeResult(page)
     try {
-      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+      await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
-      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+      await deliver()
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(result(page)).toHaveCount(0)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
     } finally {
-      held.resolve()
+      releaseArt()
     }
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
+    await proof(page, id, "rare")
+  })
+
+  test("a result during the descent carries the light into the original Rare fanfare", async ({
+    page,
+  }) => {
+    const audio = await watchAudio(page)
+    const { id, deliver, releaseArt } = await visitBeforeResult(page)
+    await recordingReady(page, audio)
+    const light = opening(page).locator(".orb")
+    await packButton(page).press("Enter")
+    await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+    await expect
+      .poll(() =>
+        light.evaluate((orb) =>
+          orb.getAnimations().some((animation) => animation.effect?.getTiming().duration === 900),
+        ),
+      )
+      .toBe(true)
+    const start = await light.evaluate((orb) => {
+      const lowering = orb
+        .getAnimations()
+        .find((item) => item.effect?.getTiming().duration === 900)!
+      const swarm = orb.querySelector<HTMLElement>(".orb-swell")!
+      lowering.pause()
+      lowering.currentTime = 450
+      const pulse = swarm.getAnimations()[0]!
+      pulse.pause()
+      pulse.currentTime = 1200
+      const before = {
+        y: new DOMMatrix(getComputedStyle(orb).transform).f,
+        size: new DOMMatrix(getComputedStyle(swarm).transform).a,
+      }
+      const records: { y?: number; size?: number; at?: number; start?: number } = {}
+      Object.assign(window, { revealHandoff: records })
+      // A busy runner fires timers late, so the reveal is timed by when the timer that starts it was due.
+      let due: number | undefined
+      const setTimer = window.setTimeout.bind(window)
+      window.setTimeout = ((run: (...args: unknown[]) => void, delay = 0, ...args: unknown[]) => {
+        const at = performance.now() + delay
+        return setTimer(() => {
+          due = at
+          run(...args)
+        }, delay)
+      }) as typeof window.setTimeout
+      const dialog = orb.closest("dialog")!
+      const firstTransform = (motion: Animation) =>
+        (motion.effect as KeyframeEffect).getKeyframes()[0]?.transform
+      const observer = new MutationObserver(() => {
+        if (dialog.dataset.tier === "rare" && records.start === undefined) {
+          const movement = orb.getAnimations().find((motion) => firstTransform(motion))
+          const growth = swarm.getAnimations().find((motion) => firstTransform(motion))
+          if (movement && growth && typeof growth.startTime === "number") {
+            records.y = new DOMMatrix(String(firstTransform(movement))).f
+            records.size = new DOMMatrix(String(firstTransform(growth))).a
+            records.start = growth.startTime
+          }
+        }
+        if (dialog.dataset.phase === "reveal") {
+          records.at = due
+          observer.disconnect()
+        }
+      })
+      observer.observe(dialog, { attributeFilter: ["data-phase", "data-tier"] })
+      return before
+    })
+    expect(reveals((await audio.read()).sources)).toHaveLength(0)
+    await deliver()
+    await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+    releaseArt()
+    await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+    const handoff = await page.evaluate(
+      () =>
+        Reflect.get(window, "revealHandoff") as {
+          y: number
+          size: number
+          start: number
+          at: number
+        },
+    )
+    expect(handoff.y).toBeCloseTo(start.y, 1)
+    expect(handoff.size).toBeCloseTo(start.size, 2)
+    expect(Math.abs(handoff.at - handoff.start - fanfares.rare.hits[0])).toBeLessThan(20)
+    await expect.poll(async () => reveals((await audio.read()).sources).length).toBe(1)
+    const [sound] = reveals((await audio.read()).sources)
+    // The file is 50 ms longer than the table, and WebKit can also count the AAC frame that comes before the sound.
+    const length = (fanfares.rare.end + soundTail) / 1_000
+    expect(sound!.duration).toBeGreaterThan(length - 0.01)
+    expect(sound!.duration).toBeLessThan(length + 0.1)
     await proof(page, id, "rare")
   })
 
@@ -949,7 +1164,7 @@ test.describe("submitted pack opening", () => {
       const response = page.waitForResponse((response) => response.url().endsWith("/laureate.webp"))
       release.resolve()
       await (await response).finished()
-      await modal(page).getByRole("button", { name: "Open", exact: true }).click()
+      await packButton(page).press("Enter")
     } finally {
       release.resolve()
     }
@@ -974,6 +1189,7 @@ test.describe("submitted pack opening", () => {
         const held = page.waitForTimeout(12_100)
         if (action !== "Open") await held
         if (action === "Escape") await page.keyboard.press(action)
+        else if (action === "Open") await packButton(page).press("Enter")
         else await modal(page).getByRole("button", { name: action, exact: true }).click()
         await expect(resultDialog(page).getByRole("heading")).toBeFocused({ timeout: 7000 })
         await proof(page, id, "rare", false)
@@ -1031,25 +1247,26 @@ test.describe("submitted pack opening", () => {
         const status = opening(page).getByRole("status")
         if (delay === 700) {
           await page.clock.runFor(200)
-          await expect(status).toHaveCount(0)
+          await expect(status).toBeEmpty()
           release.resolve()
           await proof(page, id, "rare")
         } else {
           await page.clock.runFor(349)
-          await expect(status).toHaveCount(0)
+          await expect(status).toBeEmpty()
           await page.clock.runFor(1)
-          await expect(status).toHaveText("Checking your result…")
+          await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+          await expect(status).toBeEmpty()
           await expect(opening(page)).not.toHaveAttribute("data-tier")
           await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "1")
           await expect(opening(page).locator(".orb-white")).toHaveCSS("opacity", "1")
-          await expect(opening(page).locator(".orb-wait")).toHaveCSS("opacity", "0.7")
+          await expect(opening(page).locator(".wait-motes")).toBeVisible()
           if (delay === 3000) {
             await page.clock.runFor(delay - 350)
             release.resolve()
             await proof(page, id, "rare")
           } else {
             await page.clock.runFor(3999 - 350)
-            await expect(status).toBeVisible()
+            await expect(status).toBeEmpty()
             await expect(result(page)).toHaveCount(0)
             await page.clock.runFor(1)
             await proof(page, id, "rare", false)
@@ -1160,17 +1377,19 @@ test.describe("submitted pack opening", () => {
           look()
         })
         // What the press starts on the pack, read at once: a slow runner may paint no frame of a short fade.
-        const fades = await modal(page)
-          .getByRole("button", { name: action, exact: true })
-          .evaluate((button: HTMLElement) => {
-            const scene = document.querySelector("dialog.pack-opening .scene")!
-            button.click()
-            return scene.getAnimations().map(({ effect }) => {
-              const { duration } = effect!.getTiming()
-              const frames = (effect as KeyframeEffect).getKeyframes()
-              return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
-            })
+        const control =
+          action === "Open"
+            ? packButton(page)
+            : modal(page).getByRole("button", { name: action, exact: true })
+        const fades = await control.evaluate((button: HTMLElement) => {
+          const scene = document.querySelector("dialog.pack-opening .scene")!
+          button.click()
+          return scene.getAnimations().map(({ effect }) => {
+            const { duration } = effect!.getTiming()
+            const frames = (effect as KeyframeEffect).getKeyframes()
+            return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
           })
+        })
         await expect(result(page)).toBeVisible()
         const { lefts, lights, flashes, coins } = await page.evaluate(
           () =>
@@ -1212,7 +1431,9 @@ test.describe("submitted pack opening", () => {
         }
       })
 
-  test("with reduced motion a late result is announced in words alone", async ({ page }) => {
+  test("with reduced motion, waiting for art keeps the pack without lighting the orb", async ({
+    page,
+  }) => {
     const release = Promise.withResolvers<void>()
     await page.route(rareArt, async (route) => {
       await release.promise
@@ -1220,10 +1441,21 @@ test.describe("submitted pack opening", () => {
     })
     await page.emulateMedia({ reducedMotion: "reduce" })
     try {
+      await pauseClockBeforeNavigation(page)
       const id = await visit(page, "pack-rare")
       await page.keyboard.press("Enter")
-      await expect(opening(page).getByRole("status")).toHaveText("Checking your result…")
+      await page.clock.runFor(1)
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(opening(page).locator(".orb")).toHaveCSS("opacity", "0")
+      await page.clock.runFor(1_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await expect(opening(page).getByRole("status")).toBeEmpty()
+      await expect(modal(page).getByRole("button", { name: "Close", exact: true })).toHaveCount(0)
+      const pack = opening(page).locator(".scene")
+      expect(await pack.evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(
+        0.7,
+      )
       release.resolve()
       await proof(page, id, "rare")
     } finally {
@@ -1263,13 +1495,14 @@ test.describe("submitted pack opening", () => {
     const { width, height } = page.viewportSize()!
     await page.setViewportSize({ width: width - 20, height: height - 40 })
     await hidden()
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await proof(page, id, "grail")
   })
 
   test("reduced motion turned off before the tear still draws the light of the reveal", async ({
     page,
+    isMobile,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
@@ -1279,7 +1512,7 @@ test.describe("submitted pack opening", () => {
     await page.waitForLoadState("networkidle")
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await expect(opening(page)).toHaveAttribute("data-rm", "0")
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     const drawn = await opening(page)
       .locator(".ray, .colours")
@@ -1317,13 +1550,14 @@ test.describe("submitted pack opening", () => {
     const strength = () => light.evaluate((node) => Number(getComputedStyle(node).opacity))
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
     await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
-      await expect.poll(strength).toBeGreaterThan(0.3)
+      // The cut follows the finger, so its light is still growing for a moment after the finger stops.
+      await expect.poll(strength).toBeCloseTo(0.4, 2)
       const before = await strength()
       await resize(40)
       expect(await strength()).toBeCloseTo(before, 2)
     })
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await expect(light).toHaveCSS("opacity", "0")
     await resize(80)
@@ -1333,10 +1567,11 @@ test.describe("submitted pack opening", () => {
 
   test("the rising light goes to where the coin lands after the page changes its size", async ({
     page,
+    isMobile,
   }) => {
     const id = await visit(page, "pack-grail")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await expect(opening(page)).toHaveAttribute("data-phase", "core")
     const { width, height } = page.viewportSize()!
     const landing = () =>
@@ -1379,7 +1614,7 @@ test.describe("submitted pack opening", () => {
         if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
         observer.disconnect()
         made.atPress = made.now
-        document.querySelector<HTMLButtonElement>("dialog.pack-opening .open")!.click()
+        document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-control")!.click()
       }).observe(document, { childList: true, subtree: true })
     })
     const id = await visit(page, "pack-grail")
@@ -1398,12 +1633,15 @@ test.describe("submitted pack opening", () => {
 
   for (const action of ["Skip", "Escape"] as const)
     for (const moment of ["before the tear", "after the tear", "after the hit"] as const)
-      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({ page }) => {
+      test(`${action} ${moment} leaves nothing of the reveal behind`, async ({
+        page,
+        isMobile,
+      }) => {
         const id = await visit(page, "pack-grail")
         await expect(opening(page)).toHaveAttribute("data-phase", "idle")
         await expect(opening(page).locator(".coin-spin img")).toHaveCount(1)
         if (moment !== "before the tear") {
-          await openButton(page).click()
+          await tapPack(page, isMobile)
           await expect(opening(page)).toHaveAttribute(
             "data-phase",
             moment === "after the hit" ? "reveal" : "core",
@@ -1518,7 +1756,7 @@ test.describe("submitted pack opening", () => {
       }
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")
       await expect.poll(async () => (await setup.read()).moves).toBe(moves * 2)
-      await openButton(page).click()
+      await tapPack(page, isMobile)
       await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
       await proof(page, id, "grail")
     })
@@ -1542,6 +1780,7 @@ test.describe("submitted pack opening", () => {
 
   test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
     page,
+    isMobile,
   }) => {
     const id = await visit(page, "pack-grail")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
@@ -1551,12 +1790,12 @@ test.describe("submitted pack opening", () => {
     for (const part of [".glowset", ".blast", ".dim", ".fx", ".tier-name"])
       await expect(opening(page).locator(part)).toBeHidden()
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "0")
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await proof(page, id, "grail")
     await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
   })
 
-  test("with reduced motion nothing of the reveal is set up", async ({ page }) => {
+  test("with reduced motion nothing of the reveal is set up", async ({ page, isMobile }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
     const id = await visit(page, "pack-grail")
@@ -1566,7 +1805,7 @@ test.describe("submitted pack opening", () => {
     await expect(opening(page)).not.toHaveAttribute("data-tier")
     await expect(opening(page).locator(".coin-spin img")).toHaveCount(0)
     await expect(opening(page).locator(".name-text")).toBeEmpty()
-    await openButton(page).click()
+    await tapPack(page, isMobile)
     await proof(page, id, "grail")
   })
 
@@ -1625,7 +1864,12 @@ test.describe("submitted pack opening", () => {
       await page.emulateMedia({ reducedMotion: "no-preference" })
       await page.clock.runFor(250)
       await page.emulateMedia({ reducedMotion: "reduce" })
-      await expect(opening(page)).toHaveAttribute("data-phase", "skip")
+      // Without motion the pack waits for the art where it is.
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      const pack = opening(page).locator(".scene")
+      expect(await pack.evaluate((node) => Number(getComputedStyle(node).opacity))).toBeGreaterThan(
+        0.7,
+      )
       await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     } finally {
       release.resolve()
@@ -1675,7 +1919,7 @@ test.describe("submitted pack opening", () => {
   }) => {
     await visit(page, "pack-measure", "ja")
     const dialog = opening(page)
-    await expect(dialog.locator(".open, .pack-skip")).toHaveCount(0)
+    await expect(dialog.getByRole("button")).toHaveCount(1)
     await expect(dialog.getByText("最後まで引いても大丈夫です。", { exact: false })).toBeVisible()
     const model = dialog.getByRole("textbox", { name: "機種名" })
     await expect(dialog).toBeFocused()

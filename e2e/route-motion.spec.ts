@@ -1838,6 +1838,19 @@ for (const motion of ["no-preference", "reduce"] as const) {
   })
 }
 
+for (const from of ["/market", "/coins/10"])
+  test(`Draw now from ${from} opens Gacha at the top with the pack in view`, async ({ page }) => {
+    await page.goto(from + "?lang=en")
+    await page.locator("#content a[data-free-draw]").first().click()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    const pack = page.locator("#m-stage")
+    await expect(pack).toBeVisible()
+    // Seeing the pack in view takes a drawn frame, which WebKit on Linux can hold back for seconds. So the position is
+    // read after it, and without waiting for more frames.
+    await expect(pack).toBeInViewport({ ratio: 0.9 })
+    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(0)
+  })
+
 for (const hydrated of [false, true]) {
   test(`the first visible Market coin accepts Draw now and sends one intent (${hydrated ? "router" : "document"})`, async ({
     page,

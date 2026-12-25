@@ -162,7 +162,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
   await coin.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/(\?lang=en)?(#m-action)?$/)
+  await expect(page).toHaveURL(/\/(\?lang=en)?$/)
   await expect(page.locator("#privy-modal-content")).toBeVisible()
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
 
@@ -1028,7 +1028,7 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
   await page.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page).toHaveURL(/\/\?lang=en$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
@@ -1804,10 +1804,10 @@ if (designReview) {
       await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
       await draw.click()
-      // Pending states show only inside the button; the pack keeps its place and size.
-      await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "wallet")
+      await expect(draw).toHaveText("Draw now")
       await sheet.getByRole("button", { name: "Approve once", exact: true }).click()
-      await expect(page.locator("#m-action button")).toHaveText("Checking purchase…")
+      await expect(draw).toHaveText("Draw now")
       expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
       await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       const opening = page.getByRole("dialog", { name: "Open your pack" })

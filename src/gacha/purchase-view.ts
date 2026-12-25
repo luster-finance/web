@@ -1,5 +1,4 @@
-// What the purchase panel says: the button on screen, a few words for screen readers, and a notice when something
-// went wrong or was paid back. Pure: src/gacha/purchase.ts moves the state, src/edition/purchase-panel.ts shows it.
+// What the purchase panel shows. The buyer's operation keeps the same button throughout.
 
 /** What the chain says about the pool, from the last read the page trusts. */
 export type Pool = "open" | "busy" | "soldOut" | "notOpen" | "unreadable"
@@ -15,6 +14,7 @@ export type OwnPurchase = {
   /** Lamports this purchase paid, which can differ from the price the page offers now. */
   paid: number
   signature?: string
+  ticket?: string
   /** Repeated reads failed, so the page cannot tell how the purchase ended. */
   unread?: boolean
 }
@@ -23,6 +23,7 @@ export type OwnPurchase = {
 export type Aftermath =
   | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
+  | { kind: "busy" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
   | { kind: "walletDidNotSign" }
   | { kind: "expiredPress" }
@@ -39,7 +40,7 @@ export type PurchaseState = {
   after: Aftermath | null
   /** The buyer asked to check again and the answer has not arrived. */
   checking: boolean
-  /** Two refusals in a row, or no quote: wait for the buyer to check instead of offering the same purchase again. */
+  /** Two refusals in a row or no quote. Keep the notice until the buyer presses again. */
   held: boolean
   quoteIssue?: "paused" | "reload"
   rentReturns?: boolean
@@ -56,27 +57,22 @@ export const initialPurchase: PurchaseState = {
   held: false,
 }
 
-/** draw starts a purchase, check rereads, reload refreshes the page, and blocked and working take no press. */
-export type Look = "draw" | "blocked" | "working" | "check" | "reload"
-
-const buttons = {
-  ready: ["draw", "Draw now"],
-  busy: ["blocked", "Someone is drawing"],
-  soldOut: ["blocked", "All coins drawn"],
-  notOpen: ["blocked", "Not open now"],
-  reload: ["reload", "Reload this page"],
-  clockPaused: ["check", "Check again"],
-  unreadable: ["check", "Check again"],
-  checking: ["working", "Checking…"],
-  preparing: ["working", "Checking…"],
-  wallet: ["working", "purchase.wallet"],
-  confirming: ["working", "Checking purchase…"],
-  drawing: ["working", "Drawing your coin…"],
-  resultUnknown: ["check", "Check again"],
-  checkingResult: ["working", "Checking…"],
-  refunding: ["working", "Refunding…"],
-} as const satisfies Record<string, readonly [Look, string]>
-export type PurchaseStep = keyof typeof buttons
+export type PurchaseStep =
+  | "ready"
+  | "busy"
+  | "soldOut"
+  | "notOpen"
+  | "reload"
+  | "clockPaused"
+  | "unreadable"
+  | "checking"
+  | "preparing"
+  | "wallet"
+  | "confirming"
+  | "drawing"
+  | "resultUnknown"
+  | "checkingResult"
+  | "refunding"
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
@@ -85,8 +81,11 @@ export type PurchaseNotice = {
     | "resultUnavailable"
     | "unreadable"
     | "refused"
+    | "expired"
+    | "refunding"
     | "refunded"
     | "signatureTimeout"
+    | "busy"
     | "quoteIssue"
     | "walletDidNotSign"
   kind: "error" | "info" | "success"
@@ -102,9 +101,9 @@ export type PurchaseNotice = {
 
 export type PurchaseView = {
   step: PurchaseStep
-  look: Look
+  look: "draw" | "blocked"
   label: string
-  /** What the label leaves out, for screen readers only. */
+  /** What the screen leaves out, for screen readers only. */
   spoken: string
   notice: PurchaseNotice | null
 }
@@ -144,32 +143,32 @@ export const proofLimits = (rentReturns: boolean) =>
     ? "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
     : "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
 
-function speak(step: PurchaseStep, { own, after }: PurchaseState) {
-  // Nothing on screen says it, so only a screen reader needs to be told that the wallet is out of the way.
-  if (!own && after?.kind === "cancelled") return "Signature cancelled. Nothing was sent."
-  if (!own && after?.kind === "walletCancelled") return "Wallet not connected. Nothing was sent."
-  switch (step) {
-    case "busy":
-      return "You can draw here when it finishes."
-    case "soldOut":
-      return "All 100 coins have been drawn."
-    case "notOpen":
-      return "You can draw here once it opens."
-    case "confirming":
-      return "Waiting for purchase confirmation."
-    case "drawing":
-      return "Purchase confirmed. Waiting for the result."
-    case "refunding":
-      return `The draw didn’t finish in time. Returning ${sol(own!.paid)} to you.`
-    default:
-      return ""
-  }
+function speak({ own, after }: PurchaseState) {
+  if (own) return ""
+  if (after?.kind === "cancelled") return "Signature cancelled. Nothing was sent."
+  if (after?.kind === "walletCancelled") return "Wallet not connected. Nothing was sent."
+  return ""
 }
 
 function noticeOf(
   { own, after, quoteIssue, rentReturns }: PurchaseState,
   step: PurchaseStep,
 ): PurchaseNotice | null {
+  const unfinished = rentReturns
+    ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
+    : "The draw didn’t finish in time. Network costs aren’t refunded."
+  const again = (detail: string, canRetry = true) => ({
+    detail: canRetry && step === "ready" ? detail + " You can draw again." : detail,
+    detailWithoutRetry: detail,
+  })
+  if (own?.stage === "refunding" && !own.unread)
+    return {
+      about: "refunding",
+      kind: "info",
+      title: `Returning ${sol(own.paid)}`,
+      detail: unfinished,
+      stays: true,
+    }
   if (own)
     return own.unread
       ? {
@@ -192,7 +191,10 @@ function noticeOf(
         quoteIssue === "reload"
           ? "This page is out of date"
           : "Draws are paused because the network clock is behind.",
-      detail: "No payment was made.",
+      detail:
+        quoteIssue === "reload"
+          ? "No payment was made."
+          : "You weren’t charged for the draw. Wait a moment, then draw again.",
       stays: true,
     }
   if (after?.kind === "walletDidNotSign")
@@ -209,47 +211,43 @@ function noticeOf(
       about: "refunded",
       kind: "success",
       title: `${sol(after.paid)} returned`,
-      detail: rentReturns
-        ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
-        : "The draw didn’t finish in time. Network costs aren’t refunded.",
+      ...(rentReturns ? { detail: unfinished } : again(unfinished)),
       stays: true,
       signature: after.signature,
     }
-  if (after?.kind === "signatureTimeout") {
-    const detailWithoutRetry = after.expired
-      ? "The purchase didn’t go through."
-      : "Your wallet didn’t respond, so we stopped the purchase."
+  if (after?.kind === "signatureTimeout")
     return {
       about: "signatureTimeout",
       kind: "info",
       title: "You weren’t charged for the draw",
-      detail:
-        after.canRetry && step === "ready"
-          ? after.expired
-            ? "The purchase didn’t go through. You can draw again."
-            : "Your wallet didn’t respond, so we stopped the purchase. You can draw again."
-          : detailWithoutRetry,
-      detailWithoutRetry,
+      ...again(
+        after.expired
+          ? "The purchase didn’t go through."
+          : "Your wallet didn’t respond, so we stopped the purchase.",
+        !!after.canRetry,
+      ),
       stays: true,
     }
-  }
   if (after?.kind === "refused")
-    // That the draw is free again is only true for now, so this one leaves by itself.
-    return step === "ready"
-      ? {
-          about: "refused",
-          kind: "info",
-          title: "You can draw now",
-          detail: "You weren’t charged for the earlier draw. A network fee may have been charged.",
-          stays: false,
-        }
-      : {
-          about: "refused",
-          kind: "info",
-          title: "You weren’t charged for the draw",
-          detail: "A network fee may have been charged.",
-          stays: true,
-        }
+    return {
+      about: after.reason === "expired" ? "expired" : "refused",
+      kind: "info",
+      title: "You weren’t charged for the draw",
+      ...again(
+        after.reason === "expired"
+          ? "The purchase didn’t go through."
+          : "A network fee may have been charged.",
+      ),
+      stays: true,
+    }
+  if (after?.kind === "busy" && step === "busy")
+    return {
+      about: "busy",
+      kind: "info",
+      title: "Someone is drawing",
+      detail: "You weren’t charged for the draw. Wait a moment, then draw again.",
+      stays: false,
+    }
   if (step === "unreadable" || after?.kind === "expiredPress" || after?.kind === "unprepared")
     return {
       about: "unreadable",
@@ -263,12 +261,13 @@ function noticeOf(
 
 export function purchaseView(state: PurchaseState): PurchaseView {
   const step = stepOf(state)
-  const [look, label] = buttons[step]
+  const label =
+    step === "soldOut" ? "All coins drawn" : step === "notOpen" ? "Not open now" : "Draw now"
   return {
     step,
-    look,
+    look: label === "Draw now" ? "draw" : "blocked",
     label,
-    spoken: speak(step, state),
+    spoken: speak(state),
     notice: noticeOf(state, step),
   }
 }

@@ -43,6 +43,7 @@ import {
   purchaseFlow,
   READ_MS,
   type PurchaseServices,
+  type PurchaseSubmission,
 } from "../src/gacha/purchase"
 import {
   checkQuote,
@@ -51,7 +52,7 @@ import {
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
 import * as evidence from "../src/gacha/purchase-evidence"
-import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import { purchaseRecord, type OpenPurchase, type SavedPurchase } from "../src/gacha/purchase-record"
 import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import type { WalletSignature } from "../src/wallet-access"
@@ -129,6 +130,7 @@ async function visit(
   })
   const states: PurchaseState[] = []
   const delivered: SavedPurchase[] = []
+  const submissions: { submission: PurchaseSubmission; saved: OpenPurchase | undefined }[] = []
   let showResult = (): void => {}
   const connectionFailures: string[] = []
   let wait = Promise.withResolvers<void>()
@@ -149,6 +151,7 @@ async function visit(
       showResult = seen
       if (autoShow) showResult()
     },
+    onSubmitted: (submission) => submissions.push({ submission, saved: record.read().open }),
     onShort: () => {},
     onConnectionFailure: (result) => connectionFailures.push(result),
     signal: page.signal,
@@ -162,6 +165,7 @@ async function visit(
     record,
     wallet,
     delivered,
+    submissions,
     showResult: () => showResult(),
     view: () => purchaseView(states.at(-1)!),
     steps: () => [...new Set(states.map((state) => purchaseView(state).step))],
@@ -187,6 +191,41 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const rpc of ["accepted", "different signature", "lost response"] as const)
+    test(`reports submission after one save and send, with ${rpc}`, async () => {
+      const chain = testChain()
+      const reply = Promise.withResolvers<void>()
+      const send = chain.rpc.sendRawTransaction
+      const sending = mock(async (bytes: Uint8Array) => {
+        const signature = await send(bytes)
+        await reply.promise
+        if (rpc === "lost response") throw new TypeError("Failed to fetch")
+        return rpc === "accepted" ? signature : "another signature"
+      })
+      chain.rpc.sendRawTransaction = sending
+      const tab = await visit(chain)
+      const saves = spyOn(tab.record, "open")
+      await tab.press()
+      await tab.press()
+      expect(saves).toHaveBeenCalledTimes(1)
+      expect(sending).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(tab.submissions).toHaveLength(1)
+      const { submission, saved } = tab.submissions[0]!
+      expect(saved).toMatchObject({ ticket: submission.ticket, signature: submission.signature })
+      expect(submission.signedAt).toBeLessThanOrEqual(performance.now())
+      expect(await Promise.race([submission.accepted, settle().then(() => "waiting")])).toBe(
+        "waiting",
+      )
+
+      const follower = await visit(chain, tab.storage)
+      expect(follower.submissions).toEqual([])
+      expect(follower.wallet.asked).toBe(0)
+      reply.resolve()
+      expect(await submission.accepted).toBe(rpc === "accepted")
+      expect(chain.calls.sent).toBe(1)
+    })
+
   test("repeated presses during signature request save and send exactly one purchase", async () => {
     const tab = await visit()
     const signed = Promise.withResolvers<WalletSignature>()
@@ -1223,7 +1262,7 @@ describe("a purchase the program refuses", () => {
     } else {
       expect(wireMessage).toBe("Transaction simulation failed: custom program error: 0x1b5d")
       expect(tab.record.read().open).toBeUndefined()
-      expect(tab.view().notice?.title).toBe("You can draw now")
+      expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     }
   })
 
@@ -1234,7 +1273,7 @@ describe("a purchase the program refuses", () => {
       await tab.press()
       expect(tab.view()).toMatchObject({
         step: "ready",
-        notice: { title: "You can draw now" },
+        notice: { title: "You weren’t charged for the draw" },
       })
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     }
@@ -1268,7 +1307,7 @@ describe("a purchase the program refuses", () => {
       return ""
     }
     await tab.press()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     // It counts as a refusal, so the next one asks the buyer to check.
     tab.chain.rpc.sendRawTransaction = send
@@ -1330,7 +1369,7 @@ describe("when nobody can tell whether it arrived", () => {
     expect(tab.record.read().open).toBeDefined()
     tab.chain.pass({ blocks: 1, slots: 3 })
     await tab.tick()
-    expect(tab.view().notice?.title).toBe("You can draw now")
+    expect(tab.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     expect(tab.wallet.asked).toBe(1)
     await tab.press()
@@ -1344,7 +1383,7 @@ describe("when nobody can tell whether it arrived", () => {
     tab.leave()
     tab.chain.pass({ slots: 9_000, blocks: 8_000 })
     const next = await visit(tab.chain, tab.storage)
-    expect(next.view().notice?.title).toBe("You can draw now")
+    expect(next.view().notice?.title).toBe("You weren’t charged for the draw")
     expect(next.record.read().open).toBeUndefined()
     await next.press()
     expect(next.wallet.asked).toBe(1)
@@ -1366,13 +1405,13 @@ describe("when nobody can tell whether it arrived", () => {
       },
     })
     expect(reads).toBeGreaterThan(0)
-    expect(next.view().look).toBe("check")
+    expect(next.view().step).toBe("resultUnknown")
     expect(next.record.read().open?.signature).toBe(signature)
     await next.press()
     expect(next.wallet.asked).toBe(0)
     missing = true
     await next.check()
-    expect(next.view().look).toBe("draw")
+    expect(next.view().step).toBe("ready")
     expect(next.record.read().open).toBeUndefined()
   })
 
@@ -1624,7 +1663,7 @@ describe("when nobody can tell whether it arrived", () => {
       expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
       html = false
       await next.check()
-      expect(next.view().notice?.title).toBe("You can draw now")
+      expect(next.view().notice?.title).toBe("You weren’t charged for the draw")
       expect(next.record.read().open).toBeUndefined()
       await next.press()
       expect(next.wallet.asked).toBe(1)
@@ -1665,7 +1704,7 @@ describe("when nobody can tell whether it arrived", () => {
         expect(next.view().notice?.title).toBe("We can’t confirm the result yet")
         await next.check()
         expect(next.view()).toMatchObject({
-          look: "check",
+          step: "resultUnknown",
           notice: { title: "Purchase confirmed. Result unavailable.", signature: open.signature },
         })
         expect(next.record.read().open).toMatchObject({
@@ -1729,7 +1768,7 @@ describe("when nobody can tell whether it arrived", () => {
     expect(next.view()).toMatchObject({ step: "confirming", notice: null })
     await next.tick()
     expect(next.view()).toMatchObject({
-      look: "check",
+      step: "resultUnknown",
       notice: { title: "Purchase confirmed. Result unavailable.", signature },
     })
     expect(next.record.read().open?.signature).toBe(signature)
@@ -1738,7 +1777,7 @@ describe("when nobody can tell whether it arrived", () => {
     expect(returned.view()).toMatchObject({ step: "confirming", notice: null })
     await returned.tick()
     expect(returned.view()).toMatchObject({
-      look: "check",
+      step: "resultUnknown",
       notice: { title: "Purchase confirmed. Result unavailable.", signature },
     })
     await returned.press()
@@ -1763,7 +1802,7 @@ describe("when nobody can tell whether it arrived", () => {
         readPublished: evidence.fetchPublishedProof,
       })
       expect(next.view()).toMatchObject({
-        look: "check",
+        step: "resultUnknown",
         notice: { title: "We can’t confirm the result yet", signature: open.signature },
       })
       expect(next.record.read().open).toMatchObject({ signature: open.signature })
@@ -1864,7 +1903,7 @@ describe("a purchase that is not completed in time", () => {
     await tab.tick()
     expect(tab.view()).toMatchObject({
       step: "refunding",
-      spoken: "The draw didn’t finish in time. Returning 0.00012 SOL to you.",
+      notice: { title: "Returning 0.00012 SOL" },
     })
     await tab.chain.refund()
     await tab.tick()
@@ -1896,6 +1935,23 @@ describe("a purchase that is not completed in time", () => {
 })
 
 describe("coming back", () => {
+  test("a stale tab draws anew after another tab shows its saved result", async () => {
+    const chain = testChain()
+    const old = await visit(chain, memoryStorage(), {}, {}, false)
+    await old.press()
+    await chain.settle()
+    await old.tick()
+    expect(old.delivered).toHaveLength(1)
+
+    const current = await visit(chain, old.storage)
+    expect(current.delivered).toEqual(old.delivered)
+    expect(old.record.read().open).toBeUndefined()
+    await old.press()
+    expect(old.delivered).toHaveLength(1)
+    expect(old.wallet.asked).toBe(2)
+    expect(old.record.read().open?.ticket).not.toBe(old.delivered[0]!.ticket)
+  })
+
   test("an unseen result follows the same wallet across reloads and tabs without paying again", async () => {
     const chain = testChain()
     const storage = memoryStorage()
@@ -1979,7 +2035,14 @@ describe("coming back", () => {
       const second = await visit(chain, first.storage)
       await second.tick()
       if (name === "coin") expect(second.delivered).toHaveLength(1)
-      else expect(second.view().notice?.about).toBe(name === "refund" ? "refunded" : "refused")
+      else
+        expect(second.view().notice?.about).toBe(
+          name === "refund"
+            ? "refunded"
+            : name === "purchase that never arrived"
+              ? "expired"
+              : "refused",
+        )
       expect(second.record.read().open).toBeUndefined()
       expect(second.wallet.asked).toBe(0)
     })
@@ -2234,7 +2297,7 @@ describe("HTTP 429 before the wallet opens", () => {
     chain.rpc.getLatestBlockhash = blockhash
     const tab = await visit(chain, memoryStorage(), { quote })
     await tab.press()
-    expect(tab.view().label).toBe("Check again")
+    expect(tab.view().step).toBe("unreadable")
     jest.advanceTimersByTime(20_000)
     await settle()
     expect(blockhash).toHaveBeenCalledTimes(1)
@@ -2257,7 +2320,7 @@ describe("HTTP 429 before the wallet opens", () => {
       jest.advanceTimersByTime(2_000)
       await settle()
       expect(blockhash).toHaveBeenCalledTimes(2)
-      expect(tab.view().label).toBe("Checking…")
+      expect(tab.view().step).toBe("preparing")
       clock.mockReturnValue(10_499)
       jest.advanceTimersByTime(8_499)
       await settle()
@@ -2322,7 +2385,7 @@ describe("HTTP 429 before the wallet opens", () => {
     expect(blockhash).toHaveBeenCalledTimes(2)
     jest.advanceTimersByTime(PREPARE_MS - 1_000)
     await settle()
-    expect(tab.view().label).toBe("Check again")
+    expect(tab.view().step).toBe("unreadable")
     response.resolve(latest)
     await settle()
     expect(quote).not.toHaveBeenCalled()
@@ -2778,7 +2841,11 @@ describe("the saved record", () => {
     const tab = await visit(testChain(), storage, {}, {}, false)
     await tab.press()
     const open = tab.record.read().open!
-    const capacity = storage.getItem(tab.record.key)!.length
+    // Both purchases fit even when their encoded addresses or signatures have different lengths.
+    const capacity = JSON.stringify({
+      ...tab.record.read(),
+      open: { ...open, ticket: "2".repeat(44), signature: "2".repeat(88) },
+    }).length
     const write = storage.setItem.bind(storage)
     storage.setItem = (key, value) => {
       if (value.length > capacity) throw new DOMException("Full", "QuotaExceededError")
@@ -2796,9 +2863,12 @@ describe("the saved record", () => {
     expect(tab.record.read().open).toEqual(open)
     expect(tab.wallet.asked).toBe(1)
     reported.mockClear()
+    const sends = tab.chain.calls.sent
     await tab.press()
     expect(tab.delivered).toHaveLength(2)
     expect(tab.wallet.asked).toBe(2)
+    expect(tab.chain.calls.sent - sends).toBe(1)
+    expect(tab.record.read().open).toBeDefined()
     expect(tab.record.read().open?.ticket).not.toBe(open.ticket)
     expect(reported).toHaveBeenCalledWith(expect.objectContaining({ name: "QuotaExceededError" }))
   })

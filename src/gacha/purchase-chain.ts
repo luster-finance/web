@@ -302,6 +302,8 @@ export function purchaseChain({
   const buyer = new PublicKey(address)
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
+  // Reported once per purchase, however often saving it fails.
+  let unsavedConfirmation: string | undefined
 
   function prepare(deadline: number, canStart: () => boolean) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
@@ -317,9 +319,10 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!(await canSign()) || !active() || !canStart()) return null
+        if (!(await canSign()) || !active()) return null
         check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+        if (!canStart()) return null
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
         const quotedAt = approvalClock()
@@ -414,7 +417,9 @@ export function purchaseChain({
       let approvedAt: ReturnType<typeof approvalClock>
       try {
         const answer = await within(signMs, signTransaction(unsigned, address))
-        if (answer === "walletDidNotSign") return answer
+        // A wallet that lost its connection connects again on the next press.
+        if (answer === "walletDidNotSign")
+          return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"
         approvedAt = approvalClock()
         if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
         bytes = new Uint8Array(answer)
@@ -484,13 +489,14 @@ export function purchaseChain({
     if (current?.ticket === ticket) current = undefined
   }
 
+  /** This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again. */
   function confirm(open: OpenPurchase) {
-    if (open.confirmed === true) return
     open.confirmed = true
     try {
       record.confirm(open.signature)
     } catch (error) {
-      reportError(error)
+      if (unsavedConfirmation !== open.signature) reportError(error)
+      unsavedConfirmation = open.signature
     }
   }
 

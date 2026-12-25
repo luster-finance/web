@@ -65,8 +65,8 @@ export type PurchaseSubmission = {
 export interface PurchaseServices<Result> {
   readPool(scope?: PurchaseRpcRead): Promise<Exclude<Pool, "unreadable">>
   readIntake(): Promise<Exclude<Intake, "unreadable">>
-  /** Lamports besides the price, at the chain's current rates. */
-  readCost(): Promise<number>
+  /** Lamports besides the price, at the chain's current rates. `reuse` accepts what a screen read a moment ago. */
+  readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean | null>
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
@@ -157,6 +157,7 @@ export function purchaseFlow<Result>({
   let lastResultUnavailable = false
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
+  let firstWatch = true
   let unseenDelivery:
     | {
         result: Result
@@ -177,9 +178,13 @@ export function purchaseFlow<Result>({
 
   const readOnce = <T>(run: () => Promise<T>) => within(READ_MS, run())
 
-  async function readConditions(
-    retry?: <T>(run: (scope: PurchaseRpcRead) => Promise<T>) => Promise<T>,
-  ): Promise<Conditions> {
+  async function readConditions({
+    retry,
+    reuseCost = false,
+  }: {
+    retry?: <T>(run: (scope: PurchaseRpcRead) => Promise<T>) => Promise<T>
+    reuseCost?: boolean
+  } = {}): Promise<Conditions> {
     const [pool, intake, cost] = await Promise.all([
       (retry
         ? retry((scope) => services.readPool(scope))
@@ -187,8 +192,8 @@ export function purchaseFlow<Result>({
       ).catch(() => "unreadable" as const),
       readOnce(() => services.readIntake()).catch(() => "unreadable" as const),
       (retry
-        ? retry(({ read }) => read(() => services.readCost()))
-        : readOnce(() => services.readCost())
+        ? retry(({ read }) => read(() => services.readCost(reuseCost)))
+        : readOnce(() => services.readCost(reuseCost))
       ).catch(() => null),
     ])
     return { pool, intake, cost }
@@ -205,10 +210,10 @@ export function purchaseFlow<Result>({
     wake()
   }
 
-  function rateLimited(read: Conditions, after: Aftermath | null = null) {
+  function rateLimited(read: Conditions, change?: Partial<PurchaseState>) {
     // Leave time for the rate limit to clear before resuming the ordinary watch.
     watchAfter = performance.now() + POOL_MS
-    return answer(read, { after })
+    return answer(read, change)
   }
 
   async function refused(reason: "send" | "chain", close?: () => void) {
@@ -236,28 +241,27 @@ export function purchaseFlow<Result>({
     if (after !== state.after) set({ after })
   }
 
+  /** Null when the balance stays unknown after one more read, whatever the first one lacked. */
   async function readFunding(cost: number) {
-    let finished = false
-    const read = async () => {
-      try {
-        return await services.canPay(cost)
-      } catch {
-        return null
-      }
+    let reads = 0
+    const canPay = () => {
+      reads++
+      return services.canPay(cost)
     }
     try {
-      return await within(
-        READ_MS,
-        read().then(async (funded) => {
-          if (funded !== null || finished || signal.aborted) return funded
-          await wait(BALANCE_RETRY_MS)
-          return finished || signal.aborted ? null : read()
-        }),
-      )
+      return await beforeSigning(READ_MS, signal, async ({ read, check }) => {
+        // After HTTP 429 `read` itself waits and reads again. That is the one more read.
+        const funded = await read(canPay).catch((error: unknown) => {
+          if (reads > 1 || error instanceof RpcRateLimit) throw error
+          return null
+        })
+        if (funded !== null || reads > 1) return funded
+        await wait(BALANCE_RETRY_MS)
+        check()
+        return canPay()
+      })
     } catch {
       return null
-    } finally {
-      finished = true
     }
   }
 
@@ -292,16 +296,15 @@ export function purchaseFlow<Result>({
         limited ||= error instanceof RpcRateLimit
         throw error
       })
-    const read = await readConditions(readRpc)
+    const read = await readConditions({ retry: readRpc })
     if (signal.aborted) return
+    const finish = limited ? rateLimited : answer
     const abandon = (reason: ReturnType<DrawGuard>) =>
-      answer(read, { after: reason === "expired" ? afterExpiredPress(previousAfter) : null })
+      finish(read, { after: reason === "expired" ? afterExpiredPress(previousAfter) : null })
     const beforeFunding = guard()
     if (beforeFunding) return abandon(beforeFunding)
-    if (!canDraw(read)) {
-      const after = read.pool === "busy" ? ({ kind: "busy" } as const) : null
-      return limited ? rateLimited(read, after) : answer(read, { after })
-    }
+    if (!canDraw(read))
+      return finish(read, { after: read.pool === "busy" ? { kind: "busy" } : null })
     // A closed pool needs no balance read. An open pool still needs a known balance.
     const funded = await readFunding(read.cost!)
     if (signal.aborted) return
@@ -394,19 +397,18 @@ export function purchaseFlow<Result>({
     set({ checking: true, quoteIssue: undefined })
     const kind = state.after?.kind
     const after =
-      kind === "cancelled" ||
-      kind === "walletCancelled" ||
-      kind === "expiredPress" ||
-      kind === "unprepared"
-        ? null
-        : state.after
+      kind === "refused" || kind === "refunded" || kind === "signatureTimeout" ? state.after : null
     const read = await readConditions()
     answer(read, { after: afterReading(after, read) })
   }
 
   async function watchConditions() {
     const at = turn
-    const read = await readConditions()
+    // Only the reading that opens the page may repeat what another screen showed. Once the buyer acts or a purchase
+    // ends, the cost is asked for again.
+    const reuseCost = firstWatch && turn === 0
+    firstWatch = false
+    const read = await readConditions({ reuseCost })
     if (signal.aborted || at !== turn) return
     failures.pool = read.pool === "unreadable" ? failures.pool + 1 : 0
     failures.intake = read.intake === "unreadable" ? failures.intake + 1 : 0

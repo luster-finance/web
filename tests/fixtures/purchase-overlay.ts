@@ -425,6 +425,7 @@ beforeEach(() => {
     const el = new Element()
     el.elements.set("button", new Element())
     el.elements.set(".network-cost dd", new Element())
+    el.elements.set(".draw-cost-fee", new Element())
     el.elements.set("[role=status]", new Element())
     doc.elements.set(id, el)
   }

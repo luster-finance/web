@@ -32,6 +32,7 @@ export default defineConfig({
     {
       name: "desktop-webkit",
       testMatch: [
+        "draw-cost.spec.ts",
         "opening.spec.ts",
         "pack-submission.spec.ts",
         "profile-wallet.spec.ts",

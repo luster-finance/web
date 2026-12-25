@@ -18,6 +18,7 @@ const action = (page: Page) => page.locator("#m-action")
 const draw = (page: Page) => page.locator("#m-action > button")
 const toast = (page: Page) => page.locator(".operation-toast")
 const connect = (page: Page) => page.getByRole("button", { name: "Connect test wallet" })
+const spoken = (page: Page) => page.locator("#m-action [role=status]")
 const close = (page: Page) => page.getByRole("button", { name: "Close test wallet" })
 const reconnect = (page: Page) => profile(page).getByRole("button", { name: "Reconnect wallet" })
 const remembered = (page: Page) =>
@@ -105,7 +106,14 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         version: "1.0.0",
         async signTransaction() {
           await browser.countWalletSignature()
-          return new Promise(() => {})
+          const refuse = sessionStorage.getItem("wallet-test-refuse-signature")
+          if (!refuse) return new Promise(() => {})
+          if (refuse === "late")
+            await new Promise<void>((resolve) =>
+              window.addEventListener("wallet-test-refuse", () => resolve(), { once: true }),
+            )
+          document.documentElement.dataset.walletTestRefused = "true"
+          throw new Error("User rejected the request.")
         },
       }
       const wallet = {
@@ -669,6 +677,69 @@ test("an embedded wallet can still ask for a purchase signature", async ({ page 
   await expect.poll(() => requests.signatures).toBe(1)
   expect(requests.connects).toBe(0)
   expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+/** Presses Draw now with a wallet that refuses to sign, and waits until the buyer can draw again. */
+async function refuseSignature(page: Page, wallet: FixtureWallet, email?: string) {
+  const { control, requests } = await setup(page, [wallet], email)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-refuse-signature", "true"))
+  const action = page.locator("#m-action")
+  await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await expect(action).toHaveAttribute("data-purchase-step", "ready")
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+  return control
+}
+
+test("an external wallet that refuses to sign shows one Devnet notice and announces nothing else", async ({
+  page,
+}) => {
+  await refuseSignature(page, linked(buyer))
+  await expect(toast(page)).toHaveCount(1)
+  await expect(toast(page).getByRole("status")).toContainText("Luster runs on Solana Devnet.")
+  await expect(spoken(page)).toBeEmpty()
+})
+
+test("an embedded wallet that refuses to sign only announces the cancelled signature", async ({
+  page,
+}) => {
+  await refuseSignature(page, linked(buyer, 20, "privy"), "buyer@example.test")
+  await expect(spoken(page)).toContainText("Signature cancelled. Nothing was sent.")
+  await expect(toast(page)).toHaveCount(0)
+})
+
+test("a late refusal is never told to the next buyer who signs in", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await page.goto("/?lang=en")
+  await page.evaluate(() => sessionStorage.setItem("wallet-test-refuse-signature", "late"))
+  await draw(page).click()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.evaluate((wallet) => {
+    sessionStorage.setItem(
+      "wallet-reload-test",
+      JSON.stringify({ id: "wallet-reload-next-user", linked: [wallet] }),
+    )
+    sessionStorage.setItem("wallet-connect-mode", "wrong")
+  }, linked(wrong))
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await expect(account(page)).toBeVisible()
+  await expect(draw(page)).toHaveText("Draw now")
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-refuse")))
+  await expect(page.locator("html")).toHaveAttribute("data-wallet-test-refused", "true")
+  // Long enough for a notice to appear.
+  await page.waitForTimeout(1_000)
+  await expect(toast(page)).toHaveCount(0)
+  // Nothing about the refusal is read out either.
+  await expect(spoken(page)).toBeEmpty()
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 

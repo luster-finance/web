@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { fileURLToPath } from "node:url"
 
-test("the purchase notice answers every press", async () => {
+test("the purchase notice answers every press and offers no retry away from Gacha", async () => {
   // Keep browser-module mocks out of the rest of the unit suite.
   const run = Bun.spawn(
     [

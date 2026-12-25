@@ -2,6 +2,7 @@ import { emit, onceThisSession } from "./analytics/browser"
 import { showOperationFailure } from "./operation-notice"
 import {
   connectedWallet,
+  isEmbeddedClient,
   noWallet,
   walletAccess,
   type ConnectedWallet,
@@ -266,7 +267,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   if (wallet.signer) return "connected"
   if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
-  if (account?.client === "privy") return "unavailable"
+  if (isEmbeddedClient(account?.client)) return "unavailable"
   const attempt = (connecting = new AbortController())
   const signal = AbortSignal.any([attempt.signal, lifetime])
   const leaving = () => attempt.abort()
@@ -379,7 +380,7 @@ export async function signTransaction(
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
   const external = snapshot?.linked.some(
-    (wallet) => wallet.address === address && wallet.client !== "privy",
+    (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
   )
   return sdk.sign(bytes, address, external ?? false)
 }

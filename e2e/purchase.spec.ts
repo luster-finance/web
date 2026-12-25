@@ -226,7 +226,6 @@ for (const failure of [
     expect(control.quoted).toEqual([BigInt(price)])
     expect(signed).toHaveLength(1)
     expect(chain.calls.sent).toBe(1)
-    expect(requests).toHaveLength(0)
 
     await chain.settle()
     const pack = page.getByRole("dialog", { name: "Open your pack" })

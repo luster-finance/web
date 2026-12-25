@@ -146,9 +146,12 @@ export function purchaseResultCard(
         h(
           "p",
           { role: "alert" },
-          proofStatus === "mismatch"
-            ? "Draw proof doesn’t match the purchase. This result can’t be confirmed."
-            : "Block value doesn’t match. This result can’t be confirmed.",
+          h(
+            "span",
+            {},
+            proofStatus === "mismatch" ? "purchase.proofMismatch" : "purchase.blockMismatch",
+          ),
+          h("span", {}, "purchase.unconfirmed"),
         ),
         h(
           "a",

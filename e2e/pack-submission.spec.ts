@@ -427,11 +427,12 @@ for (const [ending, title, body] of [
     })
 
 // If this breaks, a buyer whose draw failed is stuck on the pack: nothing closes it but a reload.
-for (const [held, height, phase] of [
-  ["seal", 0.1, "drag"],
-  ["pack", 0.8, "idle"],
+for (const [held, height, phase, order] of [
+  ["seal", 0.1, "drag", "after"],
+  ["pack", 0.8, "idle", "after"],
+  ["pack", 0.8, "idle", "before"],
 ] as const)
-  test(`Escape while the ${held} is held after a failure still ends in the notice`, async ({
+  test(`Escape while the ${held} is held ${order} a failure still ends in the notice`, async ({
     page,
   }) => {
     await page.clock.install()
@@ -440,13 +441,21 @@ for (const [held, height, phase] of [
     await page.mouse.move(box.x + box.width / 4, box.y + box.height * height)
     await page.mouse.down()
     await expect(pack(page)).toHaveAttribute("data-phase", phase)
+    if (order === "before") {
+      await page.keyboard.press("Escape")
+      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    }
     await page.clock.fastForward(passes)
     await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
-    await expect(pack(page)).toHaveAttribute("data-phase", phase)
-    await page.keyboard.press("Escape")
+    if (order === "after") {
+      await expect(pack(page)).toHaveAttribute("data-phase", phase)
+      await page.keyboard.press("Escape")
+    }
     await expect(pack(page)).toHaveCount(0)
     await expect(toast(page)).toContainText("You weren’t charged for the draw")
     await page.mouse.up()
+    await expect(toast(page)).toHaveCount(1)
+    await expect(action(page)).toHaveAttribute("data-signatures", "1")
     await expect(draw(page)).toBeFocused()
   })
 

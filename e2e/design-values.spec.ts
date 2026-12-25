@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 // docs/DESIGN.md (lp's values) as Chromium computes them from the build, at the widths where text decides the fit.
-// tests/design-tokens.test.ts checks the source tokens; this checks that labels and headings still fit with the
-// installed fonts, so CI's Linux fonts check the fit as well as macOS.
+// Labels and headings must fit with the installed fonts, so CI's Linux fonts check the fit as well as macOS.
 const widths = [1440, 390, 360]
 const langs = ["en", "ja"]
 

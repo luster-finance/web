@@ -11,8 +11,9 @@ const workflow = Bun.YAML.parse(await Bun.file(".github/workflows/linked-issue.y
 const validator = workflow.jobs["linked-issue"].steps.find(
   (step) => step.shell === "python3 {0}",
 )!.run!
-const url = "https://linear.app/luster-finance/issue/LUS-114"
-const body = template.replace("https://linear.app/luster-finance/issue/LUS-NUMBER", url)
+const url = "https://github.com/luster-finance/web/issues/114"
+const linearUrl = "https://linear.app/luster-finance/issue/LUS-114"
+const body = template.replace("\n## Visual Proof", `\nCloses ${url}\n\n## Visual Proof`)
 const task = "- [ ] I tested the change locally."
 const nextTask = "- [ ] I added or updated automated tests, or explained why none were needed."
 
@@ -33,7 +34,7 @@ function validate(markdown: string) {
 
 describe("PR body validation", () => {
   test.each([
-    ["the template with a full Linear URL", body],
+    ["the template with a full GitHub issue URL", body],
     [
       "both checked marks and an unchecked item with a nested reason",
       body
@@ -41,16 +42,14 @@ describe("PR body validation", () => {
         .replace(nextTask, nextTask.replace("[ ]", "[X]"))
         .replace("- [ ] This PR is small", "- [x] This PR is small"),
     ],
-    [
-      "a GitHub Markdown link",
-      body.replace(url, "[issue](https://github.com/luster-finance/web/issues/114)"),
-    ],
+    ["a Refs line", body.replace(`Closes ${url}`, `Refs ${url}`)],
+    ["a Markdown link", body.replace(url, `[issue](${url})`)],
     [
       "an image wrapped in a Markdown issue link",
       body.replace(url, `[![issue](/icon.png)](${url})`),
     ],
-    ["a Linear HTML link", body.replace(url, `<a href="${url}">issue</a>`)],
-    ["a cross-section reference link", body.replace(url, "[issue][lus]") + `\n[lus]: ${url}\n`],
+    ["an HTML link", body.replace(url, `<a href="${url}">issue</a>`)],
+    ["a cross-section reference link", body.replace(url, "[issue][ref]") + `\n[ref]: ${url}\n`],
   ])("accepts %s", (_name, markdown) => {
     const result = validate(markdown)
     expect(result.status, result.stderr + result.stdout).toBe(0)
@@ -76,7 +75,7 @@ describe("PR body validation", () => {
     ["a task in another section", body.replace(task + "\n", "") + `\n${task}\n`],
     ["a task in a code fence", body.replace(task, `\`\`\`md\n${task}\n\`\`\`\n`)],
     ["a task in an HTML comment", body.replace(task, `<!-- ${task} -->\n`)],
-    ["an abbreviated issue reference", body.replace(url, "LUS-114")],
+    ["an abbreviated issue reference", body.replace(url, "#114")],
     ["a URL in another section", body.replace(url, "") + `\n${url}\n`],
     [
       "a URL under a second, HTML Linked Issue heading",
@@ -96,5 +95,18 @@ describe("PR body validation", () => {
     const result = validate(markdown)
     expect(result.status, result.stderr + result.stdout).toBe(1)
     expect(result.stdout).toContain("::error::")
+  })
+
+  test.each([
+    ["the untouched template", template],
+    ["a Linear URL", body.replace(url, linearUrl)],
+    ["a Linear Markdown link", body.replace(url, `[issue](${linearUrl})`)],
+    ["a Linear HTML link", body.replace(url, `<a href="${linearUrl}">issue</a>`)],
+  ])("asks for a GitHub issue URL for %s", (_name, markdown) => {
+    const result = validate(markdown)
+    expect(result.status, result.stderr + result.stdout).toBe(1)
+    expect(result.stdout).toContain(
+      "::error::Paste a full Luster GitHub issue URL under '## Linked Issue'.",
+    )
   })
 })

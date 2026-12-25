@@ -77,14 +77,14 @@ const isAncestor = (commit: string, head: string) =>
     () => false,
   )
 
-/** Commits after `from` up to `to`, newest first. Each one descends from `from`. */
-const commitsBetween = async (from: string, to: string) =>
+/** Commits that `to` contains and `from` does not, newest first. */
+const commitsBetween = async (from: string, to: string, ...options: string[]) =>
   (
     await command("履歴の読み取り", [
       "git",
       "rev-list",
       "--topo-order",
-      "--ancestry-path",
+      ...options,
       `${from}..${to}`,
     ])
   )
@@ -168,7 +168,9 @@ export async function selectTarget(live: string): Promise<Selection> {
   const commits = await commitsBetween(live, head)
   if (!commits.length) return { head, unpublished: [], skipped: [] }
   const since = await committedAt(live)
-  const { sha, ciRun, skipped } = await newestPassing(commits, since)
+  // Only a descendant of the live commit can replace it. The other commits came in through a merge.
+  const descendants = await commitsBetween(live, head, "--ancestry-path")
+  const { sha, ciRun, skipped } = await newestPassing(descendants, since)
   const pulls = await mergedPulls(commits, since)
   if (!sha) return { head, unpublished: numbers(commits, pulls), skipped }
   const published = new Set(await commitsBetween(live, sha))

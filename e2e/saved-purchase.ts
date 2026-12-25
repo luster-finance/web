@@ -1,7 +1,11 @@
 import type { Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
-import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import {
+  purchaseRecord,
+  type RefundedPurchase,
+  type SavedPurchase,
+} from "../src/gacha/purchase-record"
 
 const receipt = "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4"
 export const savedPurchase = (
@@ -22,7 +26,12 @@ export const savedPurchase = (
 })
 
 /** Puts finished purchases into the browser before the page loads, as an earlier visit would have. */
-export async function savePurchases(page: Page, buyer: string, results: SavedPurchase[]) {
+export async function savePurchases(
+  page: Page,
+  buyer: string,
+  results: SavedPurchase[],
+  refunds: RefundedPurchase[] = [],
+) {
   const { key } = purchaseRecord(
     { getItem: () => null, setItem() {} },
     {
@@ -32,6 +41,6 @@ export async function savePurchases(page: Page, buyer: string, results: SavedPur
   )
   await page.addInitScript(
     ([key, value]) => localStorage.setItem(key!, value!),
-    [key, JSON.stringify({ results })],
+    [key, JSON.stringify({ results, refunds })],
   )
 }

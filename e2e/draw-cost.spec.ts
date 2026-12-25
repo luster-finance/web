@@ -270,7 +270,7 @@ for (const { path, row } of locations.slice(1))
     const button = page.locator(`[aria-describedby="${row.slice(1)}"]`)
     if (path === "/coins/51") {
       await expect(fee).toHaveText("—")
-      await expect(button).toHaveAttribute("aria-disabled", "true")
+      await expect(button).not.toHaveAttribute("aria-disabled")
       // The second wait is twice the first.
       await page.clock.fastForward(8_000)
       expect(rentReads).toBe(2)

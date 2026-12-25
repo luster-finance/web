@@ -833,7 +833,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 [data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
 .rent-return-detail {display:inline-block}
 [data-rent-returns="1"] .network-cost dd {flex:none}
-.btn-secondary[data-look=blocked] {opacity:.55}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}

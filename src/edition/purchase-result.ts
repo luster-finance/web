@@ -64,9 +64,7 @@ export function purchaseResultCard(
         type: "button",
         className: "btn btn-primary",
         ariaDescribedBy: amounts?.id,
-        onclick(event: MouseEvent) {
-          if (drawAgain && drawAgain.getAttribute("aria-disabled") !== "true") again(event)
-        },
+        onclick: again,
       },
       "Draw again",
     )

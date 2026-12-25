@@ -461,30 +461,52 @@ for (const from of ["/", "/market", "/profile", "/coins/10"])
     })
 
 for (const from of ["/market", "/profile", "/coins/10"])
-  test(`a press from ${from} starts nothing until its fee can be read`, async ({ page }) => {
+  test(`a press from ${from} beside a dash for its fee goes to Gacha and asks to confirm once`, async ({
+    page,
+  }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
     const calls = await installSession(page, alice, null)
     const rent = await holdFee(page)
-    rent.release()
     rent.unreadable = true
-    await page.goto(from + "?lang=en")
-    await expect(account(page)).toBeVisible()
-    await expect(fee(page, from)).toHaveText("—")
-    // A pointer does not wait for the control to be enabled, and neither does this press.
-    await drawLink(page).click({ force: true })
-    await page.waitForTimeout(500)
-    expect(new URL(page.url()).pathname).toBe(from)
-    await expect(drawLink(page)).toHaveAttribute("aria-disabled", "true")
-    expect(control.quoted).toHaveLength(0)
-    expect(calls.signatures).toHaveLength(0)
-
-    rent.unreadable = false
-    await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
-    await expect(drawLink(page)).not.toHaveAttribute("aria-disabled")
-    await drawLink(page).click()
-    await expect.poll(() => calls.signatures).toHaveLength(1)
-    expect(control.quoted).toEqual([BigInt(price)])
+    try {
+      await page.goto(from + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, from)).toHaveText("—")
+      await expect(drawLink(page)).not.toHaveAttribute("aria-disabled")
+      // Reads from here on wait, so the dash is what the buyer sees at the press.
+      rent.unreadable = false
+      await drawLink(page).click()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      expect(calls.signatures).toHaveLength(0)
+      rent.release()
+      await expect.poll(() => calls.signatures).toHaveLength(1)
+      await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      rent.release()
+    }
   })
+
+test("a Market press whose fee stays unreadable starts nothing and says so at Gacha", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const rent = await holdFee(page)
+  rent.release()
+  rent.unreadable = true
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  await expect(fee(page, "/market")).toHaveText("—")
+  await drawLink(page).click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  rent.unreadable = false
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+})
 
 for (const from of ["/market", "/profile", "/coins/10"]) {
   for (const navigation of ["router", "document"] as const)

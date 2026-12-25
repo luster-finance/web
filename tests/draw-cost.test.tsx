@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { readUntilKnown } from "../src/edition/draw-cost"
+import { mountDrawCost, readUntilKnown } from "../src/edition/draw-cost"
 import { drawPrice } from "../src/gacha/draw-price"
 import { NetworkCostRateLimit } from "../src/gacha/network-cost"
 import { sol } from "../src/gacha/purchase-view"
@@ -108,6 +108,54 @@ test("a page that was left asks for no more fees", async () => {
   })
   expect(value).toBeUndefined()
   expect(reads).toBe(1)
+})
+
+test("a fee that cannot be read shows a dash and leaves its draw button as it was", async () => {
+  const changes: string[] = []
+  const button = {
+    dataset: new Proxy({}, { set: (_, name) => (changes.push(String(name)), true) }),
+    setAttribute: (name: string) => changes.push(name),
+    removeAttribute: (name: string) => changes.push(name),
+  }
+  const shown: string[] = []
+  const fee = {
+    isConnected: true,
+    closest: () => ({ id: "market-draw-cost" }),
+    replaceChildren: (node: { text?: string }) => shown.push(node.text ?? "placeholder"),
+  }
+  const element = () => ({ dataset: {}, setAttribute() {}, append() {} })
+  const page = {
+    documentElement: { lang: "en" },
+    querySelectorAll: () => [button],
+    createElement: element,
+    createTextNode: (text: string) => ({ text }),
+    addEventListener() {},
+    removeEventListener() {},
+  }
+  const names = ["document", "HTMLAnchorElement", "Node"] as const
+  const descriptors = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  const answer = spyOn(globalThis, "fetch").mockRejectedValue(new Error("No fee answer"))
+  const left = new AbortController()
+  try {
+    Object.assign(globalThis, { document: page, HTMLAnchorElement: class {}, Node: class {} })
+    const mounted = mountDrawCost(
+      { querySelector: () => fee } as unknown as HTMLElement,
+      left.signal,
+    )
+    while (shown.length < 2) await Bun.sleep(1)
+    left.abort()
+    await mounted
+    expect(shown).toEqual(["placeholder", "—"])
+    expect(changes).toEqual([])
+  } finally {
+    left.abort()
+    answer.mockRestore()
+    names.forEach((name, index) => {
+      const descriptor = descriptors[index]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
 })
 
 test("the coin's own page shows its cost in the first HTML", async () => {

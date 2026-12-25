@@ -59,32 +59,15 @@ export async function readUntilKnown<T>({
   }
 }
 
-/** A draw next to a fee nobody can read takes no press, like the panel's own button. */
-function allowDraw(row: Element | null, allowed: boolean) {
-  if (!row?.id) return
-  for (const control of document.querySelectorAll<HTMLElement>(`[aria-describedby="${row.id}"]`))
-    if (allowed) {
-      control.removeAttribute("aria-disabled")
-      delete control.dataset.look
-    } else {
-      control.setAttribute("aria-disabled", "true")
-      control.dataset.look = "blocked"
-    }
-}
-
 export async function mountDrawCost(root: HTMLElement, signal: AbortSignal) {
   const node = root.querySelector<HTMLElement>(".draw-cost-fee")!
   const active = () => !signal.aborted && node.isConnected
-  const show = (cost: number | null | undefined) => {
-    showDrawFee(node, cost)
-    allowDraw(node.closest(".draw-cost"), cost !== null)
-  }
-  show(cachedNetworkCost()?.cost)
+  showDrawFee(node, cachedNetworkCost()?.cost)
   const value = await readUntilKnown({
     read: () => networkCost(),
-    onUnreadable: () => active() && show(null),
+    onUnreadable: () => active() && showDrawFee(node, null),
     wait: async (until) => active() && (await whenVisibleAfter(until, signal)) && active(),
   })
-  if (value && active()) show(value.cost)
+  if (value && active()) showDrawFee(node, value.cost)
   return value
 }

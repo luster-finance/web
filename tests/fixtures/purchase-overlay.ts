@@ -117,6 +117,7 @@ let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
 let signatureFailure: "signatureTimeout" | "signatureExpired" | "cancelled" | undefined
 let unprepared = false
+let feeUnreadable = false
 let outdated = false
 let quotes = 0
 /** The price and fee on screen at the press. */
@@ -168,7 +169,7 @@ function traverse(destination: string) {
   win.dispatchEvent(new Event("popstate"))
 }
 /** A press on Draw now in Profile, which the router brought here. */
-function linkDraw(account: DrawAccount | null, pointer?: boolean) {
+function linkDraw(account: DrawAccount | null, pointer?: boolean, shown?: ShownDrawAmounts) {
   const intent: LinkedDraw = {
     id: "linked-press",
     at: Date.now(),
@@ -177,6 +178,7 @@ function linkDraw(account: DrawAccount | null, pointer?: boolean) {
     target: location.href,
     route: "client",
     pointer,
+    shown,
   }
   doc.linkedDraw = intent
   sessionStorage.getItem = () => JSON.stringify(intent)
@@ -363,7 +365,10 @@ await mock.module("../../src/edition/purchase-source", () => ({
         return poolAnswer ?? pool
       },
       readIntake: async () => "open",
-      readCost: async () => 3_000_000,
+      async readCost() {
+        if (feeUnreadable) throw new Error("Fixture fee unreadable")
+        return 3_000_000
+      },
       canPay: async () => funded,
       async buy({ walletOpens, signed, submitted, hideWalletUI }) {
         quotes++
@@ -470,7 +475,7 @@ beforeEach(() => {
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
   signatureFailure = undefined
-  unprepared = outdated = false
+  unprepared = outdated = feeUnreadable = false
   quotes = 0
   amounts = undefined
   hidden = []
@@ -800,6 +805,38 @@ for (const [missing, atPress] of [
     // What the first press showed does not count for the second.
     expect(hidden).toEqual([true, false])
   })
+
+for (const from of ["another page", "the result"] as const)
+  for (const readable of [true, false])
+    test(`a press from ${from} beside a dash for its fee ${readable ? "reads it and keeps the wallet screen" : "signs nothing and says so when it stays unreadable"}`, async () => {
+      const dash = { price: 120_000, cost: null }
+      if (from === "another page") {
+        feeUnreadable = !readable
+        linkDraw(scope, true, dash)
+        await boot()
+      } else {
+        amounts = { price: 120_000, cost: 3_000_000 }
+        await begin()
+        await afterRead(delivered)
+        feeUnreadable = !readable
+        amounts = dash
+        drawAgain.click()
+        await settle()
+      }
+      const before = from === "the result" ? [true] : []
+      expect(hidden).toEqual(readable ? [...before, false] : before)
+      expect(quotes).toBe(hidden.length)
+      expect(headlines()).toEqual(readable ? [] : ["Can’t check now"])
+      expect(button().attributes.has("aria-disabled")).toBe(false)
+      if (readable) return
+      expect(lifted()).toBe(false)
+      feeUnreadable = false
+      await time(100_000)
+      // The old press does not come back when the fee does.
+      expect(quotes).toBe(before.length)
+      await draw()
+      expect(hidden).toEqual([...before, false])
+    })
 
 test("the unselected wallet keeps Draw now steady and continues one press after connecting", async () => {
   wallet = { ...noWallet, kind: "unselected" }

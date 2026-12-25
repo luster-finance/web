@@ -921,6 +921,40 @@ for (const fee of ["late", "raised"])
     await expect(wallet).toBeVisible()
   })
 
+test("Draw again beside a dash for its fee asks a buyer who signed in by email to approve once", async ({
+  page,
+}) => {
+  let unreadable = false
+  await page.route("**/api/design-rpc?*", (route) =>
+    unreadable && route.request().postDataJSON().method === "getMinimumBalanceForRentExemption"
+      ? route.fulfill({ status: 503 })
+      : route.continue(),
+  )
+  await open(page, { purchase: "ready", login: "email", wait: "3" })
+  const { action, button, wallet, signatures } = panel(page)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  const result = page.getByRole("dialog", { name: "Theron Owl" })
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+  await button.click()
+  await expect(pack).toHaveAttribute("data-phase", "idle")
+  // The answer the pages share is now too old, so the result asks for its own.
+  unreadable = true
+  await page.clock.setFixedTime(Date.now() + 61_000)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(result.locator("#result-draw-cost .draw-cost-fee")).toHaveText("—")
+  const again = result.getByRole("button", { name: "Draw again" })
+  await expect(again).not.toHaveAttribute("aria-disabled")
+  unreadable = false
+  await again.click()
+  await expect(result).toHaveCount(0)
+  await expect(wallet).toBeVisible()
+  await expect(pack).toHaveCount(0)
+  await wallet.getByRole("button", { name: "Approve once" }).click()
+  await expect(pack).toBeVisible()
+  await expect(wallet).toHaveCount(0)
+  expect(await signatures()).toBe("2")
+})
+
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,
 }) => {

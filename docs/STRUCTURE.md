@@ -27,12 +27,15 @@
 | [src/edition/draw-audio.ts](../src/edition/draw-audio.ts)                                          | 出力先を切り替えられないブラウザーだけで、操作も動きもない時に、パックの音のAudioContextを作る       |
 | [src/edition/pack-opening/audio-context.ts](../src/edition/pack-opening/audio-context.ts)          | ボタンの操作で起動し、後から音の出力先につなぐ、ページ共通のAudioContext                             |
 | [src/edition/pack-opening/tear-sound](../src/edition/pack-opening/tear-sound)                      | 開封画面から読み込む録音、剥がした距離から再生を予約する処理、素材の出所                             |
+| [src/edition/pack-opening/reveal-sound](../src/edition/pack-opening/reveal-sound)                  | 当選の音4本と、画面の時刻に合わせた再生、素材の出所。時刻の表は同じ階層の `fanfare.ts`               |
+| [scripts/reveal-sound](../scripts/reveal-sound)                                                    | 当選の音4本の書き出しと計測                                                                          |
 | [src/market](../src/market)                                                                        | コイン詳細の価格履歴の型（`PriceHistory`）とデモ系列                                                 |
 | [src/gacha](../src/gacha)                                                                          | Market のデモ用の賞品表、排出率と期待値の計算、抽選の代金と見積もりの取得                            |
 | [docs/specs](specs)                                                                                | 画面仕様（[ガチャの再設計](specs/gacha-redesign.md)）                                                |
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
 | [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
+| [e2e/fade-paint.ts](../e2e/fade-paint.ts)・[e2e/fade-pixels.ts](../e2e/fade-pixels.ts)             | フェードの終わりに濃さの値だけが下がったコマの判定と、番号付きの画像の撮影                           |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、コインの公開 JSON の項目と公開条件は [inventory](inventory.md)、発行済みの V3 は [inventory-v3](inventory-v3.md) に記録する。
@@ -40,6 +43,8 @@
 [src/copy-button.ts](../src/copy-button.ts) は Profile、Account、Add SOL のアドレスの全文コピーと結果通知を扱う。Profile と Account はアイコン、Add SOL はアドレス全文を表示する塗りのボタンを使う。
 
 `src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
+
+未登録URLの404画面は[src/app/(site)/[...path]/not-found.tsx](../src/app/%28site%29/%5B...path%5D/not-found.tsx)が共通レイアウト内に表示する。
 
 [src/analytics](../src/analytics) が GA4 の計測フレームと型付きイベントを管理する。[計測仕様](analytics.md)。最近の抽選のティッカーは `src/edition/ticker.ts`、出す抽選の条件は `src/edition/recent-draws.ts`。
 
@@ -49,6 +54,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
+購入の新しい画面は、状態の判定が `src/gacha/purchase-view.ts`、読み直しと署名の順序が `src/gacha/purchase.ts`、表示が `src/edition/purchase-panel.ts`(パネルと SP の固定バー)、`src/edition/purchase-toast.ts`(断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果の Proof)にある。索引だけで分かる在庫の状態は `src/v3/pool.ts` が判定する。読み取りと送信の期限は `src/gacha/deadline.ts`、署名前の読み取りが HTTP 429 になった時の読み直しは `src/gacha/purchase-rpc.ts`、チェーンと見積もりへの接続は `src/gacha/purchase-chain.ts`、購入の保存は `src/gacha/purchase-record.ts`、ページへの差し込み口は `src/edition/purchase-source.ts` にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

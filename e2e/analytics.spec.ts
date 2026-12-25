@@ -122,7 +122,8 @@ test("every page view measures from the first visit, once per screen, with no co
   page.on("console", (m) => {
     if (m.type() === "error" && !blockedTagDiagnostic(m.text())) errors.push(m.text())
   })
-  await page.goto(displayURL + "/profile" + dirty)
+  const response = await page.goto(displayURL + "/profile" + dirty)
+  expect(response?.headers()["content-security-policy"]).toBe("frame-ancestors 'none'")
   await page.locator(".account button").waitFor()
   await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(1)
   await expect(page.locator("#analytics-preferences")).toHaveCount(0)

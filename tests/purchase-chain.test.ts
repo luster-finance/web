@@ -2,11 +2,26 @@ import { afterEach, beforeEach, describe, expect, jest, spyOn, test } from "bun:
 
 import { Program } from "@anchor-lang/core"
 import { ed25519 } from "@noble/curves/ed25519"
-import { Connection, Keypair, SendTransactionError, Transaction } from "@solana/web3.js"
+import {
+  ComputeBudgetInstruction,
+  ComputeBudgetProgram,
+  Ed25519Program,
+  Connection,
+  Keypair,
+  PACKET_DATA_SIZE,
+  SendTransactionError,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+  type Message,
+} from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { clusters } from "../src/clusters"
 import {
+  ecvrfConfigAddress,
   gachaProgram,
   machineTicket,
   poolAddress,
@@ -17,18 +32,24 @@ import idl from "../src/contracts/idl/sdk/idl/gacha.json"
 import { balanceForDraw } from "../src/edition/draw-balance"
 import { BLOCK_READ_MS, checkBlockValue } from "../src/gacha/block-value"
 import { purchaseAccounts, readNetworkCost } from "../src/gacha/network-cost"
-import { PURCHASE_READ_MS, purchaseFlow } from "../src/gacha/purchase"
+import {
+  PREPARE_MS,
+  PURCHASE_READ_MS,
+  purchaseFlow,
+  READ_MS,
+  type PurchaseServices,
+} from "../src/gacha/purchase"
 import {
   checkQuote,
-  PREPARE_MS,
   purchaseChain,
   SEND_MS,
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import { v3Config } from "../worker/v3/api"
-import { GENESIS, memoryStorage, testChain } from "./purchase-fixture"
+import { assertWalletLamports, GENESIS, memoryStorage, testChain } from "./purchase-fixture"
 
 const PRICE = 120_000
 const COST = 3_000_000
@@ -47,6 +68,7 @@ async function visit(
   chain = testChain(),
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
+  overrides: Partial<Pick<PurchaseServices<SavedPurchase>, "canPay" | "connectWallet">> = {},
 ) {
   await chain.ready()
   const page = new AbortController()
@@ -60,11 +82,22 @@ async function visit(
   let active = true
   const services = purchaseChain({
     connection: chain.connection,
+    readConnection: ({ read }) =>
+      Object.assign(Object.create(chain.connection) as Connection, {
+        getGenesisHash: () => read(() => chain.rpc.getGenesisHash()),
+        getLatestBlockhash: () => read(() => chain.rpc.getLatestBlockhash()),
+        getAccountInfo: (key: Parameters<Connection["getAccountInfo"]>[0]) =>
+          read(() => chain.rpc.getAccountInfo(key)),
+        getMultipleAccountsInfoAndContext: (
+          keys: Parameters<Connection["getMultipleAccountsInfoAndContext"]>[0],
+        ) => read(() => chain.rpc.getMultipleAccountsInfoAndContext(keys)),
+      } satisfies Partial<typeof chain.rpc>),
     genesisHash: GENESIS,
     buyer,
     price: PRICE,
     record,
     active: () => active,
+    signal: page.signal,
     canSign: async () => true,
     quote: (request) => chain.quote(request),
     signTransaction(bytes) {
@@ -85,6 +118,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
+      ...overrides,
     },
     price: PRICE,
     start: open && {
@@ -109,8 +143,8 @@ async function visit(
       active = false
       page.abort()
     },
-    async press() {
-      void flow.draw()
+    async press(guard?: Parameters<typeof flow.draw>[0]) {
+      void flow.draw(guard)
       await settle()
     },
     async check() {
@@ -127,6 +161,86 @@ async function visit(
 }
 
 describe("one purchase", () => {
+  for (const leave of [false, true]) {
+    test(`a 40-second wallet connection ${leave ? "ends after the buyer leaves" : "allows one purchase"}`, async () => {
+      const clock = spyOn(performance, "now").mockReturnValue(0)
+      try {
+        const chain = testChain()
+        const quote = spyOn(chain, "quote")
+        const connection = Promise.withResolvers<"connected">()
+        const tab = await visit(
+          chain,
+          memoryStorage(),
+          { quote },
+          {
+            connectWallet(walletOpens) {
+              walletOpens()
+              return connection.promise
+            },
+          },
+        )
+        await tab.press()
+        expect(tab.view().step).toBe("wallet")
+        expect(quote).not.toHaveBeenCalled()
+        clock.mockReturnValue(40_000)
+        if (leave) tab.leave()
+        connection.resolve("connected")
+        await settle()
+        expect(quote).toHaveBeenCalledTimes(leave ? 0 : 1)
+        expect(tab.wallet.asked).toBe(leave ? 0 : 1)
+        expect(chain.calls.sent).toBe(leave ? 0 : 1)
+      } finally {
+        clock.mockRestore()
+      }
+    })
+  }
+
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`an intent blocked by ${reason} before the quote leaves the next draw available`, async () => {
+      const chain = testChain()
+      const check = chain.rpc.getGenesisHash
+      let valid = true
+      let quotes = 0
+      chain.rpc.getGenesisHash = async () => {
+        valid = false
+        return check()
+      }
+      const tab = await visit(chain, memoryStorage(), {
+        quote: (request) => {
+          quotes++
+          return chain.quote(request)
+        },
+      })
+      await tab.press(() => (valid ? null : reason))
+      expect(quotes).toBe(0)
+      expect(tab.wallet.asked).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired")
+        expect(tab.view().notice).toMatchObject({ about: "unreadable", title: "Can’t check now" })
+      else expect(tab.view().notice).toBeNull()
+      await tab.press()
+      expect(quotes).toBe(1)
+      expect(tab.chain.calls.sent).toBe(1)
+    })
+
+  test("an abandoned press asks for no signature once its quote arrives", async () => {
+    const chain = testChain()
+    let valid = true
+    const tab = await visit(chain, memoryStorage(), {
+      async quote(request) {
+        const answer = await chain.quote(request)
+        valid = false
+        return answer
+      },
+    })
+    await tab.press(() => (valid ? null : "differentAccount"))
+    expect(tab.wallet.asked).toBe(0)
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    await tab.press()
+    expect(tab.wallet.asked).toBe(1)
+  })
+
   test("a wallet that disconnects while signing never sends or saves a purchase", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
@@ -148,8 +262,11 @@ describe("one purchase", () => {
       return tab.chain.sign(bytes)
     }
     await tab.press()
-    expect(signed!.instructions).toHaveLength(2)
-    expect(signed!.instructions[1]!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
+    const [priority, verifier, purchase] = signed!.instructions
+    expect(signed!.instructions).toHaveLength(3)
+    expect(ComputeBudgetInstruction.decodeSetComputeUnitPrice(priority!).microLamports).toBe(1n)
+    expect(verifier!.programId.equals(Ed25519Program.programId)).toBe(true)
+    expect(purchase!.data.subarray(-168).readBigUInt64LE(104)).toBe(BigInt(PRICE))
     await tab.tick()
     expect(tab.view().step).toBe("drawing")
     const { position, signature } = await tab.chain.settle()
@@ -198,20 +315,407 @@ describe("one purchase", () => {
     expect(full.chain.calls.sent).toBe(0)
     expect(full.view().step).toBe("unreadable")
   })
+})
 
-  test("a transaction the wallet changed is not sent, and the error record hears about it", async () => {
+describe("a wallet returns its own purchase instructions", () => {
+  const budget = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 300_000 })
+
+  for (const extra of ["budget", "assertions", "both"] as const)
+    test(`accepts ${extra}, saves the actual signature and resumes to the result`, async () => {
+      const first = await visit()
+      const { chain } = first
+      let approved: Uint8Array
+      first.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        if (extra !== "assertions") tx.instructions.splice(1, 0, budget())
+        if (extra !== "budget") {
+          tx.instructions.splice(1, 0, assertWalletLamports(Keypair.generate().publicKey))
+          tx.add(assertWalletLamports(Keypair.generate().publicKey))
+        }
+        tx.sign(chain.wallet)
+        approved = tx.serialize()
+        expect(approved.length).toBeLessThanOrEqual(PACKET_DATA_SIZE)
+        return approved
+      }
+      const send = chain.rpc.sendRawTransaction
+      chain.rpc.sendRawTransaction = (raw) => {
+        expect(Buffer.from(raw)).toEqual(Buffer.from(approved))
+        expect(first.record.read().open?.signature).toBe(
+          bs58.encode(Transaction.from(approved).signature!),
+        )
+        return send(raw)
+      }
+      await first.press()
+      expect(first.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+      expect(reported).not.toHaveBeenCalled()
+      first.leave()
+      const second = await visit(chain, first.storage)
+      await second.tick()
+      expect(second.view().step).toBe("drawing")
+      if (extra === "assertions") {
+        await chain.refund()
+        await second.tick()
+        expect(second.view().step).toBe("refunding")
+        await chain.claim()
+        await second.tick()
+        expect(second.record.read().refunds[0]?.paid).toBe(PRICE)
+      } else {
+        await chain.settle()
+        await second.tick()
+        expect(second.delivered).toHaveLength(1)
+      }
+      expect(second.record.read().open).toBeUndefined()
+      expect(second.wallet.asked).toBe(0)
+    })
+
+  const other = Keypair.generate()
+  type RefusalCase = [string, string, (tx: Transaction) => Message | void]
+  const cases: RefusalCase[] = [
+    [
+      "changed amount",
+      "wallet_instructions",
+      (tx) => {
+        const data = tx.instructions.at(-1)!.data
+        data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
+      },
+    ],
+    [
+      "changed account",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.at(-1)!.keys[1]!.pubkey = other.publicKey
+      },
+    ],
+    [
+      "changed role",
+      "wallet_account_role",
+      (tx) => {
+        tx.instructions.at(-1)!.keys[1]!.isWritable = false
+      },
+    ],
+    [
+      "a role changed only in the message header",
+      "wallet_account_role",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    ...[other.publicKey, ecvrfConfigAddress(poolAddress)].map((account, index): RefusalCase => [
+      index === 0 ? "a new writable key" : "a previously read-only key made writable",
+      "wallet_account_role",
+      (tx) => {
+        const assertion = assertWalletLamports(account)
+        assertion.keys[0]!.isWritable = true
+        tx.add(assertion)
+      },
+    ]),
+    [
+      "changed blockhash",
+      "wallet_blockhash",
+      (tx) => {
+        tx.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
+      },
+    ],
+    [
+      "changed fee payer",
+      "wallet_fee_payer",
+      (tx) => {
+        tx.feePayer = other.publicKey
+      },
+    ],
+    [
+      "extra signer",
+      "wallet_signers",
+      (tx) => {
+        const assertion = assertWalletLamports(other.publicKey)
+        assertion.keys[0]!.isSigner = true
+        tx.add(assertion)
+      },
+    ],
+    [
+      "removed instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.pop()
+      },
+    ],
+    [
+      "duplicate purchase that exceeds the packet size",
+      "wallet_malformed",
+      (tx) => {
+        tx.add(tx.instructions.at(-1)!)
+      },
+    ],
+    [
+      "duplicate verifier in place of the purchase",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions[2] = tx.instructions[1]!
+      },
+    ],
+    [
+      "reordered instructions",
+      "wallet_instructions",
+      (tx) => {
+        const [verifier, purchase] = tx.instructions.splice(-2)
+        tx.add(purchase!, verifier!)
+      },
+    ],
+    [
+      "broken quote adjacency",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(-1, 0, budget())
+      },
+    ],
+    [
+      "an assertion between the quote check and the purchase",
+      "wallet_quote_order",
+      (tx) => {
+        tx.instructions.splice(-1, 0, assertWalletLamports(tx.feePayer!))
+      },
+    ],
+    [
+      "added transfer",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          SystemProgram.transfer({
+            fromPubkey: tx.feePayer!,
+            toPubkey: other.publicKey,
+            lamports: 1,
+          }),
+        )
+      },
+    ],
+    [
+      "a short extra purchase instruction",
+      "wallet_instructions",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: gachaProgram,
+            keys: [{ pubkey: tx.feePayer!, isSigner: false, isWritable: false }],
+            data: Buffer.from([1, 2, 3]),
+          }),
+        )
+      },
+    ],
+    [
+      "an unused key",
+      "wallet_malformed",
+      (tx) => {
+        const message = tx.compileMessage()
+        message.accountKeys.push(other.publicKey)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    [
+      "a duplicate key used by an assertion",
+      "wallet_malformed",
+      (tx) => {
+        const config = ecvrfConfigAddress(poolAddress)
+        tx.add(assertWalletLamports(config))
+        const message = tx.compileMessage()
+        message.instructions.at(-1)!.accounts[0] = message.accountKeys.length
+        message.accountKeys.push(config)
+        message.header.numReadonlyUnsignedAccounts++
+        return message
+      },
+    ],
+    [
+      "unknown program",
+      "wallet_program",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: other.publicKey,
+            keys: [],
+            data: Buffer.from([1]),
+          }),
+        )
+      },
+    ],
+    [
+      "unknown budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data: Buffer.from([255]),
+          }),
+        )
+      },
+    ],
+    [
+      "a deprecated budget instruction carrying an extra fee",
+      "wallet_compute_budget",
+      (tx) => {
+        const data = Buffer.alloc(9)
+        data.writeUInt32LE(300_000, 1)
+        data.writeUInt32LE(1, 5)
+        tx.add(
+          new TransactionInstruction({
+            programId: ComputeBudgetProgram.programId,
+            keys: [],
+            data,
+          }),
+        )
+      },
+    ],
+    [
+      "a zero compute unit limit",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(ComputeBudgetProgram.setComputeUnitLimit({ units: 0 }))
+      },
+    ],
+    [
+      "an account on a budget instruction",
+      "wallet_compute_budget",
+      (tx) => {
+        const instruction = budget()
+        instruction.keys.push({ pubkey: tx.feePayer!, isSigner: false, isWritable: false })
+        tx.add(instruction)
+      },
+    ],
+    [
+      "duplicate budget price",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(tx.instructions[0]!)
+      },
+    ],
+    [
+      "Lighthouse memory operation",
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data[0] = 0
+        tx.add(instruction)
+      },
+    ],
+    ...(
+      [
+        ["Lighthouse memory close", 1],
+        ["an unknown Lighthouse instruction", 18],
+      ] as const
+    ).map(([name, tag]): RefusalCase => [
+      name,
+      "wallet_lighthouse",
+      (tx) => {
+        const instruction = assertWalletLamports(tx.feePayer!)
+        instruction.data = Buffer.from([tag, 0, 0])
+        tx.add(instruction)
+      },
+    ]),
+    [
+      "a Lighthouse assertion with an extra account",
+      "wallet_lighthouse",
+      (tx) => {
+        const assertion = assertWalletLamports(tx.feePayer!)
+        assertion.keys.push({ pubkey: other.publicKey, isSigner: false, isWritable: false })
+        tx.add(assertion)
+      },
+    ],
+    [
+      "a second price above the fee cap",
+      "wallet_compute_budget",
+      (tx) => {
+        tx.add(budget(), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000_000 }))
+      },
+    ],
+    [
+      "a wallet replacing the price",
+      "wallet_priority_fee",
+      (tx) => {
+        tx.instructions[0] = ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 2 })
+      },
+    ],
+    [
+      "removed price",
+      "wallet_instructions",
+      (tx) => {
+        tx.instructions.shift()
+      },
+    ],
+  ]
+  for (const [name, reason, change] of cases)
+    test(`refuses ${name} before saving or sending`, async () => {
+      const tab = await visit()
+      tab.wallet.answer = async (bytes) => {
+        const tx = Transaction.from(bytes)
+        const message = change(tx) ?? tx.compileMessage()
+        const needsOther = message.accountKeys
+          .slice(0, message.header.numRequiredSignatures)
+          .some((key) => key.equals(other.publicKey))
+        const signed = new VersionedTransaction(message)
+        signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
+        return signed.serialize()
+      }
+      await tab.press()
+      expect(tab.chain.calls.sent).toBe(0)
+      expect(tab.record.read().open).toBeUndefined()
+      expect(tab.view().step).toBe("unreadable")
+      expect(reported).toHaveBeenCalledTimes(1)
+      expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
+    })
+
+  test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
     const tab = await visit()
     tab.wallet.answer = async (bytes) => {
-      const transaction = Transaction.from(bytes)
-      transaction.recentBlockhash = bs58.encode(Buffer.alloc(32, 5))
-      transaction.sign(tab.chain.wallet)
-      return Uint8Array.from(transaction.serialize())
+      const { feePayer, recentBlockhash, instructions } = Transaction.from(bytes)
+      const message = new TransactionMessage({
+        payerKey: feePayer!,
+        recentBlockhash: recentBlockhash!,
+        instructions,
+      }).compileToV0Message()
+      const signed = new VersionedTransaction(message)
+      signed.sign([tab.chain.wallet])
+      return signed.serialize()
     }
     await tab.press()
     expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.view().step).toBe("unreadable")
-    expect(reported).toHaveBeenCalledTimes(1)
-    expect(String(reported.mock.calls[0])).not.toContain(tab.chain.buyer.toBase58())
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_version" })
+  })
+
+  test("refuses an invalid signature on otherwise valid instructions", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => {
+      const signed = await tab.chain.sign(bytes)
+      signed[1] = signed[1]! ^ 1
+      return signed
+    }
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_signature" })
+  })
+
+  test("refuses a signature count that differs from the message header", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) =>
+      Buffer.concat([Buffer.of(0), Transaction.from(bytes).serializeMessage()])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
+  })
+
+  test("checks the actual wallet bytes before sending", async () => {
+    const tab = await visit()
+    tab.wallet.answer = async (bytes) => Buffer.concat([await tab.chain.sign(bytes), Buffer.of(0)])
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: "wallet_malformed" })
   })
 })
 
@@ -627,9 +1131,226 @@ describe("a preparation that never finishes", () => {
       expect(tab.wallet.asked).toBe(0)
       expect(tab.chain.calls.sent).toBe(0)
       // Each quote counts against the buyer's limit, so none is asked for a purchase that was given up.
-      expect(quoted).toBe(step === "getGenesisHash" ? 0 : 1)
+      expect(quoted).toBe(step === "quote" ? 1 : 0)
       expect(tab.record.read()).toEqual({ results: [], refunds: [] })
     })
+
+  test("leaving with the last read outstanding never reserves or opens the wallet", async () => {
+    const chain = testChain()
+    const response =
+      Promise.withResolvers<Awaited<ReturnType<typeof chain.rpc.getLatestBlockhash>>>()
+    const quote = spyOn(chain, "quote")
+    const blockhash = await chain.rpc.getLatestBlockhash()
+    chain.rpc.getLatestBlockhash = () => response.promise
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    response.resolve(blockhash)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+})
+
+describe("HTTP 429 before the wallet opens", () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  for (const [header, delay] of [
+    [null, 2_000],
+    ["invalid", 2_000],
+    ["3", 3_000],
+    [new Date(4_000).toUTCString(), 4_000],
+  ] as const)
+    test(`honors the retry delay for ${header}`, async () => {
+      jest.setSystemTime(0)
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit(header),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      await tab.press()
+      jest.advanceTimersByTime(delay - 1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(1)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    })
+
+  for (const recovers of [true, false])
+    test(`on the balance ${recovers ? "once allows one purchase" : "twice stops before the quote"}`, async () => {
+      const chain = testChain()
+      const quote = spyOn(chain, "quote")
+      const canPay = jest.fn(async (): Promise<boolean> => {
+        if (recovers && canPay.mock.calls.length > 1) return true
+        throw new RpcRateLimit("1")
+      })
+      const tab = await visit(chain, memoryStorage(), { quote }, { canPay })
+      await tab.press()
+      jest.advanceTimersByTime(999)
+      await settle()
+      expect(canPay).toHaveBeenCalledTimes(1)
+      expect(tab.view().step).toBe("preparing")
+      expect(quote).not.toHaveBeenCalled()
+      jest.advanceTimersByTime(1)
+      await settle()
+      jest.advanceTimersByTime(READ_MS)
+      await settle()
+      expect(canPay).toHaveBeenCalledTimes(2)
+      const times = recovers ? 1 : 0
+      expect(quote).toHaveBeenCalledTimes(times)
+      expect(tab.wallet.asked).toBe(times)
+      expect(chain.calls.sent).toBe(times)
+      if (!recovers) expect(tab.view().notice?.about).toBe("unreadable")
+    })
+
+  for (const reason of ["expired", "differentAccount"] as const)
+    test(`a press blocked by ${reason} during a read retry cannot reserve a quote`, async () => {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+        new RpcRateLimit("1"),
+      )
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      let valid = true
+      await tab.press(() => (valid ? null : reason))
+      valid = false
+      jest.advanceTimersByTime(1_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      expect(tab.wallet.asked).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().step).toBe("ready")
+      if (reason === "expired") expect(tab.view().notice?.about).toBe("unreadable")
+      else expect(tab.view().notice).toBeNull()
+    })
+
+  test("checks again immediately if Retry-After does not fit", async () => {
+    const chain = testChain()
+    const blockhash = jest.fn(() => Promise.reject(new RpcRateLimit("20")))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().label).toBe("Check again")
+    jest.advanceTimersByTime(20_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("with a hidden Retry-After, tries again when a ten-second limit has passed", async () => {
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    try {
+      const chain = testChain()
+      const blockhash = spyOn(chain.rpc, "getLatestBlockhash")
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+        .mockRejectedValueOnce(new RpcRateLimit(null))
+      const quote = spyOn(chain, "quote")
+      const tab = await visit(chain, memoryStorage(), { quote })
+      await tab.press()
+      clock.mockReturnValue(2_000)
+      jest.advanceTimersByTime(2_000)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(tab.view().label).toBe("Checking…")
+      clock.mockReturnValue(10_499)
+      jest.advanceTimersByTime(8_499)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(2)
+      expect(quote).not.toHaveBeenCalled()
+      clock.mockReturnValue(10_500)
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(blockhash).toHaveBeenCalledTimes(3)
+      expect(quote).toHaveBeenCalledTimes(1)
+      expect(tab.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  test("leaving during Retry-After cancels the next read and the quote", async () => {
+    const chain = testChain()
+    const blockhash = spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(
+      new RpcRateLimit("1"),
+    )
+    const quote = spyOn(chain, "quote")
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    expect(tab.view().step).toBe("preparing")
+    tab.leave()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(1)
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a wallet that disconnects during a read retry cannot reserve a quote", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getLatestBlockhash").mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    let connected = true
+    const tab = await visit(chain, memoryStorage(), { quote, canSign: async () => connected })
+    await tab.press()
+    connected = false
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("a read that recovers after the preparation deadline cannot reserve a quote", async () => {
+    const chain = testChain()
+    const latest = await chain.rpc.getLatestBlockhash()
+    const response = Promise.withResolvers<typeof latest>()
+    const blockhash = jest.fn(() => response.promise).mockRejectedValueOnce(new RpcRateLimit("1"))
+    const quote = spyOn(chain, "quote")
+    chain.rpc.getLatestBlockhash = blockhash
+    const tab = await visit(chain, memoryStorage(), { quote })
+    await tab.press()
+    jest.advanceTimersByTime(1_000)
+    await settle()
+    expect(blockhash).toHaveBeenCalledTimes(2)
+    jest.advanceTimersByTime(PREPARE_MS - 1_000)
+    await settle()
+    expect(tab.view().label).toBe("Check again")
+    response.resolve(latest)
+    await settle()
+    expect(quote).not.toHaveBeenCalled()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  })
+
+  test("gets the blockhash after a stalled payment config read and uses its expiry", async () => {
+    const chain = testChain()
+    spyOn(chain.rpc, "getAccountInfo").mockRejectedValueOnce(new RpcRateLimit("2"))
+    const tab = await visit(chain)
+    const initial = await chain.rpc.getLatestBlockhash()
+    await tab.press()
+    chain.pass({ blocks: 151 })
+    jest.advanceTimersByTime(2_000)
+    await settle()
+    expect(chain.calls.sent).toBe(1)
+    expect(tab.record.read().open?.lastValidBlockHeight).toBe(initial.lastValidBlockHeight + 151)
+  })
 })
 
 describe("an answer that never comes after the signature", () => {
@@ -788,7 +1509,7 @@ describe("the network cost", () => {
     expect(purchaseAccounts).toEqual({ ticket: sizeOf("ticket"), record: sizeOf("ecvrfRecord") })
   })
 
-  test("is the rent of both accounts and two signatures, and nothing when the rent is unknown", async () => {
+  test("includes rent, signature fees and the bounded priority fee, and stops if rent is unknown", async () => {
     const perByte = 2_575
     const rent = (size: number) => (size + 128) * perByte
     const fetching = spyOn(globalThis, "fetch").mockImplementation((async (
@@ -797,7 +1518,7 @@ describe("the network cost", () => {
     ) => Response.json({ result: rent(JSON.parse(init.body).params[0]) })) as never)
     const { ticket, record } = purchaseAccounts
     expect(await readNetworkCost("https://rpc.test")).toEqual({
-      cost: rent(ticket) + rent(record) + 10_000,
+      cost: rent(ticket) + rent(record) + 10_002,
       reserve: rent(0),
     })
     for (const reply of [{ error: { code: 429 } }, { result: 0 }, { result: "1" }]) {
@@ -809,9 +1530,9 @@ describe("the network cost", () => {
 })
 
 describe("the balance one draw needs", () => {
-  const costs = { cost: 2_950_650, reserve: 329_600 }
+  const costs = { cost: 2_950_652, reserve: 329_600 }
   test("covers the price, the cost and what the wallet must keep, rounded up to two digits", () => {
-    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_250)
+    expect(PRICE + costs.cost + costs.reserve).toBe(3_400_252)
     expect(balanceForDraw(PRICE, costs)).toBe(3_500_000)
     for (const cost of [1, 990_000, 1_000_000, 9_990_001, 12_345_678]) {
       const needed = balanceForDraw(PRICE, { ...costs, cost })
@@ -825,6 +1546,10 @@ describe("the balance one draw needs", () => {
     expect(balanceForDraw(PRICE, { ...costs, cost: costs.cost * 2 })).toBeGreaterThan(
       balanceForDraw(PRICE, costs),
     )
+  })
+
+  test("rounds up when the fee takes a draw over an exact amount", () => {
+    expect(balanceForDraw(PRICE, { cost: 3_050_402, reserve: 329_600 })).toBe(3_600_000)
   })
 })
 

@@ -55,6 +55,7 @@ function show(notice: PurchaseNotice) {
   const close = showToast({
     kind,
     title,
+    wrapTitle: notice.about === "resultUnavailable" || notice.about === "quoteIssue",
     detail,
     stays,
     link: signature ? txLink(signature, "Transaction") : undefined,

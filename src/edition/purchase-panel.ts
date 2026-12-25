@@ -38,6 +38,7 @@ export function purchasePanel({
       if (look === "blocked" || look === "working") return
       pressed = true
       if (look === "draw") onDraw(event)
+      else if (look === "reload") location.reload()
       else onCheck()
     }
   }
@@ -48,16 +49,20 @@ export function purchasePanel({
     else setText(cost, value === null ? "—" : aboutSol(value))
   }
 
+  const visibleCost = ({ cost, own }: PurchaseState) => (own?.unread ? (cost ?? null) : cost)
+
   return function show(state: PurchaseState) {
     const view = purchaseView(state)
     const before = shown && purchaseView(shown)
-    if (!shown || shown.cost !== state.cost) showCost(state.cost)
+    const nextCost = visibleCost(state)
+    if (!shown || visibleCost(shown) !== nextCost) showCost(nextCost)
     if (view.label !== before?.label || view.look !== before.look) {
       look = view.look
       for (const control of controls) {
         control.dataset.look = look
-        control.classList.toggle("btn-primary", look !== "check")
-        control.classList.toggle("btn-secondary", look === "check")
+        const secondary = look === "check" || look === "reload"
+        control.classList.toggle("btn-primary", !secondary)
+        control.classList.toggle("btn-secondary", secondary)
         if (look === "blocked" || look === "working") control.setAttribute("aria-disabled", "true")
         else control.removeAttribute("aria-disabled")
         control.replaceChildren(

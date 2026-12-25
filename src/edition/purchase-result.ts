@@ -1,18 +1,23 @@
+import { clusters } from "../clusters"
 import type { BlockCheck } from "../gacha/block-check"
-import type { PurchaseResult } from "../gacha/purchase-record"
+import { within } from "../gacha/deadline"
+import type { verifySavedProof } from "../gacha/purchase-evidence"
+import type { SavedPurchase } from "../gacha/purchase-record"
 import { proofLimits } from "../gacha/purchase-view"
 import { asset, coinDisplayName } from "../inventory/v3"
 import { h, number, short } from "../ui"
 import { addressLink } from "../v3/view"
 import { drawResultFrame, resultPrize } from "./machine"
+import { watchDrawProof, type ProofStatus } from "./proof-recheck"
 
 const support = "support@luster.finance"
 
 /** The coin a purchase delivered. `showCheck` replaces the block check in place, whenever its answer arrives. */
 export function purchaseResultCard(
-  result: PurchaseResult,
+  result: SavedPurchase,
   check: BlockCheck,
   again?: (event: MouseEvent) => void,
+  readDrawProof?: () => ReturnType<typeof verifySavedProof>,
 ) {
   const { serial } = result
   const line = (tone: "ok" | "pending" | "bad", text: string) =>
@@ -40,7 +45,11 @@ export function purchaseResultCard(
     h("summary", {}, "Proof"),
     checks,
     facts,
-    h("p", { className: "proof-limits" }, proofLimits),
+    h(
+      "p",
+      { className: "proof-limits" },
+      proofLimits(!!document.documentElement.dataset.rentReturns),
+    ),
   )
   const drawAgain =
     again &&
@@ -48,8 +57,37 @@ export function purchaseResultCard(
   const coins = h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins")
 
   const matched = "Block value matches 2 network providers"
+  let block = check
+  const checkProof =
+    readDrawProof ?? (result.purchaseSignature ? () => within(20_000, readProof()) : undefined)
+  let proofStatus: ProofStatus = checkProof ? "checking" : "verified"
+  const proofLines = () => {
+    switch (proofStatus) {
+      case "checking":
+        return line("pending", "Checking draw proof…")
+      case "unavailable":
+        return line("pending", "Proof not verified. History unavailable")
+      case "mismatch":
+        return line("bad", "Draw proof doesn’t match the purchase")
+      case "verified":
+        return line("ok", "Draw calculation verified with Luster’s proof")
+    }
+  }
+  async function readProof() {
+    const { rpc } = clusters.devnet
+    const [{ Connection }, { verifySavedProof }] = await Promise.all([
+      import("@solana/web3.js"),
+      import("../gacha/purchase-evidence"),
+    ])
+    return verifySavedProof(new Connection(rpc, { disableRetryOnRateLimit: true }), result)
+  }
+  if (checkProof)
+    watchDrawProof(proof, checkProof, (status) => {
+      proofStatus = status
+      showCheck(block)
+    })
   function lines({ kind }: BlockCheck) {
-    const verified = line("ok", "Draw calculation verified with Luster’s proof")
+    const verified = proofLines()
     const received = line("ok", `Received by your wallet ${short(result.buyer)}`)
     switch (kind) {
       case "checking":
@@ -81,15 +119,23 @@ export function purchaseResultCard(
 
   let contradicted = false
   function showCheck(next: BlockCheck) {
+    block = next
     checks.replaceChildren(...lines(next))
-    if (next.kind !== "mismatched" || contradicted) return
+    if ((next.kind !== "mismatched" && proofStatus !== "mismatch") || contradicted) return
     contradicted = true
-    slot.before(row("Provider value", next.value === null ? "—" : short(next.value)))
+    if (next.kind === "mismatched")
+      slot.before(row("Provider value", next.value === null ? "—" : short(next.value)))
     proof.before(
       h(
         "div",
         { className: "notice error" },
-        h("p", { role: "alert" }, "Block value doesn’t match. This result can’t be confirmed."),
+        h(
+          "p",
+          { role: "alert" },
+          proofStatus === "mismatch"
+            ? "Draw proof doesn’t match the purchase. This result can’t be confirmed."
+            : "Block value doesn’t match. This result can’t be confirmed.",
+        ),
         h(
           "a",
           { className: "support-link", href: "mailto:" + support },

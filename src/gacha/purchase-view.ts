@@ -40,6 +40,8 @@ export type PurchaseState = {
   checking: boolean
   /** Two refusals in a row, or no quote: wait for the buyer to check instead of offering the same purchase again. */
   held: boolean
+  quoteIssue?: "paused" | "reload"
+  rentReturns?: boolean
 }
 
 /** A press always reads again before the wallet opens, so the page can offer the draw until the first answer. */
@@ -53,14 +55,16 @@ export const initialPurchase: PurchaseState = {
   held: false,
 }
 
-/** draw starts a purchase, blocked and working take no press, check reads again without opening the wallet. */
-export type Look = "draw" | "blocked" | "working" | "check"
+/** draw starts a purchase, check rereads, reload refreshes the page, and blocked and working take no press. */
+export type Look = "draw" | "blocked" | "working" | "check" | "reload"
 
 const buttons = {
   ready: ["draw", "Draw now"],
   busy: ["blocked", "Someone is drawing"],
   soldOut: ["blocked", "All coins drawn"],
   notOpen: ["blocked", "Not open now"],
+  reload: ["reload", "Reload this page"],
+  clockPaused: ["check", "Check again"],
   unreadable: ["check", "Check again"],
   checking: ["working", "Checking…"],
   preparing: ["working", "Checking…"],
@@ -75,7 +79,14 @@ export type PurchaseStep = keyof typeof buttons
 
 /** Shown once, over the page. The same `about` again means the buyer has been told already. */
 export type PurchaseNotice = {
-  about: "unread" | "unreadable" | "refused" | "refunded" | "walletDidNotSign"
+  about:
+    | "unread"
+    | "resultUnavailable"
+    | "unreadable"
+    | "refused"
+    | "refunded"
+    | "quoteIssue"
+    | "walletDidNotSign"
   kind: "error" | "info" | "success"
   title: string
   detail: string
@@ -102,20 +113,32 @@ const stages = new Map<string, PurchaseStep>([
 ])
 
 /** The first match wins. Nothing covers the buyer's own purchase until it ends. */
-function stepOf({ own, checking, pool, intake, cost, held }: PurchaseState): PurchaseStep {
+function stepOf({
+  own,
+  checking,
+  pool,
+  intake,
+  cost,
+  held,
+  quoteIssue,
+}: PurchaseState): PurchaseStep {
   if (own?.unread) return checking ? "checkingResult" : "resultUnknown"
   if (own) return stages.get(own.stage) ?? "confirming"
+  if (quoteIssue) return quoteIssue === "reload" ? "reload" : "clockPaused"
   if (checking) return "checking"
-  if (pool === "unreadable" || pool === "notOpen" || pool === "soldOut") return pool
-  if (intake === "unreadable") return "unreadable"
+  if (pool === "soldOut") return pool
   if (intake === "paused") return "notOpen"
+  if (pool === "unreadable" || pool === "notOpen") return pool
+  if (intake === "unreadable") return "unreadable"
   if (pool === "busy") return "busy"
   return cost === null || held ? "unreadable" : "ready"
 }
 
-/** The end of every proof. Nothing says it before a purchase. */
-export const proofLimits =
-  "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
+/** The claim about the network cost follows the public rollout on every Proof surface. */
+export const proofLimits = (rentReturns: boolean) =>
+  rentReturns
+    ? "If a draw isn’t completed in time, the price is refunded. Account rent is returned after this draw’s accounts are closed. Network fees still apply. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
+    : "If a draw isn’t completed in time, only the price is refunded. Luster could stop a draw after seeing its result, and the proof can’t rule this out."
 
 function speak(step: PurchaseStep, { own, after }: PurchaseState) {
   // Nothing on screen says it, so only a screen reader needs to be told that the wallet is out of the way.
@@ -139,18 +162,35 @@ function speak(step: PurchaseStep, { own, after }: PurchaseState) {
   }
 }
 
-function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNotice | null {
+function noticeOf(
+  { own, after, quoteIssue, rentReturns }: PurchaseState,
+  step: PurchaseStep,
+): PurchaseNotice | null {
   if (own)
     return own.unread
       ? {
-          about: "unread",
+          about: own.stage === "resultUnavailable" ? "resultUnavailable" : "unread",
           kind: "info",
-          title: "We can’t confirm the result yet",
+          title:
+            own.stage === "resultUnavailable"
+              ? "Purchase confirmed. Result unavailable."
+              : "We can’t confirm the result yet",
           detail: "Checking again won’t charge you.",
           stays: true,
           signature: own.signature,
         }
       : null
+  if (quoteIssue)
+    return {
+      about: "quoteIssue",
+      kind: "info",
+      title:
+        quoteIssue === "reload"
+          ? "This page is out of date"
+          : "Draws are paused because the network clock is behind.",
+      detail: "No payment was made.",
+      stays: true,
+    }
   if (after?.kind === "walletDidNotSign")
     return {
       about: "walletDidNotSign",
@@ -165,7 +205,9 @@ function noticeOf({ own, after }: PurchaseState, step: PurchaseStep): PurchaseNo
       about: "refunded",
       kind: "success",
       title: `${sol(after.paid)} returned`,
-      detail: "The draw didn’t finish in time. Network costs aren’t refunded.",
+      detail: rentReturns
+        ? "The draw didn’t finish in time. Account rent is returned after this draw’s accounts are closed. You don’t need to do anything. Network fees still apply."
+        : "The draw didn’t finish in time. Network costs aren’t refunded.",
       stays: true,
       signature: after.signature,
     }

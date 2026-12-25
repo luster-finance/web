@@ -94,7 +94,7 @@ test("public metadata, images and uncached draw responses share one origin", asy
   expect(bad.status()).toBe(400)
   expect(await bad.json()).toMatchObject({ code: "bad_request" })
   const drawQuote = await request.post("/api/gacha/quote", {
-    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(32) },
+    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(16) },
   })
   expect(drawQuote.status()).toBe(503)
   expect(await drawQuote.json()).toEqual({ state: "unavailable" })
@@ -130,7 +130,9 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(page.locator(".prize[data-design]")).toHaveCount(100)
   const price = page.locator("#m-price")
   await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
-  await expect(page.locator(".network-cost dt")).toHaveText("+ Network costs (non-refundable)")
+  await expect(page.locator(".network-cost dt")).toHaveText(
+    "+ Network costs (account rent is returned later)",
+  )
   // The limits of a draw belong to its proof. Nothing here explains them before a purchase.
   await expect(page.locator("main")).not.toContainText(/stop a draw|refund the price/)
   await expect(page.getByRole("switch")).toHaveCount(0)
@@ -1557,7 +1559,9 @@ async function checkGachaLoading(
 }
 
 for (const lang of locales) {
-  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+  // At 430px the English cost label fits on one line in some fallback fonts and on two in Geist.
+  const phones = { en: [390, 430], ja: [390], "zh-CN": [360, 390], ko: [390] }[lang]
+  for (const width of [...phones, 1440]) {
     for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,

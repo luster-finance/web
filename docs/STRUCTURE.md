@@ -36,6 +36,7 @@
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
 | [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
+| [e2e/fade-paint.ts](../e2e/fade-paint.ts)・[e2e/fade-pixels.ts](../e2e/fade-pixels.ts)             | フェードの終わりに濃さの値だけが下がったコマの判定と、番号付きの画像の撮影                           |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 
 開発・公開コマンドは [README](../README.md)、ランタイムと bindings は [TECHNOLOGY](TECHNOLOGY.md)、コインの公開 JSON の項目と公開条件は [inventory](inventory.md)、発行済みの V3 は [inventory-v3](inventory-v3.md) に記録する。
@@ -54,6 +55,6 @@
 
 `scripts/design-review/` は専用ビルドの状態一覧、模擬ウォレット、表示用APIを持つ。通常ビルドには含めない。
 
-購入の新しい画面は、状態の判定が`src/gacha/purchase-view.ts`、読み直しと署名の順序が`src/gacha/purchase.ts`、表示が`src/edition/purchase-panel.ts`(パネルとSPの固定バー)、`src/edition/purchase-toast.ts`(署名の返事がない時、断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果のProof)にある。索引だけで分かる在庫の状態は`src/v3/pool.ts`が判定する。読み取りと送信の期限は`src/gacha/deadline.ts`、チェーンと見積もりへの接続は`src/gacha/purchase-chain.ts`、保存した購入署名による結果復元と公開Proofの照合は`src/gacha/purchase-evidence.ts`、購入の保存は`src/gacha/purchase-record.ts`、ページへの差し込み口は`src/edition/purchase-source.ts`にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
+購入の新しい画面は、状態の判定が`src/gacha/purchase-view.ts`、読み直しと署名の順序が`src/gacha/purchase.ts`、表示が`src/edition/purchase-panel.ts`(パネルとSPの固定バー)、`src/edition/purchase-toast.ts`(署名の返事がない時、断られた時、確認できない時、返金した時のトースト)、`src/edition/purchase-result.ts`(結果のProof)にある。索引だけで分かる在庫の状態は`src/v3/pool.ts`が判定する。読み取りと送信の期限は`src/gacha/deadline.ts`、署名前の読み取りがHTTP 429になった時の読み直しは`src/gacha/purchase-rpc.ts`、チェーンと見積もりへの接続は`src/gacha/purchase-chain.ts`、保存した購入署名による結果復元と公開Proofの照合は`src/gacha/purchase-evidence.ts`、購入の保存は`src/gacha/purchase-record.ts`、ページへの差し込み口は`src/edition/purchase-source.ts`にある。確認用のビルドは、この差し込み口だけを模擬データ(`scripts/pr-preview/purchase-source.ts`)に替える。
 
 [`src/edition/pack-reveal.ts`](../src/edition/pack-reveal.ts) は、確定済みの抽選を受け取って開封動画から既存の結果と Proof に切り替える。署名と結果の確認は `src/gacha/purchase-chain.ts` が行う。

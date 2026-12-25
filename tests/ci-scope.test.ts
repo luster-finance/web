@@ -157,13 +157,22 @@ test("a cancelled release push cannot hide a protected deletion or rename into a
   }
 })
 
-const workflow = Bun.YAML.parse(readFileSync(".github/workflows/check.yml", "utf8")) as {
-  jobs: { check: { steps: { run: string }[] } }
+function readWorkflow(name: string) {
+  return Bun.YAML.parse(readFileSync(`.github/workflows/${name}.yml`, "utf8")) as {
+    on: { pull_request: { types: string[] }; push?: { branches: string[] } }
+    concurrency: { group: string; "cancel-in-progress": boolean | string }
+    jobs: Record<
+      string,
+      { if?: string; needs?: string | string[]; uses?: string; steps: { run: string }[] }
+    >
+  }
 }
+
+const workflow = readWorkflow("check")
 const decision = workflow.jobs.check.steps[0].run
 const success = { result: "success" }
 const skipped = { result: "skipped" }
-function check(tier: string, override: Record<string, unknown> = {}) {
+function check(tier: string, override: Record<string, unknown> = {}, draft = false) {
   const needs = {
     classify: { ...success, outputs: { tier, review: String(tier === "3") } },
     static: success,
@@ -175,7 +184,12 @@ function check(tier: string, override: Record<string, unknown> = {}) {
   }
   return spawnSync("bash", ["-ec", decision], {
     encoding: "utf8",
-    env: { ...process.env, NEEDS: JSON.stringify(needs), GITHUB_STEP_SUMMARY: "/dev/null" },
+    env: {
+      ...process.env,
+      NEEDS: JSON.stringify(needs),
+      PR_DRAFT: String(draft),
+      GITHUB_STEP_SUMMARY: "/dev/null",
+    },
   })
 }
 
@@ -197,4 +211,51 @@ test("check accepts only the skips selected by a successful classifier", () => {
   expect(check("2", { unit: skipped }).status).toBe(1)
   expect(check("1", { e2e: { result: "cancelled" } }).status).toBe(1)
   expect(check("").status).toBe(1)
+})
+
+test("a draft fails the required check even when all preceding jobs report success", () => {
+  const result = check("4", {}, true)
+  expect(result.status).toBe(1)
+  expect(result.stdout).toContain("ドラフトPRのため検査していません。")
+})
+
+test("draft transitions use the same cancellation group as the heavy PR workflows", () => {
+  const preview = readWorkflow("pr-preview-build")
+  const full = readWorkflow("full-e2e")
+  for (const run of [workflow, preview]) {
+    expect(run.on.pull_request.types).toEqual([
+      "opened",
+      "reopened",
+      "synchronize",
+      "ready_for_review",
+      "converted_to_draft",
+    ])
+    expect(run.concurrency.group).not.toContain("github.event.action")
+  }
+  expect(preview.concurrency["cancel-in-progress"]).toBe(true)
+  expect(workflow.on.push?.branches).toEqual(["main", "release/**"])
+  expect(workflow.jobs.check.if).toBe("always()")
+  expect(workflow.jobs.classify.if).toContain("!github.event.pull_request.draft")
+  for (const job of ["static", "unit", "build", "related", "e2e"]) {
+    expect(workflow.jobs[job].needs).toBe("classify")
+  }
+  expect(preview.jobs.build.if).toContain("!github.event.pull_request.draft")
+  expect(full.on.pull_request.types).toEqual(["labeled", "converted_to_draft"])
+  expect(full.concurrency["cancel-in-progress"]).toBe(true)
+  expect(full.concurrency.group).toContain("github.event.action == 'converted_to_draft'")
+  expect(full.jobs["full-e2e"].if).toContain("!github.event.pull_request.draft")
+})
+
+test("a newer run cancels a started check for a pull request, but not for a push", () => {
+  const setting = String(workflow.concurrency["cancel-in-progress"])
+  const cancelledEvent = /^\$\{\{ github\.event_name == '(\w+)' \}\}$/.exec(setting)?.[1]
+  const cancels = (event: string) => event === cancelledEvent
+  expect(cancels("pull_request")).toBe(true)
+  expect(cancels("push")).toBe(false)
+  expect(workflow.concurrency.group).toContain("github.ref")
+
+  // A called workflow sees its caller's event, so the label run must only start from pull requests.
+  const full = readWorkflow("full-e2e")
+  expect(full.jobs["full-e2e"].uses).toBe("./.github/workflows/check.yml")
+  expect(Object.keys(full.on).every(cancels)).toBe(true)
 })

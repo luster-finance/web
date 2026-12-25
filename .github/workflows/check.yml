@@ -1,6 +1,7 @@
 name: check
 on:
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
   push:
     branches: [main, "release/**"]
   workflow_call:
@@ -14,10 +15,11 @@ permissions:
 
 concurrency:
   group: ${{ inputs.force_full && 'ci-full' || 'ci' }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   classify:
+    if: ${{ !github.event.pull_request.draft }}
     permissions:
       contents: read
       actions: read
@@ -67,7 +69,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends cmark-gfm
-      - run: bun test ./.github/tests/linked-issue.test.ts
+      - run: bun test ./.github/tests/
       - run: bun run test
 
   build:
@@ -90,7 +92,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: bunx playwright install --with-deps chromium
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium
       - name: Run related public Worker tests
         env:
           SPECS: ${{ needs.classify.outputs.specs }}
@@ -101,6 +105,7 @@ jobs:
 
   # Each row builds and serves its own Worker, then runs its commands in order.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.
+  # browsers lists what those projects use. The design-review server runs desktop-chromium in branded Chrome.
   e2e:
     needs: classify
     if: needs.classify.outputs.tier == '3' || needs.classify.outputs.tier == '4'
@@ -112,6 +117,7 @@ jobs:
         include:
           - name: routes
             server: public
+            browsers: chromium webkit
             tests: |
               bun run test:e2e
               bunx playwright test response-headers.spec.ts
@@ -122,39 +128,50 @@ jobs:
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           - name: navigation, desktop
             server: public
+            browsers: chromium webkit
             tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
           - name: navigation, mobile
             server: public
+            browsers: chromium webkit
             tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
           - name: opening, chromium
             server: design-review
+            browsers: chrome chromium
             tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-chromium"
           - name: opening, webkit
             server: design-review
+            browsers: webkit
             tests: bunx playwright test opening.spec.ts pack-submission.spec.ts --project="*-webkit"
           - name: auth header
             server: design-review
+            browsers: chrome webkit
             tests: bunx playwright test auth-header.spec.ts
           - name: sheets and profile
             server: design-review
+            browsers: chrome chromium webkit
             tests: |
               bunx playwright test profile-wallet.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep "design review"
           - name: purchase preview
             server: pr-preview
+            browsers: chromium webkit
             tests: |
               bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
           - name: draw from another page
             server: draw-account
+            browsers: chromium webkit
             tests: bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: external wallet reload
             server: wallet-reload
+            browsers: chromium webkit
             tests: bunx playwright test wallet-reload.spec.ts --project="desktop-*"
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: bunx playwright install --with-deps chromium chrome webkit
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: ${{ matrix.browsers }}
       - name: Build and start the Worker
         env:
           SERVER: ${{ matrix.server }}
@@ -215,7 +232,12 @@ jobs:
       - name: Require the checks selected for this change
         env:
           NEEDS: ${{ toJSON(needs) }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: |
+          if [[ "$PR_DRAFT" == true ]]; then
+            echo '::error::ドラフトPRのため検査していません。'
+            exit 1
+          fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           if jq -e '.classify.outputs.review == "true"' <<< "$NEEDS" >/dev/null; then
             echo '::notice::購入・署名・サインインに関わるため、独立レビューが必要です。'

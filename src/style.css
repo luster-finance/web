@@ -917,24 +917,12 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 #content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }
+/* An inline box with no height still takes a line, which would push the opening screen down. */
+#content[data-pending] > .back-link { display: none }
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
 
-.site-header { view-transition-name: site-header }
-#content { view-transition-name: route-content }
-@media (max-width:639px) { #main-navigation { view-transition-name: bottom-tabs } }
-::view-transition { pointer-events: none }
-::view-transition-group(root), ::view-transition-group(route-content),
-::view-transition-group(site-header), ::view-transition-group(bottom-tabs),
-::view-transition-old(root), ::view-transition-new(root),
-::view-transition-old(site-header), ::view-transition-new(site-header),
-::view-transition-old(bottom-tabs), ::view-transition-new(bottom-tabs) { animation: none; mix-blend-mode: normal }
-::view-transition-old(root), ::view-transition-old(site-header), ::view-transition-new(bottom-tabs) { display: none }
-::view-transition-old(route-content) { animation: route-out 120ms var(--ease) both }
-::view-transition-new(route-content) { animation: route-in 160ms var(--ease-out) both }
-@keyframes route-out { to { opacity: 0 } }
-@keyframes route-in { from { opacity: 0 } }
-/* Inside the document only the new body moves (LUS-115); a full document load keeps the cross-fade above. */
+/* Inside the document only the new body moves (LUS-115). A full document load has no motion except coin-native. */
 #content[data-route-enter=a] { animation: route-enter-a 120ms var(--ease-out) }
 #content[data-route-enter=b] { animation: route-enter-b 120ms var(--ease-out) }
 @keyframes route-enter-a { from { opacity: .4 } }
@@ -955,8 +943,3 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-old(route-content), ::view-transition-new(route-content) { animation: none }
-  ::view-transition-old(route-content), ::view-transition-old(bottom-tabs) { display: none }
-  ::view-transition-new(bottom-tabs) { display: block }
-}

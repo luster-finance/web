@@ -470,6 +470,83 @@ for (const [from, width] of [
       }
     })
 
+/** How far the fee's text lies over the end of its own name, and the price's past the end of its row, in CSS pixels. */
+const crowding = (page: Page) =>
+  page.locator(".pack-link .draw-cost").evaluate((row) => {
+    const box = (selector: string) => {
+      const range = document.createRange()
+      range.selectNodeContents(row.querySelector(selector)!)
+      return range.getBoundingClientRect()
+    }
+    return {
+      fee: box(".draw-cost-label:not(.sr-only)").right - box(".draw-cost-fee").left,
+      price: box(".draw-cost-price").right - row.getBoundingClientRect().right,
+    }
+  })
+
+/** Larger text in boxes of the same width, as Firefox's "Zoom Text Only" and some phones' text size do. */
+const enlargeText = (page: Page, scale: number) =>
+  page.locator(".pack-link").evaluate((card, scale) => {
+    const enlarge = (nodes: Iterable<HTMLElement>) => {
+      const sizes = [...nodes].map(
+        (node) => [node, parseFloat(getComputedStyle(node).fontSize)] as const,
+      )
+      for (const [node, size] of sizes) node.style.fontSize = `${size * scale}px`
+    }
+    enlarge(card.querySelectorAll(":not(.draw-cost-price > span)"))
+    // The price first shrinks to the column that the larger name leaves.
+    enlarge(card.querySelectorAll(".draw-cost-price > span"))
+  }, scale)
+
+// At 320px, text a little larger pushes the price out of its row, and text larger still also moves the fee.
+for (const [amount, width, scale] of [
+  ["fee", 223, 1],
+  ["price", 320, 1.35],
+  ["fee", 320, 1.5],
+] as const)
+  test(`a Market press beside a ${amount} without room keeps the confirmation (${width}px, text ${Math.round(scale * 100)}%)`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.setViewportSize({ width, height: 664 })
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await page.evaluate(() => document.fonts.ready)
+    if (scale !== 1) await enlargeText(page, scale)
+    expect((await crowding(page))[amount]).toBeGreaterThan(1)
+    await drawLink(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+    await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+  })
+
+test("a Market press beside a fee half under the header keeps the confirmation", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  const amount = fee(page, "/market")
+  await expect(amount).toHaveText(/^≈0\.\d+ SOL$/)
+  // The upper part of the digits goes under the header, and their middle stays in view.
+  const covered = await amount.evaluate((node) => {
+    const header = document.querySelector(".bar")!
+    const { top, height } = node.getBoundingClientRect()
+    scrollBy(0, top + height * 0.4 - header.getBoundingClientRect().bottom)
+    const now = node.getBoundingClientRect()
+    return (header.getBoundingClientRect().bottom - now.top) / now.height
+  })
+  expect(covered).toBeGreaterThan(0.3)
+  expect(covered).toBeLessThan(0.5)
+  await drawLink(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+  await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
 for (const from of ["/market", "/profile", "/coins/10"])
   test(`a press from ${from} beside a dash for its fee goes to Gacha and asks to confirm once`, async ({
     page,

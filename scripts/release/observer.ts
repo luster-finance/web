@@ -8,6 +8,8 @@ export type ProbeReply = {
   colo: string
   mime: string
   noStore: boolean
+  /** Build files that an HTML page loads. */
+  statics?: string[]
 }
 export type ProbeRequest = {
   origin: string
@@ -39,14 +41,23 @@ export async function fetchAssets(job: ProbeRequest) {
             signal: AbortSignal.timeout(Math.min(15_000, Math.ceil(remaining))),
           })
           const body = new Uint8Array(await response.arrayBuffer())
+          const mime = response.headers.get("content-type") ?? ""
           replies.push({
             path,
             status: response.status,
             sha256: createHash("sha256").update(body).digest("hex"),
             bytes: body.length,
             colo: response.headers.get("cf-ray")?.split("-").at(-1) ?? "",
-            mime: response.headers.get("content-type") ?? "",
+            mime,
             noStore: /(?:^|,\s*)no-store(?:,|$)/i.test(response.headers.get("cache-control") ?? ""),
+            statics: mime.startsWith("text/html")
+              ? Array.from(
+                  new TextDecoder()
+                    .decode(body)
+                    .matchAll(/\s(?:src|href)="\/_next\/static\/([^"?#]+)/g),
+                  ([, file]) => file,
+                )
+              : undefined,
           })
         } catch {
           // An absent reply is a failing check and will be retried with the other misses.

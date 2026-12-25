@@ -467,6 +467,26 @@ class Release {
     }
   }
 
+  /** The files of the version that a restore replaced, if its archive can still be read. */
+  private replacedFiles({ steps, versions }: ReleaseRecord) {
+    const version = steps["switch-next"] ? versions.next : versions.bridge
+    try {
+      return version ? this.store.archives.read(version).files : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  private comparison(
+    record: ReleaseRecord,
+    previous: ArchivedDist,
+    before: ReturnType<typeof hashes> | undefined,
+  ) {
+    const path = join(this.store.runDirectory(record.id), "restored-files.json")
+    writeFileSync(path, JSON.stringify({ active: previous.activeStatic, before }))
+    return path
+  }
+
   private async restore(record: ReleaseRecord, reason: string, trafficLock: StoreLock) {
     this.lastAllocation ??= record.allocation
     const rollback: ReleaseRecord["steps"][string] = { startedAt: now() }
@@ -487,7 +507,12 @@ class Release {
         "切り戻しに必要な観測地点が公開記録と一致しません。",
       )
       const previous = this.store.archives.read(record.previous)
-      await this.verify(record, "restored-edge", [previous.dist], { recovery: true })
+      await this.verify(
+        record,
+        "restored-edge",
+        [previous.dist, this.comparison(record, previous, this.replacedFiles(record))],
+        { recovery: true },
+      )
       await this.verifyPages(record, "restored-pages", [], true)
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(
@@ -712,7 +737,10 @@ class Release {
           { cwd: checkout, timeout: 180_000 },
         )
         const manifest = verifyStaging(rollout, previous)
-        writeFileSync(join(rollout, "previous-active.json"), JSON.stringify(previous.activeStatic))
+        writeFileSync(
+          join(rollout, "previous.json"),
+          JSON.stringify({ active: previous.activeStatic, before: previous.files }),
+        )
         addMeasurement(rollout)
         prepareStop(rollout)
         verifyMeasurement(rollout, config(targetConfig))
@@ -785,7 +813,10 @@ class Release {
       if (options.dryRun) {
         await this.requireLive(previous.version, record)
         // The live version stands for a restored one. The baseline has already read its pages.
-        await this.verify(record, "restored-edge", [previous.dist])
+        await this.verify(record, "restored-edge", [
+          previous.dist,
+          this.comparison(record, previous, snapshots.next),
+        ])
         await this.requireLive(previous.version, record)
         this.finish(record, "dry-run")
         console.log(
@@ -824,7 +855,7 @@ class Release {
               }
               await this.deploy(record, record.versions[stage]!, from, unlock)
             })
-            await this.verify(record, stage, [stageDist(rollout, stage), rollout])
+            await this.verify(record, stage, [stageDist(rollout, stage), rollout, ...options.pages])
             await this.requireLive(record.versions[stage]!, record)
           }
           existing = await this.verifyPages(record, "production", [

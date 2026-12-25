@@ -1,15 +1,25 @@
 import { readFileSync } from "node:fs"
-import { extname, join } from "node:path"
+import { extname } from "node:path"
 
 import { hashes, staticHashes, type Hashes, type StaticManifest } from "./artifacts"
 import { fetchAssets, type ProbeReply, type ProbeRequest } from "./observer"
 import { command, parseJSON, requireCheck } from "./process"
 import type { Observer } from "./store"
 
-type Probe = { path: string; hash?: string; mime?: RegExp; noStore?: boolean }
+type Probe = {
+  path: string
+  hash?: string
+  mime?: RegExp
+  /** An absent build file: empty, and never cached. */
+  noStore?: boolean
+  /** A page, with the files of the build that must serve it. */
+  html?: Hashes
+}
 type Point = { name: string; colo?: string; ssh?: string; origin: string }
 const prefix = "/_next/static/"
 const propagationLimit = 120_000
+/** The pages that the browser checks open. */
+export const mainPages = ["/", "/market", "/coins/10", "/profile", "/trade-demo"]
 const mime: Record<string, RegExp> = {
   ".css": /^text\/css\b/i,
   ".js": /javascript|ecmascript/i,
@@ -121,14 +131,21 @@ async function checkAt(point: Point, probes: Probe[], wait = 0) {
       attempt === 0 ? undefined : Math.ceil(remaining),
     ).catch(() => [])
     const byPath = new Map(replies.map((reply) => [reply.path, reply]))
-    misses = misses.filter(({ path, hash, mime, noStore }) => {
+    misses = misses.filter(({ path, hash, mime, noStore, html }) => {
       const reply = byPath.get(path)
       if (!reply) return true
       if (reply.colo) colos.add(reply.colo)
       if (point.colo && point.colo !== reply.colo) return true
       if (hash)
         return reply.status !== 200 || reply.sha256 !== hash || (mime && !mime.test(reply.mime))
-      return reply.status !== 404 || reply.bytes !== 0 || (noStore && !reply.noStore)
+      if (html)
+        return (
+          reply.status !== 200 ||
+          !reply.mime.startsWith("text/html") ||
+          !reply.statics?.length ||
+          reply.statics.some((file) => !(file in html))
+        )
+      return reply.status !== 404 || (noStore && (reply.bytes !== 0 || !reply.noStore))
     })
     if (attempt === 0) {
       firstFailures = misses.length
@@ -180,31 +197,57 @@ export async function checkLocalAssets(base: string, manifest: StaticManifest, p
   return checkAt({ name: "local", origin: base }, [...probes, ...missing])
 }
 
-export async function checkEdge(
-  base: string,
-  observers: Observer[],
-  dist: string,
-  manifest: StaticManifest,
-  active: Hashes,
-  probeID: string,
-) {
-  const points = observers.map((point) => ({ ...point, origin: base }))
-  const files = Object.fromEntries(
-    Object.entries(hashes(join(dist, "client"))).filter(([path]) => canServe(path)),
+/** Files that visitors can load from a dist, keyed by their path under client/. */
+const served = (files: Hashes): Hashes =>
+  Object.fromEntries(
+    Object.entries(files).flatMap(([path, hash]) => {
+      const file = path.slice("client/".length)
+      return path.startsWith("client/") && canServe(file) ? [[file, hash]] : []
+    }),
   )
+
+type EdgeCheck = {
+  dist: string
+  /** Every file of the version that was live before. Without it, every served file is read. */
+  before?: Hashes
+  manifest: StaticManifest
+  previousActive: Hashes
+  pages: string[]
+  /** The build files that the pages of this version load. */
+  pageStatic: Hashes
+  probeID: string
+}
+
+export async function checkEdge(base: string, observers: Observer[], check: EdgeCheck) {
+  const { manifest } = check
+  const points = observers.map((point) => ({ ...point, origin: base }))
+  const files = served(hashes(check.dist))
   requireCheck(Object.keys(files).length, "配信されたファイルの照合表が空です。")
-  const samples = samplesFor(manifest, active)
-  const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, probeID)
+  const before = check.before && served(check.before)
+  const changed = Object.fromEntries(
+    Object.entries(files).filter(([path, hash]) => before?.[path] !== hash),
+  )
+  const removed = Object.keys(before ?? {})
+    .filter((path) => !(path in files))
+    .map((path) => ({ path: `/${path}`, noStore: `/${path}`.startsWith(prefix) }))
+  const pages = check.pages.map((path) => ({ path, html: check.pageStatic }))
+  const samples = samplesFor(manifest, check.previousActive)
+  const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, check.probeID)
   const rows = await Promise.all(
     points.map(async (point) => {
       const propagation = await checkAt(point, [...samples, ...missing], propagationLimit)
-      const all = propagation.passed
-        ? await checkAt(point, probeTable(files), propagationLimit)
+      const difference = propagation.passed
+        ? await checkAt(point, [...probeTable(changed), ...removed, ...pages], propagationLimit)
         : undefined
-      return { propagation, all, passed: propagation.passed && all?.passed === true }
+      return { propagation, difference, passed: propagation.passed && difference?.passed === true }
     }),
   )
-  return { rows, passed: rows.every(({ passed }) => passed) }
+  return {
+    rows,
+    served: Object.keys(files).length,
+    compared: before !== undefined,
+    passed: rows.every(({ passed }) => passed),
+  }
 }
 
 export async function checkInventory(base: string, table: string) {

@@ -12,7 +12,13 @@ import {
   type Hashes,
   type StaticManifest,
 } from "./artifacts"
-import { checkEdge, checkInventory, checkLocalAssets, checkObservers } from "./assets-check"
+import {
+  checkEdge,
+  checkInventory,
+  checkLocalAssets,
+  checkObservers,
+  mainPages,
+} from "./assets-check"
 import { failuresText, mergeFailures } from "./page-failures"
 import { checkPages, exceptionDetails } from "./pages"
 import { command, origin, parseJSON, quietEnv, ReleaseError, requireCheck, stages } from "./process"
@@ -319,22 +325,37 @@ async function run() {
   }
   // The restored version can predate the analytics settings.
   if (phase === "restored-pages") return checkPages(origin, join(output, phase), args, false)
-  const [dist, rollout] = args
-  if (phase === "observers") return checkObservers(origin, observers(), dist)
+  if (phase === "observers") return checkObservers(origin, observers(), args[0])
+  const read = <T>(path: string) => parseJSON<T>("照合表", readFileSync(path, "utf8"))
   if (phase === "restored-edge") {
+    const [dist, comparison] = args
+    const { active, before } = read<{ active: Hashes; before?: Hashes }>(comparison)
     const previous = staticHashes(dist)
-    return checkEdge(origin, observers(), dist, { previous, next: {} }, previous, probe)
+    return checkEdge(origin, observers(), {
+      dist,
+      before,
+      manifest: { previous, next: {} },
+      previousActive: active,
+      pages: mainPages,
+      pageStatic: active,
+      probeID: probe,
+    })
   }
   if (phase === "bridge" || phase === "next") {
-    const manifest = parseJSON<StaticManifest>(
-      "assets.json",
-      readFileSync(join(rollout, "assets.json"), "utf8"),
+    const [dist, rollout, ...extra] = args
+    const manifest = read<StaticManifest>(join(rollout, "assets.json"))
+    const { active, before } = read<{ active: Hashes; before?: Hashes }>(
+      join(rollout, "previous.json"),
     )
-    const active = parseJSON<Hashes>(
-      "旧版の静的ファイル",
-      readFileSync(join(rollout, "previous-active.json"), "utf8"),
-    )
-    return checkEdge(origin, observers(), dist, manifest, active, probe)
+    return checkEdge(origin, observers(), {
+      dist,
+      before,
+      manifest,
+      previousActive: active,
+      pages: phase === "next" ? [...mainPages, ...extra] : mainPages,
+      pageStatic: phase === "next" ? manifest.next : active,
+      probeID: probe,
+    })
   }
   throw new Error("Unknown check")
 }

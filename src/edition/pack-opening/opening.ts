@@ -985,6 +985,12 @@ export function playOpening(
   async function advance() {
     if (!canOpen) return cleanup()
     if (advancing || ["handoff", "error"].includes(phase)) return
+    if (outcome === "stopped") {
+      // The failure waited for the finger to let go of the pack. This ends the hold instead.
+      releasePointer()
+      if (press) press.down = false
+      return fail("failed")
+    }
     advancing = true
     torn ||= !reduceMotion()
     const landed = phase === "reveal"

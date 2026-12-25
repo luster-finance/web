@@ -163,6 +163,30 @@ async function visit(page: Page, state = "pack-grail", lang = "en") {
   return (await opening(page).getAttribute("data-opening-id"))!
 }
 
+/**
+ * Opens the Rare pack before its result and holds the art. The page waits 4 s for art from the moment the result
+ * arrives, so `deliver` sends the result only once a test is ready for it, and ends when the page asks for the art.
+ */
+async function visitBeforeResult(page: Page) {
+  const requested = Promise.withResolvers<void>()
+  const art = Promise.withResolvers<void>()
+  await page.route(rareArt, async (route) => {
+    if (new URL(route.request().url()).pathname.startsWith("/inventory/")) requested.resolve()
+    await art.promise
+    await route.continue()
+  })
+  return {
+    id: await visit(page, "pack-rare&result=held"),
+    deliver: async () => {
+      await page.evaluate(() =>
+        document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
+      )
+      await requested.promise
+    },
+    releaseArt: () => art.resolve(),
+  }
+}
+
 async function pauseClockBeforeNavigation(page: Page) {
   const time = Date.now()
   await page.clock.install({ time })
@@ -998,20 +1022,17 @@ test.describe("submitted pack opening", () => {
   })
 
   test("uses the real card only after the slow winning image decodes", async ({ page }) => {
-    const held = Promise.withResolvers<void>()
-    await page.route("**/laureate.webp", async (route) => {
-      await held.promise
-      await route.continue()
-    })
-    const id = await visit(page, "pack-rare")
+    const { id, deliver, releaseArt } = await visitBeforeResult(page)
     try {
       await packButton(page).press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await deliver()
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
       await expect(opening(page).getByRole("status")).toBeEmpty()
       await expect(result(page)).toHaveCount(0)
       await expect(opening(page).locator(".coin-pos img")).toHaveCount(0)
     } finally {
-      held.resolve()
+      releaseArt()
     }
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
@@ -1022,12 +1043,7 @@ test.describe("submitted pack opening", () => {
     page,
   }) => {
     const audio = await watchAudio(page)
-    const release = Promise.withResolvers<void>()
-    await page.route(rareArt, async (route) => {
-      await release.promise
-      await route.continue()
-    })
-    const id = await visit(page, "pack-rare")
+    const { id, deliver, releaseArt } = await visitBeforeResult(page)
     await recordingReady(page, audio)
     const light = opening(page).locator(".orb")
     await packButton(page).press("Enter")
@@ -1077,7 +1093,9 @@ test.describe("submitted pack opening", () => {
       return before
     })
     expect(reveals((await audio.read()).sources)).toHaveLength(0)
-    release.resolve()
+    await deliver()
+    await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+    releaseArt()
     await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
     const handoff = await page.evaluate(
       () =>

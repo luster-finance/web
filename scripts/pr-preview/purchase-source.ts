@@ -254,7 +254,8 @@ function sampleServices(
     },
     async readPurchase() {
       if (approvedAt === undefined) {
-        if (delivers) return { delivered: { ...sample, serial: delivers, buyer }, close }
+        if (delivers && !resultHeld)
+          return { delivered: { ...sample, serial: delivers, buyer }, close }
         if (start.checking) return never
         if (start.own!.unread) return unavailable()
         return { stage: start.own!.stage }
@@ -293,6 +294,8 @@ function startOf(name: ScenarioName, { paid, price }: Options) {
   } satisfies Partial<PurchaseState>
 }
 
+/** `result=held` opens a review pack before its result, which then waits for a "purchase-preview" event. */
+let resultHeld = new URLSearchParams(location.search).get("result") === "held"
 let scenario: ScenarioName | undefined
 let chain: Chain
 let moves: Partial<Chain> = {}
@@ -309,12 +312,14 @@ document.addEventListener("purchase-preview", (event) => {
     check?: Check
     drawProof?: DrawProofAnswer
     move?: Partial<Chain>
+    deliver?: true
   }>
   // With a new state, the move belongs to the chain that state is about to start.
   if (detail.scenario) moves = detail.move ?? {}
   else if (detail.move) Object.assign(chain, detail.move)
   if (detail.check) card?.showCheck((answer = sampleCheck(detail.check)))
   if (detail.drawProof) answerDrawProof?.(detail.drawProof)
+  if (detail.deliver) resultHeld = false
   if (!detail.scenario) return
   scenario = detail.scenario
   // Another sample is another visit.
@@ -404,7 +409,15 @@ export async function purchaseSource({
   }
   return {
     start: options.delivers
-      ? { ...state, own: { stage: "drawing", paid: price, signature: "2".repeat(88) } }
+      ? {
+          ...state,
+          own: {
+            stage: "drawing",
+            paid: price,
+            signature: "2".repeat(88),
+            ...(resultHeld && { ticket: sample.ticket }),
+          },
+        }
       : state,
     services,
     async checkBlock() {

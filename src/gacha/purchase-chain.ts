@@ -392,7 +392,9 @@ export function purchaseChain({
         if (!active()) return "unprepared"
         check()
         const result = await signTransaction(unsigned, address)
-        if (result === "walletDidNotSign") return result
+        // A wallet that lost its connection connects again on the next press.
+        if (result === "walletDidNotSign")
+          return !active() || (await canSign().catch(() => false)) ? result : "walletUnavailable"
         bytes = new Uint8Array(result)
       } catch (error) {
         return isCancellation(error) ? "cancelled" : "unprepared"

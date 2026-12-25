@@ -14,8 +14,8 @@ function installHeaderScroll(offset: number, jump: number) {
     const jumped = restoring || Math.abs(y - last) > jump
     last = y
     if (y <= offset) root.removeAttribute("data-scrolled")
-    else if (!root.hasAttribute("data-scrolled"))
-      root.setAttribute("data-scrolled", jumped ? "at-once" : "")
+    else if (jumped) root.setAttribute("data-scrolled", "at-once")
+    else if (!root.hasAttribute("data-scrolled")) root.setAttribute("data-scrolled", "")
   }
   // Back and reload paint the restored position one frame before the scroll event, so the page that was left scrolled
   // says so itself. `pageshow` corrects it when the page opens at the top after all.

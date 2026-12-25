@@ -181,7 +181,8 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
         observer.unobserve(link)
       }
     },
-    { threshold: 0.5 },
+    // A phone opens Gacha with only the top of the first cards showing. On a 1440px Market, 200px would add a whole row.
+    { rootMargin: "0px 0px 150px", threshold: 0.5 },
   )
   const observe = () => {
     if (catalog.hasAttribute("data-departing")) return

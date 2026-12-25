@@ -1247,6 +1247,45 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   await transaction.close()
 })
 
+test("a Profile refund links its transaction only when the record knows it", async ({ page }) => {
+  const wallet = Keypair.generate()
+  const address = wallet.publicKey.toBase58()
+  await injectWallet(page, wallet, {
+    beforeSign: () => {
+      throw new Error("Read-only test")
+    },
+  })
+  const { signature, at } = savedPurchase(address)
+  await savePurchases(
+    page,
+    address,
+    [],
+    [
+      { ticket: "linked", paid: 120_000, at, signature },
+      { ticket: "unlinked", paid: 120_000, at: at - 1_000 },
+    ],
+  )
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  const rows = page.locator("#p-pulls .rows li")
+  await expect(rows).toContainText(["Refunded 0.00012 SOL", "Refunded 0.00012 SOL"])
+  await expect(rows.nth(0).getByRole("link", { name: "Tx" })).toHaveAttribute(
+    "href",
+    `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
+  )
+  await expect(rows.nth(1).getByRole("link")).toHaveCount(0)
+})
+
 test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
   await page.goto("/profile")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profile")

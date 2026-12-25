@@ -107,6 +107,7 @@ async function readRefundPayout(
   buyer: string,
   decidedSlot: number,
 ) {
+  const deadline = performance.now() + PAYOUT_READ_MS
   const history = await connection.getSignaturesForAddress(
     ticket,
     { minContextSlot: decidedSlot },
@@ -125,11 +126,13 @@ async function readRefundPayout(
     gachaProgram.toBase58(),
   ]
   for (const { signature } of candidates) {
+    // The caller stopped waiting by then.
+    if (performance.now() >= deadline) return
     const tx = await connection.getTransaction(signature, {
       commitment: "finalized",
       maxSupportedTransactionVersion: 0,
     })
-    if (tx?.meta?.err !== null) continue
+    if (tx?.meta?.err !== null || tx.transaction.signatures[0] !== signature) continue
     const { message } = tx.transaction
     const keys = message.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses })
     const executed = [

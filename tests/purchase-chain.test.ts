@@ -51,7 +51,7 @@ import {
   type PurchaseChainOptions,
 } from "../src/gacha/purchase-chain"
 import * as evidence from "../src/gacha/purchase-evidence"
-import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
+import { purchaseRecord, type OpenPurchase, type SavedPurchase } from "../src/gacha/purchase-record"
 import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
 import type { WalletSignature } from "../src/wallet-access"
@@ -1594,6 +1594,17 @@ describe("when nobody can tell whether it arrived", () => {
     }
   }
 
+  const savedRefund = (
+    { ticket, signature: purchaseSignature }: OpenPurchase,
+    payout?: string,
+  ) => ({
+    ticket,
+    paid: PRICE,
+    at: expect.any(Number),
+    purchaseSignature,
+    ...(payout && { signature: payout }),
+  })
+
   test.each(["direct", "CPI"])(
     "a refund restored from its copy links the transaction that paid it back (%s)",
     async (path) => {
@@ -1607,18 +1618,8 @@ describe("when nobody can tell whether it arrived", () => {
         title: "0.00012 SOL returned",
         signature: payout,
       })
-      expect(next.record.read()).toEqual({
-        results: [],
-        refunds: [
-          {
-            ticket: open.ticket,
-            paid: PRICE,
-            signature: payout,
-            at: expect.any(Number),
-            purchaseSignature: open.signature,
-          },
-        ],
-      })
+      expect(next.record.read()).toEqual({ results: [], refunds: [savedRefund(open, payout)] })
+      expect(next.wallet.asked).toBe(0)
     },
   )
 
@@ -1651,14 +1652,7 @@ describe("when nobody can tell whether it arrived", () => {
     expect(notice?.signature).toBeUndefined()
     const { open: left, refunds } = next.record.read()
     expect(left).toBeUndefined()
-    expect(refunds).toEqual([
-      {
-        ticket: open.ticket,
-        paid: PRICE,
-        at: expect.any(Number),
-        purchaseSignature: open.signature,
-      },
-    ])
+    expect(refunds).toEqual([savedRefund(open)])
     expect(refunds[0]).not.toHaveProperty("signature")
   }
   for (const [name, hide] of Object.entries(unreadablePayouts))
@@ -1668,10 +1662,175 @@ describe("when nobody can tell whether it arrived", () => {
       await expectNoLink(refund)
     })
 
-  test("a payout to another wallet is never linked as the buyer's refund", async () => {
-    await expectNoLink(
-      await refundWithoutClosure((chain) => chain.claim(Keypair.generate().publicKey)),
-    )
+  const stranger = Keypair.generate().publicKey
+  type Other = {
+    signature: string
+    slot: number
+    instruction: TransactionInstruction
+    err?: unknown
+    /** What the history says of it, if not what the transaction itself says. */
+    listedErr?: unknown
+    /** The signature on the transaction the RPC answers with. */
+    signed?: string
+  }
+  /** Lists more transactions of the ticket. One that shares its slot with a transaction of the draw is the newer one. */
+  function listAlso({ rpc }: Refund, others: Other[]) {
+    const history = rpc.getSignaturesForAddress
+    rpc.getSignaturesForAddress = async (...request) =>
+      [
+        ...others.map(({ signature, slot, err = null, listedErr = err }) => ({
+          signature,
+          slot,
+          err: listedErr,
+        })),
+        ...(await history(...request)),
+      ].sort((a, b) => b.slot - a.slot)
+    const read = rpc.getTransaction.bind(rpc)
+    rpc.getTransaction = async (asked) => {
+      const other = others.find(({ signature }) => signature === asked)
+      if (!other) return read(asked)
+      const { signature, slot, instruction, err = null, signed = signature } = other
+      const message = new Transaction({
+        feePayer: stranger,
+        blockhash: bs58.encode(Buffer.alloc(32, 9)),
+        lastValidBlockHeight: 1,
+      })
+        .add(instruction)
+        .compileMessage()
+      return {
+        slot,
+        meta: { err, innerInstructions: [], logMessages: [] },
+        transaction: { message, signatures: [signed] },
+      }
+    }
+  }
+
+  const failure = { InstructionError: [0, { Custom: 6000 }] }
+  /** Each differs from the payout in one thing, and only the check of that thing tells them apart. */
+  const lookalikes: Record<
+    string,
+    Partial<Other> & {
+      program?: PublicKey
+      name?: string
+      /** The position of the account that is a stranger's. */
+      account?: number
+      beforeDecision?: true
+    }
+  > = {
+    "another program": { program: stranger },
+    "another instruction": { name: "refund_ecvrf" },
+    "another pool": { account: 0 },
+    "another ticket": { account: 1 },
+    "another buyer": { account: 2 },
+    "another recipient": { account: 3 },
+    "a token mint": { account: 4 },
+    "a failed transaction": { err: failure, listedErr: null },
+    "a transaction the history lists as failed": { listedErr: failure },
+    "a slot before the refund was decided": { beforeDecision: true },
+    "another signature on the answer": { signed: "another" },
+  }
+  for (const [name, { program, name: called, account, beforeDecision, ...other }] of Object.entries(
+    lookalikes,
+  ))
+    test(`an earlier claim with ${name} is not taken for the payout`, async () => {
+      const refund = await refundWithoutClosure()
+      const { open, payout, proof, comeBack } = refund
+      const buyer = new PublicKey(proof.admission.buyer)
+      const accounts = [poolAddress, new PublicKey(open.ticket), buyer, buyer, gachaProgram]
+      if (account !== undefined) accounts[account] = stranger
+      const { discriminator } = idl.instructions.find(
+        (ix) => ix.name === (called ?? "claim_payment"),
+      )!
+      listAlso(refund, [
+        {
+          signature: "lookalike",
+          slot: proof.outcome.slot - (beforeDecision ? 1 : 0),
+          instruction: new TransactionInstruction({
+            programId: program ?? gachaProgram,
+            keys: accounts.map((pubkey) => ({ pubkey, isSigner: false, isWritable: true })),
+            data: Buffer.from(discriminator),
+          }),
+          ...other,
+        },
+      ])
+      const next = await comeBack()
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature: payout })
+      expect(next.record.read().refunds).toEqual([savedRefund(open, payout)])
+    })
+
+  // The decision itself is the first of the 20 transactions that are read, oldest first.
+  test.each([
+    { earlier: 18, later: 20, linked: true },
+    { earlier: 19, later: 0, linked: false },
+  ])(
+    "with $earlier transfers before the payout and $later after it, linking it is $linked",
+    async ({ earlier, later, linked }) => {
+      const refund = await refundWithoutClosure()
+      const { open, payout, proof, comeBack } = refund
+      const instruction = SystemProgram.transfer({
+        fromPubkey: stranger,
+        toPubkey: new PublicKey(open.ticket),
+        lamports: 1,
+      })
+      const decided = proof.outcome.slot
+      listAlso(
+        refund,
+        Array.from({ length: earlier + later }, (_, index) => ({
+          signature: `transfer ${index}`,
+          slot: index < earlier ? decided : decided + 1,
+          instruction,
+        })),
+      )
+      if (!linked) return expectNoLink(refund)
+      const next = await comeBack()
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature: payout })
+    },
+  )
+
+  test("the search for the payout asks for nothing more once its time is over", async () => {
+    const refund = await refundWithoutClosure()
+    const { rpc, decision } = refund
+    const history = rpc.getSignaturesForAddress
+    const read = rpc.getTransaction.bind(rpc)
+    const asked: string[] = []
+    let searches = 0
+    const clock = spyOn(performance, "now").mockReturnValue(0)
+    rpc.getSignaturesForAddress = (...request) => {
+      searches++
+      return history(...request)
+    }
+    rpc.getTransaction = async (signature) => {
+      // The first search is for the closure, the second for the payout.
+      if (searches === 2) {
+        asked.push(signature)
+        clock.mockReturnValue(evidence.PAYOUT_READ_MS)
+      }
+      return read(signature)
+    }
+    try {
+      await expectNoLink(refund)
+      expect(asked).toEqual([decision])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  test("a tab that cannot read the payout keeps the link another tab saved", async () => {
+    const { rpc, open, payout, proof, comeBack } = await refundWithoutClosure()
+    let copy: EcvrfProof = {
+      ...proof,
+      admission: { ...proof.admission, amount: String(PRICE + 1) },
+    }
+    const first = await comeBack(() => copy)
+    const second = await comeBack(() => copy)
+    copy = proof
+    await first.tick()
+    expect(first.record.read().refunds).toEqual([savedRefund(open, payout)])
+    rpc.getSignaturesForAddress = async () => []
+    await second.tick()
+    expect(second.view().notice).toMatchObject({ about: "refunded" })
+    expect(second.view().notice?.signature).toBeUndefined()
+    expect(second.record.read().refunds).toEqual([savedRefund(open, payout)])
   })
 
   test("a payout read that never answers still tells the restored refund", async () => {
@@ -1720,6 +1879,7 @@ describe("when nobody can tell whether it arrived", () => {
       copy = proof
       await next.tick()
       expect(next.view().notice).toMatchObject({ about: "refunded", signature: payout })
+      expect(next.record.read().refunds).toEqual([savedRefund(open, payout)])
       expect(next.record.read().open).toBeUndefined()
       expect(next.wallet.asked).toBe(0)
     },

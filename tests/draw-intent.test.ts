@@ -1,4 +1,7 @@
-import { expect, spyOn, test } from "bun:test"
+import { expect, mock, spyOn, test } from "bun:test"
+import { runInThisContext } from "node:vm"
+
+import { renderToStaticMarkup } from "react-dom/server"
 
 import {
   accountAtDrawPress,
@@ -16,6 +19,7 @@ import {
   type LinkedDraw,
 } from "../src/edition/draw-intent"
 import { drawIntentSettings, installFreeDrawIntent } from "../src/edition/free-draw-intent"
+import type { ShownDrawAmounts } from "../src/gacha/draw-wallet-ui"
 import { memoryStorage, tabLocks } from "./purchase-fixture"
 
 const account = { user: "buyer", address: "wallet" }
@@ -100,20 +104,29 @@ test("signing out clears an earlier signed-in press without clearing a guest's p
   }
 })
 
-test("Gacha draws only when the last link pressed in the tab was a draw link", () => {
-  const origin = "https://luster.test"
-  const coin = origin + "/coins/10"
-  class Link {
-    readonly href = origin + "/"
-    readonly target = ""
-    constructor(readonly draws: boolean) {}
-    closest() {
-      return this
-    }
-    hasAttribute(name: string) {
-      return this.draws && name === "data-free-draw"
-    }
+const origin = "https://luster.test"
+const coin = origin + "/coins/10"
+class Link {
+  readonly href = origin + "/"
+  readonly target = ""
+  constructor(readonly draws: boolean) {}
+  closest() {
+    return this
   }
+  hasAttribute(name: string) {
+    return this.draws && name === "data-free-draw"
+  }
+}
+
+/** One tab whose pages each load as a new document. */
+function withTab(
+  run: (tab: {
+    load: (href: string, referrer?: string, shown?: ShownDrawAmounts) => void
+    route: (href: string) => void
+    press: (link: Link) => void
+    saved: () => LinkedDraw | null
+  }) => void,
+) {
   const session = memoryStorage()
   const local = memoryStorage()
   rememberDrawAccount(account, { ...local, removeItem() {} })
@@ -126,21 +139,6 @@ test("Gacha draws only when the last link pressed in the tab was a draw link", (
   const navigation = spyOn(performance, "getEntriesByType").mockReturnValue([
     { type: "navigate" } as unknown as PerformanceEntry,
   ])
-  /** A document of the same tab, before its wallet shell has mounted. */
-  const load = (href: string, referrer = "") => {
-    const documentElement = { dataset: { sessionHint: "in" } }
-    define({
-      document: Object.assign(new EventTarget(), { documentElement, referrer }),
-      location: new URL(href),
-      window: new EventTarget(),
-    })
-    installFreeDrawIntent(drawIntentSettings)
-  }
-  const press = (link: Link) => {
-    const event = Object.assign(new Event("click"), { button: 0, detail: 1 })
-    Object.defineProperty(event, "target", { value: link })
-    document.dispatchEvent(event)
-  }
   try {
     define({
       Element: Link,
@@ -150,6 +148,44 @@ test("Gacha draws only when the last link pressed in the tab was a draw link", (
         removeItem: (key: string) => void session.values.delete(key),
       },
     })
+    run({
+      /** Without amounts, the wallet shell has not mounted yet. */
+      load(href, referrer = "", shown) {
+        const documentElement = { dataset: { sessionHint: "in" } }
+        define({
+          document: Object.assign(new EventTarget(), { documentElement, referrer }),
+          location: new URL(href),
+          window: new EventTarget(),
+        })
+        if (shown)
+          installFreeDrawIntent(
+            drawIntentSettings,
+            () => account,
+            () => shown,
+          )
+        else installFreeDrawIntent(drawIntentSettings)
+      },
+      /** The router moves on without a new document. */
+      route: (href) => define({ location: new URL(href) }),
+      press(link) {
+        const event = Object.assign(new Event("click"), { button: 0, detail: 1 })
+        Object.defineProperty(event, "target", { value: link })
+        document.dispatchEvent(event)
+      },
+      saved: () => JSON.parse(session.getItem(drawIntentKey) ?? "null"),
+    })
+  } finally {
+    navigation.mockRestore()
+    for (const [index, name] of names.entries()) {
+      const descriptor = previous[index]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+  }
+}
+
+test("Gacha draws only when the last link pressed in the tab was a draw link", () =>
+  withTab(({ load, press }) => {
     load(coin)
     press(new Link(true))
     load(origin + "/", coin)
@@ -164,15 +200,54 @@ test("Gacha draws only when the last link pressed in the tab was a draw link", (
     press(new Link(false))
     load(origin + "/", coin)
     expect(takeLinkedDraw()).toBeUndefined()
+  }))
+
+test("a press reaches only the page its link opens", async () => {
+  await mock.module("cloudflare:workers", () => ({ env: {} }))
+  await mock.module("next/headers", () => ({ headers: async () => new Headers() }))
+  const mode = process.env.MODE
+  // The design fixtures read no exchange rates.
+  process.env.MODE = "design-review"
+  let page: string
+  try {
+    const { default: Layout } = await import("../src/app/layout")
+    page = renderToStaticMarkup(await Layout({ children: null }))
   } finally {
-    navigation.mockRestore()
-    for (const [index, name] of names.entries()) {
-      const descriptor = previous[index]
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
-      else Reflect.deleteProperty(globalThis, name)
-    }
+    if (mode === undefined) delete process.env.MODE
+    else process.env.MODE = mode
   }
+  const head = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!
+  withTab(({ load, press, saved }) => {
+    load(coin)
+    press(new Link(true))
+    load(origin + "/", coin)
+    runInThisContext(head)
+    expect(takeLinkedDraw()).toMatchObject({ source: coin, account })
+
+    load(coin)
+    press(new Link(true))
+    load(coin)
+    runInThisContext(head)
+    expect(saved()).toBeNull()
+  })
 })
+
+test("a press keeps the amounts it showed only while its document stays", () =>
+  withTab(({ load, route, press, saved }) => {
+    const shown = { price: 120_000, cost: 3_000_000 }
+    load(coin, "", shown)
+    press(new Link(true))
+    route(origin + "/")
+    expect(takeLinkedDraw()?.shown).toEqual(shown)
+
+    load(coin, "", shown)
+    press(new Link(true))
+    expect(saved()?.shown).toEqual(shown)
+    load(origin + "/", coin)
+    const arrived = takeLinkedDraw()
+    expect(arrived).toMatchObject({ source: coin, account })
+    expect(arrived?.shown).toBeUndefined()
+  }))
 
 /** A verbatim copy of the claim in the version before this one, which a tab or a rollback can still run. */
 async function claimInPreviousVersion(intent: LinkedDraw) {

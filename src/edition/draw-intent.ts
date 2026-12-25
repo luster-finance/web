@@ -5,6 +5,8 @@ export const drawAccountKey = "luster-draw-account"
 // Tabs of another version share this list and its lock, so its name and its shape must stay as they are.
 const usedIntentsKey = "luster-used-draw-intents"
 const intentsCheckedKey = "luster-draw-intents-checked-at"
+/** Runs in the head of every document. A press belongs to the page its link opens, and any other page ends it. */
+export const drawIntentPageScript = `try{const press=sessionStorage.getItem(${JSON.stringify(drawIntentKey)});if(press&&JSON.parse(press)?.target!==location.href)sessionStorage.removeItem(${JSON.stringify(drawIntentKey)})}catch{}`
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
@@ -155,7 +157,9 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
     const navigation = performance.getEntriesByType("navigation")[0] as
       | PerformanceNavigationTiming
       | undefined
-    if (navigation?.type === "navigate" && source.href === document.referrer) return intent
+    if (navigation?.type === "navigate" && source.href === document.referrer)
+      // This document did not show the amounts beside that press, so the wallet confirms them.
+      return { ...intent, shown: undefined }
   } catch {
     // Storage and referrer can be unavailable. The draw button is still usable.
   }

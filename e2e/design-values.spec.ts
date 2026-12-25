@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 // docs/DESIGN.md (lp's values) as Chromium computes them from the build, at the widths where text decides the fit.
-// tests/design-tokens.test.ts checks the source tokens; this checks that labels and headings still fit with the
-// installed fonts, so CI's Linux fonts check the fit as well as macOS.
+// Labels and headings must fit with the installed fonts, so CI's Linux fonts check the fit as well as macOS.
 const widths = [1440, 390, 360]
 const langs = ["en", "ja"]
 
@@ -413,21 +412,24 @@ for (const lang of ["en", "ja", "zh-CN", "ko"])
   test(`Draw now on a coin page stays above the tab bar on a short phone (${lang})`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 664 })
-    await page.goto(`/coins/51?lang=${lang}`)
-    await page.evaluate(() => document.fonts.ready)
-    const draw = page.locator("#coin-page a[data-free-draw]")
-    await expect(draw).toBeVisible()
-    expect(
-      await draw.evaluate((link) => {
-        const { left, top, width, height } = link.getBoundingClientRect()
-        const bar = document.querySelector("#main-navigation")!.getBoundingClientRect()
-        return {
-          pressable: link.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
-          centreAboveBar: top + height / 2 < bar.top,
-        }
-      }),
-    ).toEqual({ pressable: true, centreAboveBar: true })
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 664 })
+      await page.goto(`/coins/51?lang=${lang}`)
+      await page.evaluate(() => document.fonts.ready)
+      const draw = page.locator("#coin-page a[data-free-draw]")
+      await expect(draw).toBeVisible()
+      expect(
+        await draw.evaluate((link) => {
+          const { left, top, width, height, bottom } = link.getBoundingClientRect()
+          const bar = document.querySelector("#main-navigation")!.getBoundingClientRect()
+          return {
+            pressable: link.contains(document.elementFromPoint(left + width / 2, top + height / 2)),
+            aboveBar: bottom < bar.top,
+          }
+        }),
+        `at ${width}×664`,
+      ).toEqual({ pressable: true, aboveBar: true })
+    }
   })
 
 const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"

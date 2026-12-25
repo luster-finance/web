@@ -32,6 +32,7 @@ export default defineConfig({
     {
       name: "desktop-webkit",
       testMatch: [
+        "draw-cost.spec.ts",
         "index-read-deadline.spec.ts",
         "localized-errors.spec.ts",
         "opening.spec.ts",

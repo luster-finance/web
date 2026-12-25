@@ -110,7 +110,7 @@ test.beforeEach(async ({ page }) => {
 for (const [locale, failureCopy, notFoundCopy] of copy) {
   // The copy depends only on the locale and whether a coin is missing. A 404 shows both sentences, one per
   // reading, so only Korean, which also has its own line breaks, goes through every failure.
-  for (const failure of locale === "ko" ? failures : failures.slice(-1)) {
+  for (const failure of failures.filter(({ name }) => locale === "ko" || name === "HTTP 404")) {
     for (const reading of ["coin detail", "owned inventory"] as const) {
       test(`${reading} shows localized ${failure.name} and retries (${locale})`, async ({
         page,

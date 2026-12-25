@@ -121,9 +121,9 @@ jobs:
             tests: |
               bun run test:e2e
               bunx playwright test response-headers.spec.ts
-              bunx playwright test purchase.spec.ts purchase-audio.spec.ts --project=desktop-chromium
-              bunx playwright test page-module.spec.ts purchase-audio.spec.ts --project=mobile-webkit
-              bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values"
+              bunx playwright test purchase.spec.ts purchase-audio.spec.ts phantom-reconnect.spec.ts --project=desktop-chromium
+              bunx playwright test page-module.spec.ts purchase-audio.spec.ts phantom-reconnect.spec.ts --project=mobile-webkit
+              bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values|above the tab bar"
               bunx playwright test sort-filter.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
           - name: navigation, desktop
@@ -157,8 +157,10 @@ jobs:
               bunx playwright test sheet-focus.spec.ts --grep "design review"
           - name: purchase preview
             server: pr-preview
-            browsers: chromium
-            tests: bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
+            browsers: chromium webkit
+            tests: |
+              bunx playwright test purchase.preview.spec.ts --project=desktop-chromium
+              bunx playwright test draw-cost.spec.ts --project="desktop-*"
           - name: draw from another page
             server: draw-account
             browsers: chromium webkit
@@ -224,6 +226,18 @@ jobs:
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
+      # Artifacts of this repository are public. Only servers whose build replaces Privy with a
+      # fixture are listed. The public build, also used by the related job, reaches the real
+      # service, so it keeps only its logs. Check a new server's sign-in before listing it.
+      - name: Keep the traces and screenshots of failed tests
+        if: failure() && contains(fromJSON('["design-review", "pr-preview", "draw-account", "wallet-reload"]'), matrix.server)
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }} test-results ${{ github.run_attempt }}
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 5
 
   check:
     if: always()

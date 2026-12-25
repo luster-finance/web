@@ -8,7 +8,7 @@ import {
   type WalletConnection,
 } from "../../src/wallet-access"
 import { fixtureWallet } from "../design-review/data"
-import { balances, isBalance } from "./purchase-scenarios"
+import { balances, isBalance, isDrawProof } from "./purchase-scenarios"
 
 const anonymous: Session = {
   ready: true,
@@ -32,7 +32,7 @@ function publish(access: WalletAccess) {
 const current = (): Session => {
   if (fixture) return { ...anonymous, authenticated: true, wallet: fixture }
   const query = new URLSearchParams(location.search)
-  return query.has("purchase") || query.has("check")
+  return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
     ? { ...anonymous, authenticated: true, wallet: connected }
     : anonymous
 }
@@ -47,7 +47,11 @@ export function mountPrivy() {
   const query = new URLSearchParams(location.search)
   const chosen = query.get("balance")
   const { lamports } = balances[isBalance(chosen) ? chosen : "enough"]
-  clusters.devnet.rpc = `${location.origin}/api/design-rpc?lamports=${lamports ?? "unreadable"}`
+  const rpc = new URL("/api/design-rpc", location.origin)
+  rpc.searchParams.set("lamports", String(lamports ?? "unreadable"))
+  const fee = query.get("fee")
+  if (fee === "loading" || fee === "unavailable") rpc.searchParams.set("fee", fee)
+  clusters.devnet.rpc = rpc.href
   scenario = query.get("wallet-reload")
   if (scenario === "unselected") publish(unselected)
   else if (scenario === "creating") publish({ kind: "creating", account: null, signer: null })

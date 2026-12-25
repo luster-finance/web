@@ -1,5 +1,7 @@
 import renderer from "vinext/server/fetch-handler"
 export * from "vinext/server/fetch-handler"
+import { proofPrefix, publishedProof } from "./ecvrf-proofs"
+import type { ProofEnv } from "./env"
 import { json } from "./index"
 import { setPageHeaders } from "./response-headers"
 import { staticAssetMiss, staticAssetPrefix } from "./static-assets"
@@ -30,9 +32,11 @@ function pageResponse(page: Response, url: URL) {
 
 export default {
   ...renderer,
-  async fetch(request: Request, env: IndexEnv, ctx: Context) {
+  async fetch(request: Request, env: IndexEnv & ProofEnv, ctx: Context) {
     const url = new URL(request.url)
     const path = url.pathname
+    if (path === proofPrefix || path.startsWith(proofPrefix + "/"))
+      return publishedProof(request, env.ECVRF_PROOFS)
     // The assets router serves matches before invoking this Worker.
     if (path.startsWith(staticAssetPrefix)) return new Response(null, staticAssetMiss)
     if (

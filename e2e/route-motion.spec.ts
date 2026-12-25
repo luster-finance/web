@@ -41,22 +41,24 @@ async function recordMenuAnimation(page: Page, path: MenuPath, isMobile: boolean
       const observer = await page.evaluateHandle(() => {
         const content = document.getElementById("content")!
         const finished = new Promise<ComputedKeyframe | undefined>((resolve, reject) => {
-          const start = (event: AnimationEvent) => {
-            if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName))
-              return
-            content.removeEventListener("animationstart", start)
+          // The press writes the attribute that starts the fade, so the fade is read then, before it runs. WebKit can
+          // deliver animationstart after the fade has ended and left getAnimations().
+          const watch = new MutationObserver(() => {
+            if (!/^menu-[ab]$/.test(content.dataset.routeEnter ?? "")) return
+            watch.disconnect()
             const animation = content
               .getAnimations()
               .find(
                 (item) =>
-                  item instanceof CSSAnimation && item.animationName === event.animationName,
+                  item instanceof CSSAnimation &&
+                  item.animationName === `route-enter-${content.dataset.routeEnter}`,
               )
             if (!(animation?.effect instanceof KeyframeEffect))
               return reject(new Error("Menu entrance has no keyframes"))
             const first = animation.effect.getKeyframes()[0]
             void animation.finished.then(() => requestAnimationFrame(() => resolve(first)), reject)
-          }
-          content.addEventListener("animationstart", start)
+          })
+          watch.observe(content, { attributeFilter: ["data-route-enter"] })
         })
         return { finished }
       })

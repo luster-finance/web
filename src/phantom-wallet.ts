@@ -45,10 +45,10 @@ async function release(wallet: Wallet) {
   ])
 }
 
+type AskApp = () => Promise<{ publicKey: { toString(): string } }>
 /** Asks the app itself, for a wallet that still holds an account the app has dropped. */
 function connectApp() {
-  const provider = (window as { phantom?: { solana?: { connect(): Promise<unknown> } } }).phantom
-    ?.solana
+  const provider = (window as { phantom?: { solana?: { connect: AskApp } } }).phantom?.solana
   if (!provider) throw new Error("Phantom is not available.")
   return provider.connect()
 }
@@ -59,7 +59,7 @@ function connectApp() {
 export function reconnectingWallet(
   wallet: Wallet,
   signIn: SignIn,
-  askApp: () => Promise<unknown> = connectApp,
+  askApp: AskApp = connectApp,
 ): Wallet {
   // Set from an unauthorized refusal until the same account is connected again.
   let lost = false
@@ -82,7 +82,10 @@ export function reconnectingWallet(
   async function connect(...input: Parameters<Connect["connect"]>) {
     if (stale) {
       if (input[0]?.silent) return { accounts: [] }
-      await askApp()
+      const { publicKey } = await askApp()
+      // The wallet can hear of another account later than the page does.
+      if (!wallet.accounts.some(({ address }) => address === publicKey.toString()))
+        throw new Error("A different wallet is connected.")
       setStale(false)
     }
     return (wallet.features["standard:connect"] as Connect).connect(...input)

@@ -17,16 +17,10 @@ import type { Wallet } from "@wallet-standard/base"
 // Privy sign-in for the whole app. React runs only Privy's provider and modal; a bridge component copies
 // Privy's state into a small store that the vanilla pages read, and exposes sign-in, sign-out and signing.
 import { createElement as e, useEffect } from "react"
-import { createRoot, type Root } from "react-dom/client"
+import { createRoot } from "react-dom/client"
 
 import { registerReconnectingPhantom } from "./phantom-wallet"
-import {
-  CHAIN,
-  finishLogin,
-  isWalletCancellation,
-  publishProviderSession,
-  purchaseOpen,
-} from "./privy"
+import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
 import {
   confirmedLoginWallet,
   connectedWallet,
@@ -54,18 +48,8 @@ let modalConnection:
   | undefined
 let connectModalOpen = false
 let modalTurn = 0
-let render: (() => void) | undefined
-let starts = 0
-// Pending while a provider that was started again reads the saved session.
-let restarting: PromiseWithResolvers<void> | undefined
-let leaving: Promise<void> | undefined
-// A sign-in with a Devnet message, until the provider that starts again for it has its wallet.
-let devnetLogin: { address: string; attempt: number; restarted: boolean } | undefined
 const EXTENSION_APPROVAL_MS = 60_000
 const MODAL_OPEN_MS = 10_000
-const RESTART_MS = 10_000
-const PURCHASE_POLL_MS = 1_000
-const RESTORED_WALLET_MS = 2_000
 
 function updateConnectModal(open: boolean) {
   if (open) clearTimeout(modalConnection?.opening)
@@ -120,7 +104,7 @@ const loginWallet = (linked: LinkedWallet[], address: string) =>
     address,
   )
 
-function Bridge({ start }: { start: number }) {
+function Bridge() {
   const { ready, authenticated, user, logout } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
   const { isOpen } = useModalStatus()
@@ -140,7 +124,6 @@ function Bridge({ start }: { start: number }) {
   // Privy reports a cancelled or failed sign-in here (for example an origin not allowed for this app ID).
   const { login } = useLogin({
     onComplete: ({ user, wasAlreadyAuthenticated, loginMethod, loginAccount }) => {
-      if (wasAlreadyAuthenticated && devnetLogin) return
       let address: string | null | undefined
       const linked = linkedWallets(user)
       const loginAddress =
@@ -177,7 +160,7 @@ function Bridge({ start }: { start: number }) {
       siws: { generateSiwsMessage, loginWithSiws },
       connectWallet,
     }
-    if (ready && start === starts) resolveReady?.()
+    if (ready) resolveReady?.()
     const linked = linkedWallets(user)
     const externalOnly =
       linked.length > 0 && linked.every((wallet) => !isEmbeddedClient(wallet.client))
@@ -200,7 +183,6 @@ function Bridge({ start }: { start: number }) {
       linked,
     )
   }, [
-    start,
     ready,
     authenticated,
     user,
@@ -213,84 +195,28 @@ function Bridge({ start }: { start: number }) {
     loginWithSiws,
     connectWallet,
   ])
-  // Runs after the session above is published.
-  useEffect(() => {
-    const login = devnetLogin
-    if (!login || (login.restarted && (!ready || start !== starts))) return
-    const linked = linkedWallets(user)
-    if (!user || !linked.some((wallet) => wallet.address === login.address)) {
-      if (!login.restarted) return
-      devnetLogin = undefined
-      return finishLogin("error")
-    }
-    const finish = () => {
-      devnetLogin = undefined
-      if (leaving) finishLogin("cancelled")
-      else finishLogin("success", user.id, loginWallet(linked, login.address), login.address)
-    }
-    if (login.restarted) {
-      // A draw that waits for this sign-in asks this wallet next.
-      if (signer(login.address)) return finish()
-      const timer = setTimeout(finish, RESTORED_WALLET_MS)
-      return () => clearTimeout(timer)
-    }
-    if (login.attempt === modalTurn) {
-      login.restarted = true
-      restart()
-    }
-    // The buyer closed the window first. One opened since then stays open.
-    else if (!isOpen) finish()
-  }, [start, ready, user, wallets, isOpen])
   return null
 }
 
 /** Signs in with a message for Devnet while Privy's window waits for its own message, which names mainnet. Privy
- * has no call that closes its window, so the provider starts again and reads the session it has just saved. */
+ * has no call that closes its window, so the page reloads once and reads the session that Privy has saved. */
 async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Promise<Uint8Array>) {
   if (!actions) throw new Error("Sign-in is not ready.")
   const { generateSiwsMessage, loginWithSiws } = actions.siws
-  const attempt = modalTurn
   const message = await generateSiwsMessage({ address, chain: CHAIN })
   const signature = await sign(new TextEncoder().encode(message))
-  if (attempt !== modalTurn) throw new Error("User cancelled the sign-in.")
-  devnetLogin = { address, attempt, restarted: false }
-  try {
-    await loginWithSiws({
-      message,
-      signature: btoa(String.fromCharCode(...signature)),
-      walletClientType: "phantom",
-      connectorType: "solana_adapter",
-    })
-  } catch (error) {
-    devnetLogin = undefined
-    throw error
-  }
+  const user = await loginWithSiws({
+    message,
+    signature: btoa(String.fromCharCode(...signature)),
+    walletClientType: "phantom",
+    connectorType: "solana_adapter",
+  })
+  // "handled" keeps the wallet for the next page and starts nothing that waited for the sign-in.
+  finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address)
+  location.reload()
 }
 
-/** Privy stays unready when it cannot read the saved session. A reload reads it again, after a sign-out that waits
- * and never during a purchase. */
-function restart() {
-  if (!render) return
-  const restarted = (restarting = Promise.withResolvers<void>())
-  resolveReady = () => {
-    resolveReady = undefined
-    restarting = undefined
-    restarted.resolve()
-  }
-  render()
-  const reload = async () => {
-    restarted.resolve()
-    await leaving?.catch(() => {})
-    if (restarting !== restarted) return
-    if (purchaseOpen()) setTimeout(() => void reload(), PURCHASE_POLL_MS)
-    else location.reload()
-  }
-  setTimeout(() => {
-    if (restarting === restarted) void reload()
-  }, RESTART_MS)
-}
-
-function mount(rpcUrl: string, started?: Root): Root {
+function mount(rpcUrl: string) {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
@@ -299,11 +225,9 @@ function mount(rpcUrl: string, started?: Root): Root {
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     navigator.platform.includes("iPad") ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  const root = started ?? createRoot(host)
-  render = () => mount(rpcUrl, root)
+  const root = createRoot(host)
   root.render(
     e(PrivyProvider, {
-      key: ++starts,
       appId: PRIVY_APP_ID,
       config: {
         loginMethodsAndOrder: {
@@ -342,7 +266,7 @@ function mount(rpcUrl: string, started?: Root): Root {
           },
         },
       },
-      children: e(Bridge, { start: starts }),
+      children: e(Bridge),
     }),
   )
   return root
@@ -354,7 +278,6 @@ export function start(rpcUrl: string, signal: AbortSignal) {
     const abort = () => {
       root.unmount()
       actions = null
-      render = undefined
       resolveReady = undefined
       reject(signal.reason)
     }
@@ -366,19 +289,11 @@ export function start(rpcUrl: string, signal: AbortSignal) {
     }
   })
 }
-export async function login() {
-  await restarting?.promise
-  actions?.login()
+export function login() {
+  return actions?.login()
 }
 export function logout() {
-  // The answer to a session read that is still open would sign the buyer in again.
-  const work = (async () => {
-    await restarting?.promise
-    await actions?.logout()
-  })()
-  return (leaving = work.finally(() => {
-    leaving = undefined
-  }))
+  return actions?.logout()
 }
 
 function untilAborted<T>(signal: AbortSignal, work: Promise<T>, timeout?: number): Promise<T> {

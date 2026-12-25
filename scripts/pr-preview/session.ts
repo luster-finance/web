@@ -58,7 +58,6 @@ export async function signIn() {
   throw new Error("Sign-in is disabled in PR previews.")
 }
 export async function signOut() {}
-export function markPurchase(_open: boolean) {}
 export async function reconnectWallet(signal: AbortSignal): Promise<WalletConnection> {
   if (signal.aborted) return "cancelled"
   const before = fixture

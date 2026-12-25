@@ -54,7 +54,11 @@ export async function injectPhantom(
       if (window !== window.top) return
       const trusted = "phantom-test-trusted"
       const failure = (code: number, message: string) => Object.assign(new Error(message), { code })
-      const publicKey = { toBase58: () => address, toBytes: () => new Uint8Array(bytes) }
+      const publicKey = {
+        toBase58: () => address,
+        toString: () => address,
+        toBytes: () => new Uint8Array(bytes),
+      }
       const listeners: Record<string, (() => void)[]> = {}
       const emit = (event: string) => listeners[event]?.forEach((listener) => listener())
       // The app holds the connection. The page only knows what the provider last told it.

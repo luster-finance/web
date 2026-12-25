@@ -34,7 +34,12 @@ async function pickWallet(page: Page, name = "Phantom") {
 const onDevnet = (page: Page) => page.evaluate(() => (window.phantomTest.network = "devnet"))
 const logins = (service: string[]) =>
   service.filter((name) => name.endsWith("/authenticate")).length
-/** The provider started again: the balance, the draw and Profile work as after any sign-in. */
+/** Counts the page loads after this call. */
+function countLoads(page: Page) {
+  const loads = { count: 0 }
+  page.on("load", () => loads.count++)
+  return loads
+}
 async function expectSignedIn(page: Page, asked: string[]) {
   await expect(account(page)).toBeVisible({ timeout: 10_000 })
   await expect(modal(page)).toHaveCount(0)
@@ -101,32 +106,43 @@ test.describe("Phantom's in-app browser", () => {
     })
   }
 
-  test("a Phantom on Devnet signs in, and signs in again after a silent disconnect", async ({
-    page,
-  }) => {
+  test("a Phantom on Devnet signs in with one reload", async ({ page }) => {
     const { asked, control, service } = await open(page)
     await onDevnet(page)
+    const loads = countLoads(page)
     await chooseWallet(page)
-    await expect(account(page)).toBeVisible({ timeout: 10_000 })
-    await expect(modal(page)).toHaveCount(0)
-    const once = ["signMessage for mainnet refused", "signMessage for devnet"]
-    expect(asked).toEqual(["connect", ...once])
+    await expect.poll(() => loads.count, { timeout: 20_000 }).toBe(1)
+    expect(asked).toEqual(["connect", "signMessage for mainnet refused", "signMessage for devnet"])
+    await expectSignedIn(page, asked)
+    // Time for a second reload.
+    await page.waitForTimeout(1_000)
+    expect(loads.count).toBe(1)
     expect(logins(service)).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+  test("a Phantom on Devnet signs in again after a silent disconnect", async ({ page }) => {
+    const { asked, service } = await open(page)
+    await chooseWallet(page)
+    await expect(account(page)).toBeVisible()
     await signOut(page)
+    await onDevnet(page)
     await page.evaluate(() => window.phantomTest.drop("silent"))
+    const loads = countLoads(page)
     const before = asked.length
     await chooseWallet(page)
-    await expectSignedIn(page, asked)
+    await expect.poll(() => loads.count, { timeout: 20_000 }).toBe(1)
     expect(asked.slice(before)).toEqual([
       "signMessage refused",
       "disconnect",
       "connect",
-      ...once,
-      "signTransaction",
+      "signMessage for mainnet refused",
+      "signMessage for devnet",
     ])
+    await expectSignedIn(page, asked)
+    expect(loads.count).toBe(1)
     expect(logins(service)).toBe(2)
-    expect(control.asked.quote).toBe(1)
-    expect(control.asked.sendTransaction).toBeUndefined()
   })
 
   test("a silent disconnect that cannot be released still connects again", async ({ page }) => {
@@ -146,29 +162,33 @@ test.describe("Phantom's in-app browser", () => {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a guest's draw goes on to the signature after a Devnet sign-in", async ({ page }) => {
-    const { asked, control, service } = await open(page)
+  test("a guest's draw waits for another press after a Devnet sign-in", async ({ page }) => {
+    const { asked, control } = await open(page)
     await onDevnet(page)
+    const loads = countLoads(page)
     await draw(page).click()
     await pickWallet(page)
-    await expect.poll(() => asked.at(-1), { timeout: 20_000 }).toBe("signTransaction")
-    expect(asked).toEqual([
-      "connect",
-      "signMessage for mainnet refused",
-      "signMessage for devnet",
-      "signTransaction",
-    ])
-    await expect(modal(page)).toHaveCount(0)
-    expect(logins(service)).toBe(1)
+    await expect.poll(() => loads.count, { timeout: 20_000 }).toBe(1)
+    await expect(account(page)).toBeVisible({ timeout: 10_000 })
+    // Time for the first press to go on.
+    await page.waitForTimeout(1_000)
+    expect(asked).not.toContain("signTransaction")
+    expect(control.asked.quote).toBeUndefined()
+    await expectSignedIn(page, asked)
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a window opened after a closed sign-in stays open when that sign-in ends", async ({
+  test("a Devnet sign-in that ends after the window closed shows the buyer signed in", async ({
     page,
   }) => {
     const { asked } = await open(page)
+    // The same buyer signed out here before.
+    await chooseWallet(page)
+    await expect(account(page)).toBeVisible()
+    await signOut(page)
     await onDevnet(page)
+    const loads = countLoads(page)
     const answer = Promise.withResolvers<void>()
     const sent = Promise.withResolvers<void>()
     await page.route("**/api/v1/siws/authenticate", async (route) => {
@@ -182,94 +202,35 @@ test.describe("Phantom's in-app browser", () => {
     await sent.promise
     await modal(page).getByRole("button", { name: "close modal" }).click()
     await expect(modal(page)).toHaveCount(0)
-    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
-    await expect(modal(page)).toBeVisible()
     answer.resolve()
-    // Time for the late answer to close the window.
-    await page.waitForTimeout(1_000)
-    await expect(modal(page)).toBeVisible()
-    await page.keyboard.press("Escape")
+    await expect.poll(() => loads.count, { timeout: 20_000 }).toBe(1)
     await expectSignedIn(page, asked)
+    expect(loads.count).toBe(1)
   })
 
-  test("a sign-out while the session is read again ends signed out", async ({ page }) => {
+  test("a Devnet sign-in that the service refuses does not reload", async ({ page }) => {
     await open(page)
     await onDevnet(page)
-    const read = Promise.withResolvers<void>()
-    const asked = Promise.withResolvers<void>()
-    await page.route("**/api/v1/sessions", async (route) => {
-      if (route.request().method() === "POST") asked.resolve()
-      await read.promise
-      await route.fallback()
-    })
-    await chooseWallet(page)
-    await asked.promise
-    await account(page).click()
-    await page.getByRole("menuitem", { name: "Sign out" }).click()
-    read.resolve()
-    await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible()
-    // Time for a late answer to sign the buyer in again.
-    await page.waitForTimeout(1_000)
-    await expect(account(page)).toHaveCount(0)
-    await page.reload()
-    await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible()
-    await expect(account(page)).toHaveCount(0)
-  })
-
-  for (const signsOut of [false, true]) {
-    test(`a failed session read reloads the page once, ${signsOut ? "signed out" : "signed in"}`, async ({
-      page,
-    }) => {
-      const { asked } = await open(page)
-      await onDevnet(page)
-      let loads = 0
-      let failed = 0
-      page.on("load", () => loads++)
-      await page.route("**/api/v1/sessions", (route) => {
-        if (loads || route.request().method() !== "POST") return route.fallback()
-        failed++
-        return route.abort()
-      })
-      await chooseWallet(page)
-      await expect(account(page)).toBeVisible({ timeout: 10_000 })
-      await expect.poll(() => failed).toBeGreaterThan(0)
-      if (signsOut) {
-        await account(page).click()
-        await page.getByRole("menuitem", { name: "Sign out" }).click()
-      }
-      await expect.poll(() => loads, { timeout: 20_000 }).toBe(1)
-      if (signsOut) {
-        await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible()
-        await expect(account(page)).toHaveCount(0)
-      } else await expectSignedIn(page, asked)
-      expect(loads).toBe(1)
-    })
-  }
-
-  test("a failed session read does not reload the page during a purchase", async ({ page }) => {
-    const { asked } = await open(page)
-    await onDevnet(page)
-    let loads = 0
-    page.on("load", () => loads++)
-    await page.route("**/api/v1/sessions", (route) =>
-      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    const loads = countLoads(page)
+    await page.route("**/api/v1/siws/authenticate", (route) =>
+      route.request().method() === "POST"
+        ? route.fulfill({
+            status: 401,
+            headers: {
+              "access-control-allow-origin": new URL(page.url()).origin,
+              "access-control-allow-credentials": "true",
+            },
+            json: { error: "Invalid signature" },
+          })
+        : route.fallback(),
     )
     await chooseWallet(page)
-    await expect(account(page)).toBeVisible({ timeout: 10_000 })
-    // The wallet's signature request stays open.
-    await draw(page).click()
-    await expect.poll(() => asked.at(-1)).toBe("signTransaction")
-    await page.waitForTimeout(12_000)
-    expect(loads).toBe(0)
-  })
-
-  test("a session started on Devnet survives a reload", async ({ page }) => {
-    const { asked } = await open(page)
-    await onDevnet(page)
-    await chooseWallet(page)
-    await expect(account(page)).toBeVisible({ timeout: 10_000 })
-    await page.reload()
-    await expectSignedIn(page, asked)
+    await expect(modal(page).getByRole("button", { name: "Retry" })).toBeVisible({
+      timeout: 10_000,
+    })
+    await page.waitForTimeout(1_000)
+    expect(loads.count).toBe(0)
+    await expect(account(page)).toHaveCount(0)
   })
 
   test("a buyer who declines the message is not asked again", async ({ page }) => {

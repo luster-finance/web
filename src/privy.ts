@@ -193,7 +193,7 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
     const sdk = await provider()
     if (state.authenticated) return true
     const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
-    void sdk.login()
+    sdk.login()
     const { result, userId, address } = await attempt.promise
     if (result === "success") {
       complete()
@@ -227,13 +227,6 @@ export async function signIn(afterLogin?: (account: LoginAccount | undefined) =>
   afterLogin?.(outcome === true ? undefined : outcome)
   return true
 }
-
-let purchasing = false
-/** Set from the press until the result is shown, so that nothing reloads the page in between. */
-export function markPurchase(open: boolean) {
-  purchasing = open
-}
-export const purchaseOpen = () => purchasing
 
 export function isWalletCancellation(error: unknown) {
   const value = error instanceof Error ? error.message : String(error)

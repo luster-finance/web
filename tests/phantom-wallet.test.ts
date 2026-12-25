@@ -23,6 +23,8 @@ function phantom(
   answers: {
     connect?: (string | Error)[]
     disconnect?: "fails" | "hangs"
+    /** The wallet has not heard of the new account when the app answers. */
+    late?: boolean
     sign: (Error | "signed")[]
   },
   signIn: SignIn = { attempt: () => 0, onDevnet: () => Promise.reject(new Error("Not expected")) },
@@ -46,7 +48,8 @@ function phantom(
     asked.push("connect")
     const answer = answers.connect?.shift()
     if (typeof answer !== "string") throw answer
-    if (held[0]?.address !== answer) held = [account(answer)]
+    if (held[0]?.address !== answer && !answers.late) held = [account(answer)]
+    return { publicKey: answer }
   }
   const wallet = reconnectingWallet(
     {
@@ -169,6 +172,18 @@ describe.each(["fails", "hangs"] as const)("a wallet whose disconnect %s", (disc
     expect(changes).toEqual([0, 1])
     await transaction()
     expect(asked).toEqual(["transaction", "disconnect", "connect", "connect", "transaction"])
+  })
+
+  test("shows no account when the app connects another one first", async () => {
+    const { asked, message, wallet } = phantom({
+      disconnect,
+      late: true,
+      connect: ["other"],
+      sign: [refusal(4100)],
+    })
+    expect(await failure(message())).toHaveProperty("message", "A different wallet is connected.")
+    expect(wallet.accounts).toEqual([])
+    expect(asked).toEqual(["message", "disconnect", "connect"])
   })
 
   test("does not sign with another account", async () => {

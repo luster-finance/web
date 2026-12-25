@@ -12,7 +12,7 @@ import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { showWalletConnectionFailure } from "../operation-notice"
-import { markPurchase, onSession, reconnectWallet, session, signIn } from "../privy.ts"
+import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
@@ -456,7 +456,6 @@ export default function market(signal: AbortSignal) {
       clearTimeout(walletWaitTimer)
     }
     purchased = source.start.own?.signature
-    flowSignal.addEventListener("abort", () => markPurchase(false), { once: true })
     flow = purchaseFlow({
       services: {
         ...source.services,
@@ -482,7 +481,6 @@ export default function market(signal: AbortSignal) {
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
-        markPurchase(!!next.own)
         onState(next)
       },
       onDelivered: deliver,

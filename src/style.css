@@ -845,11 +845,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 [data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
 [data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
 .rent-return-detail {display:inline-block}
-/* English and Japanese break by the width of the row, not of the text, so the web font keeps the line count. Chinese and
-   Korean are set in a system font, which stays. */
+/* The name breaks by the width of the row, not of the text, so the web font keeps the line count. Chinese and Korean also
+   break by the text, because their system fonts differ in width. */
 [data-rent-returns="1"] .network-cost dt:is(:lang(en),:lang(ja)) {white-space:nowrap}
 @container (width < 374px) {.rent-return-detail:lang(en) {display:block}}
 @container (width < 347px) {.rent-return-detail:lang(ja) {display:block}}
+@container (width < 324px) {.rent-return-detail:lang(ko) {display:block}}
+@container (width < 293px) {.rent-return-detail:lang(zh) {display:block}}
 [data-rent-returns="1"] .network-cost dd {flex:none}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}

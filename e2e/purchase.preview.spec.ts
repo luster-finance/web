@@ -937,6 +937,8 @@ test("Draw again beside a dash for its fee asks a buyer who signed in by email t
       ? route.fulfill({ status: 503 })
       : route.continue(),
   )
+  // The page keeps the clock it loads with to age the answer it shares.
+  await page.clock.install()
   await open(page, { purchase: "ready", login: "email", wait: "3" })
   const { action, button, wallet, signatures } = panel(page)
   const pack = page.getByRole("dialog", { name: "Open your pack" })

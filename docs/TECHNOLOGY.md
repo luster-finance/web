@@ -12,7 +12,7 @@ Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App R
 
 Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。ヘッダーとモバイルの下部タブは固定し、本文の動きは [DESIGN.md](DESIGN.md) に従う。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
 
-再読み込みでは、Privyが認証した利用者の登録済みSolanaアドレスで残高とコインを読む。外部ウォレットへの接続許可は購入時、または複数の登録から口座を決められない時の再接続操作で求める。見積もり、署名、送信の前に、接続中のアドレスが表示に使うアドレスと一致することを確認する。Playwrightの`wallet-reload`ビルドはPrivyの認証応答とウォレットだけを模擬する。実アカウントの作成や購入の署名、送信は行わない。
+再読み込みでは、Privyが認証した利用者の登録済みSolanaアドレスで残高とコインを読む。外部ウォレットへの接続許可は購入時、または複数の登録から口座を決められない時の再接続操作で求める。見積もり、署名、送信の前に、接続中のアドレスが表示に使うアドレスと一致することを確認する。Phantomは接続が切れたことをページへ知らせない場合がある。署名を未許可(エラー4100)として断られた時だけ、覚えている口座を切り離す([src/phantom-wallet.ts](../src/phantom-wallet.ts))。切り離せない時は口座がないものとして扱い、Phantomへ直接つなぎに行く。サインインの文面は、同じ口座につなぎ直せた時に1回だけ頼み直す。購入の取引は頼み直さず、次に押した時につなぎ直し、新しい見積もりから始める。Devnetに切り替えたPhantomは、Privyが既定で作るmainnetのサインインの文面を断る。その時だけ`useLoginWithSiws`でDevnetの文面を1回作り、成功したら画面を1回再読み込みし、保存済みのセッションを読む。Playwrightの`wallet-reload`ビルドはPrivyの認証応答とウォレットだけを模擬する。`phantom-reconnect.spec.ts`は公開ビルドで本物のPrivy SDKを動かし、認証サーバーとPhantomを模擬する(`e2e/phantom.ts`)。実アカウントの作成や購入の署名、送信は行わない。
 
 ### メニューの切り替え
 
@@ -93,6 +93,8 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 [check.yml](../.github/workflows/check.yml)はPRと`release/**`、`main`へのpushで動く。マージ条件の`check`は[変更ファイルの判定](../scripts/ci-scope.ts)と必要なジョブの成功を確認する。失敗・取り消し・予定外のスキップは通さない。複数の段階に該当するときは一番高い段階を使う。
 
+ドラフトPRでは変更判定、ビルド、テスト、PRプレビュービルドを省き、必須の`check`は「ドラフトPRのため検査していません。」と表示して失敗する。レビュー可能にすると、その時点のコミットで変更に応じた検査とプレビュービルドが始まる。ドラフトに戻すと実行中のPR検査、プレビュービルド、ラベルから起動した全検査を取り消す。
+
 | 段階 | 変更対象                                                                                                                  | 検査                                                                                                                      |
 | ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                              | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
@@ -100,15 +102,31 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 | 3    | 購入、署名、サインインなど                                                                                                | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
 | 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                                | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
 
-購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。ラベルを付けたコミットでは、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたまま新しいコミットをpushすると、そのコミットの通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
+購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。レビュー可能なPRでは[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。この追加検査が起動した場合は、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたドラフトをレビュー可能にするか、レビュー可能なPRにラベルを残したままpushすると、通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
 
-PRはマージ予定のコミットをその第1親と比較し、GitHubの変更件数と一致しない場合は全検査に戻す。`main`と`release/**`へのpushでは同じブランチでpushの`check`が成功した直近の祖先から差分を取る。途中のpushが取り消されても、それ以降の未検査の変更が残る。成功履歴の直近100件に該当する祖先がない場合、差分が空・不完全な場合、または対応するspecがなくなった場合は全検査に戻す。改名は1件として数え、旧名と新名の両方を判定する。
+PRはマージ予定のコミットをその第1親と比較し、GitHubの変更件数と一致しない場合は全検査に戻す。`main`と`release/**`へのpushでは同じブランチでpushの`check`が成功した直近の祖先から差分を取る。実行中のpushの検査は次のpushが来ても最後まで続け、待機中の検査は最新の1件だけを残す。待機中の検査が置き換えられても、その変更は次の差分に含まれる。成功履歴の直近100件に該当する祖先がない場合、差分が空・不完全な場合、または対応するspecがなくなった場合は全検査に戻す。改名は1件として数え、旧名と新名の両方を判定する。
 
-`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
+`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、別のページから始める購入の試験用の`draw-account`(5180)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
+
+`browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗し、取得元の一覧の2行目以降に`archive.ubuntu.com`があれば、1行目を外して切り替える。やり直すのは導入だけで、テストはやり直さない。
+
+Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivyに接続するので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
 
 ### 開封のレビュー用 Worker
 
 `scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、購入は PR プレビューと同じ模擬データ（`scripts/pr-preview/purchase-source.ts`）で動く。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
+
+### 2つのコミットの比較
+
+[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
+
+- SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
+- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
+- `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`、`draw-account`、`wallet-reload`のビルド、localnet、Devnetの実取引には対応しない。
+- `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
+- 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
+- 撮影したページの応答が200番台以外のときは、側、パス、HTTPステータスをsummaryに出し、jobは失敗にしない。既定の「Page not found」ページが200で返る場合は、この一覧に出ないので画像で確かめる。
+- 画像は1日で消える。保存に失敗してもsummaryの件数は残る。LinuxのWebKitはフォントと描画がmacOSと違うため、見た目の合否には使わない。
 
 ### 表示言語と参考為替レート
 
@@ -116,7 +134,7 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。抽選の代金は為替を使わず、lamports の設定だけで決まる。
 
-Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は `wrangler.jsonc` の `vars` に置き、本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 
 ## ブラウザ例外の調査
 
@@ -137,7 +155,7 @@ bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-err
 bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 ```
 
-`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから登録してから Worker のバージョンをアップロードする。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
+`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから、Worker のバージョンの登録や切り替えと並行して登録する。登録が終わるまでのエラーには元の位置が付かないことがある。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
 
 ### 確認
 

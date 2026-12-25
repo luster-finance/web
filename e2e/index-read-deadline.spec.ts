@@ -98,7 +98,7 @@ test("Market starts a fresh inventory read when navigation leaves an aged pendin
   try {
     await page.goto("/?lang=en")
     const oldRequest = await stock.seen
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
     await expect(page.locator("#m-action button")).toBeEnabled()
     expect(stock.requests()).toBe(1)
     const sameDocument = await markDocument(page)
@@ -182,7 +182,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
       const retry = status.getByRole("button", { name: "Retry" })
       await retry.click()
       const oldRequest = await started.promise
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
       await page.clock.runFor(6_000)
       await retry.press("Enter")
       const left = page.locator("#market-left")

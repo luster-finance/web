@@ -7,7 +7,6 @@ import type { Page } from "@playwright/test"
 export type Card = { opacity: number; box: number[]; inView: number }
 export type Frame = {
   t: number
-  mainLeft: number
   mainOffsetX: number
   rootX: number
   overflowX: number
@@ -232,7 +231,6 @@ export function installRecorder() {
     const root = document.documentElement
     motion.frames.push({
       t: Math.round(performance.now() - at),
-      mainLeft: main.left,
       // Body layout excludes the reserved scrollbar gutter even when the page is too short to scroll.
       mainOffsetX: main.left - (document.body.clientWidth - main.width) / 2,
       rootX: root.getBoundingClientRect().x,

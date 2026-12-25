@@ -19,14 +19,14 @@ export type OwnPurchase = {
   unread?: boolean
 }
 
-/** What the last purchase left behind, until the next press. */
+/** What the last purchase left behind. A check keeps only a refusal, a refund or a signature timeout. */
 export type Aftermath =
   | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
   | { kind: "busy" }
   | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
-  | { kind: "expiredPress" }
   | { kind: "walletDidNotSign" }
+  | { kind: "expiredPress" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }
@@ -191,7 +191,10 @@ function noticeOf(
         quoteIssue === "reload"
           ? "This page is out of date"
           : "Draws are paused because the network clock is behind.",
-      detail: "No payment was made.",
+      detail:
+        quoteIssue === "reload"
+          ? "No payment was made."
+          : "You weren’t charged for the draw. Wait a moment, then draw again.",
       stays: true,
     }
   if (after?.kind === "walletDidNotSign")

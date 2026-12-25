@@ -1,0 +1,383 @@
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { join } from "node:path"
+
+import { mergeFailures, type PageFailure } from "../../scripts/release/page-failures"
+import { targetBranch } from "../../scripts/release/process"
+
+const [cli, ...args] = process.argv.slice(2)
+const root = process.env.FAKE_ROOT!
+const scenario = process.env.FAKE_SCENARIO
+type Commit = {
+  sha: string
+  ci?: "success" | "running" | "cancelled" | "failure" | "job-failure" | "none"
+  pr?: number
+}
+// A linear branch, newest first. Its last entries are the live commit and older ones.
+const historyPath = join(root, "history.json")
+const history = JSON.parse(readFileSync(historyPath, "utf8")) as Commit[]
+const setHistory = (commits: Commit[]) => writeFileSync(historyPath, JSON.stringify(commits))
+const position = (sha: string) => history.findIndex((commit) => commit.sha === sha)
+const newer = { sha: "e".repeat(40), pr: 9 }
+const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+const statePath = join(root, "cloud.json")
+const state = JSON.parse(readFileSync(statePath, "utf8")) as {
+  live: string
+  latest: number
+}
+const save = () => writeFileSync(statePath, JSON.stringify(state))
+const event = (line: string) => appendFileSync(join(root, "events"), line + "\n")
+const json = (value: unknown) => console.log(JSON.stringify(value))
+const fixture = join(root, "source")
+const config = JSON.parse(readFileSync(join(fixture, "server/wrangler.json"), "utf8"))
+function candidate() {
+  const next = structuredClone(config)
+  if (scenario === "binding-change") {
+    next.ratelimits[0].simple.limit = 7
+    next.vars.RELEASE_FLAG = "fixture-private-value"
+  }
+  if (scenario === "bucket-missing")
+    next.r2_buckets = ["maps", "proofs"].map((name) => ({
+      binding: name.toUpperCase(),
+      bucket_name: `fixture-${name}`,
+    }))
+  if (scenario !== "measurement-missing") next.vars.GA4_MEASUREMENT_ID = "G-ABCDEFGHIJ"
+  next.vars.GA4_FRAME_ORIGIN =
+    scenario === "measurement-missing" ? "  " : "https://frame.example.invalid"
+  return next
+}
+const fail = () => process.exit(1)
+/** Ends when the test removes its files, so that a killed release leaves no process behind. */
+const resumed = async () => {
+  while (!existsSync(join(root, "continue"))) {
+    if (!existsSync(root)) fail()
+    await Bun.sleep(10)
+  }
+}
+
+if (cli === "git") {
+  if (args.includes("ls-remote")) {
+    if (scenario === "github-flaky" && !existsSync(join(root, "read-failed"))) {
+      writeFileSync(join(root, "read-failed"), "")
+      fail()
+    }
+    console.log(`${history[0].sha}\trefs/heads/${targetBranch}`)
+  } else if (args.includes("rev-list")) {
+    const [from, to] = args.at(-1)!.split("..")
+    for (const { sha } of history.slice(position(to), position(from))) console.log(sha)
+  } else if (args.includes("show")) {
+    console.log("2026-01-01T00:00:00Z")
+  } else if (args.includes("add")) {
+    const checkout = args.at(-2)!
+    writeFileSync(join(root, "checkout-sha"), args.at(-1)!)
+    mkdirSync(checkout, { recursive: true })
+    writeFileSync(join(checkout, "wrangler.jsonc"), JSON.stringify(candidate()))
+    mkdirSync(join(checkout, "public"), { recursive: true })
+  } else if (args.includes("merge-base")) {
+    const [commit, tip] = args.slice(-2).map(position)
+    if (commit < 0 || tip < 0 || commit < tip) fail()
+  } else if (args.includes("rev-parse"))
+    console.log(readFileSync(join(root, "checkout-sha"), "utf8"))
+  else if (!args.some((arg) => ["fetch", "diff", "remove"].includes(arg))) fail()
+} else if (cli === "gh") {
+  const target = args.at(-1)!
+  if (target.includes("/pulls?")) {
+    json(
+      history.flatMap(({ sha, pr }) =>
+        pr
+          ? [
+              {
+                number: pr,
+                merge_commit_sha: sha,
+                merged_at: "2026-01-02T00:00:00Z",
+                updated_at: "2026-01-02T00:00:00Z",
+                base: { ref: targetBranch },
+              },
+            ]
+          : [],
+      ),
+    )
+  } else if (target.includes("check.yml/runs")) {
+    json({
+      workflow_runs: history.flatMap(({ sha, ci = "success" }, id) =>
+        ci === "none"
+          ? []
+          : [
+              {
+                id,
+                run_attempt: 1,
+                head_sha: sha,
+                event: "push",
+                head_branch: targetBranch,
+                created_at: "2026-01-02T00:00:00Z",
+                status: ci === "running" ? "in_progress" : "completed",
+                conclusion: ci === "running" ? null : ci === "job-failure" ? "success" : ci,
+              },
+            ],
+      ),
+    })
+  } else if (target.includes("/jobs?")) {
+    const { ci } = history[Number(/runs\/(\d+)/.exec(target)![1])]
+    json({
+      jobs: [
+        {
+          id: 2,
+          name: "check",
+          status: "completed",
+          conclusion: ci === "job-failure" ? "failure" : "success",
+        },
+      ],
+    })
+  } else fail()
+} else if (cli === "wrangler") {
+  const key = args.slice(0, 2).join(" ")
+  if (key === "deployments status") {
+    const outage = join(root, "failing-reads")
+    if (existsSync(outage)) {
+      const left = Number(readFileSync(outage, "utf8"))
+      if (left > 1) writeFileSync(outage, String(left - 1))
+      else unlinkSync(outage)
+      fail()
+    }
+    json({ versions: [{ version_id: state.live, percentage: 100 }] })
+  } else if (key === "versions list") json([{ id: id(state.latest), number: state.latest }])
+  else if (key === "versions view") {
+    const n = Number(args[2].at(-1))
+    const annotations =
+      n > 1
+        ? JSON.parse(readFileSync(join(root, `version-${n}`), "utf8"))
+        : {
+            "workers/tag": "fixture-next",
+            "workers/message": scenario === "import-no-sha" ? "fixture" : "c".repeat(40),
+          }
+    const settings =
+      n > 1
+        ? JSON.parse(readFileSync(join(root, `settings-${n}`), "utf8"))
+        : scenario === "live-buyers"
+          ? { ...config, vars: { ...config.vars, QUOTE_BUYERS: "fixture-private-buyer" } }
+          : config
+    json({
+      id: args[2],
+      number: n,
+      annotations,
+      resources: {
+        bindings: [
+          { name: "ASSETS", type: "assets" },
+          ...Object.entries(settings.vars).map(([name, text]) => ({
+            name,
+            type: "plain_text",
+            text,
+          })),
+          ...settings.ratelimits.map(
+            ({
+              name,
+              namespace_id,
+              simple,
+            }: {
+              name: string
+              namespace_id: string
+              simple: { limit: number; period: number }
+            }) => ({ name, namespace_id, simple, type: "ratelimit" }),
+          ),
+        ],
+        script_runtime: { compatibility_date: config.compatibility_date, compatibility_flags: [] },
+        script: { handlers: ["fetch"], etag: n >= 3 ? "next" : "old" },
+      },
+    })
+  } else if (key === "r2 bucket") {
+    if (scenario === "bucket-missing" && args[3] === "fixture-proofs") fail()
+    json({ name: args[3] })
+  } else if (key === "triggers deploy") {
+    if (!args.includes("--dry-run")) fail()
+    console.log(
+      "No changes detected to routes, custom domains, cron schedules, workers.dev, or Preview URLs.",
+    )
+  } else if (key === "versions upload") {
+    if (args.includes("--dry-run")) process.exit(0)
+    if (!args.includes("--no-experimental-provision")) fail()
+    const tag = args[args.indexOf("--tag") + 1]
+    event(`upload ${tag}`)
+    state.latest++
+    save()
+    writeFileSync(
+      join(root, `version-${state.latest}`),
+      JSON.stringify({
+        "workers/tag": tag,
+        "workers/message": args[args.indexOf("--message") + 1],
+      }),
+    )
+    cpSync(args[args.indexOf("--config") + 1], join(root, `settings-${state.latest}`))
+    console.log(`Worker Version ID: ${id(state.latest)}`)
+  } else if (key === "versions deploy") {
+    if (args.includes("--dry-run")) process.exit(0)
+    const target = args.find((arg) => arg.endsWith("@100%"))!.split("@")[0]
+    const configPath = args[args.indexOf("--config") + 1]
+    const traffic = JSON.parse(readFileSync(configPath, "utf8"))
+    if (Object.keys(traffic).some((name) => name !== "name")) fail()
+    event(`deploy ${target}`)
+    if (scenario === "pause-deploy" && target === id(2)) {
+      await resumed()
+    }
+    if (scenario === "restore-fails" && target === id(1)) fail()
+    if (scenario === "restore-write-outage" && target === id(1)) {
+      const failures = join(root, "failed-writes")
+      const count = existsSync(failures) ? Number(readFileSync(failures, "utf8")) : 0
+      if (count < 6) {
+        writeFileSync(failures, String(count + 1))
+        fail()
+      }
+    }
+    state.live = target
+    save()
+    if ((scenario === "signal" || scenario === "hangup") && target === id(2))
+      process.kill(
+        Number(readFileSync(join(root, "release-pid"), "utf8")),
+        scenario === "signal" ? "SIGTERM" : "SIGHUP",
+      )
+    if (scenario === "crash" && target === id(2))
+      process.kill(Number(readFileSync(join(root, "release-pid"), "utf8")), "SIGKILL")
+    if (scenario === "deploy-fails-after-write" && target === id(2)) fail()
+    if (scenario === "restore-reports-failure" && target === id(1)) fail()
+  } else fail()
+} else if (cli === "bun") {
+  if (args[0] === "install") process.exit(0)
+  if (args[1] === "deploy:dry") {
+    if (process.env.VITE_RELEASE_FIXTURE) fail()
+    cpSync(fixture, "dist", { recursive: true })
+    writeFileSync(join("dist", "server/wrangler.json"), JSON.stringify(candidate()))
+    const chunks = join("dist", "client/_next/static/chunks")
+    mkdirSync(chunks, { recursive: true })
+    if (scenario === "manifest-only") {
+      const assets = join("dist", "client/_next/static", "00000000-0000-4000-8000-000000000001")
+      mkdirSync(assets, { recursive: true })
+      writeFileSync(join(assets, "_buildManifest.js"), "new")
+    } else {
+      // Every commit builds its own chunk.
+      const sha = readFileSync(join(root, "checkout-sha"), "utf8")
+      writeFileSync(join(chunks, `${sha.slice(0, 8)}.js`), sha)
+    }
+    mkdirSync(".wrangler/client-errors", { recursive: true })
+    const release = "00000000-0000-4000-8000-000000000000"
+    writeFileSync(".wrangler/client-errors/build.json", JSON.stringify({ release }))
+    mkdirSync(`.wrangler/client-errors/${release}`)
+  } else if (args[1] === "maps:upload") {
+    if (scenario === "local-wrangler-scratch")
+      while (!existsSync(join(root, "local-wrangler-started"))) await Bun.sleep(10)
+    event("maps")
+    if (scenario === "maps-fail") fail()
+    if (scenario === "maps-flaky" && !existsSync(join(root, "maps-failed"))) {
+      writeFileSync(join(root, "maps-failed"), "")
+      fail()
+    }
+    if (scenario === "maps-slow")
+      while (!readFileSync(join(root, "events"), "utf8").includes("check production"))
+        await Bun.sleep(10)
+    if (scenario === "maps-hang" || scenario === "maps-orphan") {
+      writeFileSync(join(root, "maps-pid"), String(process.pid))
+      await Bun.sleep(60_000)
+    }
+  } else if (args[0].endsWith("/checks.ts")) {
+    const check = args[1]
+    event(`check ${check}`)
+    if (check === "local" && scenario === "local-wrangler-scratch") {
+      const tmp = join(args[2], "bridge/dist/server/.wrangler/tmp")
+      mkdirSync(tmp, { recursive: true })
+      writeFileSync(join(tmp, "x.pid"), "fixture")
+      writeFileSync(join(root, "local-wrangler-started"), "")
+      const deadline = performance.now() + 3_000
+      while (!readFileSync(join(root, "events"), "utf8").includes("-stop\n")) {
+        if (performance.now() > deadline) fail()
+        await Bun.sleep(10)
+      }
+    }
+    if (check === "bridge" && scenario === "latest-moved") {
+      state.latest = 5
+      save()
+    }
+    if (check === "production" && scenario === "journal-fails") {
+      const record = join(process.env.LUSTER_RELEASE_CHECK_DIR!, "release.json")
+      mkdirSync(record + ".tmp")
+    }
+    if (check === "restored-pages" && scenario === "restored-foreign") {
+      state.live = id(9)
+      save()
+    }
+    if (
+      (check === "local" && scenario === "head-advances") ||
+      (check === "bridge" && scenario === "head-advances-after-bridge")
+    )
+      setHistory([newer, ...history])
+    if (check === "local" && scenario === "target-removed") setHistory([newer, ...history.slice(1)])
+    if (check === "bridge" && scenario === "restore-read-outage")
+      writeFileSync(join(root, "failing-reads"), "6")
+    if (check === "bridge" && scenario === "restore-never-reads")
+      writeFileSync(join(root, "failing-reads"), "1000000")
+    if (
+      (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
+      (check === "bridge" && scenario === "pause-bridge")
+    ) {
+      await resumed()
+    }
+    if (check === "local" && scenario === "local-fails") {
+      while (!readFileSync(join(root, "events"), "utf8").includes("-stop\n")) await Bun.sleep(5)
+      fail()
+    }
+    if (
+      (check === "bridge" &&
+        [
+          "bridge-fails",
+          "restore-fails",
+          "restore-read-outage",
+          "restore-write-outage",
+          "restore-never-reads",
+          "restore-reports-failure",
+          "restored-foreign",
+          "foreign",
+          "maps-hang",
+        ].includes(scenario ?? "")) ||
+      (check === "next" && scenario === "next-fails") ||
+      (check === "production" && scenario === "pages-fail")
+    ) {
+      if (scenario === "foreign") {
+        state.live = id(9)
+        save()
+      }
+      fail()
+    }
+    const failure = (message: string, mustRestore = false): PageFailure => ({
+      engine: "chromium",
+      screen: "pc",
+      step: "market",
+      kind: "console.error",
+      target: "",
+      message,
+      mustRestore,
+    })
+    let failures: PageFailure[] = []
+    if (["known-failure", "new-failure", "more-failures"].includes(scenario ?? "")) {
+      if (["baseline", "production", "restored-pages"].includes(check))
+        failures = [failure("old"), failure("old")]
+      if (check === "production" && scenario === "more-failures") failures.push(failure("old"))
+      if (check === "production" && scenario === "new-failure") failures.push(failure("new"))
+    }
+    if (check === "baseline" && scenario === "baseline-fails") failures = [failure("broken", true)]
+    if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
+    const passed =
+      check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
+    console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed, failures, summary: "fixture" }))
+  } else if (args[0].endsWith("stage-deploy.ts")) {
+    const { stageDeploy } = await import("../../scripts/stage-deploy")
+    stageDeploy(args[1], ".", args[2])
+  } else if (
+    !args[0].endsWith("check-public-build.ts") &&
+    !args[0].endsWith("check-worker-names.ts")
+  )
+    fail()
+} else fail()

@@ -213,9 +213,10 @@ async function slowTransitions(page: Page, fixedRate?: number) {
   }, fixedRate)
 }
 
+// A placeholder's pulse never finishes. It is cancelled when what it stood for arrives.
 const settled = (sheet: Locator) =>
   sheet.evaluate((element) =>
-    Promise.all(element.getAnimations({ subtree: true }).map((motion) => motion.finished)),
+    Promise.allSettled(element.getAnimations({ subtree: true }).map((motion) => motion.finished)),
   )
 
 // One backdrop at a time: the page stays at 0.45, and the leaving sheet keeps its brightness because the next sheet's
@@ -340,6 +341,7 @@ async function expectShadeReturns(
 
 async function pauseSheetExit(panel: Locator) {
   const exit = await panel.evaluateHandle((element) => ({
+    element,
     paused: new Promise<Animation[]>((resolve) => {
       const observer = new MutationObserver(() => {
         observer.disconnect()
@@ -358,6 +360,15 @@ async function pauseSheetExit(panel: Locator) {
       await exit.evaluate(async ({ paused }) => {
         for (const transition of await paused)
           if (transition.playState === "paused") transition.play()
+      })
+      await exit.dispose()
+    },
+    /** Ends the exit now, the backdrop's too, and gives the page time to take the sheet away. */
+    async finish() {
+      await exit.evaluate(async ({ element, paused }) => {
+        await paused
+        for (const motion of element.getAnimations({ subtree: true })) motion.finish()
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
       })
       await exit.dispose()
     },
@@ -702,7 +713,7 @@ for (const dismissal of ["Escape", "pointer"] as const) {
     await page.goto(new URL("/?review=pack-common&lang=en", reviewURL).href)
     const pack = page.getByRole("dialog", { name: "Open your pack" })
     const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
-    await pack.getByRole("button", { name: "Open", exact: true }).press("Enter")
+    await pack.getByRole("button", { name: "Open the pack", exact: true }).press("Enter")
     const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
     await expect(result.getByRole("heading")).toBeFocused()
     const close = closeButton(result)
@@ -1254,6 +1265,284 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
+// LUS-165: the page darkens again from where it is, also when a press alone still held the last sheet.
+test("design review a press released while Add SOL's shade returns lets it return to the end", async ({
+  page,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  const { again, name, answerBalance } = await openResultWithoutSol(page)
+  const result = page.getByRole("dialog", { name, exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  const shades = () =>
+    page
+      .locator("dialog.sheet:modal")
+      .evaluateAll((sheets) =>
+        sheets.map((sheet) => Number(getComputedStyle(sheet, "::backdrop").opacity)),
+      )
+  const exit = await pauseSheetExit(result)
+  await again.click()
+  await exit.wait()
+  await page.mouse.move(8, 8)
+  await page.mouse.down()
+  await exit.finish()
+  expect(await shades(), "the shade once only the press holds the result").toEqual([0])
+
+  // The return takes 20 s or more, so full strength within the test is a jump.
+  await slowTransitions(page, 0.01)
+  answerBalance()
+  await expect(deposit).toBeVisible()
+  await page.mouse.up()
+  // Time for the page to take the result away.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50))),
+  )
+  const returning = await shades()
+  expect(returning, "the shades of the result and Add SOL after the release").toHaveLength(2)
+  expect(returning[0], "the result's shade after the release").toBeLessThan(0.9)
+  expect(returning[1], "Add SOL's shade after the release").toBe(0)
+
+  await page.evaluate(() => {
+    for (const motion of document.getAnimations())
+      if (motion instanceof CSSTransition) motion.finish()
+  })
+  await expect(page.locator("dialog:modal")).toHaveCount(1)
+  expect(await shades(), "Add SOL's shade once the result is gone").toEqual([1])
+})
+
+/** LUS-178: presses while Add SOL is leaving, then ends its exit, so only the press still holds the sheet. */
+async function pressAcrossExit(
+  page: Page,
+  isMobile: boolean,
+  presses: "avatar" | "beside",
+  down: (deposit: Locator) => Promise<void> = () => page.mouse.down(),
+) {
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const wallet = page.getByRole(isMobile ? "dialog" : "menu", { name: "Account", exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  const avatar = (await account.boundingBox())!
+  const at = {
+    avatar: [avatar.x + avatar.width / 2, avatar.y + avatar.height / 2],
+    beside: [avatar.x - 24, avatar.y + avatar.height / 2],
+  } as const
+  await account.click()
+  await wallet.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+  await expect(wallet).toHaveCount(0)
+  await settled(deposit)
+  const exit = await pauseSheetExit(deposit)
+  await closeButton(deposit).click()
+  await exit.wait()
+
+  await page.mouse.move(...at[presses])
+  const press = await page.evaluateHandle(() => ({
+    pointer: new Promise<number>((resolve) =>
+      window.addEventListener("pointerdown", ({ pointerId }) => resolve(pointerId), {
+        capture: true,
+        once: true,
+      }),
+    ),
+  }))
+  await down(deposit)
+  const pointerId = await press.evaluate(({ pointer }) => pointer)
+  await press.dispose()
+  await exit.finish()
+  return { account, wallet, deposit, at, pointerId }
+}
+
+for (const [how, presses, releases] of [
+  ["on the avatar", "avatar", "avatar"],
+  ["beside the avatar", "avatar", "beside"],
+  ["on the avatar after a press beside it", "beside", "avatar"],
+] as const) {
+  const opens = presses === "avatar" && releases === "avatar"
+  test(`design review a press that outlasts Add SOL's exit ${opens ? "opens Wallet" : "opens nothing"} when released ${how}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires the design-review Worker")
+    const { account, wallet, deposit, at } = await pressAcrossExit(page, isMobile, presses)
+    await page.mouse.move(...at[releases])
+    await page.mouse.up()
+
+    await expect(deposit).toHaveCount(0)
+    if (opens) {
+      await expect(wallet).toHaveCount(1)
+      await expect(
+        wallet.getByRole("menuitem", { name: "Copy address", exact: true }),
+      ).toBeFocused()
+      await page.keyboard.press("Escape")
+    }
+    await expect(wallet).toHaveCount(0)
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    await expect(account).toBeFocused()
+    await account.click()
+    await expect(wallet).toBeVisible()
+  })
+}
+
+// The release may never arrive after these, and a sheet left waiting for it would block the page unseen.
+for (const type of ["pointercancel", "dragstart", "contextmenu", "blur"] as const) {
+  test(`design review a press that outlasts Add SOL's exit lets the sheet go on ${type}`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!reviewURL, "Requires the design-review Worker")
+    const { account, wallet, deposit, pointerId } = await pressAcrossExit(page, isMobile, "avatar")
+    await expect(deposit).toHaveCount(1)
+    await deposit.evaluate(
+      (sheet, { type, pointerId }) => {
+        if (type === "blur") window.dispatchEvent(new FocusEvent(type))
+        else if (type === "pointercancel")
+          sheet.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId }))
+        else sheet.dispatchEvent(new MouseEvent(type, { bubbles: true }))
+      },
+      { type, pointerId },
+    )
+
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    await page.mouse.up()
+    await account.click()
+    await expect(wallet).toBeVisible()
+  })
+}
+
+// A finger's click comes a moment after its release. After a long press, for one, none comes.
+const finger = { bubbles: true, isPrimary: true, pointerId: 99, pointerType: "touch" }
+
+test("design review a press that outlasts Add SOL's exit keeps the sheet until a finger's click", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  await expect(deposit).toHaveCount(1)
+  const stayed = await deposit.evaluate(async (sheet, finger) => {
+    sheet.dispatchEvent(new PointerEvent("pointerup", finger))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const stayed = sheet.isConnected
+    sheet.dispatchEvent(new MouseEvent("click", { bubbles: true }))
+    // Less than the longest wait for a click, so it is the click that ends it.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return [stayed, sheet.isConnected]
+  }, finger)
+  expect(stayed).toEqual([true, false])
+
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
+
+test("design review a finger that outlasts Add SOL's exit on the avatar opens Wallet once", async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  test.skip(!isMobile || browserName !== "chromium", "Only Chromium can hold a touch")
+  const touch = await page.context().newCDPSession(page)
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", async () => {
+    const { x, y, width, height } = (await page.locator(".account-trigger").boundingBox())!
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+  })
+  await expect(deposit).toHaveCount(1)
+  const openings = await page.evaluateHandle(() => {
+    const count = { value: 0 }
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes)
+        for (const node of addedNodes)
+          if (node instanceof Element && node.id === "account-sheet") count.value++
+    }).observe(document.body, { childList: true, subtree: true })
+    return count
+  })
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+
+  await expect(deposit).toHaveCount(0)
+  await expect(wallet).toBeVisible()
+  expect(await sheetFocus(wallet)).toEqual({ inside: true, ring: false })
+  await settled(wallet)
+  // A second click, or one that closes what the first opened, would have come by now.
+  expect(await openings.evaluate((count) => count.value)).toBe(1)
+  await expect(page.locator("dialog:modal")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(account).toBeFocused()
+})
+
+test("design review a press that outlasts Add SOL's exit lets the sheet go when a finger's click never comes", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  await expect(deposit).toHaveCount(1)
+  await deposit.dispatchEvent("pointerup", finger)
+
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
+
+test("design review a press whose release never arrives lets Add SOL go on the next press", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { account, wallet, deposit } = await pressAcrossExit(page, isMobile, "avatar", (sheet) =>
+    sheet.dispatchEvent("pointerdown", finger),
+  )
+  const stayed = await deposit.evaluate(async (sheet, finger) => {
+    // A second finger does not end the first one's press.
+    const second = { ...finger, isPrimary: false, pointerId: finger.pointerId + 1 }
+    sheet.dispatchEvent(new PointerEvent("pointerdown", second))
+    sheet.dispatchEvent(new PointerEvent("pointerup", second))
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+    return sheet.isConnected
+  }, finger)
+  expect(stayed).toBe(true)
+
+  // The first finger's release was lost, so the next press comes under a new number.
+  const next = { ...finger, pointerId: finger.pointerId + 2 }
+  await deposit.dispatchEvent("pointerdown", next)
+  await deposit.dispatchEvent("pointerup", next)
+
+  await expect(deposit).toHaveCount(0)
+  await expect(page.locator("dialog:modal")).toHaveCount(0)
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  await account.click()
+  await expect(wallet).toBeVisible()
+})
+
+test("design review a press that outlasts Add SOL's exit keeps the sheet through another element's blur and another pointer's release", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  const { wallet, deposit, pointerId } = await pressAcrossExit(page, isMobile, "avatar")
+  await expect(deposit).toHaveCount(1)
+  await closeButton(deposit).evaluate(async (button, pointerId) => {
+    button.dispatchEvent(new FocusEvent("blur"))
+    button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: pointerId + 1 }))
+    // Time for the page to take the sheet away.
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+  }, pointerId)
+  expect(await deposit.count()).toBe(1)
+
+  await page.mouse.up()
+  await expect(deposit).toHaveCount(0)
+  await expect(wallet).toBeVisible()
+})
+
 test.describe("desktop mouse handoff", () => {
   test.use({ hasTouch: false })
 
@@ -1389,8 +1678,13 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
-for (const surface of ["Account", "Profile Add SOL"] as const) {
-  test(`design review mobile ${surface} reverses from its own button`, async ({
+for (const [surface, press] of [
+  ["Account", "a tap"],
+  ["Account", "a press that outlasts the exit"],
+  ["Profile Add SOL", "a tap"],
+  ["Profile Add SOL", "a press that outlasts the exit"],
+] as const) {
+  test(`design review mobile ${surface} reverses from its own button with ${press}`, async ({
     page,
     isMobile,
   }) => {
@@ -1412,8 +1706,16 @@ for (const surface of ["Account", "Profile Add SOL"] as const) {
     const exit = await pauseSheetExit(panel)
     await closeButton(panel).tap()
     await exit.wait()
-    await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2)
-    await exit.resume()
+    const at = [button.x + button.width / 2, button.y + button.height / 2] as const
+    if (press === "a tap") {
+      await page.touchscreen.tap(...at)
+      await exit.resume()
+    } else {
+      await page.mouse.move(...at)
+      await page.mouse.down()
+      await exit.finish()
+      await page.mouse.up()
+    }
 
     await expect(panel).not.toHaveAttribute("data-closing", "")
     expect(await panel.evaluate((element, first) => element === first, original)).toBe(true)

@@ -425,6 +425,7 @@ beforeEach(() => {
     const el = new Element()
     el.elements.set("button", new Element())
     el.elements.set(".network-cost dd", new Element())
+    el.elements.set(".draw-cost-fee", new Element())
     el.elements.set("[role=status]", new Element())
     doc.elements.set(id, el)
   }
@@ -525,6 +526,7 @@ for (const stage of ["visible", "closing", "closed", "hidden", "fallback", "rest
       }
 
       expect(signatures).toBe(1)
+      if (stage === "fallback") expect(lifted()).toBe(false)
       if (outcome === "refunded") {
         expect(headlines()).toEqual([returning])
         await afterRead(() => ({ refunded: { paid: 120_000, signature }, ...receipt }))

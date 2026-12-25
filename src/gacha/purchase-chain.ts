@@ -302,6 +302,8 @@ export function purchaseChain({
   const buyer = new PublicKey(address)
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
+  // Reported once per purchase, however often saving it fails.
+  let unsavedConfirmation: string | undefined
 
   function prepare(deadline: number, canStart: () => boolean) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
@@ -317,9 +319,10 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!(await canSign()) || !active() || !canStart()) return null
+        if (!(await canSign()) || !active()) return null
         check()
+        // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
+        if (!canStart()) return null
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
         const quotedAt = approvalClock()
@@ -423,7 +426,9 @@ export function purchaseChain({
       let approvedAt: ReturnType<typeof approvalClock>
       try {
         const answer = await within(signMs, signTransaction(unsigned, address))
-        if (answer === "walletDidNotSign") return answer
+        // A wallet that lost its connection connects again on the next press.
+        if (answer === "walletDidNotSign")
+          return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"
         approvedAt = approvalClock()
         if (elapsed(quotedAt, approvedAt) >= quoteMs) return "signatureTimeout"
         bytes = new Uint8Array(answer)
@@ -454,8 +459,9 @@ export function purchaseChain({
         // Saving can wait for another tab, so the last checks before the send run right before the write.
         if (!(await record.open(open, () => onTime() && active())))
           return onTime() ? "unprepared" : "signatureExpired"
-      } catch {
+      } catch (error) {
         // Unsaved, a reload could not find it again and might charge the buyer twice.
+        reportError(error)
         return "unprepared"
       }
       current = open
@@ -479,14 +485,13 @@ export function purchaseChain({
       }
       return "sent"
     }
-    let outcome: BuyOutcome | null
+    let outcome: BuyOutcome | null = null
     try {
       outcome = await lock(record.key, purchase)
     } catch (error) {
       // Once it runs, nobody may know whether it was sent. Without the lock, nothing was asked for.
       if (running) throw error
       reportError(error)
-      return "unprepared"
     }
     if (outcome !== null) return outcome
     // A tab may still hold its lock while it waits for the send to come back.
@@ -504,11 +509,16 @@ export function purchaseChain({
     if (current?.ticket === ticket) current = undefined
   }
 
-  /** Later updates wait behind this one, so the answer goes to the page without waiting for it. */
+  /**
+   * This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again. Later
+   * updates wait behind this one, so the answer goes to the page without waiting for it.
+   */
   function confirm(open: OpenPurchase) {
-    if (open.confirmed === true) return
     open.confirmed = true
-    record.confirm(open.signature).catch((error: unknown) => reportError(error))
+    record.confirm(open.signature).catch((error: unknown) => {
+      if (unsavedConfirmation !== open.signature) reportError(error)
+      unsavedConfirmation = open.signature
+    })
   }
 
   async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {

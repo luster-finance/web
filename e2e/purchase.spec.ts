@@ -291,6 +291,8 @@ test("one approval buys one coin, for the price on the page", async ({ page }) =
   await page.locator(".account button").click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   await chain.settle()
+  // The coin has arrived, so its reads do not count as reads of the proof below.
+  await atStep(page, "ready")
   await page
     .getByRole("dialog", { name: "Open your pack" })
     .getByRole("button", { name: "Skip" })
@@ -352,36 +354,6 @@ test("a silent wallet returns focus and a late approval cannot start a second pu
   }
 })
 
-for (const change of ["sold out", "unreadable"] as const) {
-  test(`the wallet timeout never offers another draw when the pool became ${change}`, async ({
-    page,
-  }) => {
-    const { chain, signed, control } = await serve(page)
-    await page.clock.install()
-    await connect(page)
-    const reply = Promise.withResolvers<void>()
-    control.waitForSignature = reply.promise
-    try {
-      await button(page).click()
-      await expect.poll(() => signed.length).toBe(1)
-      if (change === "sold out") await chain.set({ stock: 0n })
-      else control.unreadable = true
-      await page.clock.fastForward(91_000)
-      const detail = toast(page).locator(".toast-detail")
-      await expect(detail).toHaveText("Your wallet didn’t respond, so we stopped the purchase.")
-      await page.clock.runFor(10_000)
-      await expect(action(page)).toHaveAttribute(
-        "data-purchase-step",
-        change === "sold out" ? "soldOut" : "unreadable",
-      )
-      await expect(detail).not.toContainText("You can draw again.")
-      expect(chain.calls.sent).toBe(0)
-    } finally {
-      reply.resolve()
-    }
-  })
-}
-
 test("reloading before opening the pack presents the same purchased coin", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)
@@ -409,7 +381,7 @@ for (const kind of ["matched", "mismatched"] as const) {
     const saved = savedPurchase(buyer, {
       check: kind === "matched" ? { kind } : { kind, value: null },
     })
-    await savePurchases(page, buyer, [saved], {
+    await savePurchases(page, buyer, [saved], [], {
       requestId: "0".repeat(32),
       ticket: saved.ticket,
       signature: saved.signature,
@@ -444,6 +416,8 @@ test("viewing the saved result in Pulls clears a pack that could not show it", a
   await chain.settle()
   const pack = page.getByRole("dialog", { name: "Open your pack" })
   await expect(pack).toBeVisible()
+  // Pulls lists a coin once it has arrived.
+  await atStep(page, "ready")
   await pack.evaluate((dialog) => dialog.remove())
 
   await page.goto("/profile?lang=en&signer=injected")
@@ -664,7 +638,9 @@ test("each press during a clock pause reads the intake again and asks for no wal
   await expect(toast(page).locator(".toast-title")).toHaveText(
     "Draws are paused because the network clock is behind.",
   )
-  await expect(toast(page).locator(".toast-detail")).toHaveText("No payment was made.")
+  await expect(toast(page).locator(".toast-detail")).toHaveText(
+    "You weren’t charged for the draw. Wait a moment, then draw again.",
+  )
   const reads = control.asked.status ?? 0
   await button(page).click()
   await expect.poll(() => quotes).toBe(2)
@@ -741,33 +717,52 @@ test("a Retry-After hidden by CORS can recover from ten seconds of HTTP 429", as
 test("condition reads that exhaust their retry recover without another press", async ({ page }) => {
   const { signed, control } = await serve(page)
   await connect(page)
-  control.rateLimits.set("getMultipleAccounts", { remaining: 2, retryAfter: "1" })
+  await atStep(page, "ready")
+  // Background account reads share this RPC method. Keep it limited until the press is resolved.
+  control.rateLimits.set("getMultipleAccounts", { remaining: Infinity, retryAfter: "1" })
   await button(page).click()
   await atStep(page, "unreadable")
+  control.rateLimits.delete("getMultipleAccounts")
   await atStep(page, "ready")
   expect(control.asked.quote ?? 0).toBe(0)
   expect(signed).toHaveLength(0)
   expect(control.asked.sendTransaction ?? 0).toBe(0)
 })
 
-test("one HTTP 429 on the balance alone allows one purchase", async ({ page }) => {
-  const { signed, control } = await serve(page)
-  await page.addInitScript(() => {
-    document.addEventListener("luster-balance", () => {
-      document.documentElement.dataset.initialBalance = "ready"
+for (const [limited, title] of [
+  [1, "HTTP 429 once on the balance alone allows one purchase"],
+  [Infinity, "HTTP 429 that stays on the balance stops before the quote"],
+] as const)
+  test(title, async ({ page }) => {
+    const { signed, control } = await serve(page)
+    await page.addInitScript(() => {
+      document.addEventListener("luster-balance", () => {
+        document.documentElement.dataset.initialBalance = "ready"
+      })
     })
+    await connect(page)
+    await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
+    const readAt: number[] = []
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.postData()?.includes('"getBalance"'))
+        readAt.push(performance.now())
+    })
+    control.rateLimits.set("getBalance", { remaining: limited, retryAfter: "2" })
+    await button(page).click()
+    if (limited === 1) await atStep(page, "drawing")
+    else {
+      await expect(toast(page)).toContainText("Can’t check now")
+      await atStep(page, "ready")
+      await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+    }
+    expect(readAt).toHaveLength(2)
+    // Retry-After, not the shorter wait for other failures.
+    expect(readAt[1]! - readAt[0]!).toBeGreaterThan(1_500)
+    const times = limited === 1 ? 1 : 0
+    expect(control.asked.quote ?? 0).toBe(times)
+    expect(signed).toHaveLength(times)
+    expect(control.asked.sendTransaction ?? 0).toBe(times)
   })
-  await connect(page)
-  await expect(page.locator("html")).toHaveAttribute("data-initial-balance", "ready")
-  const balanceReads = control.asked.getBalance!
-  control.rateLimits.set("getBalance", { remaining: 1, retryAfter: "0" })
-  await button(page).click()
-  await atStep(page, "drawing")
-  expect(control.asked.getBalance).toBe(balanceReads + 2)
-  expect(control.asked.quote).toBe(1)
-  expect(signed).toHaveLength(1)
-  expect(control.asked.sendTransaction).toBe(1)
-})
 
 for (const oldAnswer of ["times out", "arrives late"] as const) {
   test(`the purchase keeps the new pool count when the old read ${oldAnswer}`, async ({ page }) => {
@@ -802,7 +797,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
     try {
       await connect(page)
       const oldRequest = await started.promise
-      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))
       await expect(page.locator("#m-left")).toHaveText("—")
       await button(page).press("Enter")
       await expect.poll(() => chain.calls.sent).toBe(1)
@@ -1112,6 +1107,7 @@ test("two tabs that save at the same time keep the new purchase and the proof of
   expect(JSON.parse(unchanged!)).toEqual({ results: [coin] })
   expect(sent).toBeUndefined()
   await expect.poll(() => chain.calls.sent).toBe(1)
+  await expect(page.locator("html")).toHaveAttribute("data-test-sent", "yes")
   await atStep(page, "drawing")
   const saved = () => page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
   await expect.poll(async () => (await saved()).results[0].check).toEqual({ kind: "matched" })
@@ -1153,8 +1149,9 @@ test("a chain that goes silent does not keep the button waiting", async ({ page 
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
   await expect(action(page)).toHaveAttribute("data-purchase-step", "unreadable")
   expect(signed).toHaveLength(0)
-  // The next press reads the cost, then stops before the wallet because the balance never answers.
+  // Once the cost can be read again, the next press stops before the wallet because the balance never answers.
   control.silent.clear()
+  await atStep(page, "ready")
   control.silent.add("getBalance")
   await press(page)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")

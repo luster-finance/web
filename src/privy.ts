@@ -2,6 +2,7 @@ import { emit, onceThisSession } from "./analytics/browser"
 import { showOperationFailure } from "./operation-notice"
 import {
   connectedWallet,
+  isEmbeddedClient,
   noWallet,
   walletAccess,
   type ConnectedWallet,
@@ -30,10 +31,17 @@ let state: Session = {
 let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
+const STARTUP_MS = 12_000
+// Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
+// without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
+const OAUTH_RETURN_MS = 60_000
 function provider() {
   if (!loading) {
     publish({ ready: false })
     const startup = new AbortController()
+    const startupLimit = new URLSearchParams(location.search).has("privy_oauth_code")
+      ? OAUTH_RETURN_MS
+      : STARTUP_MS
     const sdk = import("./privy-provider").then(async (module) => {
       startup.signal.throwIfAborted()
       await module.start(rpc, startup.signal)
@@ -45,7 +53,7 @@ function provider() {
         const error = new Error("Sign-in timed out")
         startup.abort(error)
         reject(error)
-      }, 12_000)
+      }, startupLimit)
     })
     loading = Promise.race([sdk, timeout])
       .catch((error) => {
@@ -266,7 +274,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   if (wallet.signer) return "connected"
   if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
-  if (account?.client === "privy") return "unavailable"
+  if (isEmbeddedClient(account?.client)) return "unavailable"
   const attempt = (connecting = new AbortController())
   const signal = AbortSignal.any([attempt.signal, lifetime])
   const leaving = () => attempt.abort()
@@ -379,7 +387,7 @@ export async function signTransaction(
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
   const external = snapshot?.linked.some(
-    (wallet) => wallet.address === address && wallet.client !== "privy",
+    (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
   )
   return sdk.sign(bytes, address, external ?? false)
 }

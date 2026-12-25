@@ -1,6 +1,6 @@
-import { aboutSol, purchaseView, type PurchaseState } from "../gacha/purchase-view"
+import { purchaseView, type PurchaseState } from "../gacha/purchase-view"
 import { setText, textNode } from "../i18n/browser"
-import { h } from "../ui"
+import { showDrawFee } from "./draw-cost"
 import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
 
 /**
@@ -25,6 +25,7 @@ export function purchasePanel({
 }) {
   const button = action.querySelector("button")!
   const cost = action.querySelector<HTMLElement>(".network-cost dd")!
+  const barCost = bar.querySelector<HTMLElement>(".draw-cost-fee")!
   const announcement = action.querySelector<HTMLElement>("[role=status]")!
   const controls = [button, bar.querySelector("button")!]
   let shown: PurchaseState | undefined
@@ -36,12 +37,6 @@ export function purchasePanel({
     control.onclick = (event) => {
       if (look === "draw") onDraw(event)
     }
-  }
-
-  function showCost(value: PurchaseState["cost"]) {
-    if (value === undefined)
-      cost.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, aboutSol(3e6)))
-    else setText(cost, value === null ? "—" : aboutSol(value))
   }
 
   const visibleCost = ({ cost, own }: PurchaseState) => (own?.unread ? (cost ?? null) : cost)
@@ -60,7 +55,10 @@ export function purchasePanel({
     const nextLabel = unseen ? "Draw now" : view.label
     action.dataset.purchaseStep = view.step
     const nextCost = visibleCost(state)
-    if (!shown || visibleCost(shown) !== nextCost) showCost(nextCost)
+    if (!shown || visibleCost(shown) !== nextCost) {
+      showDrawFee(cost, nextCost)
+      showDrawFee(barCost, nextCost)
+    }
     if (nextLabel !== label || nextLook !== look) {
       look = nextLook
       label = nextLabel

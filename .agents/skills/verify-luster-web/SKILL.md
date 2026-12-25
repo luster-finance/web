@@ -78,7 +78,13 @@ Use it after the last check and after failed launches. It fails while the port i
 ## Gotchas
 
 - The repo suite starts its own Worker on 5179 when `BASE_URL` is unset. `drive` sets it. [Trade demo](features/trade-demo.md) uses its own fixture Worker.
-- Exit code 0 is a pass. `look` fails on a wrong status, another site, an unexpected console error, a page error or a same-origin HTTP error, and lists the reasons in `failures`. `drive` fails if a test is skipped or none ran.
+- Exit code 0 is a pass. `look` fails on a wrong status, another site, a missing h1, an unexpected console error, a page error or a same-origin HTTP error, and lists the reasons in `failures`. `drive` fails if a test is skipped or none ran.
+- `placeholdersLeft` counts loading placeholders still on the page after 15 seconds. It does not fail `look`. If it is not 0, open the image and report what was still loading.
+- `verify` fails on an option it does not know. Put a space before a value: `--dialog 'Add SOL'`.
 - `knownPrivyErrors` counts errors that Privy's own frames log in WebKit after sign-in opens. Report that count each time, including zero.
 - Typing in the email field does not verify sign-in completion.
-- Automated browsers never open the analytics frame. Check analytics with `capture` in [e2e/analytics-capture.ts](../../../e2e/analytics-capture.ts).
+- Automated browsers never open the analytics frame, so `look` cannot show it. After changing analytics, run the test below on a default build. It turns the frame on with `capture` in [e2e/analytics-capture.ts](../../../e2e/analytics-capture.ts) and sends nothing to Google.
+
+  ```sh
+  verify drive analytics.spec.ts -g 'every page view measures from the first visit' --label analytics
+  ```

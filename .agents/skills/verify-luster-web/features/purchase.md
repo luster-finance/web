@@ -7,7 +7,8 @@ After sign-in, **Draw now** checks the pool and the price. A low balance opens *
 - Ready and blocked buttons reflect the pool state.
 - Insufficient balance shows the cost and **Add SOL**.
 - The funded path shows an approval prompt. Stop at this screen.
-- After approval the button follows the purchase. A wallet that never answers ends in **You weren’t charged for the draw**.
+- If the wallet never answers the approval, the purchase stops and shows **You weren’t charged for the draw**.
+- After approval, the button shows **Drawing your coin…** until the result arrives.
 - Review links show sample notices, saved pulls and results without performing a purchase.
 
 ## How to get to it (user POV)
@@ -32,7 +33,14 @@ verify look '/?purchase=signature-timeout&lang=en' --width 1440
 verify look '/?purchase=signature-timeout&lang=en' --width 390
 ```
 
-The empty-balance test reaches **Add SOL**, checks the price and confirms no approval prompt opens. Escape returns focus to **Draw now**. The blocked-state test confirms these presses request no approval. In the screenshots, verify the deposit sheet and the sample approval prompt at both widths.
+The empty-balance test reaches **Add SOL**, checks the price and confirms no approval prompt opens. Escape returns focus to **Draw now**. The blocked-state test confirms these presses request no approval. The timeout test checks that the notice offers another draw only while the pool is open.
+
+In the screenshots, check these at both widths:
+
+- `balance=empty`: the **Add SOL** sheet.
+- `balance=enough`: the **Simulated wallet approval** prompt.
+- `purchase=drawing`: the button reads **Drawing your coin…**.
+- `purchase=signature-timeout`: the notice **You weren’t charged for the draw**, with **Draw now** ready again.
 
 ## Gotchas
 

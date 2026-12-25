@@ -51,13 +51,49 @@ type Run = {
 // stale: HEAD or an input changed after the build. unstamped: dist/ was not built by `up`.
 type Provenance = "clean-head" | "modified-inputs" | "stale" | "unstamped"
 
+// What each command takes. Anything else fails, so a misspelled option cannot drop a check.
+type Usage = { argument?: string; values?: string[]; switches?: string[] }
+const usages = {
+  up: { values: ["--mode", "--port"], switches: ["--no-build"] },
+  doctor: {},
+  drive: { argument: "spec", values: ["-g", "--project", "--label"] },
+  look: {
+    argument: "path",
+    values: ["--width", "--dialog", "--expect-status", "--base"],
+    switches: ["--sign-in"],
+  },
+  down: {},
+} satisfies Record<string, Usage>
+type Command = keyof typeof usages
 const [command = "help", ...rest] = process.argv.slice(2)
-const flag = (name: string) => {
-  const i = rest.indexOf(name)
-  if (i < 0) return undefined
-  const value = rest[i + 1]
-  return !value || value.startsWith("--") ? fail(`${name} needs a value`) : value
+const options = new Map<string, string>()
+let argument: string | undefined
+function readArguments(name: Command) {
+  const usage: Usage = usages[name]
+  const allowed = [...(usage.values ?? []), ...(usage.switches ?? [])]
+  for (let i = 0; i < rest.length; i++) {
+    const word = rest[i]!
+    if (!word.startsWith("-")) {
+      if (!usage.argument || argument !== undefined)
+        fail(`${name} does not take "${word}"; quote a value that has spaces`)
+      argument = word
+      continue
+    }
+    if (!allowed.includes(word))
+      fail(
+        `${name} does not take ${word}; ${allowed.length ? `use ${allowed.join(", ")}, with a space before the value` : "it has no options"}`,
+      )
+    if (options.has(word)) fail(`${word} is given twice`)
+    if (usage.switches?.includes(word)) {
+      options.set(word, "")
+      continue
+    }
+    const value = rest[++i]
+    if (!value || value.startsWith("-")) fail(`${word} needs a value`)
+    options.set(word, value)
+  }
 }
+const flag = (name: string) => options.get(name)
 const git = (...args: string[]) =>
   spawnSync("git", args, { cwd: root, encoding: "utf8" }).stdout.trim()
 const head = () => git("rev-parse", "HEAD")
@@ -202,7 +238,7 @@ async function up() {
     fail(`port ${port} is taken by a process this helper did not start; pass --port`)
   const mode = flag("--mode") ?? "production"
   if (mode !== "production" && mode !== "pr-preview") fail("use --mode production or pr-preview")
-  if (rest.includes("--no-build")) {
+  if (options.has("--no-build")) {
     const stamp = readStamp()
     const build = provenance(stamp, inputState())
     if (stamp?.mode !== mode || build === "stale" || build === "unstamped")
@@ -313,8 +349,7 @@ async function requireHealthy(run: Run) {
 async function drive() {
   requireNoLocalEnv()
   const run = readRun() ?? fail("no run is up; run up first")
-  if (flag("--base")) fail("drive uses the local run; use look for an existing preview URL")
-  const spec = rest[0] ?? fail("drive needs a spec, e.g. routes.spec.ts")
+  const spec = argument ?? fail("drive needs a spec, e.g. routes.spec.ts")
   if (/devnet/i.test(spec)) fail("drive does not run Devnet purchase tests")
   if (!spec.endsWith(".spec.ts") || !readdirSync(join(root, "e2e")).includes(spec))
     fail("drive needs the exact name of a spec file in e2e/")
@@ -408,7 +443,7 @@ async function look() {
   const run = readRun()
   const base = flag("--base") ?? run?.url ?? fail("no run is up and no --base given")
   const evidence = flag("--base") ? remoteEvidence(base) : run!.evidence
-  const path = rest[0] ?? "/"
+  const path = argument ?? "/"
   const target = new URL(path, base)
   const origin = new URL(base).origin
   if (target.origin !== origin) fail("look takes a path on the selected server")
@@ -416,7 +451,7 @@ async function look() {
   if (!Number.isInteger(width) || width < 1) fail("pass a whole number of pixels for --width")
   const expectStatus = Number(flag("--expect-status") ?? 200)
   if (!Number.isInteger(expectStatus)) fail("pass an HTTP status for --expect-status")
-  const signIn = rest.includes("--sign-in")
+  const signIn = options.has("--sign-in")
   if (signIn && (flag("--base") || run?.mode !== "production" || target.pathname !== "/"))
     fail("--sign-in requires the local Gacha page in production mode")
   const build = flag("--base")
@@ -443,8 +478,8 @@ async function look() {
       badResponses.push(`${r.status()} ${r.url()}`)
   })
   const response = await page.goto(target.href, { waitUntil: "networkidle" })
-  await page
-    .locator("main .sk")
+  const loading = page.locator("main .sk")
+  await loading
     .first()
     .waitFor({ state: "detached", timeout: 15_000 })
     .catch(() => {})
@@ -486,6 +521,7 @@ async function look() {
     // Show an opening dialog at its final position.
     animations: dialog ? "disabled" : "allow",
   })
+  const placeholdersLeft = await loading.count()
   const title = await page.title()
   const text = (selector: string) =>
     page
@@ -522,6 +558,7 @@ async function look() {
   const failures = [
     status !== expectStatus && `status ${status}, expected ${expectStatus}`,
     !sameOrigin && "left the selected server",
+    !h1?.trim() && "the page has no h1 heading",
     emailAcceptsTyping === false && "the email field did not accept typing",
     dialogOpened === false && `the dialog ${dialog} did not open`,
     unexpected.length > 0 && `${unexpected.length} unexpected console errors`,
@@ -541,6 +578,7 @@ async function look() {
     title,
     h1,
     body,
+    placeholdersLeft,
     emailAcceptsTyping,
     dialogOpened,
     knownPrivyErrors: known.length,
@@ -588,11 +626,13 @@ async function down() {
   if (!portFree || running) fail("the port or this run's processes remain; see run.json in .local")
 }
 
-const commands: Record<string, () => unknown> = { up, doctor, drive, look, down }
-if (!commands[command]) {
+const commands: Record<Command, () => unknown> = { up, doctor, drive, look, down }
+const isCommand = (name: string): name is Command => Object.hasOwn(commands, name)
+if (!isCommand(command)) {
   console.log(
     "usage: verify.ts up [--mode production|pr-preview] [--port 5180] [--no-build] | doctor | drive <spec> -g title [--project p] [--label l] | look <path> [--width 1440|390] [--dialog name] [--expect-status 404] [--base url | --sign-in] | down",
   )
   process.exit(command === "help" ? 0 : 1)
 }
+readArguments(command)
 await commands[command]()

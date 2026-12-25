@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
@@ -361,6 +361,35 @@ class Release {
     record.baseline = failures ?? []
   }
 
+  /** Errors stay readable without the maps, so a failed upload never undoes a release. */
+  private async uploadMaps(
+    record: ReleaseRecord,
+    checkout: string,
+    rollout: string,
+    signal: AbortSignal,
+  ) {
+    for (const name of ["sourcemaps", "sourcemaps-retry"]) {
+      if (signal.aborted) break
+      try {
+        await this.step(
+          record,
+          name,
+          () =>
+            command(
+              "非公開sourcemapの登録",
+              ["bun", "run", "maps:upload", "--remote", join(rollout, "next")],
+              { cwd: checkout, timeout: 20 * 60_000, signal },
+            ),
+          true,
+        )
+        return true
+      } catch {
+        // The second attempt sends the same files to the same keys.
+      }
+    }
+    return false
+  }
+
   private finish(record: ReleaseRecord, state: ReleaseRecord["result"], failure?: string) {
     const completedAt = now()
     const completed: ReleaseRecord = {
@@ -477,7 +506,6 @@ class Release {
 
   private async register(
     record: ReleaseRecord,
-    checkout: string,
     rollout: string,
     previous: ArchivedDist,
     live: Version,
@@ -502,15 +530,6 @@ class Release {
         unlock.release()
       }
     }
-    await permit(() =>
-      this.step(record, "sourcemaps", async () => {
-        await command(
-          "非公開sourcemapの登録",
-          ["bun", "run", "maps:upload", "--remote", join(rollout, "next")],
-          { cwd: checkout, timeout: 600_000, signal: preparation.signal },
-        )
-      }),
-    )
     let next: Version | undefined
     for (const stage of stages) {
       const dist = stageDist(rollout, stage)
@@ -622,9 +641,10 @@ class Release {
     const attempt = new AbortController()
     const signal = AbortSignal.any([preparation.signal, attempt.signal])
     let baseline: Promise<void> | undefined
+    let maps: Promise<boolean> | undefined
     const stopBackground = async () => {
       attempt.abort()
-      await Promise.allSettled([baseline])
+      await Promise.allSettled([baseline, maps])
     }
     try {
       const { live, latest, secrets } = await this.step(record, "preflight", async () => {
@@ -732,6 +752,7 @@ class Release {
       })
       // Uploads may finish after a local failure. The join below gates all traffic changes.
       localRollout(rollout, localDist, snapshots)
+      if (!options.dryRun) maps = this.uploadMaps(record, checkout, rollout, signal)
       const local = this.verify(record, "local", [localDist, ...options.pages], {
         heavy: true,
         cwd: checkout,
@@ -744,7 +765,6 @@ class Release {
             local,
             this.register(
               record,
-              checkout,
               rollout,
               previous,
               live,
@@ -817,11 +837,23 @@ class Release {
           if (existing.length)
             this.finish(record, "undecided", `前の版にもある失敗 ${failuresText(existing)}`)
           else this.finish(record, "released")
+          // The release is settled. A signal now only ends the map upload.
+          switching = false
         } catch (error) {
+          attempt.abort()
           return await this.restore(record, safeMessage(error), unlock)
         }
       } finally {
         unlock.release()
+      }
+      if (!(await maps)) {
+        let retry = `bun run maps:upload --remote "$LUSTER_RELEASE_STORE/runs/${record.id}/sourcemaps"`
+        try {
+          renameSync(join(rollout, "next"), join(workspace, "sourcemaps"))
+        } catch {
+          retry = "登録用のファイルも残せませんでした。"
+        }
+        console.log(`sourcemapは未登録 ${retry}`)
       }
       if (existing.length) {
         for (const failure of existing)

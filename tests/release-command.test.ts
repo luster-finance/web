@@ -1,5 +1,13 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -113,6 +121,10 @@ function fixture() {
     clock: (factor: number) => {
       speed = factor
     },
+    mapsPid: () => {
+      const path = join(root, "maps-pid")
+      return existsSync(path) ? Number(readFileSync(path, "utf8")) : 0
+    },
     /** The last release record written to the store. */
     record: () => {
       const runs = join(store, "runs")
@@ -184,6 +196,10 @@ const cases = [
   ["baseline-fails", 9, 1, []],
   ["known-failure", 14, 3, [2, 3]],
   ["new-failure", 10, 1, [2, 3, 1]],
+  ["maps-fail", 0, 3, [2, 3]],
+  ["maps-flaky", 0, 3, [2, 3]],
+  ["maps-slow", 0, 3, [2, 3]],
+  ["maps-hang", 10, 1, [2, 1]],
 ] as const
 
 for (const [scenario, code, end, moves] of cases) {
@@ -195,15 +211,28 @@ for (const [scenario, code, end, moves] of cases) {
     expect(result).toMatchObject({ code })
     expect(f.live()).toBe(id(end))
     const writes = written(f)
+    const maps = f.events().filter((row) => row === "maps").length
     const uploads = writes.filter((row) => row.startsWith("upload "))
     if (moves.length || ["local-fails", "target-removed", "baseline-fails"].includes(scenario)) {
       expect(uploads.map((row) => row.split("-").at(-1))).toEqual(["bridge", "next", "stop"])
       expect(new Set(uploads.map((row) => row.slice(0, row.lastIndexOf("-")))).size).toBe(1)
-      expect(writes.slice(0, 4)).toEqual(["maps", ...uploads])
+      expect(writes.slice(0, 3)).toEqual(uploads)
     }
     if (scenario === "measurement-missing") {
-      expect(writes).toEqual([])
+      expect([maps, ...writes]).toEqual([0])
       expect(result.err).toContain("GA4_MEASUREMENT_ID GA4_FRAME_ORIGIN")
+    }
+    if (scenario.startsWith("maps-")) {
+      expect(maps).toBe(["maps-fail", "maps-flaky"].includes(scenario) ? 2 : 1)
+      expect(result.out.includes("sourcemapは未登録")).toBe(scenario === "maps-fail")
+    }
+    if (scenario === "maps-fail") {
+      const kept = join(f.store, "runs", f.record().id, "sourcemaps")
+      expect(readdirSync(kept, { recursive: true })).toContain(".wrangler/client-errors/build.json")
+    }
+    if (scenario === "maps-hang") {
+      expect(() => process.kill(f.mapsPid(), 0)).toThrow()
+      expect(await f.run("", sha)).toMatchObject({ code: 0 })
     }
     if (scenario === "new-failure") expect(result.err).toContain("console.error new")
     if (scenario === "head-advances") {
@@ -379,8 +408,9 @@ async function eventually(condition: () => boolean) {
   expect(condition()).toBe(true)
 }
 
+/** Uploads and allocation changes. The source maps are sent alongside, in no fixed order. */
 const written = (f: Awaited<ReturnType<typeof prepared>>) =>
-  f.events().filter((row) => !row.startsWith("check "))
+  f.events().filter((row) => !row.startsWith("check ") && row !== "maps")
 
 async function putHold(f: Awaited<ReturnType<typeof prepared>>) {
   const result = await f.run("", "--hold", "--reason", "検証", "--by", "試験")
@@ -435,6 +465,21 @@ test("the release stops if the currently deployed archive was changed", async ()
   expect(await f.run("", sha)).toMatchObject({ code: 9, err: expect.stringContaining("SHA-256") })
   expect(written(f)).toEqual([])
   expect(f.live()).toBe(id(1))
+}, 25_000)
+
+test("a source map upload that outlives a killed release holds no lock", async () => {
+  const f = await prepared()
+  const release = f.start("maps-orphan", sha)
+  await eventually(() => f.mapsPid() > 0)
+  release.child.kill("SIGKILL")
+  await release.result
+  try {
+    expect(await f.run("", sha)).toMatchObject({ code: 0 })
+    expect(process.kill(f.mapsPid(), 0)).toBe(true)
+  } finally {
+    f.resume()
+    process.kill(f.mapsPid(), "SIGKILL")
+  }
 }, 25_000)
 
 async function undecided() {

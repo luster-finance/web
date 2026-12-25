@@ -249,6 +249,18 @@ if (cli === "git") {
     if (scenario === "local-wrangler-scratch")
       while (!existsSync(join(root, "local-wrangler-started"))) await Bun.sleep(10)
     event("maps")
+    if (scenario === "maps-fail") fail()
+    if (scenario === "maps-flaky" && !existsSync(join(root, "maps-failed"))) {
+      writeFileSync(join(root, "maps-failed"), "")
+      fail()
+    }
+    if (scenario === "maps-slow")
+      while (!readFileSync(join(root, "events"), "utf8").includes("check production"))
+        await Bun.sleep(10)
+    if (scenario === "maps-hang" || scenario === "maps-orphan") {
+      writeFileSync(join(root, "maps-pid"), String(process.pid))
+      await Bun.sleep(60_000)
+    }
   } else if (args[0].endsWith("/checks.ts")) {
     const check = args[1]
     event(`check ${check}`)
@@ -286,7 +298,7 @@ if (cli === "git") {
     if (check === "bridge" && scenario === "restore-never-reads")
       writeFileSync(join(root, "failing-reads"), "1000000")
     if (
-      (check === "local" && scenario === "pause-local") ||
+      (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
       (check === "bridge" && scenario === "pause-bridge")
     ) {
       while (!existsSync(join(root, "continue"))) await Bun.sleep(10)
@@ -306,6 +318,7 @@ if (cli === "git") {
           "restore-reports-failure",
           "restored-foreign",
           "foreign",
+          "maps-hang",
         ].includes(scenario ?? "")) ||
       (check === "next" && scenario === "next-fails") ||
       (check === "production" && scenario === "pages-fail")

@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test"
 import { PublicKey, Transaction } from "@solana/web3.js"
 
+import { designRequest } from "../scripts/design-review/worker"
 import { clusters } from "../src/clusters"
 import { decodeQuote } from "../src/contracts/idl/sdk/payments.mts"
 import { drawPrice } from "../src/gacha/draw-price"
@@ -35,6 +36,16 @@ export async function serve(
     silent: new Set<string>(),
     /** Requests so far, by method of the chain or path of the site. */
     asked: {} as Record<string, number>,
+    rateLimits: new Map<
+      string,
+      {
+        remaining: number
+        retryAfter?: string
+        exposeRetryAfter?: boolean
+        forMs?: number
+        firstAt?: number
+      }
+    >(),
     balance: 1_000_000_000,
     quoted: [] as bigint[],
   }
@@ -103,10 +114,41 @@ export async function serve(
       return rpc.sendRawTransaction(Buffer.from(raw, "base64"))
     },
   }
+  await page.route("**/api/v3/**", async (route) => {
+    const request = route.request()
+    const response = await designRequest(new Request(request.url(), { method: request.method() }))
+    if (!response) throw new Error(`Missing index fixture for ${request.url()}`)
+    await route.fulfill({ status: response.status, json: await response.json() })
+  })
+  await page.route("https://solana-devnet.api.onfinality.io/**", (route) =>
+    route.fulfill({ status: 503, body: "Second provider unavailable in this fixture" }),
+  )
   await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     count(method)
     if (control.silent.has(method)) return
+    const limit = control.rateLimits.get(method)
+    const now = performance.now()
+    if (
+      limit &&
+      limit.remaining > 0 &&
+      (limit.forMs === undefined || now - (limit.firstAt ??= now) < limit.forMs)
+    ) {
+      limit.remaining--
+      return route.fulfill({
+        status: 429,
+        headers:
+          limit.retryAfter === undefined
+            ? {}
+            : {
+                "retry-after": limit.retryAfter,
+                ...(limit.exposeRetryAfter !== false && {
+                  "access-control-expose-headers": "retry-after",
+                }),
+              },
+        body: "Too many requests",
+      })
+    }
     if (control.unreadable && method !== "getBalance")
       return route.fulfill({ status: 429, body: "Too many requests" })
     if (!Object.hasOwn(methods, method)) throw new Error(`The chain has no ${method}`)

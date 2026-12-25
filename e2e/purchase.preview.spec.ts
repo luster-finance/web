@@ -307,7 +307,7 @@ for (const lang of languages)
       await open(page, { purchase: "ready", lang })
       const states = await measure(page, Object.keys(scenarios) as ScenarioName[])
       expect(states[0]!.size.button[3]).toBe(56)
-      if (viewport.width < 1024) expect(states[0]!.size.bar).toEqual([72, 48, expect.any(Number)])
+      if (viewport.width < 1024) expect(states[0]!.size.bar).toEqual([88, 48, expect.any(Number)])
       for (const state of states) {
         const name = `${state.scenario} ${at}`
         expect.soft(state.size, name).toEqual(states[0]!.size)

@@ -304,15 +304,22 @@ export async function purchaseSource({
   }
   const replaced = Promise.withResolvers<void>()
   replace = replaced.resolve
+  const fee = new URLSearchParams(location.search).get("fee")
+  const fixtureCost = fee === "loading" || fee === "unavailable"
+  const services = sampleServices(state, chain, options, {
+    action: document.getElementById("m-action")!,
+    buyer,
+    signal,
+  })
+  if (fixtureCost) {
+    state.cost = fee === "unavailable" ? null : undefined
+    services.readCost = async () => (await networkCost()).cost
+  }
   return {
     start: options.delivers
       ? { ...state, own: { stage: "drawing", paid: price, signature: "2".repeat(88) } }
       : state,
-    services: sampleServices(state, chain, options, {
-      action: document.getElementById("m-action")!,
-      buyer,
-      signal,
-    }),
+    services,
     async checkBlock() {
       await after(4_000)
       const check = sampleCheck(options.check ?? "matched")

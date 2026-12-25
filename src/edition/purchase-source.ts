@@ -11,7 +11,7 @@ import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
 import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
-import { balanceForDraw, networkCost } from "./draw-balance"
+import { balanceForDraw, cachedNetworkCost, networkCost } from "./draw-balance"
 
 export type PurchaseSource = {
   /** What is already known before the first read. */
@@ -70,10 +70,11 @@ export async function purchaseSource({
   signal,
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   let current: NetworkCost | undefined
+  const displayCost = cachedNetworkCost()?.cost
   const shared = {
     readIntake: () => readIntake(signal, wallet),
-    async readCost() {
-      current = await networkCost(false)
+    async readCost(reuse = false) {
+      current = await networkCost(reuse)
       return current.cost
     },
   }
@@ -81,7 +82,7 @@ export async function purchaseSource({
   // once a wallet is connected.
   if (!wallet)
     return {
-      start: { pool: indexedPool() },
+      start: { pool: indexedPool(), cost: displayCost },
       services: {
         ...shared,
         readPool: async () => indexedPool(),
@@ -105,7 +106,7 @@ export async function purchaseSource({
   return {
     start: open
       ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
-      : { pool: indexedPool() },
+      : { pool: indexedPool(), cost: displayCost },
     services: {
       ...shared,
       async canPay(cost) {

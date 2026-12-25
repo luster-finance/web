@@ -62,8 +62,8 @@ export type PurchaseSubmission = {
 export interface PurchaseServices<Result> {
   readPool(scope?: PurchaseRpcRead): Promise<Exclude<Pool, "unreadable">>
   readIntake(): Promise<Exclude<Intake, "unreadable">>
-  /** Lamports besides the price, at the chain's current rates. */
-  readCost(): Promise<number>
+  /** Lamports besides the price, at the chain's current rates. `reuse` accepts what a screen read a moment ago. */
+  readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean | null>
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
@@ -154,6 +154,7 @@ export function purchaseFlow<Result>({
   let lastResultUnavailable = false
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
+  let firstWatch = true
   let unseenDelivery:
     | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
     | undefined
@@ -168,9 +169,13 @@ export function purchaseFlow<Result>({
 
   const readOnce = <T>(run: () => Promise<T>) => within(READ_MS, run())
 
-  async function readConditions(
-    retry?: <T>(run: (scope: PurchaseRpcRead) => Promise<T>) => Promise<T>,
-  ): Promise<Conditions> {
+  async function readConditions({
+    retry,
+    reuseCost = false,
+  }: {
+    retry?: <T>(run: (scope: PurchaseRpcRead) => Promise<T>) => Promise<T>
+    reuseCost?: boolean
+  } = {}): Promise<Conditions> {
     const [pool, intake, cost] = await Promise.all([
       (retry
         ? retry((scope) => services.readPool(scope))
@@ -178,8 +183,8 @@ export function purchaseFlow<Result>({
       ).catch(() => "unreadable" as const),
       readOnce(() => services.readIntake()).catch(() => "unreadable" as const),
       (retry
-        ? retry(({ read }) => read(() => services.readCost()))
-        : readOnce(() => services.readCost())
+        ? retry(({ read }) => read(() => services.readCost(reuseCost)))
+        : readOnce(() => services.readCost(reuseCost))
       ).catch(() => null),
     ])
     return { pool, intake, cost }
@@ -271,7 +276,7 @@ export function purchaseFlow<Result>({
         limited ||= error instanceof RpcRateLimit
         throw error
       })
-    const read = await readConditions(readRpc)
+    const read = await readConditions({ retry: readRpc })
     if (signal.aborted) return
     const finish = limited ? rateLimited : answer
     const abandon = (reason: ReturnType<DrawGuard>) =>
@@ -373,7 +378,11 @@ export function purchaseFlow<Result>({
 
   async function watchConditions() {
     const at = turn
-    const read = await readConditions()
+    // Only the reading that opens the page may repeat what another screen showed. Once the buyer acts or a purchase
+    // ends, the cost is asked for again.
+    const reuseCost = firstWatch && turn === 0
+    firstWatch = false
+    const read = await readConditions({ reuseCost })
     if (signal.aborted || at !== turn) return
     failures.pool = read.pool === "unreadable" ? failures.pool + 1 : 0
     failures.intake = read.intake === "unreadable" ? failures.intake + 1 : 0

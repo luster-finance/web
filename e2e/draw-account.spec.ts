@@ -230,9 +230,10 @@ test("a Market press before the buyer is ready only shows a notice at Gacha", as
   const calls = await installSession(page, alice, null)
   await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
   await page.goto("/market?lang=en")
+  // The page is running by now, so the press stays in this document. Only the buyer is still unknown.
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
   await drawLink(page).click()
   await expect(page).toHaveURL("/?lang=en")
-  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
   await changeWallet(page, alice)
   await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
   expect(control.quoted).toHaveLength(0)

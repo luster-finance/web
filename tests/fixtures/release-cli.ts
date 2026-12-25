@@ -151,7 +151,12 @@ if (cli === "git") {
             "workers/tag": "fixture-next",
             "workers/message": scenario === "import-no-sha" ? "fixture" : "c".repeat(40),
           }
-    const settings = n > 1 ? JSON.parse(readFileSync(join(root, `settings-${n}`), "utf8")) : config
+    const settings =
+      n > 1
+        ? JSON.parse(readFileSync(join(root, `settings-${n}`), "utf8"))
+        : scenario === "live-buyers"
+          ? { ...config, vars: { ...config.vars, QUOTE_BUYERS: "fixture-private-buyer" } }
+          : config
     json({
       id: args[2],
       number: n,

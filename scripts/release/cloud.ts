@@ -273,6 +273,15 @@ const configuredNames = (settings: WorkerConfig, secrets: string[]) =>
     ...[...configuredBindings(settings).keys()].map((name) => `bindings:${name}`),
   ].sort()
 
+const varValue = (binding: Binding) => (binding.type === "json" ? binding.json : binding.text)
+const deployedVars = (version: Version): Record<string, unknown> =>
+  Object.fromEntries(
+    version.resources.bindings
+      .filter((binding) => kind(binding) === "vars")
+      .map((binding) => [binding.name, varValue(binding)]),
+  )
+const isMeasurement = (name: string) => measurementNames.some((added) => name === added)
+
 const deployedNames = (version: Version) =>
   version.resources.bindings
     .map((binding) => {
@@ -299,9 +308,23 @@ export async function guardChanges(
     // A live version from before these public vars must not hold up the release that adds them.
     ...after.filter(
       (name) =>
-        !before.includes(name) && !measurementNames.some((added) => name === `vars:${added}`),
+        !before.includes(name) && !(name.startsWith("vars:") && isMeasurement(name.slice(5))),
     ),
   ]
+  const liveVars = deployedVars(live)
+  const differs = (name: string, vars: WorkerConfig["vars"] = {}) =>
+    !isDeepStrictEqual(liveVars[name], vars[name])
+  // The bridge runs with the archived vars. A stale one would open purchases for as long as it runs.
+  const stale = [
+    ...new Set([...Object.keys(liveVars), ...Object.keys(archived.vars ?? {})]),
+  ].filter((name) => !isMeasurement(name) && differs(name, archived.vars))
+  requireCheck(
+    !stale.length,
+    `保管した前の版のvarsが公開中の版と違います。bridgeの間に設定が変わるため、承認しても公開できません。${stale.sort().join(" ")}`,
+  )
+  // Settings can be changed on the live version alone, such as the buyers during a contract update.
+  for (const name of Object.keys(liveVars))
+    if (differs(name, settings.vars)) changes.push(`vars:${name}`)
   const oldBindings = configuredBindings(archived)
   const newBindings = configuredBindings(settings)
   for (const binding of live.resources.bindings) {
@@ -374,10 +397,7 @@ export function verifyUploaded(
   }
   function sameBinding(binding: Binding) {
     if (kind(binding) === "vars")
-      return isDeepStrictEqual(
-        binding.type === "json" ? binding.json : binding.text,
-        settings.vars?.[binding.name],
-      )
+      return isDeepStrictEqual(varValue(binding), settings.vars?.[binding.name])
     const original = liveBindings.get(binding.name)
     if (kind(binding) === "secrets") return !original || isDeepStrictEqual(binding, original)
     const definition = bindings.get(binding.name)

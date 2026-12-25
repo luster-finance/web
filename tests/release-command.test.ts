@@ -459,6 +459,23 @@ test("binding changes require approval by name before any writes", async () => {
   expect(f.live()).toBe(id(3))
 }, 25_000)
 
+test.each([["live-buyers", "vars", "QUOTE_BUYERS"]])(
+  "%s stops releases and dry runs before any writes",
+  async (scenario, label, name) => {
+    const f = await prepared()
+    for (const args of [[], ["--dry-run"]]) {
+      const { code, err } = await f.run(scenario, sha, ...args)
+      expect(code).toBe(9)
+      expect(err).toContain(label)
+      expect(err).toContain(name)
+      expect(err).not.toContain("fixture-private-buyer")
+    }
+    expect(f.events()).toEqual(["check observers", "check observers"])
+    expect(f.live()).toBe(id(1))
+  },
+  25_000,
+)
+
 test("the release stops if the currently deployed archive was changed", async () => {
   const f = await prepared()
   writeFileSync(join(f.store, "versions", id(1), "dist", "server", "index.js"), "tampered")

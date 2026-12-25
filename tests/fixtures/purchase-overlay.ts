@@ -1020,6 +1020,31 @@ for (const outcome of [
   })
 }
 
+test("after the purchase source loads again only a new press starts a purchase", async () => {
+  wallet = { ...noWallet, kind: "unselected" }
+  sourceFailures = 1
+  await boot()
+  const source = Promise.withResolvers<void>()
+  sourceReady = source.promise
+  await draw()
+  source.reject(new Error("Fixture source import failed"))
+  await settle()
+  expect(headlines()).toEqual(["Can’t check now"])
+  expect(signatures).toBe(0)
+
+  // The same screen loads the source again once the wallet is there.
+  sourceReady = undefined
+  wallet = connected
+  publishSession()
+  await time(5_000)
+  expect(loads).toBe(3)
+  expect(balanceReads).toBeGreaterThan(0)
+  expect(signatures).toBe(0)
+  expect(doc.getElementById("m-action")!.dataset.purchaseStep).toBe("ready")
+  await draw()
+  expect(signatures).toBe(1)
+})
+
 test("repeated purchase source failures answer each press without signing", async () => {
   sourceFailures = 3
   await boot()

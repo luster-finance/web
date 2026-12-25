@@ -1320,6 +1320,69 @@ test("unavailable shared intent storage leaves a manual purchase available", asy
   expect(signed).toHaveLength(1)
 })
 
+/** Holds the script that reads and starts purchases until `fail`, which ends that load as a dropped connection. */
+async function holdPurchaseScript(page: Page) {
+  const requested = Promise.withResolvers<void>()
+  const failed = Promise.withResolvers<void>()
+  let failing = true
+  let loaded = 0
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch()
+    const body = await response.text()
+    if (!body.includes("The RPC is on another network")) return route.fulfill({ response, body })
+    if (!failing) {
+      loaded++
+      return route.fulfill({ response, body })
+    }
+    requested.resolve()
+    await failed.promise
+    return route.abort()
+  })
+  return {
+    requested: requested.promise,
+    fail: () => failed.resolve(),
+    recover: () => (failing = false),
+    loaded: () => loaded,
+  }
+}
+
+test("after a failed load is read again, only a new press starts a purchase", async ({ page }) => {
+  const { signed, control } = await serve(page)
+  const script = await holdPurchaseScript(page)
+  await page.goto("/?lang=en&signer=injected")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await script.requested
+  const pressedAt = Date.now()
+  await button(page).click()
+  script.fail()
+  await expect(toast(page)).toContainText("Can’t check now")
+  await expect(toast(page).getByRole("button", { name: "Check again" })).toHaveCount(0)
+  await expect(button(page)).toHaveText("Draw now")
+  expect(signed).toHaveLength(0)
+
+  // Coming back to Gacha reads everything again without a press.
+  script.recover()
+  const tab = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  await tab("/market").click()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await tab("/").click()
+  await expect.poll(script.loaded).toBeGreaterThan(0)
+  expect(Date.now() - pressedAt).toBeLessThan(30_000)
+  // Three more reads of the intake with the draw on offer, or a request for a signature, whichever comes first.
+  const reads = control.asked.status ?? 0
+  await expect.poll(() => signed.length > 0 || (control.asked.status ?? 0) >= reads + 3).toBe(true)
+  expect(signed, "signature requests without a new press").toHaveLength(0)
+  await expect(action(page).locator(".network-cost dd")).toContainText("SOL")
+  await expect(button(page)).toHaveText("Draw now")
+  await atStep(page, "ready")
+  await button(page).click()
+  await expect.poll(() => signed.length).toBe(1)
+  await atStep(page, "drawing")
+  expect(signed).toHaveLength(1)
+})
+
 test("signing in reads the pool again before anything else", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await chain.set({ busy: true })

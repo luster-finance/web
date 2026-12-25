@@ -1,10 +1,285 @@
 "use client"
-import { useEffect } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { type ReactNode, useEffect, useLayoutEffect } from "react"
 
-import { mountWalletControls } from "#wallet-controls"
+import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
-import type { PageId } from "./routes"
-export function LiveControls({ page }: { page: PageId | null }) {
-  useEffect(() => mountWalletControls(page), [page])
+import { openingImages } from "./coin-grid"
+import { documentPrefetchMayStart, prefetchResumedEvent } from "./document-prefetch-departure"
+import { revealCoinPhoto } from "./edition/coin-photo"
+import { discardLinkedDraw, routeLinkedDraw } from "./edition/draw-intent"
+import { updateDisplay } from "./i18n/browser"
+import type { Display } from "./i18n/server"
+import { pageStarted, whenIdle } from "./idle"
+import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
+import { asPagePath, type PageId, type PagePath } from "./routes"
+
+export function SiteNavLink({
+  href,
+  path,
+  children,
+}: {
+  href: string
+  path: string
+  children: ReactNode
+}) {
+  const committed = asPagePath(usePathname() ?? "")
+  const current = usePressedMenu() ?? committed
+  return (
+    <a
+      href={href}
+      data-locale-path={path}
+      aria-current={
+        current === path || (path === "/market" && current?.startsWith("/coins/"))
+          ? "page"
+          : undefined
+      }
+    >
+      {children}
+    </a>
+  )
+}
+
+export function ShellControls() {
+  const router = useRouter()
+  useEffect(mountShellControls, [])
+  useEffect(() => {
+    // A burst of presses lasts until a page commits. `from` is where the visitor left; `started` says whether a
+    // press of the burst has reached the router.
+    let from: number | null = null
+    let started = false
+    const committed = () => {
+      from = null
+      started = false
+      retryWarm()
+    }
+    // React draws the pressed page's opening screen at the end of the click and renders the router's page in
+    // slices after it, so the opening screen still reaches the next frame. The router's first navigation runs its
+    // code for the first time and would hold that frame back, so it starts after the frame; a later press or a
+    // return cancels it.
+    let routerWarm = false
+    let deferred: { cancel: () => void } | null = null
+    const cancelDeferred = () => {
+      deferred?.cancel()
+      deferred = null
+    }
+    const go = (target: string, scroll: number) => {
+      cancelDeferred()
+      const push = () => {
+        deferred = null
+        started = true
+        // The press already moved to the top. Vinext's own scroll check would lay the whole new page out inside
+        // the commit, before the frame can show it.
+        router.push(target, { scroll: false })
+        routerWarm = true
+        // Vinext 1.4.4 records the scroll position in push, after the page moved to the top. Its entry for the
+        // page being left is still current here, so give it back the position the visitor left from.
+        history.replaceState({ ...history.state, __vinext_scrollY: scroll }, "")
+      }
+      if (routerWarm) return push()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      const frame = requestAnimationFrame(() => {
+        timer = setTimeout(push)
+      })
+      deferred = {
+        cancel: () => {
+          cancelAnimationFrame(frame)
+          clearTimeout(timer)
+        },
+      }
+    }
+    const navigate = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.button ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        !(event.target instanceof Element)
+      )
+        return
+      const link = event.target.closest<HTMLAnchorElement>("a[href]")
+      if (
+        !link ||
+        link.target ||
+        link.hasAttribute("download") ||
+        link.relList.contains("external")
+      )
+        return
+      const to = new URL(link.href)
+      if (to.origin !== location.origin || !asPagePath(to.pathname)) return
+      const here = to.pathname === location.pathname && to.search === location.search
+      if (here && pressedMenu()) {
+        // The visitor takes back a press whose page has not arrived.
+        event.preventDefault()
+        stopRouteMotion()
+        pressMenu(null)
+        cancelDeferred()
+        // The pressed page may already be loading; this navigation supersedes it.
+        if (started) router.replace(to.pathname + to.search, { scroll: false })
+        if (from !== null) scrollTo(0, from)
+        committed()
+        return
+      }
+      if (here) {
+        if (!to.hash && !location.hash) event.preventDefault()
+        if (to.hash || !location.hash) return
+      }
+      event.preventDefault()
+      stopRouteMotion()
+      const target = to.pathname + to.search + to.hash
+      const menu = menuPathOf(link)
+      if (!menu) {
+        cancelDeferred()
+        committed()
+        if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
+        try {
+          router.push(target)
+        } catch (error) {
+          discardLinkedDraw()
+          throw error
+        }
+        return
+      }
+      from ??= scrollY
+      pressMenu(menu)
+      fadeMenuPress(new URL(location.href), to)
+      scrollTo(0, 0)
+      go(target, from)
+    }
+    // Public markup only: the payload depends on the URL, its language and the exchange rate.
+    let retryMarketWarm = false
+    const wantedFromMarket = () => {
+      if (documentPrefetchMayStart()) return true
+      if (location.pathname === "/market") retryMarketWarm = true
+      return false
+    }
+    const warmMenu = (prefetchOptions: Parameters<typeof router.prefetch>[1]) => {
+      for (const { pathname, search } of document.querySelectorAll<HTMLAnchorElement>(
+        "#main-navigation a",
+      ))
+        router.prefetch(pathname + search, prefetchOptions)
+    }
+    const warm = () => {
+      const market = location.pathname === "/market"
+      if (
+        market &&
+        retryMarketWarm &&
+        (!documentPrefetchMayStart() || pressedMenu() || document.visibilityState !== "visible")
+      )
+        return
+      retryMarketWarm = false
+      warmMenu(market ? marketOptions : options)
+    }
+    // A payload lasts five minutes. A hidden tab waits until the visitor returns.
+    const renew = () => {
+      if (document.visibilityState === "visible") warm()
+    }
+    const warmAfterHistory = () => {
+      if (pressedMenu() || document.visibilityState !== "visible") return
+      warm()
+    }
+    const retryWarm = () => {
+      if (location.pathname !== "/market") retryMarketWarm = false
+      if (retryMarketWarm) warm()
+    }
+    const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
+    const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
+    const release = () => {
+      cancelDeferred()
+      pressMenu(null)
+      committed()
+    }
+    let rest = () => {}
+    let gone = false
+    void pageStarted.then(() => {
+      if (gone) return
+      rest = whenIdle(() => {
+        for (const src of openingImages) new Image().src = src
+        warm()
+      })
+    })
+    document.addEventListener("click", navigate)
+    document.addEventListener("luster-route", committed)
+    document.addEventListener("luster-display", warm)
+    document.addEventListener("luster-history-restored", warmAfterHistory)
+    document.addEventListener("visibilitychange", renew)
+    window.addEventListener("popstate", release)
+    window.addEventListener(prefetchResumedEvent, retryWarm)
+    return () => {
+      cancelDeferred()
+      gone = true
+      rest()
+      document.removeEventListener("click", navigate)
+      document.removeEventListener("luster-route", committed)
+      document.removeEventListener("luster-display", warm)
+      document.removeEventListener("luster-history-restored", warmAfterHistory)
+      document.removeEventListener("visibilitychange", renew)
+      window.removeEventListener("popstate", release)
+      window.removeEventListener(prefetchResumedEvent, retryWarm)
+    }
+  }, [router])
+  return null
+}
+
+let currentPath: PagePath | null | undefined
+// Whether the page on screen arrived by a client-side commit rather than with the document.
+let committed = false
+
+export function LiveControls({
+  page,
+  path,
+  display,
+}: {
+  page: PageId | null
+  path: PagePath | null
+  display: Display
+}) {
+  useLayoutEffect(() => {
+    if (page === "coin") {
+      const frame = document.querySelector<HTMLElement>("#coin-page .coin-photo")
+      const photo = frame?.querySelector("img")
+      if (frame && photo && !frame.dataset.photo) revealCoinPhoto(frame, photo)
+    }
+    // Focus lays the new page out at once. In the next frame that layout is the frame's own, not an extra one
+    // inside the commit that holds the frame back.
+    if (currentPath !== undefined && currentPath !== path) {
+      routeArrived(path, document.getElementById("content"))
+      requestAnimationFrame(() =>
+        document.getElementById("content")?.focus({ preventScroll: true }),
+      )
+    }
+    const first = currentPath === undefined
+    committed = !first
+    currentPath = path
+    pressMenu(null)
+    document.dispatchEvent(new Event("luster-route"))
+    const root = document.documentElement
+    const rates = JSON.stringify(display.rates)
+    // The new page was rendered for this display. When the document already shows it, relabelling every
+    // text and price again would only rewrite the page inside the commit.
+    const same =
+      root.lang === display.locale &&
+      root.dataset.currency === display.currency &&
+      root.dataset.rates === rates &&
+      root.dataset.rateDate === (display.rateDate ?? undefined)
+    root.lang = display.locale
+    root.dataset.currency = display.currency
+    root.dataset.rates = rates
+    if (display.rateDate) root.dataset.rateDate = display.rateDate
+    else delete root.dataset.rateDate
+    for (const link of document.querySelectorAll<HTMLAnchorElement>(
+      ".site-header a[data-locale-path]",
+    )) {
+      const next = new URL(link.href)
+      if (display.linkedLocale) next.searchParams.set("lang", display.locale)
+      else next.searchParams.delete("lang")
+      link.href = next.href
+    }
+    if (first || !same) updateDisplay()
+  }, [display, page, path])
+  useLayoutEffect(() => mountWalletControls(page, committed), [page, path])
   return null
 }

@@ -1,6 +1,28 @@
 import { describe, expect, test } from "bun:test"
 
-import { isolatedOrigin, payload, validId } from "../src/analytics/events"
+import { isolatedOrigin, measurement, payload, validId } from "../src/analytics/events"
+
+const { vars } = Bun.JSONC.parse(
+  await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text(),
+) as { vars: Record<string, string> }
+
+describe("the deployed GA4 settings", () => {
+  test("turn on measurement on the production host", () => {
+    expect(measurement("testnet.luster.finance", vars)).toEqual({
+      id: vars.GA4_MEASUREMENT_ID,
+      frame: vars.GA4_FRAME_ORIGIN,
+    })
+  })
+  test.each([
+    "127.0.0.1:5179",
+    "localhost:5179",
+    "2a864f48-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "testnet.luster.finance.example.invalid",
+    null,
+  ])("stay unused on %s", (host) => {
+    expect(measurement(host, vars)).toEqual({ id: "", frame: "" })
+  })
+})
 
 describe("GA4 wire contract", () => {
   test("accepts only a web measurement ID", () => {
@@ -36,18 +58,16 @@ describe("GA4 wire contract", () => {
   })
 })
 
-import { bindConsent, emit, onceDuringConsent, receipt, view } from "../src/analytics/browser"
+import {
+  bindAnalytics,
+  countLoginAfterReload,
+  emit,
+  onceThisSession,
+  receipt,
+  view,
+} from "../src/analytics/browser"
 
-test("consent, SPA commits and receipt recovery never replay completed UI work", async () => {
-  let granted = false
-  let update: (() => void) | undefined
-  const source = {
-    granted: () => granted,
-    subscribe: (callback: () => void) => {
-      update = callback
-      return () => {}
-    },
-  }
+test("every page view opens the tag, and receipt recovery never replays completed UI work", async () => {
   const hits: string[] = []
   let opens = 0,
     closes = 0
@@ -81,15 +101,12 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
   for (const [key, value] of Object.entries(mocks))
     Object.defineProperty(globalThis, key, { configurable: true, value })
   try {
-    bindConsent("", source, open)
-    bindConsent("not-a-stream", source, open)
-    bindConsent("G-ABCDEFGHIJ", null, open)
-    const off = bindConsent("G-ABCDEFGHIJ", source, open)
-    view("market")
-    emit("login_start", {})
+    bindAnalytics("", open)
+    bindAnalytics("not-a-stream", open)
     expect(opens).toBe(0)
-    granted = true
-    update?.()
+    const off = bindAnalytics("G-ABCDEFGHIJ", open)
+    expect(opens).toBe(1)
+    emit("login_start", {})
     view("market")
     view("market")
     view("profile")
@@ -97,15 +114,21 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
     receipt("remember", "draw", "private-request")
     await tasks
     expect(JSON.stringify([...store])).not.toContain("private-request")
+    const login = onceThisSession(() => emit("login", {}))
     off?.()
-    const restored = bindConsent("G-ABCDEFGHIJ", source, open)
+    // A callback from a closed tag session never sends, even after the next page opens the tag again.
+    const restored = bindAnalytics("G-ABCDEFGHIJ", open)
     view("market")
+    login()
     receipt("confirm", "draw", "private-request")
     receipt("confirm", "draw", "private-request")
     receipt("confirm", "cancel", "unknown")
     receipt("remember", "delist", "local-signature")
     receipt("confirm", "delist", "local-signature")
     await tasks
+    const again = onceThisSession(() => emit("login", {}))
+    again()
+    again()
     expect(hits).toEqual([
       "page_view",
       "page_view",
@@ -113,17 +136,48 @@ test("consent, SPA commits and receipt recovery never replay completed UI work",
       "page_view",
       "operation_complete",
       "operation_cancel",
+      "login",
     ])
-    const login = onceDuringConsent(() => emit("login", {}))
-    granted = false
-    update?.()
-    emit("login", {})
-    granted = true
-    update?.()
-    login()
-    expect(hits).toHaveLength(6)
-    expect(closes).toBe(2)
     restored?.()
+    expect(closes).toBe(2)
+  } finally {
+    for (const key of Object.keys(mocks)) {
+      const descriptor = descriptors[key as keyof typeof globalThis]
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test("a login that reloads the page is sent once, by the next page", () => {
+  const hits: string[] = []
+  const open = () => ({ send: (hit: { name: string }) => hits.push(hit.name), close() {} })
+  const store = new Map<string, string>()
+  const mocks = {
+    document: { querySelector: () => null },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(globalThis)
+  for (const [key, value] of Object.entries(mocks))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  try {
+    // A site without the tag remembers nothing.
+    countLoginAfterReload()
+    expect(store.size).toBe(0)
+    const off = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    countLoginAfterReload()
+    expect(hits).toEqual(["page_view"])
+    off?.()
+    const next = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    view("profile")
+    expect(hits).toEqual(["page_view", "page_view", "login", "page_view"])
+    next?.()
   } finally {
     for (const key of Object.keys(mocks)) {
       const descriptor = descriptors[key as keyof typeof globalThis]

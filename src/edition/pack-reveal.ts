@@ -1,0 +1,101 @@
+import type { TierId } from "../gacha/prizes"
+import { openResultSheet, type ResultCard } from "./machine"
+import type { PackSpeaker } from "./pack-opening/audio-context"
+import { openSheet, type Sheet } from "./sheet"
+
+export type PackCard = ResultCard | { content: HTMLElement; title: HTMLHeadingElement | null }
+export type PackResult = { tier: TierId | null; renderCard: () => PackCard }
+export type PackDraw = Readonly<{ id: string; result: Promise<PackResult | null> }>
+
+export type PackReveal = {
+  close(): void
+  dispose(): void
+}
+
+export function presentPackReveal(
+  draw: PackDraw,
+  {
+    isCurrent,
+    onOpeningDone,
+    onResultShown,
+    onResultClose,
+    speaker,
+  }: {
+    isCurrent: () => boolean
+    /** `withoutResult` when the buyer closed the pack, or no result came. */
+    onOpeningDone: (withoutResult: boolean) => void
+    onResultShown?: () => void
+    onResultClose: () => void
+    speaker: PackSpeaker
+  },
+): PackReveal {
+  const scope = new AbortController()
+  const { signal } = scope
+  let playing = true
+  let sheet: Sheet | undefined
+  let result: PackResult | undefined
+
+  function done(withoutResult = false) {
+    if (!playing) return
+    playing = false
+    onOpeningDone(withoutResult)
+  }
+  function finish(dispose: boolean) {
+    scope.abort()
+    if (!openingStarted) speaker.rest()
+    if (dispose) sheet?.dispose()
+    else sheet?.close()
+    done()
+  }
+  const dispose = () => finish(true)
+  let openingStarted = false
+  window.addEventListener("pagehide", dispose, { signal })
+  window.addEventListener("popstate", dispose, { signal })
+
+  function show(card: PackCard) {
+    if (signal.aborted || !isCurrent()) return
+    if (card.title) {
+      card.title.tabIndex = -1
+      card.title.dataset.packResultHeading = ""
+    }
+    function onClose() {
+      if (!signal.aborted && isCurrent()) onResultClose()
+    }
+    sheet =
+      "name" in card
+        ? openResultSheet(card, { entrance: "media", fullHeight: true, onClose })
+        : openSheet("Your coin", card.content, { entrance: "media", onClose })
+    return sheet
+  }
+
+  const confirmed = draw.result.then(
+    (value) => {
+      if (!signal.aborted && isCurrent() && value) result = value
+      return result ?? null
+    },
+    () => null,
+  )
+  void import("./pack-opening/opening")
+    .then(
+      async ({ playOpening }) => {
+        if (signal.aborted || !isCurrent()) return
+        openingStarted = true
+        await playOpening(draw.id, confirmed, show, signal, isCurrent, speaker)
+      },
+      async () => {
+        const value = await confirmed
+        if (value) {
+          const card = value.renderCard()
+          show(card)
+          card.title?.focus({ preventScroll: true })
+        }
+      },
+    )
+    .finally(() => {
+      if (!openingStarted) speaker.rest()
+      if (!signal.aborted && isCurrent() && sheet?.isOpen) onResultShown?.()
+      done(!signal.aborted && !sheet)
+    })
+
+  return { close: () => finish(false), dispose }
+}

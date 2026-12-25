@@ -1,17 +1,18 @@
 "use client"
 
-import { useSyncExternalStore, useRef, useState } from "react"
+import { useEffect, useSyncExternalStore, useRef, useState } from "react"
 
 import { startOperation } from "../../analytics/browser"
 import { AnalyticsScreen } from "../../analytics/screen"
-import { coinName } from "../../edition/coin-name"
+import { bindSheet } from "../../edition/sheet"
 import { message } from "../../i18n/messages"
 import type { Locale } from "../../i18n/preferences"
-import { asset } from "../../inventory/metadata"
-import { parseSol, sol } from "../../market/fees"
+import { asset, coinDisplayName, imagePath } from "../../inventory/v3"
+import { parseSol, sol } from "./amount"
 
 const coin = asset(79)
-const storageKey = "luster:trade-demo:79"
+const name = coinDisplayName(coin)
+const storageKey = "luster:trade-demo:79:v1"
 const people = ["Mira", "Noor"] as const
 type Person = (typeof people)[number]
 type Sale = { buyer: Person; lamports: string }
@@ -70,20 +71,34 @@ function save(book: Book) {
   return unsaved === null
 }
 export function TradeDemo({ locale }: { locale: Locale }) {
+  // Oxc 0.156 replaces the chart's BigInt literal with undefined when compiled.
+  "use no memo"
+
   const t = (s: string) => message(s, locale)
   const value = useSyncExternalStore(subscribe, snapshot, () => null)
   const ready = value !== null
   const book = saved(value)
   const [price, setPrice] = useState("0.375")
   const complete = useRef<(() => void) | undefined>(undefined)
+  const purchaseClick = useRef<MouseEvent | undefined>(undefined)
   const dialog = useRef<HTMLDialogElement>(null)
+  const motion = useRef<ReturnType<typeof bindSheet> | null>(null)
+  useEffect(() => {
+    const controls = bindSheet(dialog.current!)
+    motion.current = controls
+    return () => {
+      controls.dispose()
+      motion.current = null
+    }
+  }, [])
   const latest = book.sales.at(-1)!
   const owner = latest.buyer
   const owns = owner === book.person
   const amount = parseSol(price)
   const ask = book.listing
   const unit = (raw: string) => sol(raw) + " " + t("demo SOL")
-  function confirm() {
+  function confirm(event?: MouseEvent) {
+    if (!motion.current?.isOpen) return
     let persisted = false
     if (owns && !ask && amount) persisted = save({ ...book, listing: amount.toString() })
     else if (!owns && ask)
@@ -93,7 +108,7 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         sales: [...book.sales, { buyer: book.person, lamports: ask }],
       })
     if (persisted) complete.current?.()
-    dialog.current?.close()
+    motion.current?.close(event)
   }
   const amounts = book.sales.map((s) => BigInt(s.lamports))
   const low = amounts.reduce((a, b) => (a < b ? a : b))
@@ -131,10 +146,10 @@ export function TradeDemo({ locale }: { locale: Locale }) {
       </header>
       <main id="content" className="demo-card">
         <div className="demo-product">
-          <img src={"/inventory/images/" + coin.image} alt="" width="160" height="160" />
+          <img src={imagePath(coin.image)} alt="" width="160" height="160" />
           <div>
             <span className="demo-tagline">DEMO</span>
-            <h1>{coinName(coin.serial)}</h1>
+            <h1>{name}</h1>
             <p>{t("Two fictional collectors share this coin in your tab.")}</p>
           </div>
         </div>
@@ -180,8 +195,8 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             <button
               className="btn btn-secondary"
               disabled={!ready || (!owns && !ask)}
-              onClick={() => {
-                dialog.current?.showModal()
+              onClick={(event) => {
+                motion.current?.open(true, event.currentTarget)
                 complete.current = startOperation(owns ? "list" : "buy", "demo")
               }}
             >
@@ -247,22 +262,27 @@ export function TradeDemo({ locale }: { locale: Locale }) {
         <button
           className="sheet-close"
           aria-label={t("Close")}
-          onClick={() => dialog.current?.close()}
+          onClick={(event) => motion.current?.close(event.nativeEvent)}
         >
           ×
         </button>
         <form
           className="sheet-body"
+          onInvalid={() => {
+            purchaseClick.current = undefined
+          }}
           onSubmit={(e) => {
             e.preventDefault()
-            confirm()
+            const click = purchaseClick.current
+            purchaseClick.current = undefined
+            confirm(click)
           }}
         >
           <div className="demo-dialog-title">
             <h2 id="demo-title">{t(owns ? "List for sale" : "Buy now")}</h2>
             <span className="demo-tagline">DEMO</span>
           </div>
-          <p>{coin.name}</p>
+          <p>{name}</p>
           {owns ? (
             <label>
               {t("Asking price")} ({t("demo SOL")})
@@ -281,7 +301,17 @@ export function TradeDemo({ locale }: { locale: Locale }) {
             </p>
           )}
           <small>{t("This demo never moves real assets.")}</small>
-          <button className="btn btn-primary" disabled={owns ? !amount || !!ask : !ask}>
+          <button
+            className="btn btn-primary"
+            disabled={owns ? !amount || !!ask : !ask}
+            onClick={
+              owns
+                ? undefined
+                : (event) => {
+                    purchaseClick.current = event.nativeEvent
+                  }
+            }
+          >
             {t(owns ? "Confirm listing" : "Confirm purchase")}
           </button>
         </form>

@@ -1,0 +1,185 @@
+import { h } from "../ui"
+import { showFocused } from "./focus-room"
+import type { RecentDraw } from "./machine"
+
+const speed = 40 // px per second
+const distance = 1_000_000 // px; the track is pulled back each time an item leaves, so this is never reached
+
+/**
+ * Recent pulls as a stock-exchange ticker: one row moving right to left at a constant speed. The track is an
+ * endless stream that cycles through the pulls. The cards share a layout origin and are spaced with transforms
+ * so removing an offscreen card doesn't change the layout position of the visible ones. Only the track is
+ * animated. A new pull becomes the next card to enter. Hover or keyboard focus pauses it, and a card that keyboard
+ * focus finds past either edge is brought in whole. With reduced motion the pulls are a still row that scrolls by
+ * hand.
+ */
+export function ticker(
+  track: HTMLElement,
+  item: (draw: RecentDraw) => HTMLElement,
+  signal: AbortSignal,
+) {
+  const view = track.parentElement!
+  const still = matchMedia("(prefers-reduced-motion: reduce)")
+  let pulls: RecentDraw[] = []
+  let next = 0
+  let animation: Animation | null = null
+  let fillFrame: number | undefined
+  let hovered = false,
+    focused = false
+
+  // A pull repeated in the stream still opens its coin on a click or tap, but assistive technology and the Tab
+  // key meet each pull once.
+  const mark = () => {
+    const seen = new Set<string>()
+    for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
+      const repeat = seen.has(li.dataset.signature!)
+      seen.add(li.dataset.signature!)
+      // aria-hidden="" does not hide in Chromium; only "true" does.
+      if (repeat) li.setAttribute("aria-hidden", "true")
+      else li.removeAttribute("aria-hidden")
+      li.querySelector("button")!.tabIndex = repeat ? -1 : 0
+    }
+  }
+  // While another page opens this row is hidden. Measuring it then would lay out the page being left.
+  const shown = () => view.checkVisibility()
+  const gap = () => parseFloat(getComputedStyle(track).columnGap) || 0
+  // Keeps more than one view of cards queued past the right edge.
+  const fill = () => {
+    if (!shown()) return
+    const spacing = gap()
+    const limit = view.clientWidth * 2 + 400
+    let left = 0
+    const place = (li: HTMLElement, width: number) => {
+      li.style.translate = `${left}px`
+      left += width + spacing
+    }
+    const cards = Array.from(track.children as HTMLCollectionOf<HTMLElement>)
+    const widths = cards.map((li) => li.getBoundingClientRect().width)
+    cards.forEach((li, i) => place(li, widths[i]))
+    while (left - spacing < limit && track.children.length < 64) {
+      const li = item(pulls[next++ % pulls.length])
+      track.append(li)
+      place(li, li.getBoundingClientRect().width)
+      resize.observe(li)
+    }
+    mark()
+  }
+  const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
+  // The browser cannot scroll left of the row's start, and leaves no room for the focus ring on the right.
+  const reveal = (target: HTMLElement) => {
+    const card = target.closest("li")
+    if (!animation || !card || !target.matches(":focus-visible")) return
+    const room = parseFloat(getComputedStyle(view).paddingLeft)
+    const edge = view.getBoundingClientRect()
+    const { left, right, width } = card.getBoundingClientRect()
+    if (left >= edge.left + room && right <= edge.right - room) return
+    const place = parseFloat(card.style.translate)
+    const past = left < edge.left + room ? place : place + width - (edge.width - 2 * room)
+    view.scrollLeft = 0
+    animation.currentTime = (Math.max(0, past) / speed) * 1000
+  }
+  const recycle = () => {
+    if (!animation || !shown()) return
+    const time = Number(animation.currentTime ?? 0)
+    const spacing = gap()
+    let shift = 0
+    const gone: Element[] = []
+    for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
+      const width = li.getBoundingClientRect().width + spacing
+      if ((time / 1000) * speed - shift < width) break
+      shift += width
+      gone.push(li)
+    }
+    if (!gone.length) return
+    for (const li of gone) {
+      resize.unobserve(li)
+      li.remove()
+    }
+    animation.currentTime = time - (shift / speed) * 1000
+    fill()
+  }
+  const stop = () => {
+    if (fillFrame !== undefined) {
+      cancelAnimationFrame(fillFrame)
+      fillFrame = undefined
+    }
+    animation?.cancel()
+    animation = null
+    for (const li of track.children) resize.unobserve(li)
+    delete view.dataset.mode
+  }
+  const start = () => {
+    track.replaceChildren()
+    next = 0
+    view.dataset.mode = "run"
+    fill()
+    animation = track.animate(
+      [{ transform: "translateX(0)" }, { transform: `translateX(${-distance}px)` }],
+      { duration: (distance / speed) * 1000, easing: "linear" },
+    )
+    sync()
+  }
+
+  // A row taken out of the page (a new page, or the error page replacing this one) stops for good.
+  const dispose = () => {
+    clearInterval(timer)
+    resize.disconnect()
+    stop()
+  }
+  const live = () => {
+    if (track.isConnected && !signal.aborted) return true
+    dispose()
+    return false
+  }
+  const timer = setInterval(() => live() && recycle(), 1000)
+  const resize = new ResizeObserver(() => {
+    if (!live() || !animation || fillFrame !== undefined) return
+    // Refilling may add observed cards. Do it after the current resize notification cycle.
+    fillFrame = requestAnimationFrame(() => {
+      fillFrame = undefined
+      if (live() && animation) fill()
+    })
+  })
+  resize.observe(view)
+  view.addEventListener("pointerenter", (event) => {
+    hovered = event.pointerType === "mouse"
+    sync()
+  })
+  view.addEventListener("pointerleave", () => {
+    hovered = false
+    sync()
+  })
+  view.addEventListener("focusin", (event) => {
+    focused = true
+    sync()
+    if (animation) reveal(event.target as HTMLElement)
+    else showFocused(view, event.target)
+  })
+  view.addEventListener("focusout", (event) => {
+    focused = view.contains(event.relatedTarget as Node | null)
+    sync()
+  })
+  still.addEventListener("change", () => show(pulls), { signal })
+  signal.addEventListener("abort", dispose, { once: true })
+
+  /** Shows the latest pulls. While the row runs, new ones join it as the next to enter. */
+  function show(latest: RecentDraw[]) {
+    const known = new Set(pulls.map((pull) => pull.signature))
+    const joined = latest.some((pull) => !known.has(pull.signature))
+    pulls = latest
+    if (!pulls.length) return note("No pulls yet. Be the first.")
+    if (still.matches) {
+      stop()
+      track.replaceChildren(...pulls.map(item))
+      view.dataset.mode = "still"
+    } else if (!animation) start()
+    else if (joined) next = 0
+  }
+  /** A message in place of the row. A failed refresh keeps the pulls already shown. */
+  function note(text: string) {
+    if (pulls.length) return
+    stop()
+    track.replaceChildren(h("li", { className: "pull-note" }, text))
+  }
+  return { show, note }
+}

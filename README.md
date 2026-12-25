@@ -1,151 +1,48 @@
 # web
 
-## Two pages: Market and Profile (LUS-46)
+## Gacha, Market, Profile and the trade demo
 
-https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system (`luster-finance/lp`, `docs/DESIGN.md`).
+https://testnet.luster.finance (Solana Devnet). The interface supports English, Japanese, Simplified Chinese and Korean. It follows the Luster design system ([docs/DESIGN.md](docs/DESIGN.md)).
 
-| Page       | What it holds                                                                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`        | **Market**: the machine (expected value, drop rates, one draw button, the reveal), the ticket choice (free on Devnet, or ¥500 paid with any Solana token), the prize pool and recent pulls. |
-| `/profile` | **Profile**: the signed-in wallet, the Demo Collection coins it holds and the pulls made in this browser.                                                                                   |
+| Page        | What it holds                                                                                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`         | **Gacha**: the machine (expected value, drop rates, the price of a draw and its network cost, one "Draw now" button, the reveal), the prize pool and a ticker of recent pulls. |
+| `/market`   | Individual coins with indexed pool status and metadata filters.                                                                                                                |
+| `/coins/NN` | The published coin’s serial, holder, traits and history, with a link to the draw.                                                                                              |
+| `/profile`  | **Profile**: the signed-in wallet, the coins it holds and the pulls made in this browser.                                                                                      |
 
-Everything else is a sheet on one of those pages: an individual coin with its owner and history, the draw result with its proof, the token payment and how a draw is decided.
+From the Market prize pool, open `/trade-demo` to list and buy coin #79 as two fictional collectors. The listing and sale history stay in the browser tab. A demo purchase requires no wallet and does not add a coin to Profile.
 
-**Coin detail** (`src/edition/coin-sheet.ts`). Each Market card opens one NFT at `/?coin=NN`. Order of reading: the coin image, tier and holder, name, price, actions, the price chart, then Details, Offers, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". A drawn coin shows the marketplace actions; they stay disabled ("Trading opens soon") until trading is enabled for the deployment.
+Gacha and Profile use sheets for coin details and for a draw's result with its proof.
 
-**Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. With the indexer configured it draws the coin's settled sales in SOL (`salesHistory` in `src/market/prices.ts`) and the declared value of its machine when the machine publishes one in SOL. Without the indexer it draws the generated demo series, labelled "Demo data, not real sales".
+**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). In reading order, the selected NFT's image is followed by its tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". The action appears when the index confirms that the coin is in the prize pool.
 
-The fixed pool and its metadata must be deployed together. The existing Devnet pool commits to different bytes. See [deployment compatibility](docs/TECHNOLOGY.md#deployment-compatibility) before pointing a Worker or wallet at a cluster.
-
-## Live data and marketplace (LUS-44, LUS-49)
-
-Both are off in production until the programs are deployed (LUS-52) and the indexer is hosted. With nothing configured the site behaves as before: it reads the D1 index and shows the disabled marketplace slot.
-
-| Worker setting                                          | Effect                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INDEXER_URL`                                           | The same read API (`/api/*`) is answered from the [Luster indexer](https://github.com/luster-finance/contracts/tree/main/indexer) instead of D1, and `GET /api/live/stream` passes its SSE feed to the page. Optional `INDEXER_TOKEN` (secret) is sent as a bearer token. |
-| `MARKETPLACE_ENABLED=true` and `MARKETPLACE_PROGRAM_ID` | Trading is on. Needs `INDEXER_URL`.                                                                                                                                                                                                                                       |
-
-**Live feed** (`worker/indexer/client.ts`, `worker/inventory/live.ts`, `worker/live/stream.ts`, `src/live/feed.ts`). A page reads a snapshot, opens the feed at the snapshot's cursor and refetches what it shows when a change arrives: stock, drop rates, expected value and recent pulls on Market, coins, listings, offers and trades on Profile, and the open coin sheet. A dropped connection resumes with `Last-Event-ID`; a refused one is retried with backoff at the last cursor; `reset` (cursor outside the indexer's replay window, or an indexer restart) reopens at the tail and re-reads. Measured on a local validator, from the sender seeing its transaction confirmed to the change being in another visitor's DOM: [median 277 ms, maximum 781 ms over ten changes](docs/screenshots/lus-49/review/refinements/market.txt).
-
-**Trading** (`src/contracts/marketplace.ts`, `src/market/`, `src/edition/trade-sheet.ts`, `worker/market/api.ts`). Escrowed listings, buy now and item offers in SOL, on the marketplace program of [contracts](https://github.com/luster-finance/contracts/blob/main/docs/MARKETPLACE.md).
-
-- Coin sheet: Buy now and Make offer for a visitor; List for sale, Edit price, Delist and Accept offer for the holder. Each opens one dialog that lists what moves (price, marketplace fee, creator royalty, what the seller receives) before the wallet is asked to sign, then follows the transaction to a confirmed result or a plain reason.
-- The split is the program's floor arithmetic (`src/market/fees.ts`) on the fee and royalties read from the chain. Before signing, the order is read again from the chain and compared with what was shown; the program enforces the same price and minimum proceeds.
-- Market: each design's card carries its cheapest listing as a chip and opens on that coin; listed serials are marked in the sheet.
-- Profile: Listings, Offers (received and made) and Activity (trades above pulls) appear as tabs.
-
-**Local chain.** `scripts/localnet.ts` starts a validator with the built programs of a contracts checkout, seeds the 100-coin pool, settles a few draws, initializes the market and starts the indexer. It needs Agave 4.4.2 or newer (`SOLANA_TEST_VALIDATOR` names the binary if the one on `PATH` is older).
-
-The fixture checks the pinned SHA-256 hashes of `core-release.so` and `orao.so` before starting. Place these binaries in the contracts checkout's `.demo/nft/` or the web checkout's `.local/`.
-
-```sh
-# Terminal 1: keep the local services running.
-CONTRACTS_DIR=../contracts bun run localnet
-# Terminal 2: keep the site running.
-CLOUDFLARE_INCLUDE_PROCESS_ENV=true INDEXER_URL=http://127.0.0.1:19059 MARKETPLACE_ENABLED=true \
-  MARKETPLACE_PROGRAM_ID=3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4 \
-  INVENTORY_RPC_URLS=http://127.0.0.1:18999 VITE_SOLANA_RPC=http://127.0.0.1:18999 bun run dev --port 5180
-# Terminal 3
-BASE_URL=http://127.0.0.1:5180 bun run test:e2e:market
-```
-
-For the paid ticket recovery test, start a separate fixture with `LOCALNET_LAST_TICKET=1` and `LOCALNET_STATE=.local/pay-last.json`. It settles 99 draws and holds the last oracle response until the browser reconnects. Point the local Worker and browser RPC at that fixture, set `COINGECKO_PLAN=mock`, and supply the fixture's `paymentTreasury` and `admin` to the local Worker as `QUOTE_RECIPIENT` and `QUOTE_SIGNING_KEY`. Run `PAY_LOCALNET_STATE=.local/pay-last.json BASE_URL=http://127.0.0.1:5180 bunx playwright test pay.localnet --project=desktop-chromium`. Each run consumes the last ticket on its disposable validator.
-
-If a fixture stops abruptly, its state file can survive. Inspect only the process ID and loopback endpoints with `jq '{pid, rpc, indexer}' .local/localnet.json`. Check the recorded process with `ps -p <pid>` and both recorded ports with `lsof -nP -iTCP:<port> -sTCP:LISTEN`. Older state files omit the process ID. Once the previous fixture and its services have stopped, move its state file into a private backup directory before restarting. To start independently while another fixture is active or its ownership is unclear, choose two unused ports and a new state path, for example `LOCALNET_STATE="$(mktemp -d)/localnet.json"`. Export the same state path for Playwright along with the new URLs.
-
-`e2e/market.localnet.spec.ts` lists, buys, offers, accepts, reprices, delists and cancels through the page with two test wallets, checks the lamports that moved, the live update on a second page, the resume after a dropped feed and layout shift with trading on. It never talks to Devnet. Run it against a build (`VITE_SOLANA_RPC=… bun run build`, then `bun run start` with the same settings) for the layout-shift check: the unbundled dev server is too slow under its throttling. For flags-off local testing, omit the marketplace and indexer settings, retain both loopback RPC overrides, and use a fresh local D1 database. The fallback index reads from the Worker’s INVENTORY_RPC_URLS.
-
-![Coin detail before and after](docs/screenshots/lus-49/desktop-detail-buyer-before-after.webp)
+**Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
 
 Retired addresses answer `301` (`redirectTarget` in `src/routes.ts`, applied in `src/proxy.ts`):
 
-| Old address                    | Now                                                                                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/draw`, `/coins`, `/activity` | `/`                                                                                                                                                 |
-| `/pay`                         | `/?pay=1` (Market with the token payment sheet open)                                                                                                |
-| `/coins/NN`                    | `/?coin=NN` (Market with that coin's sheet open). `/coins/NN` is the `external_url` of the published inventory metadata, so it must keep resolving. |
-| `/portfolio`                   | `/profile`                                                                                                                                          |
-| /shop, /shop/<design>, /demo   | /                                                                                                                                                   |
+| Old address                                 | Now                                                                                                                                          |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/draw`, `/coins`, `/activity`              | `/`                                                                                                                                          |
+| `/pay`                                      | `/market`                                                                                                                                    |
+| `/coins/NN`                                 | `/?coin=NN` (Market with that coin's sheet open). `/coins/NN` is the `external_url` of the published V3 metadata, so it must keep resolving. |
+| `/portfolio`                                | `/profile`                                                                                                                                   |
+| `/shop`, `/shop/<design>`, `/demo` (V1, V2) | `/`. The V1 and V2 pages were removed.                                                                                                       |
 
-Both pages are indexable, each with its own title, description, canonical URL and social card; the sitemap lists the two of them. Crawlers are excluded from the API. The Worker sends payment and index responses with `Cache-Control: no-store`.
+Both pages are indexable, each with its own title, description, canonical URL and social card; the sitemap lists the two of them. Crawlers are excluded from the API. The Worker sends quote and index responses with `Cache-Control: no-store`.
 
 **No layout shift.** The server renders both pages at their final size: the prize pool (designs, tiers and demo values are fixed data) is in the first HTML, and every value that arrives later (coins left, expected value, drop rates, recent pulls, the account button, the wallet card, the first row of coins) has a placeholder (`.sk`) of the same size. Sheets open in the top layer. Fonts are preloaded and swap from fallbacks with matched metrics. `e2e/routes.spec.ts` loads both pages on a throttled phone and desktop and fails on any layout shift above 0.01.
 
-- **Collection**: 100 Metaplex Core assets in `hMA9o44FaF1ZGfzDxFtkRXxnF2CqbLnNemVvKxx42Tr`, pre-minted into the escrow (pool PDA) `EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr` of program `23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf`. Metadata: `public/inventory/` (schema in `docs/inventory.md`). Client and IDL are copied from contracts (`src/contracts/inventory-draw.ts`, `src/contracts/idl/inventory_draw.json`).
-- **Market** (`src/market-page.tsx`, `src/edition/market.ts`, `src/edition/machine.ts`; earlier spec in `docs/specs/gacha-redesign.md`): the prize pool by tier, live drop rates and the expected value of one draw, then the reveal and the result with its proof. With the indexer, Market reads published odds, ticket currency and declared values. An optional `INDEXER_MACHINE_ID` selects a weighted machine for display. Its registry positions are tier-local, so the site matches Edition coins by asset address. New draws are unavailable while showing weighted odds. Without the indexer, the Edition bitmap supplies uniform probabilities and the yen values are labelled demo data. `bun run dev` only: `/?preview=sealed|randomness|handover|reveal` shows one beat of the reveal from the recorded first Devnet draw without sending anything.
-- **Draw** (`src/edition/market.ts`): sign one `request` transaction (receipt PDA keyed by wallet and a 16-byte request ID saved before signing, ORAO VRF request). Once ORAO answers, the page settles the FIFO queue head with `nextSettlement` until its own receipt has a serial. It then replays `selectSerial` from the ORAO output, reads the Core owner on chain and waits for the index to record the transfer. A reload resumes the same draw; a retry never requests twice.
-- **Index** (`worker/inventory/`): an event-backed, persistent index in Cloudflare D1 (`INDEX_DB`). Each run re-reads all 100 asset accounts and the pool, so ownership and escrow availability equal chain state at the reported slot, then pulls new signatures for the pool and the collection from saved cursors and stores every transaction as an event and every Core transfer with its previous owner. In production it runs on a one-minute cron and on `POST /api/refresh`; only an explicit refresh or a settled draw requests a run. After an upstream failure, refresh returns HTTP 502 for 45 seconds before it can retry. Browsing reads the last snapshot, including its age. Plain reads never start a run in production (only `bun run dev`, which has no cron, starts one from a stale read). One run at a time (D1 lease). The owner read is one `getMultipleAccounts` call committed on its own; history follows at most 4 transactions per run, so a rate-limited history read never holds back ownership. Every API answer carries the index slot, age, history backlog, history and run errors; Market shows the age and flags a delayed index. Production needs `INVENTORY_RPC_URLS` (Cloudflare secret, comma-separated, tried in order): `api.devnet.solana.com` and `devnet.rpcpool.com` refuse Cloudflare Workers, and keyless OnFinality rate-limits cron runs.
-  - `GET /api/inventory?page&limit&status=all|escrow|claimed&owner=` · `GET /api/assets/:serial` (with ownership history) · `GET /api/tx/:signature` · `GET /api/events` · `POST /api/refresh`
+- **Collection**: 100 Metaplex Core assets, pre-minted into the pool of the draw program. The program ID is in `src/contracts/clusters.json`, and a test compares it with the IDL of the SDK in `src/contracts/idl/sdk`. Metadata: `public/inventory/` ([format](docs/inventory.md)). `public/inventory/v3/` holds the coins of the earlier program and stays published.
+- **Gacha** (`src/market-page.tsx`, `src/edition/market.ts`, `src/edition/machine.ts`; earlier spec in `docs/specs/gacha-redesign.md`): the prize pool by tier, live drop rates and the expected value of one draw, then the reveal and the result with its proof. Drop rates come from the pool’s on-chain availability bitmap (every coin left is equally likely). Tiers and yen values are demo data in `src/gacha/prizes.ts`.
+- **Draw** (`src/gacha/purchase.ts`, `src/gacha/purchase-chain.ts`): a press reads whether the pool takes a purchase and what it costs, gets a signed quote for the price in `src/gacha/draw-price.json`, and asks the wallet for one signature. The signature and its expiry are saved before the transaction is sent, so a reload, a lost connection or another tab follows the same purchase and never signs twice. The settlement Worker finishes the draw. The page reads the finalized ticket through the SDK, replays the proof, and shows the coin. A draw that is not completed in time returns its price.
+- **Index** (`worker/v3/`): an event-backed, persistent index in Cloudflare D1 (`INDEX_DB`). Each run re-reads all 100 asset accounts and the pool, so ownership and escrow availability equal chain state at the reported slot, then pulls new signatures for the pool and the collection from saved cursors and stores every transaction as an event and every Core transfer with its previous owner. In production it runs on a one-minute cron and on `POST /api/v3/refresh`; ordinary browsing reads the stored snapshot and its age, and rereads while a run is in progress. When an update is already scheduled or recent, the API can return the stored snapshot. After a confirmed draw, the browser reads the available snapshot and follows up for the next one when needed. Plain reads never start a run in production (only `bun run dev`, which has no cron, starts one from a stale read). One run at a time (D1 lease). The owner read is one `getMultipleAccounts` call committed on its own; history follows at most 4 transactions per run, so a rate-limited history read never holds back ownership. Successful API answers carry the index slot, age, history backlog and update status; Market shows the age and flags a delayed index. Production needs `V3_RPC_URLS` (Cloudflare secret, comma-separated, tried in order): `api.devnet.solana.com` and `devnet.rpcpool.com` refuse Cloudflare Workers, and keyless OnFinality rate-limits cron runs.
+  - `GET /api/v3/inventory?page&limit&status=all|escrow|claimed&owner=` · `GET /api/v3/assets/:serial` (with ownership history) · `GET /api/v3/tx/:signature` · `GET /api/v3/events` · `POST /api/v3/refresh`
   - `bun run dev` serves the same API with a local D1 database persisted by Wrangler.
-- **Sign-in**: Privy (`src/privy.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`, email login; `VITE_PRIVY_LOGIN_METHODS` adds methods once enabled in the Privy dashboard). Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key, and is labelled "direct, not Privy" wherever it shows.
-- **Real Devnet run**: `INVENTORY_KEYPAIR=<test-only key> BASE_URL=http://localhost:5173 bunx playwright test inventory-draw.devnet --project=desktop-chromium` draws one coin and writes the index before and after, both signatures and the receipt to `shots/inventory-draw/`.
-
-## Pay with any Solana token: a yen-priced gacha ticket
-
-**Live demo: https://testnet.luster.finance/?pay=1** (Solana Devnet; on Market choose the ¥500 ticket, then “Pay ¥500 with a token”. The earlier address `/pay` redirects there).
-
-Superteam Long Tail · Consumer Apps with CoinGecko data. Built from 2026-12-09 on (branch `feature/lus-35-pay-any-token`).
-
-A gacha ticket has one fixed price in Japanese yen (¥500 by default). The buyer picks a Solana token they already hold. The page then shows, in plain English:
-
-- how much of that token one ticket costs right now,
-- whether it is safe to pay with that token: a verdict of _OK_, _caution_ or _cannot pay_, with the reason (for example "trading is thin, so the price can jump" or "the market price and the Solana DEX price disagree by 8%"),
-- the deepest Solana pools behind that verdict.
-
-Then one wallet signature pays and draws in a single transaction. The prize is a coin NFT sent to the same wallet. Nobody has to know what slippage, liquidity or an oracle is.
-
-| Quote for JUP, with the pools behind the verdict (desktop) | Quote for BONK on a phone, with 14 spam pools ignored          |
-| ---------------------------------------------------------- | -------------------------------------------------------------- |
-| ![JUP quote](docs/screenshots/pay-jup.png)                 | ![BONK quote on a phone](docs/screenshots/pay-bonk-mobile.png) |
-
-### How CoinGecko API is used
-
-CoinGecko data decides both the price and whether a payment is allowed. Every quote is built on the server (`worker/quote.ts`, `worker/coingecko.ts`) from three calls:
-
-| Endpoint                                                                                                         | Used for                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /simple/price?ids=<coin>&vs_currencies=jpy,usd&include_24hr_change=true`                                    | The yen price that sets the amount to pay (rounded up), the JPY/USD rate, and the 24h move                                                 |
-| `GET /onchain/simple/networks/solana/token_price/<mint>?include_total_reserve_in_usd=true&include_24hr_vol=true` | The token's price on Solana DEXs, compared with the market price                                                                           |
-| `GET /onchain/networks/solana/tokens/<mint>/pools`                                                               | Each pool's reserve, 24h volume and 24h trade count: liquidity is summed from real pools only, and the deepest ones are shown to the buyer |
-
-Solana has many spam pools: they report billions of dollars of "reserve" but see a few hundred trades a day. On 2026-12-09 most of the first page of SOL and USDC pools looked like that, for example `MONERO / SOL` with $1.9B reserve and $3M daily volume. `realPools` in `src/pay/quote.ts` counts a pool only if it traded at least 2% of its reserve and saw at least 500 trades in the last 24 hours. The page tells the buyer how many pools it ignored.
-
-The liquidity check (`assessLiquidity` in `src/pay/quote.ts`) refuses to sign a quote when the token has under $10K of liquidity, when the ticket would be more than 1% of the deepest pool, or when the aggregated price and the Solana DEX price differ by more than 5%. It warns, but still allows payment, when liquidity is under $250K, 24h volume is under $50K, or the price moved more than 15% in 24h. Responses are cached for 60 seconds per URL, so the Demo plan's rate limit is not hit. If CoinGecko still answers 429, the server reuses an answer up to 5 minutes old. The API key is read only by the server and never reaches the browser. The page credits "Price data by CoinGecko" and "On-chain data provided by GeckoTerminal" right under the numbers.
-
-### How Solana is used
-
-- The server signs each quote with ed25519: program, buyer, payment mint, amount, recipient, expiry and a 16-byte request ID, in a fixed 168-byte layout (`encodeQuote` in `src/pay/quote.ts`).
-- The browser verifies the quote and submits the payment with the inventory request. Once ORAO answers, settlement transfers a pre-minted coin to the buyer.
-- The program refuses an expired quote. The receipt account is keyed by the request ID, so retrying the same purchase cannot charge twice.
-- The page checks every field of the quote against what it showed before asking the wallet to sign. It also verifies the returned signature and checks the receipt on chain afterwards.
-
-### Devnet note
-
-The demo runs on Solana Devnet, where real tokens do not exist. On Devnet you can actually pay with SOL (from faucet.solana.com) and Circle's Devnet USDC (from faucet.circle.com). JUP, BONK and WIF show the live quote and liquidity check only. Prices and liquidity always come from CoinGecko's Solana **mainnet** data, and the page says so.
-
-### Run it
-
-```sh
-bun install
-cp .env.example .env   # set COINGECKO_API_KEY (a free Demo key works: COINGECKO_PLAN=demo)
-                       # QUOTE_SIGNING_KEY: solana-keygen new -o signer.json, then paste the JSON array
-                       # QUOTE_RECIPIENT and INVENTORY_PROGRAM_ID: see .env.example
-bun run dev            # open http://localhost:5173/?pay=1
-bun run check          # format, lint, typecheck and unit tests
-```
-
-To buy one ticket on Devnet from the command line, run `PAY_KEYPAIR=<test-only key JSON with Devnet SOL> bunx playwright test pay.devnet --project=desktop-chromium`. It opens the token payment sheet on Market with a test wallet, pays and checks the NFT. Each run uses one coin from the paid inventory.
-
-`bun run dev` serves `/api/pay/*` from the same handler as production (`worker/index.ts`), inside the local Workers runtime. Copy `.env.example` to `.env` for local values.
-
-- **No CoinGecko key:** the page shows what is missing instead of failing.
-- **`COINGECKO_PLAN=mock`:** the server uses fixed fake prices, and the page shows a "モック価格" banner.
-- **Production:** run `wrangler secret put COINGECKO_API_KEY` and `wrangler secret put QUOTE_SIGNING_KEY` (its public key must be the signer registered in the Devnet config, `7BCqzFYDePXEDMu5rRcAmeqzeLjyzzxvZCfJj96aLe1j`). `INVENTORY_PROGRAM_ID` and `QUOTE_RECIPIENT` are under `vars` in `wrangler.jsonc`, so a deploy from a branch without them breaks the token ticket.
-
-The screenshots above were taken on the earlier `/pay` page; the same quote, verdict and pools now show in the payment sheet.
-
-The inventory draw IDL serves free and paid tickets. The payments program holds the quote signer and treasury. Marketplace trades use the marketplace IDL.
+- **Sign-in**: Privy (`src/privy-provider.ts`, app `cmxg0cqis00lw0gjtz1oy8b28`) shows email, Google, Phantom, Solflare, and More options for other Solana wallets. To add a method after enabling it in the Privy dashboard, update `loginMethodsAndOrder.primary`. Privy creates an embedded Solana wallet used on Devnet. `?signer=injected` signs with a Wallet Standard wallet instead, for automated runs with a dedicated test key.
+- **Real Devnet purchase**: `DRAW_BUYER=<public address> DRAW_SIGNER='{"cwd":"...","command":["..."]}' BASE_URL=<site> bunx playwright test purchase.devnet --project=desktop-chromium` declines once, buys once, and writes `shots/purchase-devnet/purchase.json`. `DRAW_EXPECT=won` is the default. Set `DRAW_EXPECT=refund` for a scheduled refund drill. The report records the observed outcome, ticket, signatures asked for and price, with the change in balance and the slots until settlement for a win or amounts and elapsed time for a refund. If the test fails after approval, `purchase-failure.json` records the purchase signature, ticket and observed stages. The signer receives one unsigned transaction in base64 on standard input and returns the signed one.
+  For a refund, the test checks the buyer's credit in the finalized payout transaction. It adds back the payout fee if the buyer paid it and records any credit above the price separately. Verifying the credit normally takes one public RPC request and at most three, with 4 and 11 seconds between attempts. If the credit cannot be verified, the failure report marks it `unverified`.
+  Use a fresh `DRAW_OUT` for each run. An existing empty directory is fine. If it already holds `purchase.json`, `purchase-failure.json`, or `result.png`, the test stops before opening the page or asking for a signature.
 
 ## Commands
 
@@ -161,14 +58,36 @@ bun run start          # preview the built Worker (default http://localhost:4173
 bunx playwright install chromium
 bun run test:e2e       # build and start a local Worker for headless checks
 BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
+bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: videos and per-frame checks
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
-bun run deploy         # Cloudflare Worker luster-testnet -> testnet.luster.finance
+bun run db:prepare --remote  # migrate the index database and check it, before any version upload
+bun run release [<40-digit-sha>]  # publish the newest release commit that passed check
+bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 
-See the [physical coin metadata guide](docs/coin-metadata.md) for the catalog preparation command and public routes.
+Agents verify UI changes with [verify-luster-web](.agents/skills/verify-luster-web/SKILL.md): `bun .agents/skills/verify-luster-web/scripts/verify.ts up`, `doctor`, `drive <spec> -g <title>`, `look <path>` and `down`, with evidence under `shots/verify-luster-web/`.
 
-Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The two suites that send real Devnet transactions (`inventory-draw.devnet`, `pay.devnet`) run only with a dedicated test key and only when asked; each uses one coin of shared stock.
+Without `BASE_URL`, the route suite starts its own preview on port 5179 and reports an error if that port is occupied. To use an existing preview, build the current checkout first and specify the URL explicitly. The route suite needs no wallet and sends nothing. The suite that sends real Devnet transactions (`purchase.devnet`) runs only when asked, with a test buyer whose key stays in another program; each run takes one coin of the shared stock.
+
+To test wallet reloads with simulated Privy and wallet connections, install Playwright's Chromium and WebKit, then build and start the fixture Worker in one terminal. Run the Playwright command in a second terminal. The tests stop at the signature request and send no transaction.
+
+```sh
+bunx playwright install chromium webkit
+bun run build --mode wallet-reload
+bun run start --mode wallet-reload --host 127.0.0.1 --port 5179 --strictPort
+```
+
+```sh
+WALLET_RELOAD_E2E=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-reload.spec.ts --project='desktop-*'
+```
 
 See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
+See [Testnet deployment](docs/DEPLOYMENT.md) for release setup, holds and recovery.
 
 Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立したフレーム Worker は `bun run build:analytics-frame` でビルドする。
+
+### Design review
+
+`CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review` でウォレットを使わない確認用 Worker をビルドする。`bun run start` で開き、`/design-review` から各状態を選ぶ。署名・送信はできず、テスト残高と抽選例を表示する。`/?review=fanfare&tier=grail&lang=ja` では、「はじめる」を押すと、当選の演出を音付きで等級ごとに繰り返し見られる。通常の `bun run build` はライブデータを使う。
+
+開封のブラウザテストは、この Worker を起動してから `BASE_URL=http://localhost:4173 DESIGN_REVIEW_URL=http://localhost:4173 bunx playwright test opening.spec.ts` で実行する。

@@ -1,0 +1,59 @@
+{
+  "name": "Thistlemoor Dragon Rider #63",
+  "symbol": "LDEMO",
+  "description": "Thistlemoor Dragon Rider #63 is a fictional gold sovereign in the Edwardian British style, credited to the imaginary Thistlemoor mint. It is entry 63 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+  "external_url": "https://testnet.luster.finance/coins/63",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 63
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Dragon Rider"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Thistlemoor Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Edwardian British style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "Early 20th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Sovereign"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Mounted rider and dragon"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/rider.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

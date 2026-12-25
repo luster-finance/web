@@ -1,0 +1,138 @@
+.review-note {
+  display: block;
+  width: fit-content;
+  margin-bottom: 8px;
+  font: 500 12px/1.4 var(--mono);
+  color: var(--secondary);
+}
+dialog.sheet[open]::after {
+  content: "Design review · Simulated";
+  position: fixed;
+  bottom: 4px;
+  left: 8px;
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--secondary);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font: 11px/1.2 var(--mono);
+}
+
+.pack-measure-panel {
+  position: absolute;
+  z-index: 3;
+  inset: auto max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+  width: min(560px, calc(100% - 20px));
+  max-height: 45dvh;
+  margin-inline: auto;
+  padding: 8px 12px;
+  overflow: auto;
+  color: white;
+  background: #242016;
+  border: 1px solid #b49c61;
+  border-radius: 12px;
+  font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pack-measure-panel p {
+  margin: 4px 0;
+}
+.pack-measure-panel:has(textarea:not([hidden])) {
+  max-height: 55dvh;
+}
+.pack-measure-panel button {
+  display: block;
+  margin-block: 4px;
+}
+.pack-measure-panel textarea {
+  display: block;
+  width: 100%;
+  font-size: 13px;
+}
+.pack-measure-panel [hidden] {
+  display: none;
+}
+.pack-measure-panel input {
+  color: #16140f;
+}
+
+.fanfare-gate {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  background: #16140f;
+  color: white;
+  text-align: center;
+}
+.fanfare-gate[open] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+}
+.fanfare-gate p {
+  margin: 0;
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.74);
+}
+.fanfare-gate .start {
+  min-width: 200px;
+  height: 56px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff4d6;
+  color: #16140f;
+  font: 500 18px/1 var(--sans);
+  cursor: pointer;
+}
+/* Under the sound and Skip buttons, above the pack. */
+.fanfare-bar {
+  position: absolute;
+  z-index: 4;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  translate: -50% 0;
+}
+.fanfare-bar button {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 9999px;
+  background: rgb(22 20 15 / 0.82);
+  color: white;
+  font: 500 13px/1 var(--sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fanfare-bar button[aria-pressed="true"] {
+  background: #fff4d6;
+  color: #16140f;
+}
+.fanfare-bar button[hidden] {
+  display: none;
+}
+.fanfare-bar button:focus-visible,
+.fanfare-gate .start:focus-visible {
+  outline: 2px solid #e9c877;
+  outline-offset: 3px;
+}
+/* The result has no room at its top. */
+.fanfare-review dialog.sheet {
+  padding-bottom: 56px;
+}
+.fanfare-review dialog.sheet .fanfare-bar {
+  inset: auto auto 8px 50%;
+}
+.fanfare-review dialog.sheet[open]::after {
+  content: none;
+}

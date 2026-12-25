@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "luster-testnet",
   "main": "worker/entry.ts",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
   "account_id": "7046457855b37423c07b1b0c6014fe33",
   "compatibility_date": "2026-12-01",
   "workers_dev": false,
@@ -26,31 +26,61 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": [
-      "/api/*",
-      "/metadata/*",
-      "/front/*",
-      "/back/*",
-      "/coin-media/*",
-      "/coin-catalog/*",
-    ],
+    "run_worker_first": ["/api/*", "/ecvrf-proofs", "/ecvrf-proofs/*"],
   },
   "vars": {
-    "COINGECKO_PLAN": "demo",
-    "TICKET_PRICE_JPY": "500",
-    "QUOTE_RECIPIENT": "Ac5fjYnZdNAAbj8fKDqbLUZG8yHf35BQaymEu48uJFCY",
-    "INVENTORY_PROGRAM_ID": "23zgpnQBPdeDgmb4dukJE9zouBhx2JWpVzaEq6TNdUzf",
-    // Trading stays off until the marketplace program is deployed (LUS-52). To turn it on, set this to "true",
-    // add MARKETPLACE_PROGRAM_ID (the program on this cluster) and INDEXER_URL (the indexer's private origin).
-    // Without INDEXER_URL the site reads the D1 index and has no live feed. See docs/TECHNOLOGY.md.
-    "MARKETPLACE_ENABLED": "false",
+    "V3_PROGRAM_ID": "GgRzFpvF1PGi93duTHQewroTukCY7NhBQR6ruo92NCy6",
+    "QUOTE_BUYERS": "*",
+    "QUOTE_REQUEST_ID": "timed-only",
+    "DRAW_RENT_RETURN": "1",
+    // Public. src/app/layout.tsx uses them only on testnet.luster.finance.
+    "GA4_MEASUREMENT_ID": "G-7NWYEJVHWD",
+    "GA4_FRAME_ORIGIN": "https://luster-ga4-frame.yamadaasuma.workers.dev",
   },
-  "r2_buckets": [{ "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" }],
+  "r2_buckets": [
+    { "binding": "CLIENT_ERROR_MAPS", "bucket_name": "luster-client-sourcemaps" },
+    { "binding": "ECVRF_PROOFS", "bucket_name": "luster-ecvrf-proofs" },
+  ],
   "d1_databases": [
     {
       "binding": "INDEX_DB",
-      "database_name": "luster-testnet-index",
-      "database_id": "36420730-58a8-4cc4-9f14-079d8b4b1d62",
+      "database_name": "luster-testnet-draw-index",
+      "database_id": "d19cc6e4-f22a-43aa-afae-f7a09ee59ecc",
+    },
+  ],
+  "services": [
+    {
+      "binding": "SETTLER",
+      "service": "luster-settler",
+      "entrypoint": "SettlerEntrypoint",
+    },
+  ],
+  // Counts are separate in each Cloudflare location.
+  "ratelimits": [
+    {
+      "name": "QUOTE_IP_LIMITER",
+      "namespace_id": "12701",
+      "simple": { "limit": 5, "period": 60 },
+    },
+    {
+      "name": "QUOTE_BUYER_LIMITER",
+      "namespace_id": "12702",
+      "simple": { "limit": 5, "period": 60 },
+    },
+    {
+      "name": "QUOTE_TOTAL_LIMITER",
+      "namespace_id": "12703",
+      "simple": { "limit": 30, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_IP_LIMITER",
+      "namespace_id": "12704",
+      "simple": { "limit": 20, "period": 60 },
+    },
+    {
+      "name": "CLIENT_ERROR_TOTAL_LIMITER",
+      "namespace_id": "12705",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
   "triggers": { "crons": ["* * * * *"] },

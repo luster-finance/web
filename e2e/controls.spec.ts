@@ -1,14 +1,11 @@
 import { expect, test } from "@playwright/test"
 
 // DESIGN.md: 操作要素はピル型。The built CSS must draw every select as a pill with our chevron:
-// tests/style.test.ts reads the source, this reads what Chromium computes from the build.
-// The select is the same markup as the wallet picker in src/live-paid.ts, which only appears
-// with two or more wallets, so it is added to Market here instead of a route.
+// The trade demo uses the same markup. It is added to Gacha here, away from that page's own styles.
 test("selects compute to a pill with the chevron clear of the text", async ({ page }) => {
   await page.goto("/")
-  await page.locator(".account button").waitFor()
   await page
-    .locator("body")
+    .locator("main")
     .evaluate((main) =>
       main.insertAdjacentHTML(
         "afterbegin",

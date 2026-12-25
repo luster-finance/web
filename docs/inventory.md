@@ -1,38 +1,33 @@
-# Demo Collection metadata (schema `luster.demo-coin`)
+# コインの公開 JSON と画像
 
-For newly issued physical coins, see the [physical coin metadata guide](coin-metadata.md).
+現行の gacha プログラム（`src/contracts/clusters.json`）で発行済みのコイン100枚の情報と画像を `/inventory/` で配信する。以前のプログラムで発行した [V3](inventory-v3.md) の公開 JSON も引き続き配信する。
 
-Descriptions state only static facts (entry N of 100, fictional, Devnet). Whether a coin is minted, in escrow or
-owned is never written here: the gallery reads that from the live index.
+| ファイル       | URL                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| コレクション   | `https://testnet.luster.finance/inventory/collection.json`                               |
+| コイン 1〜99番 | `https://testnet.luster.finance/inventory/NN.json` (2桁の番号、`01.json` から `99.json`) |
+| コイン 100番   | `https://testnet.luster.finance/inventory/100.json`                                      |
+| 画像           | `https://testnet.luster.finance/inventory/images/<絵柄>.webp`                            |
 
-The **Luster Demo Edition** catalogue contains 100 coins. The table lists the URI each newly seeded asset receives. Previously issued NFTs retain their original on-chain URI. The build extracts their 101 JSON files and 11 images from `assets/published-inventory.tar.gz`, taken from web commit `ab2ee39c308d27ef09bbde4ec491aaaa29fd7150`. Serving those bytes requires only the Worker's static assets.
+## 項目
 
-| File               | URL                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| Collection         | `https://testnet.luster.finance/inventory/collection.json`                           |
-| Asset, serial 1–99 | `https://testnet.luster.finance/inventory/NN.json` (two digits, `01.json`…`99.json`) |
-| Asset, serial 100  | `https://testnet.luster.finance/inventory/100.json`                                  |
-| Images             | `https://testnet.luster.finance/inventory/images/<design>.webp`                      |
+1枚ずつ独立した NFT として扱う。番号はファイル名と `external_url` の `/coins/NN` だけに使い、名前、説明、属性には入れない。
+名前、説明、属性、画像のファイル名には世代名も入れない。
 
-The on-chain asset `name` must equal the JSON `name`. Source of truth: `src/inventory/metadata.ts`;
-`bun scripts/inventory.ts` writes the files and refuses to change a published file (`FORCE=1` only before mint).
+| 項目                  | 値                                                                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`              | `luster.demo-coin`                                                                                                                  |
+| コレクションの `name` | `Luster Coin Pack`。画面のパック名と同じ                                                                                            |
+| コインの `name`       | `<発行所> <絵柄>`。例: `Theron Owl`。100枚で重複せず、契約の上限の64バイトに収める                                                  |
+| `description`         | 架空のデモで、価値がなく、販売しないと書く。発行済みか、誰が持つかは書かない                                                        |
+| `attributes`          | `Edition` は `Luster Coin Pack`、`Status` は `Fictional demo coin`。`Serial` はない。ほかは [V3](inventory-v3.md#asset-json) と同じ |
+| `image`               | V3 の同じ番号と同じ絵柄。10種類を10枚ずつ使い、ファイルは V3 の複製                                                                 |
 
-## Asset JSON
+## 変更しない理由
 
-Metaplex token-metadata standard fields (`name`, `symbol` = `LDEMO`, `description`, `image`, `external_url`,
-`properties.files`) plus `schema: "luster.demo-coin"` and these attributes, all always present:
+コインを発行すると、JSON の SHA-256 をまとめた在庫のハッシュが契約に固定される。発行後は改行や空白が変わるだけでも照合に失敗する。
+`tests/inventory.sha256` に V3 を含む全ファイルのハッシュを固定し、追加、削除、変更があれば `tests/inventory.test.ts` が失敗する。
+同じ試験で、発行前に contracts の `scripts/gacha-devnet.ts` が調べる条件も確かめる。整形と lint の対象からは外している。
 
-| trait_type   | Example                     | Notes                                                                                                                                                                                                                       |
-| ------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Serial       | `100`                       | integer 1–100, unique; equals the asset PDA seed `[b"coin", u8 serial]`                                                                                                                                                     |
-| Edition      | `Demo`                      |                                                                                                                                                                                                                             |
-| Design       | `Lion Helm`                 | one of 10 designs, 10 serials each (1–10 Owl, 11–20 Laureate, 21–30 Square Cash, 31–40 Twin Pillars, 41–50 Open Origin, 51–60 Dolphin Nymph, 61–70 Dragon Rider, 71–80 Mandorla Ducat, 81–90 Orb Solidus, 91–100 Lion Helm) |
-| Issuer       | `Olynthra Mint (fictional)` | every mint is imaginary                                                                                                                                                                                                     |
-| Culture      | `Macedonian style`          | the historical style the design is inspired by                                                                                                                                                                              |
-| Period       | `4th century BC style`      |                                                                                                                                                                                                                             |
-| Denomination | `Tetradrachm`               |                                                                                                                                                                                                                             |
-| Metal        | `Silver`                    |                                                                                                                                                                                                                             |
-| Motif        | `Head in a lion-skin helm`  |                                                                                                                                                                                                                             |
-| Status       | `Fictional demo coin`       |                                                                                                                                                                                                                             |
-
-Names are `<Mint> <Design> #NN`, for example `Theron Owl #01`, `Olynthra Lion Helm #100`.
+JSON は `bun scripts/inventory.ts` で生成した。既にあるファイルと内容が違うと書き換えずに止まる。
+発行済みのため、公開 JSON と `tests/inventory.sha256` はどちらも変更・移動・削除しない（公開記録は [contracts の `client/inventory-devnet.json`](https://github.com/luster-finance/contracts/blob/main/client/inventory-devnet.json)）。

@@ -1,0 +1,587 @@
+{
+  "dateJST": "2026-12-15",
+  "playwright": "1.65.2",
+  "host": "macOS arm64 headless",
+  "worker": {
+    "id": "63157378-7294-469d-80c5-9677a56f42c1",
+    "tag": "79ad7f8fc4deec921e86be070013cbcc6d78610d",
+    "preview": true,
+    "bindings": [
+      {
+        "name": "ASSETS",
+        "type": "assets"
+      }
+    ]
+  },
+  "oldReproduction": [
+    {
+      "url": "https://cff90db0-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "browser": "159.0.8154.6",
+      "runs": [
+        {
+          "ratio": 0.95,
+          "holdPhase": "drag",
+          "phaseAfter": "wait",
+          "count": "1 / 3 回"
+        }
+      ],
+      "events": [
+        {
+          "type": "pointerdown",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointermove",
+          "trusted": true,
+          "pointer": "touch"
+        },
+        {
+          "type": "pointerup",
+          "trusted": true,
+          "pointer": "touch"
+        }
+      ],
+      "errors": []
+    }
+  ],
+  "webKitStandardDriver": {
+    "browser": "27.2",
+    "touchscreenMethods": ["constructor", "tap"],
+    "touchstart": "{\"trusted\":true,\"type\":\"touch\"}"
+  },
+  "webKitIosDriver": "safaridriver --version shows 27.3; platformName=iOS session with safari:useSimulator timed out; no simulator runtime volume or usable session identified",
+  "measurement": [
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.45,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.414, 0.414, 0.414],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "trusted CDP touch",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Chromium 159.0.8154.6\nOS: iOS 16_0\nサンプル数: 207\np50 / p95 / 最大: 16.70 ms / 16.70 ms / 133.20 ms\n基準: 16.60 ms（rAF 間隔の p20、約 60.2 Hz）\n欠落フレーム: 推定 7、50 ms 以上: 1",
+      "copy": "コピーしました",
+      "clipboardReadback": true,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.7,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.68, 0.68, 0.68],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "trusted CDP touch",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Chromium 159.0.8154.6\nOS: iOS 16_0\nサンプル数: 229\np50 / p95 / 最大: 16.70 ms / 16.80 ms / 150.10 ms\n基準: 16.60 ms（rAF 間隔の p20、約 60.2 Hz）\n欠落フレーム: 推定 8、50 ms 以上: 1",
+      "copy": "コピーしました",
+      "clipboardReadback": true,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.95,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.947, 0.947, 0.947],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "trusted CDP touch",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Chromium 159.0.8154.6\nOS: iOS 16_0\nサンプル数: 150\np50 / p95 / 最大: 16.70 ms / 16.70 ms / 16.80 ms\n基準: 16.60 ms（rAF 間隔の p20、約 60.2 Hz）\n欠落フレーム: 推定 0、50 ms 以上: 0",
+      "copy": "コピーしました",
+      "clipboardReadback": true,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.45,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.414, 0.414, 0.414],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "untrusted DOM PointerEvent, pointerType=touch; capture acquisition stubbed only on .hit",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Safari 27.2\nOS: iOS 16.0\nサンプル数: 106\np50 / p95 / 最大: 17.00 ms / 18.00 ms / 19.00 ms\n基準: 16.00 ms（rAF 間隔の p20、約 62.5 Hz）\n欠落フレーム: 推定 0、50 ms 以上: 0",
+      "copy": "コピーしました",
+      "clipboardReadback": false,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.7,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.68, 0.68, 0.68],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "untrusted DOM PointerEvent, pointerType=touch; capture acquisition stubbed only on .hit",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Safari 27.2\nOS: iOS 16.0\nサンプル数: 104\np50 / p95 / 最大: 17.00 ms / 19.00 ms / 19.00 ms\n基準: 15.00 ms（rAF 間隔の p20、約 66.7 Hz）\n欠落フレーム: 推定 0、50 ms 以上: 0",
+      "copy": "コピーしました",
+      "clipboardReadback": false,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-measure&lang=ja",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "ratio": 0.95,
+      "counts": ["1 / 3 回", "2 / 3 回", "3 / 3 回"],
+      "travel": [0.947, 0.947, 0.947],
+      "eventCounts": {
+        "pointerdown": 3,
+        "pointermove": 72,
+        "pointerup": 3,
+        "pointercancel": 0
+      },
+      "trust": "untrusted DOM PointerEvent, pointerType=touch; capture acquisition stubbed only on .hit",
+      "phases": [
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle",
+        "drag",
+        "returning",
+        "idle"
+      ],
+      "content": "LUS-113｜端末で計測（スワイプ中のみ）\n機種: 検証用の機種名\nブラウザ: Safari 27.2\nOS: iOS 16.0\nサンプル数: 106\np50 / p95 / 最大: 16.00 ms / 19.00 ms / 19.00 ms\n基準: 16.00 ms（rAF 間隔の p20、約 62.5 Hz）\n欠落フレーム: 推定 0、50 ms 以上: 0",
+      "copy": "コピーしました",
+      "clipboardReadback": false,
+      "selectedWholeReport": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    }
+  ],
+  "cancelAndHold": [
+    {
+      "type": "full touchCancel",
+      "count": "0 / 3 回",
+      "phase": "idle"
+    },
+    {
+      "type": "stationary hold",
+      "count": "0 / 3 回",
+      "phase": "idle"
+    }
+  ],
+  "clipboardDenied": [
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "source": "Chromium touchscreen emulation",
+      "scrollBeforeCopy": 0,
+      "copyBottom": 698,
+      "panelBottom": 834,
+      "deniedClipboardSelectsWholeReport": true
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 700
+      },
+      "source": "Chromium touchscreen emulation",
+      "scrollBeforeCopy": 0,
+      "copyBottom": 554,
+      "panelBottom": 690,
+      "deniedClipboardSelectsWholeReport": true
+    }
+  ],
+  "normal": [
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "state": "grail",
+      "tier": "grail",
+      "serial": 55,
+      "coin": "Pontia Dolphin Nymph",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "state": "rare",
+      "tier": "rare",
+      "serial": 15,
+      "coin": "Tiberra Laureate",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "state": "scarce",
+      "tier": "scarce",
+      "serial": 10,
+      "coin": "Korvia Owl",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "state": "common",
+      "tier": "common",
+      "serial": 35,
+      "coin": "Costa Ornia Twin Pillars",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-slow&lang=en",
+      "engine": "chromium",
+      "engineVersion": "159.0.8154.6",
+      "state": "slow",
+      "tier": "grail",
+      "serial": 55,
+      "coin": "Pontia Dolphin Nymph",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet",
+      "waitingIndicator": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-grail&lang=en",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "state": "grail",
+      "tier": "grail",
+      "serial": 55,
+      "coin": "Pontia Dolphin Nymph",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-rare&lang=en",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "state": "rare",
+      "tier": "rare",
+      "serial": 15,
+      "coin": "Tiberra Laureate",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywaexHE?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-scarce&lang=en",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "state": "scarce",
+      "tier": "scarce",
+      "serial": 10,
+      "coin": "Korvia Owl",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywadGsa?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-common&lang=en",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "state": "common",
+      "tier": "common",
+      "serial": 35,
+      "coin": "Costa Ornia Twin Pillars",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywamfur?cluster=devnet",
+      "waitingIndicator": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    },
+    {
+      "url": "https://63157378-luster-lus113-review.yamadaasuma.workers.dev/?review=pack-slow&lang=en",
+      "engine": "webkit",
+      "engineVersion": "27.2",
+      "state": "slow",
+      "tier": "grail",
+      "serial": 55,
+      "coin": "Pontia Dolphin Nymph",
+      "openingId": "2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU",
+      "proofReceipt": "https://explorer.solana.com/address/2RJD1KnDRGEkvuFfAGrJ7PD28LRE9LRDjZznDywatPYU?cluster=devnet",
+      "waitingIndicator": true,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "requestOrigins": ["https://63157378-luster-lus113-review.yamadaasuma.workers.dev"],
+      "postMethods": ["fixture getBalance", "fixture getBalance"]
+    }
+  ]
+}

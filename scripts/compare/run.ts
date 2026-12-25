@@ -92,7 +92,7 @@ const usesChrome = (plan: Plan) =>
   plan.build === "design-review" && plan.browsers.includes("chromium")
 
 const isUp = (side: Side, plan: Plan) =>
-  fetch(origin(side) + (plan.build === "public" ? "/api/pay/config" : "/design-review"))
+  fetch(origin(side) + (plan.build === "public" ? "/brand/favicon.svg" : "/design-review"))
     .then((response) => response.ok)
     .catch(() => false)
 

@@ -7,25 +7,12 @@ import { message } from "../src/i18n/messages"
 import { locales } from "../src/i18n/preferences"
 import { displayTest as test } from "./display-worker"
 
-test.use({ tradeDemo: true })
-
 const title = "Rialva Mandorla Ducat"
 async function capture(page: Page, name: string) {
   if (!process.env.DEMO_SHOTS) return
   await mkdir(process.env.DEMO_SHOTS, { recursive: true })
   await page.screenshot({ path: join(process.env.DEMO_SHOTS, name + ".png"), fullPage: true })
 }
-
-test("the trade demo opened from Market uses the coin card name", async ({ page, displayURL }) => {
-  await page.goto(displayURL + "/?lang=en")
-  const cardName = await page.locator('.prize[href="/?coin=79&lang=en"] .prize-name').innerText()
-  expect(cardName).toBe(title)
-
-  await page.getByRole("link", { name: "Try a demo trade" }).click()
-  await expect(page).toHaveURL(displayURL + "/trade-demo?lang=en")
-  await capture(page, "market-entry-" + test.info().project.name)
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(cardName, { timeout: 3_000 })
-})
 
 for (const width of [1440, 390, 360]) {
   test(`list, switch collectors and buy the same coin at ${width}px`, async ({
@@ -112,8 +99,24 @@ for (const width of [1440, 390, 360]) {
     await expect(page).toHaveURL(/\/profile\?lang=ko/)
     await expect(page.locator("#p-coins")).toContainText(message("Sign in to see your coins", "ko"))
     await expect(page.locator("body")).not.toContainText("Noor")
-    await page.goto(displayURL + "/?lang=en")
-    await page.getByRole("link", { name: "Try a demo trade" }).click()
+    await page.goto(displayURL + "/market?lang=ja")
+    const card = page.locator('.prize[href="/coins/79?lang=ja"] .prize-name')
+    await expect(card).toHaveText(title)
+    const entry = page.getByRole("link", { name: message("Try a demo trade", "ja") })
+    await page.evaluate(() => document.fonts.ready)
+    for (const label of [page.locator("main h1"), entry]) {
+      expect(
+        await label.evaluate((el) => {
+          const text = document.createRange()
+          text.selectNodeContents(el.querySelector("[data-copy]") ?? el)
+          const lines = Array.from(text.getClientRects())
+          const box = el.getBoundingClientRect()
+          return lines.length === 1 && lines[0].left >= box.left && lines[0].right <= box.right
+        }),
+      ).toBe(true)
+    }
+    await entry.click()
+    await expect(page).toHaveURL(displayURL + "/trade-demo?lang=ja")
     await expect(page.getByRole("heading", { name: title })).toBeVisible()
   })
 }

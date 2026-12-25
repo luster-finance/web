@@ -1,81 +1,41 @@
-// Profile: the signed-in wallet, the Demo Collection coins it holds (from the index) and the pulls made in this
-// browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders. With the
-// indexer configured the page follows the live feed, and with trading on it adds the wallet's listings, the
-// offers it made and received, and its trade history.
-import { chain } from "../chain.ts"
+// Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
+// browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
+import { copyButton } from "../copy-button.ts"
+import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
-import { NOT_SET, valueText } from "../gacha/values.ts"
-import { display, setText } from "../i18n/browser"
-import { inventory, readAfterRun } from "../inventory/api.ts"
-import { asset } from "../inventory/metadata.ts"
-import type { Asset } from "../inventory/types"
-import { addressLink, errorBox, indexTime, tierLabel, txLink } from "../inventory/view.ts"
-import { onLive, soon } from "../live/feed.ts"
-import { walletMarket } from "../market/api.ts"
-import { sol } from "../market/fees.ts"
-import type { ActivityView, ListingView, OfferView, WalletMarket } from "../market/types"
-import { onSession, signIn, signOut } from "../privy.ts"
-import { h, loads, lock, short, timeLeft, when, timeElement } from "../ui.ts"
-import { coinName } from "./coin-name.ts"
-import { coinDetails } from "./coin-sheet.ts"
-import { thumb } from "./machine.ts"
-import { openAccept, openCancel, openDelist, openList, type TradeView } from "./trade.ts"
-
-const TRADE: Record<ActivityView["kind"], (role: ActivityView["role"]) => string> = {
-  Sold: (role) => (role === "buyer" ? "Bought" : "Sold"),
-  Listed: () => "Listed",
-  ListingUpdated: () => "Price changed",
-  Delisted: () => "Delisted",
-  OfferMade: () => "Offer made",
-  OfferCancelled: () => "Offer cancelled",
-}
-
-type Pull = { serial: number; requestSig?: string; settleSig?: string; at?: number }
-
-const cardDate = () =>
-  new Intl.DateTimeFormat(display().locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  })
-
-async function solBalance(address: string) {
-  try {
-    const response = await fetch(chain.rpc, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "getBalance",
-        params: [address, { commitment: "confirmed" }],
-      }),
-    })
-    const value: unknown = (await response.json())?.result?.value
-    return typeof value === "number" ? value : null
-  } catch {
-    return null
-  }
-}
-
-// Draws are saved per wallet by the draw on Market (`luster-inventory:<pool>:<wallet>`).
-function pullsOf(wallet: string): Pull[] {
-  try {
-    const key = Object.keys(localStorage).find(
-      (k) => k.startsWith("luster-inventory:") && k.endsWith(wallet),
-    )
-    return (key && JSON.parse(localStorage.getItem(key) ?? "null")?.draws) || []
-  } catch {
-    return []
-  }
-}
+import type { SavedPurchase } from "../gacha/purchase-record"
+import { sol } from "../gacha/purchase-view"
+import { display, displayYen as yen, setText } from "../i18n/browser"
+import { message } from "../i18n/messages"
+import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
+import { showWalletConnectionFailure } from "../operation-notice"
+import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
+import { h, loads, lock, timeElement } from "../ui.ts"
+import { indexPoll, inventory } from "../v3/api.ts"
+import type { Asset } from "../v3/types"
+import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
+import { walletScope } from "../wallet-scope"
+import { openCoin } from "./coin-sheet.ts"
+import {
+  invalidateBalance,
+  openDeposit,
+  readBalance,
+  solAmount,
+  solBalance,
+  walletBalance,
+} from "./deposit"
+import { balanceForDraw } from "./draw-balance"
+import { mountDrawCost } from "./draw-cost"
+import { openResultSheet, pullRow, thumb } from "./machine.ts"
+import { purchaseResultCard } from "./purchase-result"
+import { savedPurchases, seeSavedPurchase } from "./purchase-source"
+import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
-const empty = (title: string, action: Node) =>
-  h("div", { className: "empty" }, h("p", {}, title), action)
-const toMarket = () => h("a", { className: "btn btn-primary", href: "/" }, "Draw a coin")
+const empty = (title: string, action?: Node) =>
+  h("div", { className: "empty" }, h("p", {}, title), action ?? "")
+// Secondary: the wallet card above already holds the page's one primary action.
+const toMarket = () => h("a", { className: "btn btn-secondary", href: "/" }, "Draw a coin")
 const signInButton = () =>
   h(
     "button",
@@ -83,7 +43,7 @@ const signInButton = () =>
     "Sign in",
   )
 
-function coinCard(item: Asset, openCoin: (serial: number) => void) {
+function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement) => void) {
   const coin = asset(item.serial),
     prize = prizeOf(item.serial)
   return h(
@@ -94,378 +54,268 @@ function coinCard(item: Asset, openCoin: (serial: number) => void) {
       {
         type: "button",
         className: "prize",
-        ariaLabel: coinName(item.serial),
         dataset: { tier: prize.tier },
-        onclick: () => openCoin(item.serial),
+        onclick(this: HTMLButtonElement) {
+          open(item.serial, this)
+        },
       },
       tierLabel(prize.tier, prize.tierName),
       h(
         "span",
         { className: "prize-img" },
         h("img", {
-          src: `/inventory/images/${coin.image}`,
-          srcset: `/images/coins/${coin.design}-320.webp 320w, /inventory/images/${coin.image} 600w`,
+          src: imagePath(coin.image),
+          srcset: `/images/coins/${coin.design}-320.webp 320w, ${imagePath(coin.image)} 600w`,
           sizes: "(max-width: 767px) 34vw, 180px",
           alt: "",
           width: 320,
           height: 320,
         }),
       ),
-      h("span", { className: "prize-name" }, coinName(item.serial)),
-      h("span", { className: "prize-row" }, h("b", {}, valueText(item.serial) ?? NOT_SET)),
+      h("span", { className: "prize-name" }, coinDisplayName(coin)),
+      h(
+        "span",
+        { className: "prize-row" },
+        h("span", { className: "prize-left" }),
+        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+      ),
     ),
   )
 }
 
-export default function profile() {
+export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
     coinsBox = document.getElementById("p-coins"),
-    pullsBox = document.getElementById("p-pulls")
-  if (!walletBox || !coinsBox || !pullsBox) return
-  const { open: openCoin } = coinDetails()
-  let address: string | null = null,
-    page = 1,
-    following = false,
-    trading: WalletMarket | null = null
+    pullsBox = document.getElementById("p-pulls"),
+    drawCostRow = document.getElementById("profile-draw-cost")
+  if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
+  // The server's coin cards with their words still to come, shown while a wallet's coins load.
+  const placeholders = coinsBox.querySelector(".session-other .prizes")
+  // The row stays in use after the wallet card replaces the server's markup.
+  const drawCost = drawCostRow
+  let historySheet: Sheet | null = null,
+    address: string | null = null,
+    page = 1
+  let scope: ReturnType<typeof walletScope> = null
+  let polling: AbortController | undefined
+  let schedule: ReturnType<typeof indexPoll> | undefined
+  let needed: number | undefined
+  let reconnectButton: HTMLButtonElement | undefined
+  let reconnectStatus: HTMLParagraphElement | undefined
+  let connectionNotice: (() => void) | undefined
+  let walletCard:
+    | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
+    | undefined
+  /** The wallet whose balance read failed. Its card says so until a later read answers. */
+  let unreadable: ReturnType<typeof walletScope> = null
+  const paintBalance = () => {
+    if (!walletCard) return
+    const { balance, add, draw } = walletCard
+    const value = walletBalance()
+    if (value !== null) unreadable = null
+    const failed = value === null && unreadable === scope
+    const loading = value === null && !failed
+    const addFirst = value !== null && needed !== undefined && value < needed
+    const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
+    const rounded = solBalance(value)
+    const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
+    balance.classList.toggle("sk", loading)
+    setText(balance, loading ? "0.0000 SOL" : display)
+    add.classList.toggle("btn-primary", addFirst)
+    add.classList.toggle("btn-secondary", !addFirst)
+    draw.classList.toggle("btn-primary", drawFirst)
+    draw.classList.toggle("btn-secondary", !drawFirst)
+  }
+  document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
-  const marketLoad = loads()
   const go = (to: number): void => {
     page = to
     lock(coinsBox)
     void load()
   }
 
-  function showWallet(wallet: { address: string; label: string }, balance: number | null) {
+  async function reconnect() {
+    if (signal.aborted || reconnectButton?.disabled || session().wallet.kind !== "unselected")
+      return
+    connectionNotice?.()
+    const result = await reconnectWallet(signal)
+    if (signal.aborted) return
+    if (result === "connected") {
+      walletCard?.add.focus({ preventScroll: true })
+      return
+    }
+    if (session().wallet.kind !== "unselected") return
+    if (result === "cancelled" && reconnectStatus) setText(reconnectStatus, "Wallet not connected")
+    else connectionNotice = showWalletConnectionFailure(result, { retry: () => void reconnect() })
+  }
+
+  function showReconnect(connecting: boolean) {
+    const description = "Reconnect to see your balance and coins."
+    if (!reconnectButton) {
+      reconnectButton = h("button", {
+        type: "button",
+        className: "btn btn-primary",
+        onclick: () => void reconnect(),
+      })
+      reconnectStatus = h("p", { className: "sr-only", role: "status" })
+      walletBox!.replaceChildren(
+        h(
+          "div",
+          {},
+          h("p", { className: "wallet-address" }, "Wallet not connected"),
+          h("p", { className: "wallet-sub" }, description),
+          reconnectStatus,
+        ),
+        reconnectButton,
+      )
+      coinsBox!.replaceChildren(empty(description))
+      pullsBox!.replaceChildren(empty(description))
+    }
+    reconnectButton.disabled = connecting
+    setText(reconnectButton, connecting ? "Reconnecting…" : "Reconnect wallet")
+    if (connecting) reconnectButton.prepend(h("span", { className: "spinner", ariaHidden: "true" }))
+    reconnectStatus?.replaceChildren()
+  }
+
+  function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
+    const balance = h("span")
+    const add = h(
+      "button",
+      {
+        type: "button",
+        className: "btn btn-secondary",
+        onclick: (event: MouseEvent) => openDeposit(event),
+      },
+      "Add SOL",
+    )
+    const draw = h(
+      "a",
+      {
+        className: "btn btn-secondary",
+        href: "/",
+        dataset: { freeDraw: "" },
+        ariaDescribedBy: drawCost.id,
+      },
+      "Draw now",
+    )
+    walletCard = { balance, add, draw }
+    needed = undefined
+    paintBalance()
+    // The first-render row may have been detached during sign-in or a language change.
+    for (const label of drawCost.querySelectorAll<HTMLElement>("[data-copy]"))
+      label.textContent = message(label.dataset.copy!, display().locale)
     walletBox!.replaceChildren(
       h(
         "div",
-        {},
+        { className: "wallet-summary" },
+        h("p", { className: "wallet-label" }, "Balance"),
+        h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
         h(
           "p",
-          { className: "wallet-address" },
-          addressLink(wallet.address),
-          h(
-            "span",
-            { className: balance == null ? "sk" : "" },
-            balance == null ? " · 0.0000 SOL" : ` · ${(balance / 1e9).toFixed(4)} SOL`,
-          ),
+          { className: "wallet-id" },
+          addressLink(current.address),
+          copyButton({
+            value: current.address,
+            isCurrent: () => !signal.aborted && walletScope() === current,
+          }),
+          h("span", { className: "wallet-network" }, "Devnet"),
         ),
-        h("p", { className: "wallet-sub" }, wallet.label + " · Devnet"),
       ),
       h(
         "div",
-        { className: "wallet-actions" },
-        h(
-          "button",
-          {
-            type: "button",
-            className: "btn btn-secondary small",
-            onclick: async (event: Event) => {
-              const button = event.currentTarget as HTMLElement
-              try {
-                await navigator.clipboard.writeText(wallet.address)
-                setText(button, "Copied")
-              } catch {
-                setText(button, "Copy failed")
-              }
-            },
-          },
-          "Copy",
-        ),
-        h(
-          "button",
-          { type: "button", className: "btn btn-secondary small", onclick: () => void signOut() },
-          "Sign out",
-        ),
+        { className: "wallet-purchase" },
+        drawCost,
+        h("div", { className: "wallet-actions" }, add, draw),
       ),
     )
+    void mountDrawCost(drawCost, walletSignal).then((cost) => {
+      const price = drawPrice()
+      if (!cost || price === null || walletSignal.aborted || walletScope() !== current) return
+      needed = balanceForDraw(price, cost)
+      paintBalance()
+    })
+  }
+
+  function openPull(pull: SavedPurchase, opener: HTMLButtonElement) {
+    const wallet = walletScope()
+    if (!wallet || pull.buyer !== wallet.address) return
+    // Only the visit that bought the coin could still ask the providers about its block value.
+    const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
+    historySheet = openResultSheet(card, { opener })
+    if (historySheet.isOpen && walletScope() === wallet)
+      seeSavedPurchase(wallet.address, pull.ticket)
+  }
+
+  function openDetail(serial: number, opener: HTMLButtonElement) {
+    historySheet = openCoin(serial, undefined, undefined, signal, opener)
   }
 
   function showPulls(wallet: string) {
-    const pulls = pullsOf(wallet)
-    if (mounted && pulls.length) {
-      pullsBox!.replaceChildren(
-        h(
-          "ul",
-          { className: "prizes orders" },
-          pulls.map((pull) =>
-            h(
-              "li",
-              {},
-              coinCell(
-                pull.serial,
-                pull.at ? cardDate().format(pull.at) : "Drawn",
-                pull.at ? when(Math.round(pull.at / 1000)) : undefined,
-              ),
-              pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
-            ),
-          ),
-        ),
-      )
-      return
-    }
+    const { results, refunds } = savedPurchases(wallet)
+    const pulls = [...results, ...refunds].sort((a, b) => b.at - a.at)
     pullsBox!.replaceChildren(
       pulls.length
         ? h(
             "ul",
             { className: "rows" },
             pulls.map((pull) => {
+              const meta = [timeElement(Math.round(pull.at / 1000)), txLink(pull.signature, "Tx")]
+              if ("paid" in pull)
+                return pullRow({
+                  title: PACK_NAME,
+                  image: h("img", {
+                    className: "thumb",
+                    src: "/gacha/pack.webp",
+                    alt: "",
+                    width: 40,
+                    height: 40,
+                  }),
+                  summary: [
+                    h(
+                      "small",
+                      { className: "refund" },
+                      `Refunded ${sol(pull.paid).replace(" ", "\u00a0")}`,
+                    ),
+                  ],
+                  meta,
+                })
               const prize = prizeOf(pull.serial)
-              return h(
-                "li",
-                {},
-                thumb(pull.serial),
-                h(
-                  "span",
-                  { className: "grow" },
-                  h(
-                    "button",
-                    {
-                      type: "button",
-                      className: "link-button",
-                      onclick: () => openCoin(pull.serial),
-                    },
-                    coinName(pull.serial),
-                  ),
-                  h("br"),
+              return pullRow({
+                title: coinDisplayName(asset(pull.serial)),
+                image: thumb(pull.serial),
+                summary: [
                   tierLabel(prize.tier, prize.tierName),
-                  h("small", {}, valueText(pull.serial) ?? ""),
-                ),
-                pull.at ? timeElement(Math.round(pull.at / 1000)) : "",
-                pull.settleSig ? txLink(pull.settleSig, "Tx") : "",
-              )
+                  h("small", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+                ],
+                open: (opener) => openPull(pull, opener),
+                meta,
+              })
             }),
           )
         : empty("No pulls from this browser yet", toMarket()),
     )
   }
 
-  const coinCell = (serial: number, note: string, title = note) =>
-    h(
-      "button",
-      {
-        type: "button",
-        className: "order-coin",
-        ariaLabel: coinName(serial),
-        onclick: () => openCoin(serial),
-      },
-      h("span", { className: "prize-img" }, thumb(serial, 320)),
-      h("span", { className: "prize-name" }, coinName(serial)),
-      h("small", { title }, note),
-    )
-  const small = (label: string, onclick: () => void) =>
-    h("button", { type: "button", className: "btn btn-secondary small", onclick }, label)
-  const price = (lamports: string) => h("b", { className: "row-price" }, `${sol(lamports)} SOL`)
-  const group = (title: string, rows: Node[], none: string) =>
-    h(
-      "section",
-      { className: "row-group" },
-      h("h2", {}, title),
-      rows.length
-        ? h("ul", { className: "prizes orders" }, rows)
-        : h("p", { className: "muted" }, none),
-    )
-
-  // Listings, offers and trade history are in the page but hidden until the index says trading is on.
-  let mounted = false
-  function mountTrading(wallet: string) {
-    if (mounted) return
-    mounted = true
-    showPulls(wallet)
-    for (const label of document.querySelectorAll<HTMLElement>(".profile .tabs label[hidden]"))
-      label.hidden = false
-    const pulls = document.querySelector(".profile .tabs input[value=pulls] + span")
-    if (pulls) setText(pulls, "Activity")
-  }
-  function showTrading(wallet: string) {
-    const data = trading
-    const listings = document.getElementById("p-listings"),
-      offers = document.getElementById("p-offers"),
-      trades = document.getElementById("p-trades")
-    if (!data || !listings || !offers || !trades) return
-    const view = (serial: number): TradeView | null =>
-      data.policy && { serial, policy: data.policy, wallet, onDone: () => void loadMarket() }
-    const run = (serial: number, open: (v: TradeView) => void) => () => {
-      const v = view(serial)
-      if (v) open(v)
-    }
-    const paused = !!data.policy?.paused
-    // An expired order returns nothing by itself: the row says what to do and keeps the one button that does it.
-    const listingRow = (l: ListingView) =>
-      h(
-        "li",
-        { className: l.expired ? "stale" : "" },
-        coinCell(
-          l.serial,
-          l.expired ? "Expired · delist to get the coin back" : timeLeft(l.expiry),
-        ),
-        price(l.price),
-        h(
-          "span",
-          { className: "row-actions" },
-          l.expired || paused
-            ? ""
-            : small(
-                "Edit price",
-                run(l.serial, (v) => openList(v, l.asset, l)),
-              ),
-          small(
-            "Delist",
-            run(l.serial, (v) => openDelist(v, l)),
-          ),
-        ),
-      )
-    const offerRow = (o: OfferView, received: boolean) =>
-      h(
-        "li",
-        { className: o.expired ? "stale" : "" },
-        coinCell(
-          o.serial,
-          received
-            ? `from ${short(o.buyer)} · ${timeLeft(o.expiry)}`
-            : o.expired
-              ? "Expired · cancel to get your SOL back"
-              : timeLeft(o.expiry),
-        ),
-        price(o.price),
-        h(
-          "span",
-          { className: "row-actions" },
-          received
-            ? small(
-                "Accept",
-                run(o.serial, (v) =>
-                  openAccept(v, o, data.listings.find((l) => l.asset === o.asset) ?? null),
-                ),
-              )
-            : small(
-                "Cancel",
-                run(o.serial, (v) => openCancel(v, o)),
-              ),
-        ),
-      )
-    const pausedNote = () =>
-      paused
-        ? h(
-            "p",
-            { className: "notice warn" },
-            "Trading is paused. You can still delist your coins and cancel your offers.",
-          )
-        : ""
-    listings.replaceChildren(
-      data.listings.length ? pausedNote() : "",
-      data.listings.length
-        ? h("ul", { className: "prizes orders" }, data.listings.map(listingRow))
-        : empty("Nothing listed. Open one of your coins to list it.", toMarket()),
-    )
-    offers.replaceChildren(
-      data.made.length ? pausedNote() : "",
-      group(
-        "Received",
-        data.received.map((o) => offerRow(o, true)),
-        "No offers on your coins yet.",
-      ),
-      group(
-        "Made",
-        data.made.map((o) => offerRow(o, false)),
-        "You have no open offers.",
-      ),
-    )
-    trades.replaceChildren(
-      data.activity.length
-        ? group(
-            "Trades",
-            data.activity.map((a) =>
-              h(
-                "li",
-                {},
-                a.serial
-                  ? coinCell(
-                      a.serial,
-                      TRADE[a.kind](a.role) +
-                        (a.time ? " · " + cardDate().format(a.time * 1000) : ""),
-                      a.time ? when(a.time) : undefined,
-                    )
-                  : h("span", { className: "grow" }, TRADE[a.kind](a.role)),
-                a.price ? price(a.price) : "",
-                txLink(a.signature, "Tx"),
-              ),
-            ),
-            "",
-          )
-        : "",
-      h("h2", { className: "group-title" }, "Pulls"),
-    )
-    for (const [value, n] of [
-      ["listings", data.listings.length],
-      ["offers", data.received.length],
-    ] as const) {
-      const label = document.querySelector(`.profile .tabs input[value=${value}]`)?.parentElement
-      label?.querySelector(".tab-count")?.remove()
-      if (n) label?.append(h("span", { className: "tab-count" }, String(n)))
-    }
-  }
-  async function loadMarket() {
-    const current = marketLoad()
-    const wallet = address
-    if (!wallet || !coinsBox!.isConnected) return
-    try {
-      const data = await walletMarket(wallet)
-      if (!current() || wallet !== address) return
-      trading = data
-      if (!data.policy) return
-      mountTrading(wallet)
-      showTrading(wallet)
-    } catch (error) {
-      if (!current() || wallet !== address) return
-      for (const id of ["p-listings", "p-offers", "p-trades"])
-        document.getElementById(id)?.replaceChildren(errorBox(error, loadMarket))
-    }
-  }
-  // With the indexer the page follows the live feed: coins, listings, offers and trades update on their own.
-  function follow() {
-    if (following) return
-    following = true
-    const coins = soon(() => void load())
-    const market = soon(() => void loadMarket())
-    onLive((change) => {
-      const all = change.action !== "update"
-      if (all || change.kinds.some((k) => ["prize", "draw", "pool"].includes(k))) coins()
-      if (
-        all ||
-        change.kinds.some((k) => ["listing", "offer", "sale", "activity", "market"].includes(k))
-      )
-        market()
-    })
-  }
-
   async function load(): Promise<void> {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const wallet = address
-    if (!wallet || !coinsBox!.isConnected) return
+    const requestScope = scope
+    if (!wallet || signal.aborted || !coinsBox!.isConnected) return
     try {
       const data = await inventory({ owner: wallet, page, limit: 20 })
-      if (!current() || wallet !== address) return
+      if (signal.aborted || !current() || requestScope !== walletScope()) return
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
-      readAfterRun(data.index, load)
-      showPulls(wallet)
-      if (data.index.live) {
-        follow()
-        if (data.index.live.trading && !trading) void loadMarket()
-      }
+      schedule?.(data.index)
       coinsBox!.replaceChildren(
-        h("p", { className: "fine" }, indexTime(data.index)),
-        !data.index.indexedAt
-          ? ""
-          : data.items.length
-            ? h(
-                "ul",
-                { className: "prizes" },
-                data.items.map((item) => coinCard(item, openCoin)),
-              )
-            : empty("No coins in this snapshot", toMarket()),
+        data.items.length
+          ? h(
+              "ul",
+              { className: "prizes" },
+              data.items.map((item) => coinCard(item, openDetail)),
+            )
+          : empty("No coins yet", toMarket()),
         data.pages > 1
           ? h(
               "nav",
@@ -494,19 +344,33 @@ export default function profile() {
             )
           : "",
       )
-    } catch (error) {
-      if (current() && wallet === address) coinsBox!.replaceChildren(errorBox(error, load))
+    } catch {
+      if (!signal.aborted && current() && requestScope === walletScope())
+        coinsBox!.replaceChildren(errorBox(load))
     }
   }
 
-  onSession((s) => {
-    if (!s.ready) return
-    if (!s.authenticated || !s.wallet) {
+  const off = onSession((s) => {
+    if (!s.ready && s.authenticated) return
+    const next = walletScope()
+    if (next !== scope || !s.authenticated) {
+      historySheet?.dispose()
+      historySheet = null
+      polling?.abort()
+    }
+    if (!next) {
+      if (!s.ready) return
+      scope = null
       address = null
-      trading = null
+      walletCard = undefined
       start()
-      marketLoad()
-      const wait = s.authenticated
+      if (s.wallet.kind === "unselected" || s.wallet.kind === "connecting") {
+        showReconnect(s.wallet.kind === "connecting")
+        return
+      }
+      reconnectButton = undefined
+      connectionNotice?.()
+      const wait = s.wallet.kind === "creating"
       walletBox.replaceChildren(
         h(
           "div",
@@ -515,7 +379,7 @@ export default function profile() {
           h(
             "p",
             { className: "wallet-sub" },
-            wait ? "One moment." : "Sign in with email or a Solana wallet.",
+            wait ? "One moment." : "Sign in with email, Google or a Solana wallet.",
           ),
         ),
         wait ? "" : signInButton(),
@@ -523,32 +387,40 @@ export default function profile() {
       if (!wait) {
         coinsBox.replaceChildren(empty("Sign in to see your coins", signInButton()))
         pullsBox.replaceChildren(empty("Sign in to see your pulls", signInButton()))
-        document.getElementById("p-trades")?.replaceChildren()
-        for (const [id, what] of [
-          ["p-listings", "listings"],
-          ["p-offers", "offers"],
-        ])
-          document
-            .getElementById(id)
-            ?.replaceChildren(empty(`Sign in to see your ${what}`, signInButton()))
       }
       return
     }
-    if (s.wallet.address === address) return
-    const wallet = s.wallet
-    address = wallet.address
+    if (!next || next === scope) return
+    scope = next
+    reconnectButton = undefined
+    connectionNotice?.()
+    address = next.address
     page = 1
-    trading = null
-    for (const id of ["p-coins", "p-listings", "p-offers", "p-trades"])
-      document.getElementById(id)?.replaceChildren()
-    for (const count of document.querySelectorAll(".profile .tab-count")) count.remove()
-    showWallet(wallet, null)
-    showPulls(wallet.address)
+    polling = new AbortController()
+    schedule = indexPoll(load, polling.signal)
+    showWallet(next, AbortSignal.any([signal, polling.signal]))
+    coinsBox.replaceChildren(
+      h("p", { className: "sr-only", role: "status" }, "Loading…"),
+      placeholders?.cloneNode(true) ?? "",
+    )
+    showPulls(next.address)
     void load()
-    void solBalance(wallet.address).then((balance) => {
-      if (address === wallet.address && balance != null) showWallet(wallet, balance)
-      else if (address === wallet.address)
-        walletBox.querySelector(".sk")?.replaceWith(document.createTextNode(""))
+    void readBalance(next.address).catch(() => {
+      if (signal.aborted || walletScope() !== next) return
+      unreadable = next
+      // An earlier answer no longer counts, and the next one is announced even if it is the same.
+      invalidateBalance(next.address)
+      paintBalance()
     })
   })
+  signal.addEventListener(
+    "abort",
+    () => {
+      off()
+      polling?.abort()
+      historySheet?.dispose()
+      connectionNotice?.()
+    },
+    { once: true },
+  )
 }

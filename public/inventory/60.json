@@ -1,17 +1,13 @@
 {
-  "name": "Delphira Dolphin Nymph #60",
+  "name": "Delphira Dolphin Nymph",
   "symbol": "LDEMO",
-  "description": "Delphira Dolphin Nymph #60 is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Delphira mint. It is entry 60 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Delphira Dolphin Nymph is a fictional silver decadrachm in the Hellenistic Sicilian style, credited to the imaginary Delphira mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/nymph.webp",
   "external_url": "https://testnet.luster.finance/coins/60",
   "attributes": [
     {
-      "trait_type": "Serial",
-      "value": 60
-    },
-    {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

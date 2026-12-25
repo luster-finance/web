@@ -1,17 +1,13 @@
 {
-  "name": "Methora Lion Helm #99",
+  "name": "Methora Lion Helm",
   "symbol": "LDEMO",
-  "description": "Methora Lion Helm #99 is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Methora mint. It is entry 99 of 100 in Luster Demo Edition, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "description": "Methora Lion Helm is a fictional silver tetradrachm in the Macedonian style, credited to the imaginary Methora mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
   "image": "https://testnet.luster.finance/inventory/images/lion.webp",
   "external_url": "https://testnet.luster.finance/coins/99",
   "attributes": [
     {
-      "trait_type": "Serial",
-      "value": 99
-    },
-    {
       "trait_type": "Edition",
-      "value": "Demo"
+      "value": "Luster Coin Pack"
     },
     {
       "trait_type": "Design",

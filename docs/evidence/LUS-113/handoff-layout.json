@@ -1,0 +1,703 @@
+{
+  "platform": "linux",
+  "arch": "x64",
+  "browser": "159.0.8154.58",
+  "runs": [
+    {
+      "device": "pc",
+      "version": "before",
+      "url": "http://127.0.0.1:5180/?review=funded&lang=en",
+      "status": 200,
+      "before": {
+        "viewport": [1440, 900],
+        "visualViewport": [1425, 900],
+        "document": 1425,
+        "client": 1425,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "during": {
+        "viewport": [1440, 900],
+        "visualViewport": [1440, 900],
+        "document": 1440,
+        "client": 1440,
+        "gutter": "auto",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 120,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1320,
+          "bottom": 64,
+          "left": 120
+        },
+        "main": {
+          "x": 120,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1320,
+          "bottom": 7506.296875,
+          "left": 120
+        },
+        "pack": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "hits": [true, true, true]
+      },
+      "atResult": {
+        "viewport": [1440, 900],
+        "visualViewport": [1440, 900],
+        "document": 1425,
+        "client": 1440,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "after": {
+        "viewport": [1440, 900],
+        "visualViewport": [1425, 900],
+        "document": 1425,
+        "client": 1425,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "flight": {
+        "first": {
+          "x": 569.9874877929688,
+          "y": 218.98687744140625,
+          "width": 299.934814453125,
+          "height": 299.934814453125,
+          "top": 218.98687744140625,
+          "right": 869.9223022460938,
+          "bottom": 518.9216918945312,
+          "left": 569.9874877929688
+        },
+        "last": {
+          "x": 637.9375,
+          "y": 226.046875,
+          "width": 164.078125,
+          "height": 164.078125,
+          "top": 226.046875,
+          "right": 802.015625,
+          "bottom": 390.125,
+          "left": 637.9375
+        }
+      },
+      "target": {
+        "x": 630.453125,
+        "y": 226.0625,
+        "width": 164.078125,
+        "height": 164.078125,
+        "top": 226.0625,
+        "right": 794.53125,
+        "bottom": 390.140625,
+        "left": 630.453125
+      },
+      "deltaLTRB": [7.484375, 7.484375, -0.015625, -0.015625],
+      "receipt": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+      "proof": "✓ Selection replayed from ORAO: #10",
+      "errors": [],
+      "failed": [],
+      "origins": ["http://127.0.0.1:5180"],
+      "posts": [
+        ["http://127.0.0.1:5180/api/design-rpc?lamports=420000000", "getBalance"],
+        ["http://127.0.0.1:5180/api/design-rpc?lamports=420000000", "getBalance"]
+      ]
+    },
+    {
+      "device": "pc",
+      "version": "fixed",
+      "url": "http://127.0.0.1:5181/?review=funded&lang=en",
+      "status": 200,
+      "before": {
+        "viewport": [1440, 900],
+        "visualViewport": [1425, 900],
+        "document": 1425,
+        "client": 1425,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "during": {
+        "viewport": [1440, 900],
+        "visualViewport": [1440, 900],
+        "document": 1440,
+        "client": 1440,
+        "gutter": "auto",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "pack": {
+          "x": 0,
+          "y": 0,
+          "width": 1440,
+          "height": 900,
+          "top": 0,
+          "right": 1440,
+          "bottom": 900,
+          "left": 0
+        },
+        "hits": [true, true, true]
+      },
+      "atResult": {
+        "viewport": [1440, 900],
+        "visualViewport": [1440, 900],
+        "document": 1425,
+        "client": 1440,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "after": {
+        "viewport": [1440, 900],
+        "visualViewport": [1425, 900],
+        "document": 1425,
+        "client": 1425,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 112.5,
+          "y": 0,
+          "width": 1200,
+          "height": 64,
+          "top": 0,
+          "right": 1312.5,
+          "bottom": 64,
+          "left": 112.5
+        },
+        "main": {
+          "x": 112.5,
+          "y": 65,
+          "width": 1200,
+          "height": 7441.296875,
+          "top": 65,
+          "right": 1312.5,
+          "bottom": 7506.296875,
+          "left": 112.5
+        },
+        "hits": null
+      },
+      "flight": {
+        "first": {
+          "x": 570.0031127929688,
+          "y": 219.00250244140625,
+          "width": 299.934814453125,
+          "height": 299.934814453125,
+          "top": 219.00250244140625,
+          "right": 869.9379272460938,
+          "bottom": 518.9373168945312,
+          "left": 570.0031127929688
+        },
+        "last": {
+          "x": 630.453125,
+          "y": 226.0625,
+          "width": 164.078125,
+          "height": 164.078125,
+          "top": 226.0625,
+          "right": 794.53125,
+          "bottom": 390.140625,
+          "left": 630.453125
+        }
+      },
+      "target": {
+        "x": 630.453125,
+        "y": 226.0625,
+        "width": 164.078125,
+        "height": 164.078125,
+        "top": 226.0625,
+        "right": 794.53125,
+        "bottom": 390.140625,
+        "left": 630.453125
+      },
+      "deltaLTRB": [0, 0, 0, 0],
+      "receipt": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+      "proof": "✓ Selection replayed from ORAO: #10",
+      "errors": [],
+      "failed": [],
+      "origins": ["http://127.0.0.1:5181"],
+      "posts": [
+        ["http://127.0.0.1:5181/api/design-rpc?lamports=420000000", "getBalance"],
+        ["http://127.0.0.1:5181/api/design-rpc?lamports=420000000", "getBalance"]
+      ]
+    },
+    {
+      "device": "sp",
+      "version": "before",
+      "url": "http://127.0.0.1:5180/?review=funded&lang=en",
+      "status": 200,
+      "before": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "during": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "auto",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "pack": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844,
+          "top": 0,
+          "right": 390,
+          "bottom": 844,
+          "left": 0
+        },
+        "hits": [true, true, true]
+      },
+      "atResult": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "after": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "flight": {
+        "first": {
+          "x": 89.70562744140625,
+          "y": 206.9668731689453,
+          "width": 210.55914306640625,
+          "height": 210.5591278076172,
+          "top": 206.9668731689453,
+          "right": 300.2647705078125,
+          "bottom": 417.5260009765625,
+          "left": 89.70562744140625
+        },
+        "last": {
+          "x": 118.265625,
+          "y": 78.296875,
+          "width": 153.46875,
+          "height": 153.46875,
+          "top": 78.296875,
+          "right": 271.734375,
+          "bottom": 231.765625,
+          "left": 118.265625
+        }
+      },
+      "target": {
+        "x": 118.265625,
+        "y": 78.296875,
+        "width": 153.46875,
+        "height": 153.46875,
+        "top": 78.296875,
+        "right": 271.734375,
+        "bottom": 231.765625,
+        "left": 118.265625
+      },
+      "deltaLTRB": [0, 0, 0, 0],
+      "receipt": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+      "proof": "✓ Selection replayed from ORAO: #10",
+      "errors": [],
+      "failed": [],
+      "origins": ["http://127.0.0.1:5180"],
+      "posts": [
+        ["http://127.0.0.1:5180/api/design-rpc?lamports=420000000", "getBalance"],
+        ["http://127.0.0.1:5180/api/design-rpc?lamports=420000000", "getBalance"]
+      ]
+    },
+    {
+      "device": "sp",
+      "version": "fixed",
+      "url": "http://127.0.0.1:5181/?review=funded&lang=en",
+      "status": 200,
+      "before": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "during": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "auto",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "pack": {
+          "x": 0,
+          "y": 0,
+          "width": 390,
+          "height": 844,
+          "top": 0,
+          "right": 390,
+          "bottom": 844,
+          "left": 0
+        },
+        "hits": [true, true, true]
+      },
+      "atResult": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "after": {
+        "viewport": [390, 844],
+        "visualViewport": [390, 844],
+        "document": 390,
+        "client": 390,
+        "gutter": "stable",
+        "scroll": [0, 0],
+        "bar": {
+          "x": 16,
+          "y": 0,
+          "width": 358,
+          "height": 64,
+          "top": 0,
+          "right": 374,
+          "bottom": 64,
+          "left": 16
+        },
+        "main": {
+          "x": 16,
+          "y": 65,
+          "width": 358,
+          "height": 14421.265625,
+          "top": 65,
+          "right": 374,
+          "bottom": 14486.265625,
+          "left": 16
+        },
+        "hits": null
+      },
+      "flight": {
+        "first": {
+          "x": 89.70562744140625,
+          "y": 206.9668731689453,
+          "width": 210.55914306640625,
+          "height": 210.5591278076172,
+          "top": 206.9668731689453,
+          "right": 300.2647705078125,
+          "bottom": 417.5260009765625,
+          "left": 89.70562744140625
+        },
+        "last": {
+          "x": 118.265625,
+          "y": 78.296875,
+          "width": 153.46875,
+          "height": 153.46875,
+          "top": 78.296875,
+          "right": 271.734375,
+          "bottom": 231.765625,
+          "left": 118.265625
+        }
+      },
+      "target": {
+        "x": 118.265625,
+        "y": 78.296875,
+        "width": 153.46875,
+        "height": 153.46875,
+        "top": 78.296875,
+        "right": 271.734375,
+        "bottom": 231.765625,
+        "left": 118.265625
+      },
+      "deltaLTRB": [0, 0, 0, 0],
+      "receipt": "https://explorer.solana.com/address/BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4?cluster=devnet",
+      "proof": "✓ Selection replayed from ORAO: #10",
+      "errors": [],
+      "failed": [],
+      "origins": ["http://127.0.0.1:5181"],
+      "posts": [
+        ["http://127.0.0.1:5181/api/design-rpc?lamports=420000000", "getBalance"],
+        ["http://127.0.0.1:5181/api/design-rpc?lamports=420000000", "getBalance"]
+      ]
+    }
+  ]
+}

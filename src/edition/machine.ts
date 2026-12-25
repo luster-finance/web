@@ -1,13 +1,13 @@
 import { percent, prizeOf } from "../gacha/prizes.ts"
-// Views of the draw on Market: recent pulls, the reveal, the result with its proof and how a draw is decided.
+// Views the draw and the lists of draws share: recent pulls, a finished draw in a list, and the frame of a result.
 // Tiers and values are demo data (src/gacha/prizes.ts) and every value on screen says so.
-import { NOT_SET, valueNote, valueText } from "../gacha/values.ts"
-import { asset } from "../inventory/metadata.ts"
-import { addressLink, tierLabel, txLink } from "../inventory/view.ts"
-import { ago, h, short } from "../ui.ts"
-import { coinName } from "./coin-name.ts"
+import { displayYen as yen } from "../i18n/browser"
+import { asset, coinDisplayName, imagePath } from "../inventory/v3.ts"
+import { ago, h } from "../ui.ts"
+import { tierLabel } from "../v3/view.ts"
+import { openSheet } from "./sheet"
 
-const imagePath = (file: string) => `/inventory/images/${file}`
+// Loads at once: the box keeps its size and a placeholder until the image arrives, so nothing beside it moves.
 export const thumb = (serial: number, size = 40) =>
   h("img", {
     className: "thumb pending",
@@ -16,7 +16,6 @@ export const thumb = (serial: number, size = 40) =>
     alt: "",
     width: size,
     height: size,
-    loading: "lazy",
   })
 
 export interface RecentDraw {
@@ -24,188 +23,166 @@ export interface RecentDraw {
   serial: number
   blockTime: number | null
 }
-/** The items of the recent-pulls strip. Each one opens its coin. */
-export function recentPulls(draws: RecentDraw[], open: (serial: number) => void, now = Date.now()) {
-  if (!draws.length) return [h("li", { className: "pull-note" }, "No recent pulls indexed.")]
-  return draws.map((draw) => {
-    const prize = prizeOf(draw.serial)
-    return h(
-      "li",
-      {},
+/** One item of the recent-pulls ticker. It opens its coin. */
+export function pullItem(
+  draw: RecentDraw,
+  open: (serial: number, opener: HTMLButtonElement) => void,
+  now = Date.now(),
+) {
+  const coin = asset(draw.serial),
+    prize = prizeOf(draw.serial),
+    name = coinDisplayName(coin),
+    price = yen(prize.valueJpy),
+    jpy = String(prize.valueJpy)
+  return h(
+    "li",
+    { dataset: { signature: draw.signature } },
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pull",
+        onclick(this: HTMLButtonElement) {
+          open(draw.serial, this)
+        },
+      },
+      thumb(draw.serial, 36),
       h(
-        "button",
-        { type: "button", className: "pull", onclick: () => open(draw.serial) },
-        thumb(draw.serial, 36),
+        "span",
+        { className: "pull-text", dataset: { name } },
+        h("b", {}, name),
         h(
-          "span",
-          { className: "pull-text" },
-          h("b", {}, coinName(draw.serial)),
-          h(
-            "small",
-            {},
-            tierLabel(prize.tier, prize.tierName),
-            draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
-          ),
+          "small",
+          {},
+          tierLabel(prize.tier, prize.tierName),
+          draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
         ),
-        h("span", { className: "pull-value" }, valueText(draw.serial) ?? NOT_SET),
       ),
-    )
-  })
+      h(
+        "span",
+        { className: "pull-price" },
+        h("span", { className: "pull-value", dataset: { jpy } }, price),
+        h("span", { ariaHidden: "true", dataset: { jpy } }, price),
+      ),
+    ),
+  )
 }
 
-export function fairness(addresses: { program: string; pool: string; collection: string }) {
-  const step = (title: string, text: string) => h("li", {}, h("b", {}, title + " "), text)
+export type ResultCard = {
+  name: string
+  title: HTMLHeadingElement
+  content: HTMLElement
+  actions?: HTMLElement
+}
+
+export function drawResultFrame(
+  name: string,
+  serial: number,
+  body: (Node | string)[],
+  actions?: HTMLElement,
+): ResultCard {
+  const coin = asset(serial)
+  return {
+    name,
+    title: h("h2", {}, name),
+    content: h(
+      "section",
+      {
+        className: "result-card",
+        ariaLabel: "Draw result",
+        dataset: { tier: prizeOf(serial).tier },
+      },
+      h(
+        "div",
+        { className: "result-img" },
+        h("img", {
+          src: imagePath(coin.image),
+          alt: `${name}, illustrative photo of a fictional coin`,
+          width: 320,
+          height: 320,
+        }),
+      ),
+      body,
+    ),
+    actions,
+  }
+}
+
+export function resultPrize(serial: number, poolBefore?: number | null) {
+  const prize = prizeOf(serial)
   return [
-    h("h2", {}, "Nobody picks the coin"),
     h(
-      "ol",
-      { className: "how" },
-      step(
-        "The prizes exist first.",
-        "All 100 coins were minted before any draw. A draw moves one.",
-      ),
-      step(
-        "Your place is fixed first.",
-        "Your request records a receipt and asks ORAO VRF for a random value in one transaction.",
-      ),
-      step("Oracles sign the value.", "Neither you nor Luster can choose it or retry it."),
-      step(
-        "A public rule picks the coin.",
-        "Every coin left is equally likely. This page repeats the calculation and shows whether it matches.",
-      ),
+      "p",
+      { className: "result-tier" },
+      tierLabel(prize.tier, prize.tierName),
+      poolBefore ? h("span", { className: "result-odds" }, "1/" + poolBefore) : "",
     ),
     h(
       "p",
-      { className: "fine" },
-      "Program ",
-      addressLink(addresses.program),
-      " · Pool ",
-      addressLink(addresses.pool),
-      " · Collection ",
-      addressLink(addresses.collection),
+      { className: "prize-value" },
+      h(
+        "span",
+        {},
+        h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
+        " demo value",
+        poolBefore ? " ·" : "",
+      ),
+      ...(poolBefore
+        ? [" ", h("span", {}, `1 of ${poolBefore}, a ${percent(1 / poolBefore)} chance`)]
+        : []),
     ),
   ]
 }
 
-export type Beat = "sealed" | "randomness" | "handover" | "reveal"
-/** The reveal stage: a sealed disc that turns while the draw runs and flips to the coin once it is known. */
-export function stage(beat: Beat, text: string, serial?: number | null) {
-  const coin = beat === "reveal" && serial ? asset(serial) : null
+/** One finished draw in a list. Its name opens the result, if it has one. */
+export function pullRow({
+  title,
+  image,
+  summary,
+  open,
+  meta = [],
+}: {
+  title: string
+  image: HTMLElement
+  summary: (Node | string)[]
+  open?: (opener: HTMLButtonElement) => void
+  meta?: (Node | string)[]
+}) {
   return h(
-    "div",
-    { className: "reveal", dataset: { beat } },
+    "li",
+    {},
+    image,
     h(
-      "div",
-      { className: "disc", ariaHidden: "true" },
-      h("span", { className: "ring" }),
-      h(
-        "span",
-        { className: "faces" },
-        h("span", { className: "face sealed" }, h("i", {})),
-        h(
-          "span",
-          { className: "face coin" },
-          coin ? h("img", { src: imagePath(coin.image), alt: "", width: 320, height: 320 }) : "",
-        ),
-      ),
+      "span",
+      { className: "grow" },
+      open
+        ? h(
+            "button",
+            {
+              type: "button",
+              className: "link-button",
+              onclick(this: HTMLButtonElement) {
+                open(this)
+              },
+            },
+            title,
+          )
+        : h("span", {}, title),
+      h("br"),
+      summary,
     ),
-    h("p", { className: "reveal-text", role: "status" }, text),
+    meta,
   )
 }
 
-export interface ResultView {
-  serial: number
-  name?: string
-  asset: string
-  owner?: string
-  replayed: number | null
-  receipt: string
-  randomness: string
-  sequence: number
-  requestSig?: string
-  settleSig: string | null
-  /** Coins in the pool when this draw settled, from the receipt. */
-  poolBefore?: number | null
-  ownerOk: boolean
-  replayOk: boolean
-}
-type Indexed = { slot?: number; from?: string | null; to?: string | null; pending?: boolean } | null
-
-export function resultCard(
-  v: ResultView,
-  indexed: Indexed,
-  poolNow: number | null,
-  again: () => void,
+export function openResultSheet(
+  { name, title, content, actions }: ResultCard,
+  options: {
+    opener?: HTMLElement | null
+    onClose?: () => void
+    entrance?: "media"
+    fullHeight?: boolean
+  } = {},
 ) {
-  const coin = asset(v.serial),
-    prize = prizeOf(v.serial)
-  const name = coinName(v.serial)
-  const check = (ok: boolean | null, text: string) =>
-    h(
-      "li",
-      { className: ok ? "ok" : ok === null ? "pending" : "bad" },
-      h("span", { ariaHidden: "true" }, ok ? "✓ " : ok === null ? "… " : "✗ "),
-      text,
-    )
-  const row = (label: string, ...value: (Node | string)[]) =>
-    h("div", {}, h("dt", {}, label), h("dd", {}, value))
-  return h(
-    "section",
-    { className: "result-card", ariaLabel: "Draw result", dataset: { tier: prize.tier } },
-    h(
-      "div",
-      { className: "result-img" },
-      h("img", {
-        src: imagePath(coin.image),
-        alt: `${name}, illustrative photo of a fictional coin`,
-        width: 320,
-        height: 320,
-      }),
-    ),
-    h("p", { className: "result-tier" }, tierLabel(prize.tier, prize.tierName)),
-    h("h2", {}, name),
-    h(
-      "p",
-      { className: "prize-value" },
-      h("b", {}, valueText(v.serial) ?? NOT_SET),
-      " " + valueNote(),
-      v.poolBefore ? ` · 1 of ${v.poolBefore}, a ${percent(1 / v.poolBefore)} chance` : "",
-    ),
-    h(
-      "ul",
-      { className: "checks" },
-      check(v.replayOk, `Selection replayed from ORAO: #${v.replayed ?? "—"}`),
-      check(v.ownerOk, `Owner is your wallet ${short(v.owner)}`),
-      check(
-        indexed?.slot ? true : null,
-        indexed?.slot
-          ? `Transfer indexed at slot ${indexed.slot.toLocaleString("en-US")}`
-          : "Waiting for the index",
-      ),
-    ),
-    h(
-      "details",
-      { className: "proof" },
-      h("summary", {}, "Proof"),
-      h(
-        "dl",
-        { className: "facts" },
-        row("Asset", addressLink(v.asset)),
-        row("Receipt", addressLink(v.receipt), ` · queue position ${v.sequence + 1}`),
-        row("Randomness", addressLink(v.randomness), " (ORAO VRF)"),
-        row("Request", v.requestSig ? txLink(v.requestSig) : "—"),
-        row("Transfer", v.settleSig ? txLink(v.settleSig) : "settled by another wallet"),
-        row(
-          "Pool",
-          v.poolBefore ? `${v.poolBefore} before → ${poolNow ?? "…"} now` : `${poolNow ?? "…"} now`,
-        ),
-      ),
-    ),
-    h(
-      "p",
-      { className: "actions" },
-      h("button", { type: "button", className: "btn btn-primary", onclick: again }, "Done"),
-      h("a", { className: "btn btn-secondary", href: "/profile" }, "Your coins"),
-    ),
-  )
+  return openSheet(name, content, { ...options, title, actions })
 }

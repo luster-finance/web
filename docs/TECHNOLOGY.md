@@ -8,76 +8,143 @@ PR レビュー用のビルドは [専用 Wrangler 設定](../wrangler.pr-previe
 
 Wallet Standard の検出、Solana RPC、署名要求、localStorage はブラウザで実行する。`#wallet-controls` の workerd 用エントリーはサーバーレンダリング時のウォレット SDK 読み込みを防ぐ。
 
+Gacha、Market、コイン詳細、Profile の通常クリックは Vinext App Router で遷移し、`src/app/(site)/layout.tsx` の共通ヘッダーとブラウザ内の Privy セッションを引き継ぐ。各 URL は Worker が個別にレンダリングする。`scripts/vinext-route-commit.ts` は固定バージョンの Vinext が承認した画面更新と履歴復元を `src/route-commit.ts` に通知し、確定そのものは Vinext の順序のまま行う。メニュー押下時のフェードは、同じアダプターが Vinext の `peekSettledPrefetchResponseForNavigation` から返す先読みの確定状態で決める。リンクで開いた画面は、最初のコマからスクロール位置 0 で始める。Vinext は新しい画面の先頭がヘッダーの裏にあっても見えていると判定して位置を残すため、アダプターがその判定を外す。Vinext を更新するときはアダプターを確認し、遷移と戻る・進むを実ブラウザで検証する。
+
+Privy は共有レイアウト直下の同じ要素に一度だけマウントする。ヘッダーの認証枠は高さ 40px で、ゲスト時は幅 96px、認証済みは幅 40px。前回のセッション状態は読み込み中の幅を選ぶために使い、実際のセッションが表示と操作を決める。ヘッダーとモバイルの下部タブは固定し、本文の動きは [DESIGN.md](DESIGN.md) に従う。ウォレットの復元と操作失敗の表示は、通常ビルドと別の `design-review` ビルドで模擬できる。
+
+再読み込みでは、Privyが認証した利用者の登録済みSolanaアドレスで残高とコインを読む。外部ウォレットへの接続許可は購入時、または複数の登録から口座を決められない時の再接続操作で求める。見積もり、署名、送信の前に、接続中のアドレスが表示に使うアドレスと一致することを確認する。Phantomは接続が切れたことをページへ知らせない場合がある。署名を未許可(エラー4100)として断られた時だけ、覚えている口座を切り離す([src/phantom-wallet.ts](../src/phantom-wallet.ts))。切り離せない時は口座がないものとして扱い、Phantomへ直接つなぎに行く。サインインの文面は、同じ口座につなぎ直せた時に1回だけ頼み直す。購入の取引は頼み直さず、次に押した時につなぎ直し、新しい見積もりから始める。Devnetに切り替えたPhantomは、Privyが既定で作るmainnetのサインインの文面を断る。その時だけ`useLoginWithSiws`でDevnetの文面を1回作り、成功したら画面を1回再読み込みし、保存済みのセッションを読む。Playwrightの`wallet-reload`ビルドはPrivyの認証応答とウォレットだけを模擬する。`phantom-reconnect.spec.ts`は公開ビルドで本物のPrivy SDKを動かし、認証サーバーとPhantomを模擬する(`e2e/phantom.ts`)。実アカウントの作成や購入の署名、送信は行わない。
+
+### メニューの切り替え
+
+Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の代金だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
+
+メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
+
+確定のコミットでは新しい画面全体のレイアウトを強制しない。押した時点で先頭に移っているため Vinext のスクロール確認（`scroll: false`）を使わず、`#content` へのフォーカスは次のフレームで、ページのモジュールの起動はそのフレームの後に行う。言語・通貨・レートが表示中と同じなら、全文の書き換え（`updateDisplay`）もしない。
+
+最初の部分は確定後と同じ見た目で描く。Gacha の「今すぐ引く」と Market のチップは `aria-disabled` で、モジュールが引き継ぐまで何も起動しない。Profile の本文はセッションを含まないため、未ログインの案内と骨組みの両方を持つ。共通シェル（`src/wallet-controls.ts`）がセッションの状態を `html[data-session]`（`unknown`・`in`・`out`）に書き、未ログインと分かっている場合だけ案内を出す。
+
+`src/v3/api.ts` の `latestPool`・`latestPulls` は、最後に受け取った公開の在庫と抽選履歴を返す。表示だけに使い、裏で新しい値を読む。抽選の記録と送信前の確認には使わない。所有コインと残高はウォレットごとに読み、この経路には入れない。抽選の完了時に破棄する。
+
+`bun e2e/measure-navigation.ts <URL> <名前>` は、押してから選択表示、最初の画面、全体の描画までを段階別に測る。`--wallet` は署名できないテスト用ウォレット、`--cdp` はログイン済みの Chrome を使う。
+
 ## 設定とデータ
 
-[wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`COINGECKO_API_KEY` と `QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
+[wrangler.jsonc](../wrangler.jsonc) が Worker 名、カスタムドメイン、互換日、公開アセット、環境変数の正本。API は Worker 上の `cloudflare:workers` から環境を受け取る。`QUOTE_SIGNING_KEY` は Workers secrets に設定し、リポジトリには保存しない。ローカル設定は [.env.example](../.env.example) に従う。
 
-在庫のインデックスは `INDEX_DB`（D1）に保存する。`worker/entry.ts` が毎分の cron と `/api/*` を受け、ページと有料券 API は vinext に渡す。`INVENTORY_RPC_URLS` は Worker 側に設定し、ローカルでは Wrangler の D1 を使う。
+V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が毎分のcronと`/api/v3/*`を受け、ページと見積もりのAPIはvinextに渡す。`V3_RPC_URLS`はWorker側に設定し、ローカルではWranglerのD1を使う。WorkerのRPCリクエストは`redirect: "error"`を指定する。互換日`2026-12-01`では、`worker/entry.ts`を使う各Wrangler設定で`fetch_redirect_error`を有効にする。
 
-## ライブデータとマーケット
+テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
-`INDEXER_URL`（contracts の `indexer/` の非公開オリジン）を設定すると、`/api/*` は同じ応答形式のままインデクサーから答え、`/api/live/stream` がインデクサーの SSE をそのままブラウザへ中継する。未設定なら D1 の経路だけが動き、cron も従来どおり D1 を更新する（設定時は cron の D1 更新を止める）。インデクサーの前段に認証プロキシがある場合は `INDEXER_TOKEN` を Workers secret に入れる。インデクサーのオリジンとトークンはブラウザに出さない。
+- 配信: バージョンをアップロードする前に `bun run db:prepare --remote` を成功させる（[段階配信](DEPLOYMENT.md)の最初の手順）。準備が失敗したら配信に進まない。公開中の Worker はそのまま動く。
+- 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
+- 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
+- 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
 
-取引は `MARKETPLACE_ENABLED=true`、`MARKETPLACE_PROGRAM_ID`（そのクラスタのマーケットプログラム）、`INDEXER_URL` の 3 つがそろったときだけ有効になる。本番の `wrangler.jsonc` は `MARKETPLACE_ENABLED=false` で、LUS-52 のデプロイ後に切り替える。
+列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
 
-| クラスタ | マーケットプログラム                                                |
-| -------- | ------------------------------------------------------------------- |
-| localnet | `3cRDTSe3vLkKkGvfG9Rid8cTsPh5kFT6JzAaYCGgH6m4`（IDL の genesis ID） |
-| Devnet   | 未デプロイ（LUS-52 で決まる ID を `MARKETPLACE_PROGRAM_ID` に設定） |
+抽選の状態はオンチェーンのチケットと証明の記録にある。ブラウザには、送信する前に署名と有効期限を保存し(`src/gacha/purchase-record.ts`)、再読み込みの後は同じ購入を読み直す。届いた結果が保存済みで未表示なら、その結果から開封を続ける。結果を表示したら、結果の保存と進行中の記録の解除を1回の書き込みで行う。
 
-`INDEXER_MACHINE_ID` に weighted machine の PDA を指定すると、その機械の公表確率、残数、宣言額を表示する。未指定時は Demo Collection のプールを読む。weighted machine 用のチケット発行は未実装のため、表示中は新しい抽選を開始できない。マーケットの取引対象は Demo Collection コレクション。
+取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。値がチェーンに残るのは約3分間なので、終わらなければ「照合していない」で確定する。
 
-ブラウザの RPC は Solana Devnet。ビルド時の `VITE_SOLANA_RPC` はローカル validator 向けの上書きで、本番ビルドでは設定しない。ローカル実行では `CLOUDFLARE_INCLUDE_PROCESS_ENV=true` を付けるとシェルの環境変数が Worker に渡る。マーケットの IDL と型は contracts の `client/idl/marketplace.json`・`client/types/marketplace.ts` を `src/contracts/idl/` にコピーしたもの。
+### 抽選の見積もり
 
-無料・有料の抽選は同じプールと受領記録を使う。有料券は署名付き見積りを添えて支払いと抽選要求を同時に記録し、ORAO の応答後にコインを受け取る。ブラウザには署名の確認と再試行に使う情報を保存する。プログラム IDL の TypeScript 宣言は次のコマンドで再生成できる。
+`GET /api/gacha/status` は受付の状態（`open`・`stopped`・`unavailable`）を返す。`POST /api/gacha/quote` は買い手と request ID を受け取り、精算 Worker の予約が取れた時だけ、90秒で切れる見積もりに署名する。設定が足りない、または読めない時は `unavailable`、回数の上限を超えた時は 429 で `limited` を返す。原因は Workers Logs の `draw-stopped`・`draw-unavailable`・`draw-limited` で確かめる。
+
+画面は8バイトの乱数を送る。request IDは、Workerが署名する期限をリトルエンディアンの8バイトで表し、乱数を続けた16バイト。ブラウザーも署名された見積もりの期限から同じIDを組み立て、署名を求める前に券のアドレスを照合する。契約更新後の公開版は `wrangler.jsonc` で `QUOTE_REQUEST_ID=timed-only` を設定し、更新前から開いたタブが送る旧16バイトの入力には `409` と `LegacyRequestId` を返す。画面はページの再読み込みを案内する。
+
+見積もりの期限が確定済みClock sysvarの時刻より3,600秒を超えて先なら、予約と署名を行わず`QuoteTtlTooLong`を返す。試験者だけに発行する間、公開の受付表示は準備中になり、`DRAW_RENT_RETURN`は設定しない。接続済みの試験者の画面はウォレットの公開アドレスを受付照会に添え、見積もりの発行時にも同じ許可リストを照合する。一般再開時は契約と精算Workerの反映を確認し、`QUOTE_BUYERS=*`、`QUOTE_REQUEST_ID=timed-only`、`DRAW_RENT_RETURN=1`でWebを公開する。公開版の `wrangler.jsonc` はこの3つを設定済み。保管料を返す説明は`DRAW_RENT_RETURN`で切り替え、一般再開後の緊急停止中も表示を保つ。
+
+一般再開後は費用の行で保管料が後で戻ると案内する。返金通知には返金額を表示し、抽選用のアカウントが閉じられた後に保管料が戻ること、買い手側の操作が不要なこと、ネットワーク手数料は戻らないことを本文に記載する。Proofにも保管料が戻る条件を示す。
+
+公開の写しは `GET /ecvrf-proofs/<genesis>/<program>/<ticket>/<purchaseSignature>.json` にある。Web Workerは `ECVRF_PROOFS` で `luster-ecvrf-proofs` の同じキーを読み、保存された本文をそのまま返す。バケットを作成してからWeb、精算Workerの順に配備する。PRプレビューにはこのbindingを渡さない。
+
+Proofを開くと、まず確定済みの取引履歴からProofを組み立てて照合する。履歴だけで組み立てられず、抽選用の両アカウントの閉鎖を確認した時は公開の写しを読む。写しが読めなければ閉鎖イベントからの復元も試す。SDKで購入署名と取引履歴を照合し、写しの不一致と、履歴を取得できない結果を区別する。
+
+未着と判断するのは、期限切れが確定し、署名・券・証明の記録が見つからず、その後に公開の写しの経路が空の404を返した時。確定を知ったのに結果が読めない場合は、署名の状態が示すスロットか、現時点の確定済みスロットを下限として両アカウントを読み直す。結果が読めるまで、記録と署名を残して同じ購入を再確認する。
+
+代金は `src/gacha/draw-price.json` の `lamports` だけで決める。画面と Worker は同じ `drawPrice()` で読む。
+
+| 設定                                                             | 種類            | 内容                                                                                                                           |
+| ---------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `SETTLER`                                                        | Service Binding | 精算 Worker `luster-settler` の `SettlerEntrypoint`。RPC の型は [worker/settler-api.ts](../worker/settler-api.ts)              |
+| `QUOTE_BUYERS`                                                   | 変数            | 見積もりを出す買い手のアドレス（カンマ区切り）。全員に出す時は `*`。空の値や誤ったアドレスが1つでもあれば、誰にも出さない      |
+| `QUOTE_REQUEST_ID`                                               | 変数            | 受け付ける購入番号の形。`timed-only` は8バイトだけ。未設定か `compatible` なら旧16バイトも受ける。ほかの値では、誰にも出さない |
+| `DRAW_RENT_RETURN`                                               | 変数            | `1` なら、費用、返金、Proofに、保管料が後で戻る説明を出す。未設定かほかの値なら、費用は戻らないと説明する                      |
+| `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                                   |
+| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                               |
+| `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                            |
+
+`SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
+
+IP アドレス、買い手、全体の順に数え、先に断った分は後の数に入れない。IPv6 は /64 を1つと数える。数は Cloudflare の拠点ごとに分かれ、遅れて反映されるので、`QUOTE_TOTAL_LIMITER` も拠点ごとのおおよその上限になる（[Cloudflare の説明](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#accuracy)）。厳密な全体の上限にはならないので、それは精算Workerの側で設ける。
+
+### 抽選の SDK
+
+`src/contracts/idl/sdk` は contracts の `client/` の写し。プログラム ID は写した IDL の `address` が正本。ブラウザと索引が読む `src/contracts/clusters.json` の `programId` との一致は単体テストで確かめる。版を替える時は、手元の contracts の clone とコミットを渡して実行する。
 
 ```sh
-anchor idl type src/contracts/idl/payments.json -o src/contracts/idl/payments.d.ts
-anchor idl type src/contracts/idl/inventory_draw.json -o src/contracts/idl/inventory_draw.d.ts
+bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 ```
+
+変わるのは `src/contracts/idl/sdk` だけで、写し元のコミットと各ファイルの blob は `source.json` に残る。写しを手で直すと単体テストが失敗する。
 
 ## 検証
 
-`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、ビルド済みアプリに対する Chromium テストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）、ビルド済み CSS で select がピル型と独自の矢印になること（`e2e/controls.spec.ts`）を確認する。単体テストの `tests/style.test.ts` は `src/style.css` の select・text 系 input の角丸と `appearance` を検査する。Devnet に実取引を送るテスト（`inventory-draw.devnet`・`pay.devnet`）は明示依頼があるときだけ実行する。マーケットとライブフィードの Chromium テスト（`market.localnet`）はローカル validator と実インデクサーに対して実行し、Devnet には接続しない。CI では実行しない。起動方法は [README](../README.md#live-data-and-marketplace-lus-44-lus-49) にある。
+`bun run check` は整形、型を使う lint、TypeScript、単体テストを実行する。CI は凍結した Bun lockfile でインストールし、同じ検査、Wrangler の dry-run、変更に応じてビルド済みアプリに対するChromiumとWebKitのテストを実行する。Chromium テストは 2 ページの表示、廃止 URL の 301 転送、読み込み中のレイアウトシフト（低速回線と CPU 4 倍減速で 0.01 以下）を確認する。Devnet に実取引を送るテスト（`purchase.devnet`）は明示依頼があるときだけ実行する。起動方法は [README](../README.md#commands) にある。
+
+[check.yml](../.github/workflows/check.yml)はPRと`release/**`、`main`へのpushで動く。マージ条件の`check`は[変更ファイルの判定](../scripts/ci-scope.ts)と必要なジョブの成功を確認する。失敗・取り消し・予定外のスキップは通さない。複数の段階に該当するときは一番高い段階を使う。
+
+ドラフトPRでは変更判定、ビルド、テスト、PRプレビュービルドを省き、必須の`check`は「ドラフトPRのため検査していません。」と表示して失敗する。レビュー可能にすると、その時点のコミットで変更に応じた検査とプレビュービルドが始まる。ドラフトに戻すと実行中のPR検査、プレビュービルド、ラベルから起動した全検査を取り消す。
+
+| 段階 | 変更対象                                                                                                                  | 検査                                                                                                                      |
+| ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                              | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
+| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、言語メニューとサイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
+| 3    | 購入、署名、サインインなど                                                                                                | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
+| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                                | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
+
+購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。レビュー可能なPRでは[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。この追加検査が起動した場合は、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたドラフトをレビュー可能にするか、レビュー可能なPRにラベルを残したままpushすると、通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
+
+PRはマージ予定のコミットをその第1親と比較し、GitHubの変更件数と一致しない場合は全検査に戻す。`main`と`release/**`へのpushでは同じブランチでpushの`check`が成功した直近の祖先から差分を取る。実行中のpushの検査は次のpushが来ても最後まで続け、待機中の検査は最新の1件だけを残す。待機中の検査が置き換えられても、その変更は次の差分に含まれる。成功履歴の直近100件に該当する祖先がない場合、差分が空・不完全な場合、または対応するspecがなくなった場合は全検査に戻す。改名は1件として数え、旧名と新名の両方を判定する。
+
+`e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、別のページから始める購入の試験用の`draw-account`(5180)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
+
+`browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗し、取得元の一覧の2行目以降に`archive.ubuntu.com`があれば、1行目を外して切り替える。やり直すのは導入だけで、テストはやり直さない。
+
+Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivyに接続するので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
+
+### 開封のレビュー用 Worker
+
+`scripts/design-review/wrangler.pack.jsonc` で既存アプリの `design-review` ビルドを別オリジンに配信する。Worker 側の binding は公開アセットのみ。専用のウォレットアダプターは署名を拒否し、購入は PR プレビューと同じ模擬データ（`scripts/pr-preview/purchase-source.ts`）で動く。フレーム計測は端末内の rAF を使い、機種名と計測値を送信・保存しない。公開ビルドではアダプター、計測コード、状態を選ぶパラメーターが無効になる。
 
 ### 2つのコミットの比較
 
-[Compare](../.github/workflows/compare.yml) は、基準と候補のコミットを同じ runner でビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数を job summary に出す。Actions の Compare から **Run workflow** で起動する。
+[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
 
-- SHA は、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。fork や削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
-- spec、Playwright の設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。spec が `src/` から読む期待値も候補のものになる。`client-errors.spec.ts` は `src/i18n/switcher.tsx` の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
-- `build` は、公開ビルドの `public` か、`/design-review` を使う spec 向けの `design-review` を選ぶ。`design-review` は両方のコミットに `scripts/design-review/wrangler.pack.jsonc` が要る。`pr-preview` のビルド、localnet、Devnet の実取引には対応しない。
-- 試験の失敗は結果として表に出し、job は成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合は job を失敗にする。
-- 撮影したページの応答が200番台以外のときは、側、パス、HTTP ステータスを summary に出し、job は失敗にしない。存在しないパスは「Page not found」が 200 で返るため、この一覧には出ない。画像で確かめる。
-- 画像は1日で消える。保存に失敗しても summary の件数は残る。Linux の WebKit はフォントと描画が macOS と違うため、見た目の合否には使わない。
+- SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
+- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
+- `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`、`draw-account`、`wallet-reload`のビルド、localnet、Devnetの実取引には対応しない。
+- `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
+- 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
+- 撮影したページの応答が200番台以外のときは、側、パス、HTTPステータスをsummaryに出し、jobは失敗にしない。既定の「Page not found」ページが200で返る場合は、この一覧に出ないので画像で確かめる。
+- 画像は1日で消える。保存に失敗してもsummaryの件数は残る。LinuxのWebKitはフォントと描画がmacOSと違うため、見た目の合否には使わない。
 
 ### 表示言語と参考為替レート
 
-Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨を選ぶまでは、表示言語が日本語なら JPY、それ以外なら USD を使う。通貨を手動で選んだときだけ cookie に保存し、その後は言語を変えても選んだ通貨を使う。
+Market と Profile は Worker で最初の HTML の言語と通貨を決める。言語は共有 URL の `?lang=`、明示選択の cookie、Accept-Language、英語の順。通貨の選択肢はなく、表示言語で決める（英語 USD、日本語 JPY、簡体字中国語 CNY、韓国語 KRW）。以前の版が保存した通貨の cookie は読まない。
 
-表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。`/pay` のチケット原価、CoinGecko のトークン価格と流動性チェック、署名・送信額は従来の円建て決済経路で決まる。
+表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。抽選の代金は為替を使わず、lamports の設定だけで決まる。
 
-### PR #11 の売買デモ
-
-専用プレビューだけに Worker 変数 `TRADE_DEMO=true` を設定すると、Market から `/trade-demo` を開ける。未設定時は入口が表示されず、直接アクセスは 404。商品は Demo Collection カタログの #79、最初の2件は固定サンプルの 0.20、0.25 デモ SOL。以降の価格・所有者・履歴は同じタブで確定したデモ売買から計算する。保管先はそのタブの sessionStorage で、ウォレット、RPC、D1、実際の Profile に書き込まない。「デモをリセット」で初期状態に戻る。
-
-## Deployment compatibility
-
-IDL と quote・ORAO・抽選のハッシュ形式は [contracts の固定コミット](https://github.com/luster-finance/contracts/tree/69930da842f3f3f72b8e88257216ec1bf07df26f/client) に対応する。固定プールのアドレスを導く seed と program ID は継続するが、既存 Devnet プールの確定済み root は書き換えられない。対応するバイナリとデータを同じ環境に用意するまでは現行 Devnet に接続しない。新環境のプログラム ID や PDA が変わる場合は、IDL・クライアント・設定と metadata の root を一緒に再検証する。
-
-Worker とブラウザは pool の root と公開 JSON 100件から得た root を照合する。一致しない場合、インデックスはスナップショットを確定できず、ウォレットは抽選に署名できない。D1 は新しいテーブルにチェーンから再構築する。既存の D1 とブラウザ保存データには削除処理を行わない。保存済み抽選の再開には同じプール・契約の組み合わせが必要。
-
-[各資産の対応表](inventory-metadata.csv) に Devnet の記録と新しい公開先の SHA-256 を記載する。ビルド時に同梱の固定アーカイブを展開し、既発行 NFT の URI から元の JSON、コレクション、参照画像を同じホストで返す。配信時の外部取得はない。
-
-Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
-
-物理コインのメタデータと画像は既存の `ASSETS` binding で配信する。正規オリジンとクラスタは環境ごとに固定する。[公開手順と環境変数](coin-metadata.md)を参照。
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は `wrangler.jsonc` の `vars` に置き、本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 
 ## ブラウザ例外の調査
 
 vinext は hydration 前に `src/instrumentation-client.ts` を読み込む。ブラウザ例外と未処理の Promise rejection は Sentry SDK が、React のルート境界は `src/app/global-error.tsx` が捕捉する。送信先は同じ Worker の `POST /api/client-errors`。Workers Logs で `message = client-error` を検索し、Envelope の `event_id` で絞る。元のファイル・行・列は `frames[].original`（行・列ともに 1 始まり）。対応する map がないフレームには、サニタイズ済みの生成位置が残る。
 
 例外は型・捕捉経路・位置で識別する。任意のメッセージ、DOM の文字列、フォーム値、ウォレット、HTTP ヘッダー・本文は収集しない。操作履歴はクリック、ページ遷移、同一オリジンの fetch・XHR の直近 30 件。既知のパスだけを残し、収集リクエストは除く。Worker は同じ許可リストを再適用し、1 回の POST を 32 KiB・1 イベント・16 フレームに制限する。R2 の参照は最大 4 オブジェクト、各 2 MiB まで。
+
+受信するPOSTは同一オリジンのOriginと`application/x-sentry-envelope`のContent-Typeを持つものに限る。受付件数はCloudflareの拠点ごとの概算で、60秒あたり同一ネットワークから20件、全体で120件を上限とする。
 
 ### ビルドと保持期間
 
@@ -90,7 +157,7 @@ bunx wrangler r2 bucket lifecycle add luster-client-sourcemaps expire-client-err
 bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 ```
 
-本番の `bun run deploy` はビルド、全 map の登録、Worker の配信を順に行う。固定プレビューや手動のバージョン配信でも、同一ビルドで `bun run maps:upload --remote` が成功してから既存のプレビュー用設定で `wrangler versions upload` を実行する。途中でビルドし直すと release が変わる。失敗時は同じ成果物で登録を再実行できる。`bun run deploy:dry` はリモートに書き込まない。
+`bun run deploy:dry` はビルドとパッケージングをローカルで行う。テストネット配信は [段階配信手順](DEPLOYMENT.md) に従い、次版の map を同じビルドから、Worker のバージョンの登録や切り替えと並行して登録する。登録が終わるまでのエラーには元の位置が付かないことがある。途中でビルドし直すと release が変わる。失敗時は保存した同じ成果物で登録を再実行できる。固定 PR プレビューは [隔離された設定](PR-PREVIEW.md) で作成する。
 
 ### 確認
 

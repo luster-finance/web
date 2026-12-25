@@ -9,6 +9,7 @@ import { capture, offlineTagId } from "./analytics-capture"
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"
 const oldClient = process.env.OLD_CLIENT_URL
 const preview = /^https:\/\/[a-f\d]{8}-luster-[\w-]+\.yamadaasuma\.workers\.dev$/
+
 test("report an uncaught error, a rejection and a React boundary through the same Worker", async ({
   page,
   request,
@@ -66,31 +67,37 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const analytics = oldClient
     ? null
     : await capture(page, baseURL!, offlineTagId, Boolean(process.env.GA4_TAG_FILE))
-  await page.goto("/")
-  const preferences = page.getByRole("button", {
-    name: oldClient ? "Language and currency" : "Settings",
+  await page.goto(oldClient ? "/" : "/?lang=en")
+  const trigger = page.getByRole("button", {
+    name: oldClient ? "Settings" : "Menu",
+    exact: !oldClient,
   })
+  const currentLanguage = oldClient
+    ? null
+    : page.getByRole("menuitem", { name: "日本語", exact: true })
   await expect(async () => {
-    if ((await preferences.getAttribute("aria-expanded")) !== "true") await preferences.click()
-    await expect(preferences).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
+    await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
   }).toPass({ timeout: 30000 })
-  if (analytics) {
-    expect(analytics.tags).toHaveLength(0)
-    await page.getByRole("button", { name: "On", exact: true }).click()
-    await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
+  if (currentLanguage) {
+    await expect(currentLanguage).toBeVisible()
+    await expect(currentLanguage).toBeFocused()
   }
-  await preferences.click()
-  await expect(preferences).toHaveAttribute("aria-expanded", "false")
+  if (analytics)
+    await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
+  await trigger.click()
+  await expect(trigger).toHaveAttribute("aria-expanded", "false")
+  if (currentLanguage) await expect(currentLanguage).toBeHidden()
   const url = baseURL + "/api/client-errors"
   const receive = () =>
     page.waitForResponse((res) => res.url() === url && res.request().method() === "POST")
   const first = receive()
   await page.evaluate(async () => {
     history.replaceState(null, "", "/?token=synthetic_private_marker")
-    await fetch("/api/pay/config?token=synthetic_private_marker")
+    await fetch("/api/gacha/status?token=synthetic_private_marker")
     await new Promise<void>((resolve, reject) => {
       const xhr = new XMLHttpRequest()
-      xhr.open("GET", "/api/pay/config")
+      xhr.open("GET", "/api/gacha/status")
       xhr.onload = () => resolve()
       xhr.onerror = reject
       xhr.send()
@@ -110,16 +117,19 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const uncaught = await uncaughtReport
   expect(uncaught.status()).toBe(204)
   const second = receive()
-  // switcher.tsx calls focus in an effect. React routes this error to vinext's root boundary.
-  await page.evaluate(() => {
-    HTMLButtonElement.prototype.focus = function (options) {
-      if (this.matches("[lang][aria-pressed=true]")) {
-        throw new TypeError("synthetic_private_marker")
+  // Opening the menu focuses the first available language in a React effect.
+  await page.evaluate(
+    (current) => {
+      HTMLButtonElement.prototype.focus = function (options) {
+        if (this.matches(current)) {
+          throw new TypeError("synthetic_private_marker")
+        }
+        return HTMLElement.prototype.focus.call(this, options)
       }
-      return HTMLElement.prototype.focus.call(this, options)
-    }
-  })
-  await preferences.click()
+    },
+    oldClient ? "[lang][aria-pressed=true]" : ".menu-languages button[lang=ja]",
+  )
+  await trigger.click()
   const caught = await second
   expect(caught.status()).toBe(204)
   for (const [response, kind] of [
@@ -142,7 +152,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       )
       .join(",")
     expect(operations).toMatch(
-      /ui\.click,.*navigation,.*fetch:\/api\/pay\/config,.*xhr:\/api\/pay\/config/,
+      /ui\.click,.*navigation,.*fetch:\/api\/gacha\/status,.*xhr:\/api\/gacha\/status/,
     )
     if (kind === "TypeError" && !oldClient) {
       const frame = event.exception.values[0].stacktrace.frames.findLast(
@@ -154,7 +164,11 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
         const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
-        const line = lines.findIndex((text) => text.includes("?.focus({ preventScroll:"))
+        const start = lines.findIndex((text) => text.startsWith("function focusRow("))
+        const line = lines.findIndex(
+          (text, index) => index > start && text.trimStart().startsWith("row.focus("),
+        )
+        expect(start).toBeGreaterThanOrEqual(0)
         expect(line).toBeGreaterThanOrEqual(0)
         await expect
           .poll(async () => {

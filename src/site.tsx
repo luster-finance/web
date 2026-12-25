@@ -3,13 +3,23 @@ import type { ReactNode } from "react"
 import { AnalyticsScreen } from "./analytics/screen"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { Switcher } from "./i18n/switcher"
-import { LiveControls } from "./live-controls"
-import { pages, type PagePath } from "./routes"
+import { SiteMenu } from "./i18n/switcher"
+import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
+import { DrawBar } from "./market-page"
+import { PageFrame } from "./page-frame"
+import { pages, pageFor, type PagePath } from "./routes"
+import { publicSiteLinks, SiteLinks } from "./site-links"
+
+const navIcons = {
+  "/": "M12 22v-7m7-3v6.5a1 1 0 0 1-.5.9l-6 3a1 1 0 0 1-1 0l-6-3a1 1 0 0 1-.5-.9V12m7-9L4 7.5l8 4.5 8-4.5L12 3ZM4 7.5l-3 4 8 4.5 3-4 3 4 8-4.5-3-4",
+  "/market":
+    "M3 9l2-5h14l2 5v2a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2V9Zm1 5v6h16v-6m-11 6v-5h6v5M3 9h18",
+  "/profile": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+} satisfies Partial<Record<PagePath, string>>
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
-export async function Site({ path, children }: { path: PagePath | null; children: ReactNode }) {
+export async function Site({ children }: { children: ReactNode }) {
   const d = await requestDisplay()
   const hrefFor = (path: string) => (d.linkedLocale ? path + "?lang=" + d.locale : path)
   const { copy, attrs } = labels(d)
@@ -32,6 +42,7 @@ export async function Site({ path, children }: { path: PagePath | null; children
             />
             <img
               src="/brand/mark-ink.svg"
+              crossOrigin="anonymous"
               alt=""
               width="28"
               height="28"
@@ -39,34 +50,47 @@ export async function Site({ path, children }: { path: PagePath | null; children
               aria-hidden="true"
             />
           </a>
-          <nav {...attrs({ "aria-label": "Main" })}>
-            {Object.entries(pages).map(([href, page]) => (
-              <a
-                key={href}
-                href={hrefFor(href)}
-                data-locale-path={href}
-                aria-current={path === href ? "page" : undefined}
-              >
-                {copy(page.name)}
-              </a>
+          <nav id="main-navigation" {...attrs({ "aria-label": "Main" })}>
+            {(Object.keys(pages) as (keyof typeof pages)[]).map((href) => (
+              <SiteNavLink key={href} href={hrefFor(href)} path={href}>
+                <span className="tab-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="22"
+                    height="22"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d={navIcons[href]} />
+                  </svg>
+                </span>
+                {copy(pages[href].name)}
+              </SiteNavLink>
             ))}
           </nav>
-          <span
-            className="network"
-            {...attrs({ title: "Every transaction uses Solana Devnet test tokens" })}
+          <SiteMenu
+            initial={d}
+            account={
+              <div className="account" aria-busy="true">
+                <span className="sk sk-pill" aria-hidden="true" />
+              </div>
+            }
           >
-            <i aria-hidden="true" />
-            Devnet
-          </span>
-          <Switcher initial={d} path={path} />
-          <div className="account">
-            <span className="sk sk-pill" />
-          </div>
+            <SiteLinks display={d} links={publicSiteLinks} placement="menu" />
+          </SiteMenu>
         </div>
       </header>
-      <main id="content" tabIndex={-1}>
+      <PageFrame drawBar={<DrawBar display={d} />}>
+        {import.meta.env.MODE === "design-review" && (
+          <a className="review-note" href="/design-review">
+            Design review · Simulated · 状態一覧
+          </a>
+        )}
         {children}
-      </main>
+      </PageFrame>
       <footer>
         <div>
           <p>
@@ -74,19 +98,29 @@ export async function Site({ path, children }: { path: PagePath | null; children
               "Solana Devnet demo with fictional coins. Test tokens only: no real payment, no physical coins, no value.",
             )}
           </p>
-          <button
-            type="button"
-            id="analytics-preferences"
-            aria-controls="pref-panel"
-            aria-expanded="false"
-          >
-            {copy("Analytics: Off")}
-          </button>
         </div>
-        <p>© Luster Finance</p>
+        <p>
+          © Luster Finance
+          <SiteLinks display={d} links={publicSiteLinks} placement="footer" />
+        </p>
       </footer>
-      <AnalyticsScreen screen={path === "/" ? "market" : path === "/profile" ? "profile" : null} />
-      <LiveControls page={path ? pages[path].id : null} />
+      <div id="privy-root" />
+      <div id="operation-notices" />
+      <ShellControls />
     </div>
+  )
+}
+
+export async function Screen({ path, children }: { path: PagePath | null; children: ReactNode }) {
+  const display = await requestDisplay()
+  return (
+    <>
+      {children}
+      <AnalyticsScreen
+        screen={path === "/profile" ? "profile" : path ? "market" : null}
+        path={path}
+      />
+      <LiveControls path={path} display={display} page={path ? pageFor(path).id : null} />
+    </>
   )
 }

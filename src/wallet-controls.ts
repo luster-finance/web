@@ -1,64 +1,104 @@
-import { chain } from "./chain"
-import { mountPrivy, onSession, signIn } from "./privy"
+import { mountAccountMenu } from "./account-menu"
+import { clusters } from "./clusters"
+import { whenDocumentResumes } from "./document-resume"
+import { discardLinkedDraw, rememberDrawAccount } from "./edition/draw-intent"
+import {
+  drawIntentSettings,
+  installFreeDrawIntent,
+  primeLinkedDrawAudio,
+  restLinkedDrawAudio,
+} from "./edition/free-draw-intent"
+import { bindMarketDeparture } from "./edition/market-departure-entry"
+import { startPage } from "./idle"
+import { noPress } from "./menu-press"
+import { mountPrivy, onSession, session } from "./privy"
 import type { PageId } from "./routes"
-import { h, short } from "./ui"
+import { rememberSession } from "./session-hint"
+import { h } from "./ui"
+import { warmIndex } from "./v3/api"
+import { walletScope } from "./wallet-scope"
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
-export function mountWalletControls(page: PageId | null) {
-  mountPrivy(chain.rpc)
+export function mountShellControls() {
+  mountPrivy(clusters.devnet.rpc)
+  let buyerId: string | null | undefined
+  // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
+  const stopSession = onSession(({ ready, authenticated, user }) => {
+    document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+    if (!ready) return
+    const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
+    const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
+    if ((!authenticated || buyerChanged) && discardLinkedDraw("signedIn")) restLinkedDrawAudio()
+    buyerId = nextBuyerId
+    rememberSession(authenticated)
+    const account = walletScope()
+    if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
+  })
+  warmIndex()
+  const stopDraw = installFreeDrawIntent(drawIntentSettings, () => {
+    const { ready, authenticated, user, wallet } = session()
+    if (!ready) return
+    if (!authenticated) return null
+    return (
+      walletScope() ??
+      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+        ? { user: user.id, address: null }
+        : undefined)
+    )
+  })
   const account = document.querySelector(".account")
-  const unsubscribe =
-    account &&
-    onSession((s) => {
-      if (!s.ready) return account.replaceChildren(h("span", { className: "sk sk-pill" }))
-      if (!s.authenticated)
-        return account.replaceChildren(
-          h(
-            "button",
-            {
-              type: "button",
-              className: "btn btn-secondary small",
-              onclick: () => signIn().catch(() => {}),
-            },
-            "Sign in",
-          ),
-        )
-      account.replaceChildren(
-        h(
-          "a",
-          { className: "btn btn-secondary small", href: "/profile", ariaLabel: "Your profile" },
-          h("span", { className: "dot-ok", ariaHidden: "true" }),
-          s.wallet
-            ? [
-                h("span", { className: "data wallet-full" }, short(s.wallet.address)),
-                h(
-                  "span",
-                  { className: "data wallet-short" },
-                  s.wallet.address.slice(0, 3) + "…" + s.wallet.address.slice(-3),
-                ),
-              ]
-            : h("span", {}, "Signed in"),
-        ),
-      )
-    })
-
-  const load =
-    page === "market"
-      ? import("./edition/market")
-      : page === "profile"
-        ? import("./edition/profile")
-        : null
   const lifetime = new AbortController()
+  document.addEventListener("luster-draw-intent", primeLinkedDrawAudio, { signal: lifetime.signal })
+  window.addEventListener("pagehide", restLinkedDrawAudio, { signal: lifetime.signal })
+  if (account) mountAccountMenu(account, lifetime.signal)
+  return () => {
+    stopSession()
+    lifetime.abort()
+    restLinkedDrawAudio()
+    stopDraw()
+  }
+}
+
+// After the page's next frame. A module reads layout as it starts; once the frame has laid the new page out,
+// those reads cost nothing, where before it they would lay the whole page out and hold the frame back.
+const painted = () =>
+  document.visibilityState === "hidden"
+    ? Promise.resolve()
+    : new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+
+/** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
+ * loaded page is already on screen. */
+export function mountWalletControls(page: PageId | null, committed = false) {
+  const lifetime = new AbortController()
+  if (page === "market" || page === "gacha") bindMarketDeparture(lifetime.signal)
+  const load =
+    page === "gacha"
+      ? import("./edition/market")
+      : page === "market"
+        ? import("./edition/coin-grid")
+        : page === "coin"
+          ? import("./edition/coin-page")
+          : page === "profile"
+            ? import("./edition/profile")
+            : null
   let leaving = false
   const beforeUnload = () => {
     leaving = true
   }
   const settled = () => window.removeEventListener("beforeunload", beforeUnload)
   if (load) window.addEventListener("beforeunload", beforeUnload, { signal: lifetime.signal })
+  else startPage()
   load
     ?.then((m) => {
       settled()
-      if (!lifetime.signal.aborted) return m.default()
+      if (lifetime.signal.aborted) return
+      startPage()
+      // A press made while the module waits for the frame is pending too, so the press check comes last.
+      return (committed ? painted() : Promise.resolve())
+        .then(() => noPress(lifetime.signal))
+        .then(() => {
+          if (!lifetime.signal.aborted) return m.default(lifetime.signal)
+        })
     })
     .catch((error) => {
       if (lifetime.signal.aborted) return
@@ -85,27 +125,17 @@ export function mountWalletControls(page: PageId | null) {
             ),
           )
       }
-      // A 204 leaves this document in place. WebKit resumes resource loading in that case;
-      // while it is replacing the document even an in-memory image cannot load.
-      const whenResumed = () => {
-        if (lifetime.signal.aborted || pending.signal.aborted) return
-        const image = new Image()
-        image.onload = report
-        image.onerror = () => window.setTimeout(whenResumed, 250)
-        image.src =
-          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
-      }
       window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           settled()
-          if (leaving) whenResumed()
+          if (leaving)
+            whenDocumentResumes(() => !lifetime.signal.aborted && !pending.signal.aborted, report)
           else report()
         }),
       )
     })
   return () => {
     lifetime.abort()
-    unsubscribe?.()
   }
 }

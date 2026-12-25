@@ -1,0 +1,59 @@
+{
+  "name": "Marcena Laureate #16",
+  "symbol": "LDEMO",
+  "description": "Marcena Laureate #16 is a fictional gold aureus in the Imperial Roman style, credited to the imaginary Marcena mint. It is entry 16 of 100 in Luster Demo Edition V3, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/v3/images/laureate.webp",
+  "external_url": "https://testnet.luster.finance/coins/16",
+  "attributes": [
+    {
+      "trait_type": "Serial",
+      "value": 16
+    },
+    {
+      "trait_type": "Edition",
+      "value": "V3"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Laureate"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Marcena Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Imperial Roman style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "1st century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Aureus"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Laurel-crowned bust"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/v3/images/laureate.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin/1"
+}

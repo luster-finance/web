@@ -1,68 +1,108 @@
 import { describe, expect, test } from "bun:test"
-import { readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { readFileSync, readdirSync } from "node:fs"
 
-import { appendInventoryHash, digest } from "../src/contracts/inventory-draw"
-import {
-  SIZE,
-  asset,
-  assets,
-  collection,
-  metadata,
-  metadataPath,
-  readMetadata,
-} from "../src/inventory/metadata.ts"
-import { requireInventoryRoot } from "../src/inventory/root"
+import { inventoryFiles } from "../scripts/inventory"
 
-describe("Demo Collection metadata", () => {
-  test("accepts the published bytes and rejects the previously deployed pool", () => {
-    const root = assets.reduce<Uint8Array>(
-      (prior, { serial }) =>
-        appendInventoryHash(
-          prior,
-          serial,
-          digest(readFileSync(new URL("../public" + metadataPath(serial), import.meta.url))),
-        ),
-      new Uint8Array(32),
+const dir = new URL("../public/inventory/", import.meta.url)
+const read = (path: string) => readFileSync(new URL(path, dir))
+const BASE = "https://testnet.luster.finance/inventory"
+
+type Metadata = {
+  name: string
+  schema: string
+  description: string
+  image: string
+  external_url: string
+  size?: number
+  properties: { files: { uri: string; type: string }[] }
+  attributes: { trait_type: string; value: string | number }[]
+}
+type Release = { collection: Metadata; coins: Metadata[]; images: Map<string, Buffer> }
+
+const parse = (path: string): Metadata => JSON.parse(read(path).toString("utf8"))
+const number = (serial: number) => String(serial).padStart(2, "0")
+const release = (): Release => ({
+  collection: parse("collection.json"),
+  coins: Array.from({ length: 100 }, (_, i) => parse(number(i + 1) + ".json")),
+  images: new Map(
+    readdirSync(new URL("images/", dir)).map((file) => [
+      `${BASE}/images/${file}`,
+      read("images/" + file),
+    ]),
+  ),
+})
+
+// What scripts/gacha-devnet.ts in contracts needs before it issues the coins, plus this site's own promises
+// about the text: every coin stands alone, so no serial number, and no generation or retired edition name.
+// Each message names the rule, so a test can tell which one failed.
+function check({ collection, coins, images }: Release) {
+  const rule = (name: string, ok: unknown) => {
+    if (!ok) throw new Error(name)
+  }
+  for (const data of [collection, ...coins]) {
+    rule("schema", data.schema === "luster.demo-coin")
+    rule("fictional", /fictional/i.test(data.description))
+    rule("no value", /no value, not for sale/.test(data.description))
+    rule("no generation", !/\bv\d|legacy/i.test(JSON.stringify(data)))
+    rule("no retired name", !/Demo Edition/i.test(JSON.stringify(data)))
+    rule("image URL", data.image.startsWith(BASE + "/images/"))
+    rule(
+      "image file entry",
+      data.properties.files.some((f) => f.uri === data.image && f.type === "image/webp"),
     )
-    expect(() => requireInventoryRoot(root)).not.toThrow()
-    expect(() =>
-      requireInventoryRoot(
-        Buffer.from("3dc76fcdbe5def90dd1dbc1d1b7068f9a84b5785be91ac5e11b1793e615a25b1", "hex"),
-      ),
-    ).toThrow("does not match")
+    const image = images.get(data.image)
+    rule("image exists", image)
+    rule("RIFF", image?.toString("ascii", 0, 4) === "RIFF")
+    rule("WEBP", image?.toString("ascii", 8, 12) === "WEBP")
+  }
+  rule("collection name", collection.name === "Luster Coin Pack")
+  rule("collection size", collection.size === 100)
+  rule("100 coins", coins.length === 100)
+  rule("unique names", new Set(coins.map((coin) => coin.name)).size === 100)
+  for (const [i, coin] of coins.entries()) {
+    const traits = Object.fromEntries(coin.attributes.map((a) => [a.trait_type, a.value]))
+    rule("no number", !/[#\d]/.test(coin.name + coin.description) && !("Serial" in traits))
+    rule("Edition", traits.Edition === "Luster Coin Pack")
+    rule("Status", traits.Status === "Fictional demo coin")
+    for (const key of ["Issuer", "Culture", "Period", "Denomination", "Metal", "Motif"])
+      rule(key, traits[key])
+    // The program rejects an empty or longer on-chain name.
+    rule("name length", coin.name && Buffer.byteLength(coin.name) <= 64)
+    rule("coin page", coin.external_url === "https://testnet.luster.finance/coins/" + number(i + 1))
+  }
+}
+
+describe("published coin metadata", () => {
+  test("all 101 files pass the checks made before the coins are issued", () => {
+    expect(() => check(release())).not.toThrow()
   })
-  test("100 coins with unique serials and names, and no ticker", () => {
-    expect(assets).toHaveLength(100)
-    expect(new Set(assets.map((a) => a.name)).size).toBe(100)
-    expect(metadata(1).attributes.some((a) => a.trait_type === "Ticker")).toBe(false)
-    expect(metadata(1).description).not.toMatch(/pre-minted|escrow/)
-    expect(assets.map((a) => a.serial)).toEqual(Array.from({ length: 100 }, (_, i) => i + 1))
-    expect(() => asset(0)).toThrow()
-    expect(() => asset(101)).toThrow()
-  })
-  test("file names: two digits up to 99, then 100", () => {
-    expect(metadataPath(1)).toBe("/inventory/01.json")
-    expect(metadataPath(99)).toBe("/inventory/99.json")
-    expect(metadataPath(100)).toBe("/inventory/100.json")
-  })
-  test("every published file equals the source and carries every field", () => {
-    for (let s = 1; s <= SIZE; s++) {
-      const file = JSON.parse(
-        readFileSync(new URL("../public" + metadataPath(s), import.meta.url), "utf8"),
+
+  test("each coin keeps the picture its number has in the issued edition, ten coins to a design", () => {
+    const uses: Record<string, number> = {}
+    for (let serial = 1; serial <= 100; serial++) {
+      const [picture, issued] = ["", "v3/"].map((edition) =>
+        parse(edition + number(serial) + ".json").image.replace(`${BASE}/${edition}images/`, ""),
       )
-      expect(file).toEqual(metadata(s))
-      const read = readMetadata(file)
-      expect(read.missing).toEqual([])
-      expect(read.serial).toBe(s)
-      expect(read.edition).toBe("Demo")
+      expect(picture).toBe(issued)
+      expect(read("images/" + picture).equals(read("v3/images/" + issued))).toBe(true)
+      uses[picture] = (uses[picture] ?? 0) + 1
     }
-    expect(
-      JSON.parse(
-        readFileSync(new URL("../public/inventory/collection.json", import.meta.url), "utf8"),
-      ),
-    ).toEqual(collection)
+    expect(Object.values(uses)).toEqual(Array(10).fill(10))
   })
-  test("readMetadata reports what is missing instead of inventing it", () => {
-    expect(readMetadata({ name: "x" }).missing).toContain("serial")
+
+  test("running the generator again changes nothing", () => {
+    for (const [name, text] of inventoryFiles()) expect(read(name).toString("utf8")).toBe(text)
+  })
+
+  // Issuing a coin seals its file's hash on chain, so after that even a whitespace change breaks the match.
+  // Fix the file, not the list. In public/inventory, `shasum -a 256 -c ../../tests/inventory.sha256` agrees.
+  test("no published file is added, removed or changed by a byte", () => {
+    const files = readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((path) => /\.(?:json|webp)$/.test(path))
+      .sort()
+      .map((path) => createHash("sha256").update(read(path)).digest("hex") + "  " + path)
+    const pinned = readFileSync(new URL("inventory.sha256", import.meta.url), "utf8")
+    expect(files).toEqual(pinned.trimEnd().split("\n"))
   })
 })

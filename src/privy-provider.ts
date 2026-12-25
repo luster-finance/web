@@ -165,7 +165,6 @@ function Bridge() {
             ? {
                 id: user.id,
                 email: user.email?.address ?? user.google?.email ?? null,
-                method: user.linkedAccounts?.[0]?.type ?? null,
               }
             : null,
       },

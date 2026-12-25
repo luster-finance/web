@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 
 import { connectedWallet, emailSignIn } from "../src/wallet-access"
 import { memoryStorage } from "./purchase-fixture"
@@ -16,6 +16,7 @@ const both = [email, embedded, phantom]
 const bytes = Uint8Array.of(1)
 const hide = { showWalletUIs: false } as const
 const key = "luster-email-login"
+const walletKey = "luster-login-wallet"
 
 let storage: ReturnType<typeof memoryStorage>
 let visits = 0
@@ -61,7 +62,7 @@ function signedIn(privy: Privy, id: string, accounts: Account[], signers = accou
     {
       ready: true,
       authenticated: true,
-      user: { id, email: email.address, method: accounts[0].type },
+      user: { id, email: email.address },
       emailSignIn: emailSignIn(accounts),
       wallets: wallets.map((wallet) => connectedWallet(wallet.address, wallet.address)),
     },
@@ -82,8 +83,8 @@ const signedOut = (privy: Privy) =>
 async function signIn(privy: Privy, id: string, accounts: Account[], method: string) {
   spyOn(provider, "login").mockImplementation(() => {
     signedIn(privy, id, accounts)
-    if (method === "siws") privy.finishLogin("success", id, null, phantom.address, method)
-    else privy.finishLogin("success", id, undefined, undefined, method)
+    // An address comes with every method, but only a wallet sign-in proves that the wallet was used.
+    privy.finishLogin("success", id, method === "siws" ? null : undefined, phantom.address, method)
   })
   expect(await privy.signIn()).toBe(true)
 }
@@ -100,7 +101,12 @@ test("an email buyer who signed in with a wallet confirms after a reload", async
   await signIn(await visit(), "buyer", both, "siws")
   const reloaded = await visit()
   signedIn(reloaded, "buyer", both)
-  expect(await confirmation(reloaded)).toBe("shown")
+  expect(await confirmation(reloaded, phantom.address)).toBe("shown")
+  // Without the saved wallet the page falls back to the embedded one, which still asks.
+  storage.values.delete(walletKey)
+  const returning = await visit()
+  signedIn(returning, "buyer", both)
+  expect(await confirmation(returning)).toBe("shown")
 })
 
 test("a buyer who signed in by email skips the confirmation, and still does after a reload", async () => {
@@ -150,6 +156,8 @@ test("signing out, another buyer and another method each end what an email sign-
     await signIn(ended, "buyer", both, "email")
     signedOut(ended)
     await signIn(ended, "buyer", both, method)
+    expect(storage.values.has(key)).toBe(false)
+    storage.values.delete(walletKey)
     const reloaded = await visit()
     signedIn(reloaded, "buyer", both)
     expect(await confirmation(reloaded)).toBe("shown")
@@ -256,4 +264,99 @@ test("email is the only way in when nothing but Privy's own wallets is linked be
     expect(emailSignIn([...emailOnly, other])).toBe("one of several")
   for (const accounts of [[], [embedded], [phantom], [google, embedded]])
     expect(emailSignIn(accounts)).toBe("none")
+})
+
+describe("the wallet a buyer signed in with", () => {
+  const solflare: Account = { type: "wallet", address: "solflare", walletClientType: "solflare" }
+  const account = (privy: Privy) => privy.session().wallet.account?.address
+  /** A later document of the same buyer. */
+  async function reload(accounts = both, id = "buyer", signers = accounts) {
+    const privy = await visit()
+    signedIn(privy, id, accounts, signers)
+    return privy
+  }
+
+  test("is still the page's wallet after a reload and a later visit", async () => {
+    for (const accounts of [both, [embedded, solflare, phantom]]) {
+      const first = await visit()
+      await signIn(first, "buyer", accounts, "siws")
+      expect(account(first)).toBe(phantom.address)
+      for (let visits = 0; visits < 2; visits++) {
+        const { wallet } = (await reload(accounts)).session()
+        expect(wallet).toMatchObject({ kind: "connected", signer: { address: phantom.address } })
+      }
+    }
+  })
+
+  test("waits for its connection instead of giving way to the embedded wallet", async () => {
+    await signIn(await visit(), "buyer", both, "siws")
+    const reloaded = await reload(both, "buyer", [embedded])
+    expect(reloaded.session().wallet).toMatchObject({
+      kind: "disconnected",
+      account: { address: phantom.address },
+      signer: null,
+    })
+    signedIn(reloaded, "buyer", both)
+    expect(reloaded.session().wallet.signer?.address).toBe(phantom.address)
+  })
+
+  test("gives way to the embedded wallet after a sign-in by another method", async () => {
+    for (const method of ["email", "google_oauth"]) {
+      const privy = await visit()
+      await signIn(privy, "buyer", both, "siws")
+      await privy.signOut()
+      await signIn(privy, "buyer", both, method)
+      expect(account(privy)).toBe(embedded.address)
+      expect(account(await reload())).toBe(embedded.address)
+    }
+  })
+
+  test("is forgotten on signing out, for another buyer and once a new sign-in starts", async () => {
+    const left = await visit()
+    await signIn(left, "buyer", both, "siws")
+    expect(storage.values.has(walletKey)).toBe(true)
+    await left.signOut()
+    expect(storage.values.has(walletKey)).toBe(false)
+    expect(account(await reload())).toBe(embedded.address)
+
+    const changed = await visit()
+    await signIn(changed, "buyer", both, "siws")
+    signedIn(changed, "other", both)
+    expect(account(changed)).toBe(embedded.address)
+    signedIn(changed, "buyer", both)
+    expect(account(changed)).toBe(embedded.address)
+
+    await signIn(await visit(), "buyer", both, "siws")
+    expect(account(await reload(both, "other"))).toBe(embedded.address)
+
+    const cut = await visit()
+    spyOn(provider, "login").mockImplementation(() => cut.finishLogin("cancelled"))
+    expect(await cut.signIn()).toBe(false)
+    expect(account(await reload())).toBe(embedded.address)
+  })
+
+  test("counts only while it is this buyer's linked external wallet", async () => {
+    await signIn(await visit(), "buyer", both, "siws")
+    const saved = storage.values.get(walletKey)!
+    expect(account(await reload([email, embedded, solflare]))).toBe(embedded.address)
+    for (const value of [
+      "",
+      "{",
+      phantom.address,
+      saved + " ",
+      saved.replace("buyer", "other"),
+      saved.replace(phantom.address, embedded.address),
+    ]) {
+      storage.values.set(walletKey, value)
+      expect(account(await reload()), value).toBe(embedded.address)
+    }
+  })
+
+  test("falls back to the embedded wallet on a reload when nothing can be saved", async () => {
+    define("localStorage", memoryStorage(true))
+    const first = await visit()
+    await signIn(first, "buyer", both, "siws")
+    expect(account(first)).toBe(phantom.address)
+    expect(account(await reload())).toBe(embedded.address)
+  })
 })

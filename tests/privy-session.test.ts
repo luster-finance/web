@@ -22,7 +22,7 @@ test("a login without a reported wallet is told apart from a buyer whose first w
   const login = spyOn(provider, "login")
   const reported = async (method: string, answer: () => void) => {
     login.mockImplementation(() => {
-      const user = { id: method, email: null, method }
+      const user = { id: method, email: null }
       publishProviderSession({ ...guest, authenticated: true, user }, [])
       answer()
     })
@@ -59,7 +59,7 @@ test("Privy publishes a complete account and holds it through a readiness gap", 
   else Reflect.deleteProperty(globalThis, "location")
 
   const account = (id: string) => {
-    const user = { id, email: null, method: "wallet" }
+    const user = { id, email: null }
     return { ready: true, authenticated: true, user, wallets: [connectedWallet(id, "Synthetic")] }
   }
   const first = account("first")
@@ -102,7 +102,7 @@ test("a restored external login exposes the same account without exposing a sign
       {
         ...guest,
         authenticated: true,
-        user: { id: "external-user", email: null, method: "wallet" },
+        user: { id: "external-user", email: null },
       },
       [account],
     )
@@ -115,7 +115,7 @@ test("a restored external login exposes the same account without exposing a sign
 
 test("embedded wallet creation and its signed-in reload use the existing wallet", async () => {
   const { publishProviderSession, session } = await import("../src/privy")
-  const user = { id: "email-user", email: "example@example.test", method: "email" }
+  const user = { id: "email-user", email: "example@example.test" }
   const embedded = linkedWallet("embedded", undefined, "privy")
   const external = linkedWallet("external")
   const signer = connectedWallet("embedded", "Privy")
@@ -143,7 +143,7 @@ test("embedded wallet creation and its signed-in reload use the existing wallet"
 
 test("the fresh login choice stays on the same linked address when the signer disappears", async () => {
   const { publishProviderSession, rememberWallet, session } = await import("../src/privy")
-  const user = { id: "several", email: null, method: "wallet" }
+  const user = { id: "several", email: null }
   const identity = { ...guest, authenticated: true, user }
   const a = linkedWallet("a", 5)
   const b = linkedWallet("b", 10)
@@ -171,7 +171,7 @@ test("a wallet sign-in still asks for a choice between external accounts it cann
   const { finishLogin, publishProviderSession, session } = await import("../src/privy")
   const a = linkedWallet("a", 10)
   const b = linkedWallet("b", 10)
-  const user = { id: "tied", email: null, method: "wallet" }
+  const user = { id: "tied", email: null }
   const signer = connectedWallet(b.address, b.label)
   const login = confirmedLoginWallet([a, b], [signer], b.address)
   try {
@@ -192,7 +192,7 @@ test("a wallet sign-in uses the external account even when the buyer has an embe
   const { finishLogin, publishProviderSession, session, signIn } = await import("../src/privy")
   const provider = await import("../src/privy-provider")
   const start = spyOn(provider, "start").mockResolvedValue(undefined)
-  const user = { id: "both-wallets", email: null, method: "wallet" }
+  const user = { id: "both-wallets", email: null }
   const embedded = linkedWallet("embedded", undefined, "privy")
   const external = linkedWallet("external")
   const embeddedSigner = connectedWallet(embedded.address, embedded.label)
@@ -215,6 +215,7 @@ test("a wallet sign-in uses the external account even when the buyer has an embe
     ])
     expect(session().wallet.signer).toBe(externalSigner)
 
+    // Signing out ends it. tests/purchase-confirmation.test.ts covers the same sign-in after a reload.
     publishProviderSession(guest, [])
     publishProviderSession({ ...identity, wallets: [embeddedSigner, externalSigner] }, [
       embedded,

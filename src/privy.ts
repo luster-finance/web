@@ -14,7 +14,7 @@ import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type Identity = {
   ready: boolean
   authenticated: boolean
-  user: { id: string | null; email: string | null; method: string | null } | null
+  user: { id: string | null; email: string | null } | null
 }
 export type Session = Identity & { wallet: WalletAccess }
 type ProviderSession = Identity & { wallets: ConnectedWallet[]; emailSignIn?: EmailSignIn }
@@ -79,7 +79,7 @@ function publish(next: Partial<Session>) {
     updated.wallet.account?.address !== state.wallet.account?.address
   )
     authRevision++
-  if (state.user?.id && updated.user?.id !== state.user.id) endEmailLogin(state.user.id)
+  if (state.user?.id && updated.user?.id !== state.user.id) endLogin(state.user.id)
   state = updated
   for (const listener of listeners) listener(state)
 }
@@ -118,29 +118,50 @@ function forgetWallet(user: string | null) {
   } catch {}
 }
 
-// The buyer whose current sign-in was by email. Storage is the only copy, so every tab sees a later sign-in,
-// and a value that is missing, unreadable or another buyer's proves nothing.
+// How the current sign-in was made: the buyer it was by email, or the buyer and external wallet it was made with.
+// A reload cannot ask Privy, so each new sign-in, sign-out and change of buyer replaces or removes both. A value that
+// is missing, unreadable or another buyer's proves nothing.
 const emailLoginKey = "luster-email-login"
+const walletLoginKey = "luster-login-wallet"
 
-function saveEmailLogin(user: string | null) {
+function save(key: string, value: string | null) {
   try {
-    if (user) localStorage.setItem(emailLoginKey, user)
-    else localStorage.removeItem(emailLoginKey)
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
   } catch {
-    // Without storage the buyer sees the wallet's confirmation.
+    // Without storage a reload shows the wallet's confirmation and starts from the embedded wallet.
   }
 }
 
-function signedInByEmail(user: string) {
+function saved(key: string) {
   try {
-    return localStorage.getItem(emailLoginKey) === user
+    return localStorage.getItem(key)
   } catch {
-    return false
+    return null
   }
 }
 
-function endEmailLogin(user: string) {
-  if (signedInByEmail(user)) saveEmailLogin(null)
+function saveLogin(user?: string, method?: string | null, wallet?: string | null) {
+  save(emailLoginKey, user && method === "email" ? user : null)
+  save(walletLoginKey, user && method === "siws" && wallet ? user + ":" + wallet : null)
+}
+
+const signedInByEmail = (user: string) => saved(emailLoginKey) === user
+
+function endLogin(user: string) {
+  if (signedInByEmail(user)) save(emailLoginKey, null)
+  if (saved(walletLoginKey)?.startsWith(user + ":")) save(walletLoginKey, null)
+}
+
+/** The external wallet this sign-in was made with. After a reload it counts only while the buyer still has it. */
+function loginAddress(user: string | null | undefined, linked: LinkedWallet[]) {
+  if (!user) return null
+  if (loginWallet?.user === user) return loginWallet.address
+  const login = saved(walletLoginKey)
+  const wallet = linked.find(
+    ({ client, address }) => client !== "privy" && login === user + ":" + address,
+  )
+  return wallet?.address ?? null
 }
 
 function publishWallet() {
@@ -156,7 +177,7 @@ function publishWallet() {
           wallets,
           preferredWallet(user),
           !!connecting,
-          loginWallet && loginWallet.user === user ? loginWallet.address : null,
+          loginAddress(user, linked),
         )
       : noWallet,
   })
@@ -201,7 +222,7 @@ export function finishLogin(
   loginMethod?: string | null,
 ) {
   if (result === "success") {
-    saveEmailLogin(userId && loginMethod === "email" ? userId : null)
+    saveLogin(userId, loginMethod, reportedAddress)
     if (userId)
       loginWallet =
         loginMethod === "siws" && reportedAddress
@@ -244,7 +265,7 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
     if (state.authenticated) return true
     const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
     // A sign-in cut off by a reload never reports its method, so an earlier one must not stand in for it.
-    saveEmailLogin(null)
+    saveLogin()
     sdk.login()
     const { result, userId, address } = await attempt.promise
     if (result === "success") {
@@ -356,6 +377,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
       return "unavailable"
     if (!account) {
       loginWallet = null
+      save(walletLoginKey, null)
       rememberWallet(user.id, address)
       publishWallet()
     }
@@ -482,7 +504,7 @@ async function connectInjected() {
     ready: true,
     authenticated: true,
     wallet: { kind: "connected", account: signer, signer },
-    user: { id: null, email: null, method: "injected" },
+    user: { id: null, email: null },
   })
 }
 

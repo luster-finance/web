@@ -14,6 +14,7 @@
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                   |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                  |
 | [src/wallet-access.ts](../src/wallet-access.ts)                                                    | 認証済みセッションに表示するアドレスの選択と、署名可能なウォレットの区別                             |
+| [src/phantom-wallet.ts](../src/phantom-wallet.ts)                                                  | Phantomが署名を未許可として断った時のつなぎ直し                                                      |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | 共通ヘッダーのアカウント操作と、ページに対応するクライアントモジュールの読み込み                     |
 | [src/operation-notice.ts](../src/operation-notice.ts)                                              | 操作の失敗を共有シェルまたは開いているシートに表示                                                   |
 | [src/contracts](../src/contracts)                                                                  | 接続先とプログラム ID、抽選 SDK の写し                                                               |

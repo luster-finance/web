@@ -18,6 +18,7 @@ import type { Wallet } from "@wallet-standard/base"
 import { createElement as e, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 
+import { registerReconnectingPhantom } from "./phantom-wallet"
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
 import {
   confirmedLoginWallet,
@@ -33,6 +34,8 @@ type Actions = {
   signing: ReturnType<typeof useSignTransaction>
   connectWallet: ReturnType<typeof useConnectWallet>["connectWallet"]
 }
+// The Privy SDK reads the registry when it mounts.
+registerReconnectingPhantom()
 const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || "cmxg0cqis00lw0gjtz1oy8b28"
 let actions: Actions | null = null
 let resolveReady: (() => void) | undefined

@@ -1,0 +1,329 @@
+// Phantom as its in-app browser injects it, and the sign-in service, both answered inside the browser context. The
+// page runs the real Privy SDK. Nothing here holds a key: a message gets an empty signature, a transaction none.
+//
+// From Phantom's documentation (docs.phantom.com/solana): `window.phantom.solana`, `isPhantom`, `isConnected`,
+// `connect({ onlyIfTrusted })`, the `connect`, `disconnect` and `accountChanged` events, and the error codes.
+// From the Wallet Standard reference wallet (anza-xyz/wallet-standard, packages/wallets/ghost): `standard:connect`
+// answers with the account it holds and asks the provider only without one, and only `disconnect` clears it.
+// Assumed, not seen in the real app: Phantom registers such a wallet, and `drop("silent")` can happen to it.
+import type { Page } from "@playwright/test"
+import type { PublicKey } from "@solana/web3.js"
+import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
+
+export const phantomUserAgent =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Phantom/ios/26.1.0"
+
+export type PhantomControl = {
+  /** Ends the connection inside the app. A silent end reaches the page only through the next refused request. */
+  drop(how: "event" | "silent"): void
+  /** What `connect` does next. */
+  mode: "approve" | "refuse" | "fail"
+}
+declare global {
+  interface Window {
+    phantomTest: PhantomControl
+    phantomAsked(what: string): Promise<void>
+  }
+}
+
+export async function injectPhantom(
+  page: Page,
+  key: PublicKey,
+  { standard = true }: { standard?: boolean } = {},
+) {
+  const asked: string[] = []
+  await page.exposeFunction("phantomAsked", (what: string) => void asked.push(what))
+  await page.addInitScript(
+    ({ address, bytes, standard }) => {
+      if (window !== window.top) return
+      const trusted = "phantom-test-trusted"
+      const failure = (code: number, message: string) => Object.assign(new Error(message), { code })
+      const publicKey = { toBase58: () => address, toBytes: () => new Uint8Array(bytes) }
+      const listeners: Record<string, (() => void)[]> = {}
+      const emit = (event: string) => listeners[event]?.forEach((listener) => listener())
+      // The app holds the connection. The page only knows what the provider last told it.
+      let connection = false
+      const provider = {
+        isPhantom: true,
+        publicKey: null as typeof publicKey | null,
+        get isConnected() {
+          return this.publicKey !== null
+        },
+        on: (event: string, listener: () => void) => void (listeners[event] ??= []).push(listener),
+        async connect(options?: { onlyIfTrusted?: boolean }) {
+          await window.phantomAsked(options?.onlyIfTrusted ? "connect if trusted" : "connect")
+          if (options?.onlyIfTrusted && !localStorage.getItem(trusted))
+            throw failure(4001, "User rejected the request.")
+          if (control.mode === "refuse") throw failure(4001, "User rejected the request.")
+          if (control.mode === "fail") throw failure(-32603, "Internal error")
+          localStorage.setItem(trusted, "true")
+          connection = true
+          provider.publicKey = publicKey
+          emit("connect")
+          return { publicKey }
+        },
+        async disconnect() {
+          await window.phantomAsked("disconnect")
+          connection = false
+          provider.publicKey = null
+          emit("disconnect")
+        },
+        async request(what: "signMessage" | "signTransaction") {
+          await window.phantomAsked(connection ? what : `${what} refused`)
+          if (!connection)
+            throw failure(
+              4100,
+              "The requested method and/or account has not been authorized by the user.",
+            )
+        },
+      }
+      const control: PhantomControl = {
+        mode: "approve",
+        drop(how) {
+          connection = false
+          if (how === "silent") return
+          provider.publicKey = null
+          emit("disconnect")
+        },
+      }
+      window.phantomTest = control
+      Object.assign(window, { phantom: { solana: provider }, solana: provider })
+      if (!standard) return
+
+      const chains = ["solana:mainnet", "solana:devnet", "solana:testnet"] as const
+      type Account = Wallet["accounts"][number]
+      let account: Account | null = null
+      const changes = new Set<(change: { accounts: Account[] }) => void>()
+      const accounts = () => (account ? [account] : [])
+      const changed = () => changes.forEach((listener) => listener({ accounts: accounts() }))
+      const connected = () => {
+        if (!provider.publicKey || account) return
+        account = {
+          address,
+          publicKey: new Uint8Array(bytes),
+          chains,
+          features: ["solana:signTransaction", "solana:signMessage"],
+        }
+        changed()
+      }
+      const disconnected = () => {
+        if (!account) return
+        account = null
+        changed()
+      }
+      provider.on("connect", connected)
+      provider.on("disconnect", disconnected)
+      provider.on("accountChanged", () => (provider.publicKey ? connected() : disconnected()))
+      const own = (used: Account | undefined) => {
+        if (!account) throw new Error("not connected")
+        if (used !== account) throw new Error("invalid account")
+      }
+      const wallet = {
+        name: "Phantom",
+        version: "1.0.0",
+        icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
+        chains,
+        get accounts() {
+          return accounts()
+        },
+        features: {
+          "standard:connect": {
+            version: "1.0.0",
+            async connect({ silent }: { silent?: boolean } = {}) {
+              if (!account) await provider.connect(silent ? { onlyIfTrusted: true } : undefined)
+              connected()
+              return { accounts: accounts() }
+            },
+          },
+          "standard:disconnect": { version: "1.0.0", disconnect: () => provider.disconnect() },
+          "standard:events": {
+            version: "1.0.0",
+            on(_: string, listener: (change: { accounts: Account[] }) => void) {
+              changes.add(listener)
+              return () => changes.delete(listener)
+            },
+          },
+          "solana:signMessage": {
+            version: "1.0.0",
+            async signMessage(input: { account: Account; message: Uint8Array }) {
+              own(input.account)
+              await provider.request("signMessage")
+              return [{ signedMessage: input.message, signature: new Uint8Array(64) }]
+            },
+          },
+          "solana:signTransaction": {
+            version: "1.0.0",
+            supportedTransactionVersions: ["legacy", 0],
+            async signTransaction(input: { account: Account }) {
+              own(input.account)
+              await provider.request("signTransaction")
+              // The buyer never answers: the tests stop at the signature request.
+              return new Promise(() => {})
+            },
+          },
+        },
+      } satisfies Wallet
+      const register = (api: WindowAppReadyEventAPI) => api.register(wallet)
+      ;(window as unknown as WalletEventsWindow).addEventListener(
+        "wallet-standard:app-ready",
+        (event) => register(event.detail),
+      )
+      window.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: register }))
+    },
+    { address: key.toBase58(), bytes: [...key.toBytes()], standard },
+  )
+  return asked
+}
+
+// The app's public settings, as the service returns them to every visitor.
+const app = {
+  id: "cmxg0cqis00lw0gjtz1oy8b28",
+  name: "Luster",
+  legal_name: null,
+  logo_url: "https://luster.finance/brand/avatar-ink-400.png",
+  icon_url: null,
+  terms_and_conditions_url: null,
+  privacy_policy_url: null,
+  require_users_accept_terms: null,
+  theme: "System",
+  accent_color: "#16140F",
+  show_wallet_login_first: false,
+  allowed_domains: [],
+  allowed_native_app_ids: [],
+  allowed_native_app_url_schemes: [],
+  wallet_auth: true,
+  email_auth: true,
+  sms_auth: false,
+  guest_auth: false,
+  solana_wallet_auth: true,
+  external_wallets_for_signup_enabled: true,
+  telegram_auth: false,
+  telegram_seamless_auth_enabled: false,
+  disable_plus_emails: false,
+  merge_accounts_by_email: true,
+  google_oauth: false,
+  twitter_oauth: false,
+  discord_oauth: false,
+  github_oauth: false,
+  tiktok_oauth: false,
+  line_oauth: false,
+  twitch_oauth: false,
+  linkedin_oauth: false,
+  apple_oauth: false,
+  spotify_oauth: false,
+  instagram_oauth: false,
+  telegram_oauth: false,
+  farcaster_auth: false,
+  passkey_auth: false,
+  passkeys_for_signup_enabled: false,
+  custom_jwt_auth: false,
+  allowlist_enabled: false,
+  allowlist_config: { error_title: null, error_detail: null, cta_text: null, cta_link: null },
+  custom_oauth_providers: [],
+  wallet_connect_cloud_project_id: "phantom-test",
+  custom_api_url: null,
+  embedded_wallet_config: {
+    create_on_login: "off",
+    ethereum: { create_on_login: "off" },
+    solana: { create_on_login: "off" },
+    user_owned_recovery_options: ["user-passcode"],
+    require_user_password_on_create: false,
+    require_user_owned_recovery_on_create: false,
+    mode: "user-controlled-server-wallets-only",
+  },
+  enforce_wallet_uis: true,
+  legacy_wallet_ui_config: false,
+  fiat_on_ramp_enabled: false,
+  captcha_enabled: false,
+  enabled_captcha_provider: null,
+  twitter_oauth_on_mobile_enabled: true,
+  mfa_methods: [],
+  max_linked_wallets_per_user: 20,
+  farcaster_link_wallets_enabled: false,
+  whatsapp_enabled: false,
+  smart_wallet_config: { enabled: false },
+  data_classification: "public",
+}
+
+/** Answers Privy's service for one buyer who signs in with `key`. A request it does not know fails the test. */
+export async function servePrivy(page: Page, key: PublicKey) {
+  const asked: string[] = []
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
+  const session = () => {
+    const at = Math.floor(Date.now() / 1000)
+    const token = [
+      part({ alg: "ES256", typ: "JWT" }),
+      part({
+        aud: app.id,
+        sub: "did:privy:phantom-test",
+        iss: "privy.io",
+        iat: at,
+        exp: at + 3600,
+      }),
+      "unsigned",
+    ].join(".")
+    return {
+      user: {
+        id: "did:privy:phantom-test",
+        created_at: at,
+        is_guest: false,
+        has_accepted_terms: false,
+        mfa_methods: [],
+        linked_accounts: [
+          {
+            type: "wallet",
+            address: key.toBase58(),
+            chain_type: "solana",
+            wallet_client: "unknown",
+            wallet_client_type: "Phantom",
+            connector_type: "solana_adapter",
+            verified_at: at,
+            first_verified_at: at,
+            latest_verified_at: at,
+          },
+        ],
+      },
+      token,
+      privy_access_token: token,
+      refresh_token: "phantom-test",
+      session_update_action: "set",
+      is_new_user: false,
+    }
+  }
+  const answers: Record<string, () => object> = {
+    "POST /api/v1/siws/init": () => ({
+      nonce: "phantomtest",
+      address: key.toBase58(),
+      expires_at: new Date(Date.now() + 600_000).toISOString(),
+    }),
+    "POST /api/v1/siws/authenticate": session,
+    "POST /api/v1/sessions": session,
+    "POST /api/v1/sessions/logout": () => ({}),
+    "POST /api/v1/analytics_events": () => ({}),
+  }
+  await page.route("https://auth.privy.io/**", async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const headers = {
+      "access-control-allow-origin": new URL(page.url()).origin,
+      "access-control-allow-credentials": "true",
+      "access-control-allow-headers": request.headers()["access-control-request-headers"] ?? "*",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+    }
+    if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers })
+    if (pathname.endsWith("/embedded-wallets"))
+      return route.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Wallet fixture</title>",
+      })
+    const name = `${request.method()} ${pathname}`
+    if (!name.endsWith("analytics_events")) asked.push(name)
+    if (/^GET \/api\/v1\/apps\/[^/]+$/.test(name)) return route.fulfill({ headers, json: app })
+    const answer = answers[name]
+    if (!answer) return route.fulfill({ status: 404, headers, json: { error: `No ${name}` } })
+    return route.fulfill({ headers, json: answer() })
+  })
+  await page.route("https://explorer-api.walletconnect.com/**", (route) => route.abort())
+  await page.route("https://luster.finance/**", (route) => route.abort())
+  return asked
+}

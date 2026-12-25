@@ -371,7 +371,11 @@ export function purchaseChain({
         check()
         bytes = new Uint8Array(await signTransaction(unsigned, address))
       } catch (error) {
-        return isCancellation(error) ? "cancelled" : "unprepared"
+        if (isCancellation(error)) return "cancelled"
+        // A wallet that lost its connection can connect again on the next press.
+        return !active() || (await canSign().catch(() => false))
+          ? "unprepared"
+          : "walletUnavailable"
       }
       const signature = validateWalletPurchase(transaction.compileMessage(), bytes)
       if (typeof signature === "string") {

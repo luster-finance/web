@@ -54,6 +54,7 @@ import * as evidence from "../src/gacha/purchase-evidence"
 import { purchaseRecord, type SavedPurchase } from "../src/gacha/purchase-record"
 import { RpcRateLimit } from "../src/gacha/purchase-rpc"
 import { purchaseView, type PurchaseState } from "../src/gacha/purchase-view"
+import type { WalletSignature } from "../src/wallet-access"
 import { v3Config } from "../worker/v3/api"
 import {
   assertWalletLamports,
@@ -94,7 +95,7 @@ async function visit(
     program: gachaProgram.toBase58(),
     buyer,
   })
-  const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<Uint8Array> }
+  const wallet = { asked: 0, answer: chain.sign as (bytes: Uint8Array) => Promise<WalletSignature> }
   let active = true
   const services = purchaseChain({
     connection: chain.connection,
@@ -262,9 +263,9 @@ describe("one purchase", () => {
   test("a signature refused by a lost connection lets the next press ask again", async () => {
     let connected = true
     const tab = await visit(testChain(), memoryStorage(), { canSign: async () => connected })
-    tab.wallet.answer = () => {
+    tab.wallet.answer = async () => {
       connected = false
-      return Promise.reject(Object.assign(new Error("Unauthorized"), { code: 4100 }))
+      return "walletDidNotSign"
     }
     await tab.press()
     expect(tab.connectionFailures).toEqual(["unavailable"])

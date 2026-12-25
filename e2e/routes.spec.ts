@@ -94,7 +94,7 @@ test("public metadata, images and uncached draw responses share one origin", asy
   expect(bad.status()).toBe(400)
   expect(await bad.json()).toMatchObject({ code: "bad_request" })
   const drawQuote = await request.post("/api/gacha/quote", {
-    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(32) },
+    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(16) },
   })
   expect(drawQuote.status()).toBe(503)
   expect(await drawQuote.json()).toEqual({ state: "unavailable" })

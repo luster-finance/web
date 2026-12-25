@@ -30,6 +30,9 @@ export type ReleaseRecord = {
   pages: string[]
   startedAt: string
   mergedAt: string | null
+  /** Pull requests in this release, and those still unpublished after it. */
+  published?: number[]
+  unpublished?: number[]
   elapsedFromMergeSeconds?: number
   completedAt?: string
   result: "preparing" | "switching" | "dry-run" | "released" | "not-started" | "restored"

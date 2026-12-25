@@ -266,3 +266,39 @@ export function prepareStop(rollout: string) {
   delete settings.vars.QUOTE_BUYERS
   writeFileSync(configPath(stop), JSON.stringify(settings, null, 2) + "\n")
 }
+
+/** Public vars that turn on analytics in production. */
+export const measurementNames = ["GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN"] as const
+
+export function measurementValues(settings: WorkerConfig, label: string) {
+  const values = Object.fromEntries(measurementNames.map((name) => [name, settings.vars?.[name]]))
+  const missing = measurementNames.filter((name) => {
+    const value = values[name]
+    return typeof value !== "string" || !value.trim()
+  })
+  requireCheck(!missing.length, `計測の設定がありません。${label} ${missing.join(" ")}`)
+  return values
+}
+
+/** The bridge keeps the previous code and settings, which can predate the analytics vars. */
+export function addMeasurement(rollout: string) {
+  const path = configPath(stageDist(rollout, "bridge"))
+  const settings = config(path)
+  const values = measurementValues(config(configPath(stageDist(rollout, "next"))), "next")
+  writeFileSync(
+    path,
+    JSON.stringify({ ...settings, vars: { ...settings.vars, ...values } }, null, 2) + "\n",
+  )
+}
+
+/** Each uploaded version must measure with the values in the release commit's settings. */
+export function verifyMeasurement(rollout: string, source: WorkerConfig) {
+  const expected = measurementValues(source, "wrangler.jsonc")
+  for (const stage of stages) {
+    const values = measurementValues(config(configPath(stageDist(rollout, stage))), stage)
+    requireCheck(
+      isDeepStrictEqual(values, expected),
+      `${stage}の計測の設定がwrangler.jsoncと違います。`,
+    )
+  }
+}

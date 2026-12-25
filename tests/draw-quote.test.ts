@@ -529,9 +529,11 @@ const deployed = readConfig(new URL("../wrangler.jsonc", import.meta.url))
 
 test("a deploy gives the Worker every name it reads, once its secrets exist", () => {
   const secrets = ["QUOTE_SIGNING_KEY", "V3_RPC_URLS"]
-  expect(missingNames(deployed, secrets).required).toEqual([])
-  expect(missingNames(deployed, secrets.slice(1)).required).toEqual(["QUOTE_SIGNING_KEY"])
-  expect(missingNames({ ...deployed, vars: {} }, secrets).required).toContain("QUOTE_BUYERS")
+  expect(missingNames(deployed, secrets)).toEqual([])
+  expect(missingNames(deployed, secrets.slice(1))).toEqual(["QUOTE_SIGNING_KEY"])
+  expect(missingNames({ ...deployed, vars: {} }, secrets)).toEqual(
+    expect.arrayContaining(["QUOTE_BUYERS", "GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN"]),
+  )
 })
 
 test("the deployed setting lets every buyer in, and counts them", async () => {

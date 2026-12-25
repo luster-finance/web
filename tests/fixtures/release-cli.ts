@@ -14,15 +14,22 @@ import { targetBranch } from "../../scripts/release/process"
 const [cli, ...args] = process.argv.slice(2)
 const root = process.env.FAKE_ROOT!
 const scenario = process.env.FAKE_SCENARIO
-const headPath = join(root, "head")
-const sha = readFileSync(headPath, "utf8")
+type Commit = {
+  sha: string
+  ci?: "success" | "running" | "cancelled" | "failure" | "job-failure" | "none"
+  pr?: number
+}
+// A linear branch, newest first. Its last entries are the live commit and older ones.
+const historyPath = join(root, "history.json")
+const history = JSON.parse(readFileSync(historyPath, "utf8")) as Commit[]
+const setHistory = (commits: Commit[]) => writeFileSync(historyPath, JSON.stringify(commits))
+const position = (sha: string) => history.findIndex((commit) => commit.sha === sha)
+const newer = { sha: "e".repeat(40), pr: 9 }
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
 const statePath = join(root, "cloud.json")
 const state = JSON.parse(readFileSync(statePath, "utf8")) as {
   live: string
   latest: number
-  polls: number
-  refs: number
 }
 const save = () => writeFileSync(statePath, JSON.stringify(state))
 const event = (line: string) => appendFileSync(join(root, "events"), line + "\n")
@@ -35,75 +42,83 @@ function candidate() {
     next.ratelimits[0].simple.limit = 7
     next.vars.RELEASE_FLAG = "fixture-private-value"
   }
+  if (scenario !== "measurement-missing") next.vars.GA4_MEASUREMENT_ID = "G-ABCDEFGHIJ"
+  next.vars.GA4_FRAME_ORIGIN =
+    scenario === "measurement-missing" ? "  " : "https://frame.example.invalid"
   return next
 }
 const fail = () => process.exit(1)
 
 if (cli === "git") {
   if (args.includes("ls-remote")) {
-    state.refs++
-    save()
-    console.log(
-      `${scenario === "head-moved" && state.refs > 1 ? "b".repeat(40) : sha}\trefs/heads/${targetBranch}`,
-    )
+    if (scenario === "github-flaky" && !existsSync(join(root, "read-failed"))) {
+      writeFileSync(join(root, "read-failed"), "")
+      fail()
+    }
+    console.log(`${history[0].sha}\trefs/heads/${targetBranch}`)
+  } else if (args.includes("rev-list")) {
+    const [from, to] = args.at(-1)!.split("..")
+    for (const { sha } of history.slice(position(to), position(from))) console.log(sha)
+  } else if (args.includes("show")) {
+    console.log("2026-01-01T00:00:00Z")
   } else if (args.includes("add")) {
     const checkout = args.at(-2)!
+    writeFileSync(join(root, "checkout-sha"), args.at(-1)!)
     mkdirSync(checkout, { recursive: true })
     writeFileSync(join(checkout, "wrangler.jsonc"), JSON.stringify(candidate()))
     mkdirSync(join(checkout, "public"), { recursive: true })
   } else if (args.includes("merge-base")) {
-    if (scenario === "not-ancestor") fail()
-  } else if (args.includes("rev-parse")) console.log(sha)
+    const [commit, tip] = args.slice(-2).map(position)
+    if (commit < 0 || tip < 0 || commit < tip) fail()
+  } else if (args.includes("rev-parse"))
+    console.log(readFileSync(join(root, "checkout-sha"), "utf8"))
   else if (!args.some((arg) => ["fetch", "diff", "remove"].includes(arg))) fail()
 } else if (cli === "gh") {
   const target = args.at(-1)!
-  if (target.endsWith("/pulls")) {
-    json([
-      {
-        merge_commit_sha: sha,
-        merged_at: "2026-01-01T00:00:00Z",
-        base: { ref: targetBranch },
-      },
-    ])
+  if (target.includes("/pulls?")) {
+    json(
+      history.flatMap(({ sha, pr }) =>
+        pr
+          ? [
+              {
+                number: pr,
+                merge_commit_sha: sha,
+                merged_at: "2026-01-02T00:00:00Z",
+                updated_at: "2026-01-02T00:00:00Z",
+                base: { ref: targetBranch },
+              },
+            ]
+          : [],
+      ),
+    )
   } else if (target.includes("check.yml/runs")) {
-    state.polls++
-    save()
-    if (scenario === "ci-flaky" && state.polls === 1) fail()
-    const status =
-      scenario === "ci-timeout" || (scenario === "ci-wait" && state.polls === 1)
-        ? "in_progress"
-        : "completed"
     json({
-      workflow_runs:
-        scenario === "ci-missing" || (scenario === "ci-appears" && state.polls === 1)
+      workflow_runs: history.flatMap(({ sha, ci = "success" }, id) =>
+        ci === "none"
           ? []
           : [
               {
-                id: 1,
+                id,
                 run_attempt: 1,
                 head_sha: sha,
-                event: scenario === "ci-pr" ? "pull_request" : "push",
+                event: "push",
                 head_branch: targetBranch,
-                status,
-                conclusion:
-                  scenario === "ci-fail"
-                    ? "failure"
-                    : scenario === "ci-cancel"
-                      ? "cancelled"
-                      : status === "completed"
-                        ? "success"
-                        : null,
+                created_at: "2026-01-02T00:00:00Z",
+                status: ci === "running" ? "in_progress" : "completed",
+                conclusion: ci === "running" ? null : ci === "job-failure" ? "success" : ci,
               },
             ],
+      ),
     })
-  } else if (target.endsWith("/jobs?per_page=100")) {
+  } else if (target.includes("/jobs?")) {
+    const { ci } = history[Number(/runs\/(\d+)/.exec(target)![1])]
     json({
       jobs: [
         {
           id: 2,
           name: "check",
           status: "completed",
-          conclusion: scenario === "ci-job-fail" ? "failure" : "success",
+          conclusion: ci === "job-failure" ? "failure" : "success",
         },
       ],
     })
@@ -111,8 +126,11 @@ if (cli === "git") {
 } else if (cli === "wrangler") {
   const key = args.slice(0, 2).join(" ")
   if (key === "deployments status") {
-    if (scenario === "restore-read-flaky" && existsSync(join(root, "fail-status"))) {
-      unlinkSync(join(root, "fail-status"))
+    const outage = join(root, "failing-reads")
+    if (existsSync(outage)) {
+      const left = Number(readFileSync(outage, "utf8"))
+      if (left > 1) writeFileSync(outage, String(left - 1))
+      else unlinkSync(outage)
       fail()
     }
     json({ versions: [{ version_id: state.live, percentage: 100 }] })
@@ -186,13 +204,13 @@ if (cli === "git") {
       while (!existsSync(join(root, "continue"))) await Bun.sleep(10)
     }
     if (scenario === "restore-fails" && target === id(1)) fail()
-    if (
-      scenario === "restore-write-flaky" &&
-      target === id(1) &&
-      !existsSync(join(root, "fail-written"))
-    ) {
-      writeFileSync(join(root, "fail-written"), "")
-      fail()
+    if (scenario === "restore-write-outage" && target === id(1)) {
+      const failures = join(root, "failed-writes")
+      const count = existsSync(failures) ? Number(readFileSync(failures, "utf8")) : 0
+      if (count < 6) {
+        writeFileSync(failures, String(count + 1))
+        fail()
+      }
     }
     state.live = target
     save()
@@ -204,6 +222,7 @@ if (cli === "git") {
     if (scenario === "crash" && target === id(2))
       process.kill(Number(readFileSync(join(root, "release-pid"), "utf8")), "SIGKILL")
     if (scenario === "deploy-fails-after-write" && target === id(2)) fail()
+    if (scenario === "restore-reports-failure" && target === id(1)) fail()
   } else fail()
 } else if (cli === "bun") {
   if (args[0] === "install") process.exit(0)
@@ -217,7 +236,11 @@ if (cli === "git") {
       const assets = join("dist", "client/_next/static", "00000000-0000-4000-8000-000000000001")
       mkdirSync(assets, { recursive: true })
       writeFileSync(join(assets, "_buildManifest.js"), "new")
-    } else writeFileSync(join(chunks, "newchunk.js"), "new")
+    } else {
+      // Every commit builds its own chunk.
+      const sha = readFileSync(join(root, "checkout-sha"), "utf8")
+      writeFileSync(join(chunks, `${sha.slice(0, 8)}.js`), sha)
+    }
     mkdirSync(".wrangler/client-errors", { recursive: true })
     const release = "00000000-0000-4000-8000-000000000000"
     writeFileSync(".wrangler/client-errors/build.json", JSON.stringify({ release }))
@@ -252,13 +275,16 @@ if (cli === "git") {
       state.live = id(9)
       save()
     }
-    if (check === "bridge" && scenario === "head-moved-after-bridge")
-      writeFileSync(headPath, "b".repeat(40))
-    if (check === "bridge" && scenario === "restore-read-flaky") {
-      writeFileSync(join(root, "fail-status"), "")
-      fail()
-    }
-    if (check === "bridge" && scenario === "restore-write-flaky") fail()
+    if (
+      (check === "local" && scenario === "head-advances") ||
+      (check === "bridge" && scenario === "head-advances-after-bridge")
+    )
+      setHistory([newer, ...history])
+    if (check === "local" && scenario === "target-removed") setHistory([newer, ...history.slice(1)])
+    if (check === "bridge" && scenario === "restore-read-outage")
+      writeFileSync(join(root, "failing-reads"), "6")
+    if (check === "bridge" && scenario === "restore-never-reads")
+      writeFileSync(join(root, "failing-reads"), "1000000")
     if (
       (check === "local" && scenario === "pause-local") ||
       (check === "bridge" && scenario === "pause-bridge")
@@ -271,9 +297,16 @@ if (cli === "git") {
     }
     if (
       (check === "bridge" &&
-        ["bridge-fails", "restore-fails", "restored-foreign", "foreign"].includes(
-          scenario ?? "",
-        )) ||
+        [
+          "bridge-fails",
+          "restore-fails",
+          "restore-read-outage",
+          "restore-write-outage",
+          "restore-never-reads",
+          "restore-reports-failure",
+          "restored-foreign",
+          "foreign",
+        ].includes(scenario ?? "")) ||
       (check === "next" && scenario === "next-fails") ||
       (check === "production" && scenario === "pages-fail")
     ) {

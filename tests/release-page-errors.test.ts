@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { isKnownPageError, redactDiagnostic } from "../scripts/release/pages"
+import { isKnownPageError, measurementRequest, redactDiagnostic } from "../scripts/release/pages"
 
 const known = {
   type: "console.error" as const,
@@ -36,4 +36,17 @@ test("diagnostics retain the message and source path but omit URL credentials in
       `GET https://example.invalid/a?private=42#key failed for <iframe src="/b?private=55">`,
     ),
   ).toBe(`GET https://example.invalid/a failed for <iframe src="/b">`)
+})
+
+test.each([
+  ["https://luster-ga4-frame.yamadaasuma.workers.dev/analytics/frame", "frame"],
+  ["https://www.googletagmanager.com/gtag/js?id=G-ABCDEFGHIJ", "google"],
+  ["https://region1.google-analytics.com/g/collect", "google"],
+  ["https://stats.g.doubleclick.net/g/collect", "google"],
+  ["https://www.google.com/g/collect", "google"],
+  ["https://testnet.luster.finance/market", undefined],
+  ["https://auth.privy.io/api/v1/apps", undefined],
+  ["https://notgoogle.com/", undefined],
+])("page checks keep %s off the network as %s", (url, kind) => {
+  expect(measurementRequest(new URL(url))).toBe(kind)
 })

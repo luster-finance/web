@@ -3,19 +3,8 @@ import { basename } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 
-import { config, configPath, type WorkerConfig } from "./artifacts"
-import {
-  command,
-  ReleaseError,
-  fullSHA,
-  parseJSON,
-  origin,
-  targetBranch,
-  repository,
-  requireCheck,
-  versionID,
-  worker,
-} from "./process"
+import { config, configPath, measurementNames, type WorkerConfig } from "./artifacts"
+import { command, parseJSON, origin, requireCheck, versionID, worker } from "./process"
 
 export type Allocation = { version_id: string; percentage: number }[]
 type Binding = { name: string; type: string } & Record<string, unknown>
@@ -31,108 +20,6 @@ export type Version = {
       unknown
     >
   }
-}
-
-export async function releaseHead() {
-  const result = await command("releaseの先頭取得", [
-    "git",
-    "ls-remote",
-    "--exit-code",
-    "--refs",
-    `https://github.com/${repository}`,
-    `refs/heads/${targetBranch}`,
-  ])
-  const [sha, ref] = result.trimEnd().split("\t")
-  requireCheck(
-    fullSHA.test(sha) && ref === `refs/heads/${targetBranch}`,
-    "releaseの先頭を読み取れません。",
-  )
-  return sha
-}
-
-const gh = async <T>(path: string, timeout?: number) =>
-  parseJSON<T>(
-    "GitHub",
-    await command("GitHubの情報取得", ["gh", "api", `repos/${repository}/${path}`], { timeout }),
-  )
-
-type Run = {
-  id: number
-  run_attempt: number
-  head_sha: string
-  event: string
-  head_branch: string
-  status: string
-  conclusion: string | null
-}
-
-export async function requireCI(sha: string, waitSeconds: number, checkInterrupted: () => void) {
-  const start = performance.now()
-  const deadline = start + waitSeconds * 1_000
-  const creationDeadline = Math.min(deadline, start + 180_000)
-  const interval = Math.max(100, Math.min(15_000, waitSeconds * 500))
-  const requestTimeout = () => Math.max(1_000, Math.min(30_000, deadline - performance.now()))
-  let sawRun = false
-  let lastReadFailed = false
-  do {
-    checkInterrupted()
-    const runs = await gh<{ workflow_runs: Run[] }>(
-      `actions/workflows/check.yml/runs?event=push&branch=${encodeURIComponent(targetBranch)}&head_sha=${sha}&per_page=1`,
-      requestTimeout(),
-    ).catch(() => undefined)
-    lastReadFailed = runs === undefined
-    const run = runs?.workflow_runs.find(
-      (entry) =>
-        entry.head_sha === sha && entry.event === "push" && entry.head_branch === targetBranch,
-    )
-    if (run) {
-      sawRun = true
-      requireCheck(
-        Number.isSafeInteger(run.id) && Number.isSafeInteger(run.run_attempt),
-        "check.ymlの実行を特定できません。",
-      )
-      if (run.status === "completed") {
-        requireCheck(run.conclusion === "success", "対象SHAのcheck.ymlが成功していません。")
-        const jobs = await gh<{
-          jobs: { id: number; name: string; status: string; conclusion: string }[]
-        }>(
-          `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`,
-          requestTimeout(),
-        ).catch(() => undefined)
-        if (jobs) {
-          const check = jobs.jobs
-            .filter(({ name }) => name === "check")
-            .sort((a, b) => b.id - a.id)[0]
-          requireCheck(
-            check?.status === "completed" && check.conclusion === "success",
-            "最後のcheckジョブが成功していません。",
-          )
-          return run.id
-        }
-        lastReadFailed = true
-      }
-    } else if (runs && !sawRun && performance.now() >= creationDeadline) {
-      break
-    }
-    const remaining = (sawRun || !runs ? deadline : creationDeadline) - performance.now()
-    if (remaining > 0) await Bun.sleep(Math.min(interval, remaining))
-  } while (performance.now() < deadline)
-  if (lastReadFailed)
-    throw new ReleaseError("GitHubからcheck.ymlを待機上限までに読み取れませんでした。")
-  if (!sawRun) throw new ReleaseError("対象SHAのrelease pushにcheck.ymlの実行がありません。")
-  throw new ReleaseError("check.ymlが待機上限までに完了しませんでした。")
-}
-
-export async function mergeTime(sha: string) {
-  const pulls = await gh<
-    { merge_commit_sha: string; merged_at: string | null; base: { ref: string } }[]
-  >(`commits/${sha}/pulls`)
-  const merged = pulls.find(
-    (pr) => pr.merge_commit_sha === sha && pr.base.ref === targetBranch && pr.merged_at,
-  )
-  if (merged) return merged.merged_at!
-  // A direct push can have a successful release workflow without an associated PR.
-  return null
 }
 
 const trafficConfig = fileURLToPath(new URL("./traffic.json", import.meta.url))
@@ -409,7 +296,11 @@ export async function guardChanges(
   const after = configuredNames(settings, secrets)
   const changes = [
     ...before.filter((name) => !after.includes(name)),
-    ...after.filter((name) => !before.includes(name)),
+    // A live version from before these public vars must not hold up the release that adds them.
+    ...after.filter(
+      (name) =>
+        !before.includes(name) && !measurementNames.some((added) => name === `vars:${added}`),
+    ),
   ]
   const oldBindings = configuredBindings(archived)
   const newBindings = configuredBindings(settings)

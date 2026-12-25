@@ -108,7 +108,7 @@ Market と Profile は Worker で最初の HTML の言語と通貨を決める�
 
 表示用の為替は [Frankfurter の ECB データ](https://frankfurter.dev/) から鍵なしで取得する。4 レートの基準通貨 EUR、観測日、正の有限値を検証し、同じ日の値だけを使う。Worker は1時間で再取得し、取得に失敗した場合も観測日から7日未満の値だけを使う。有効な値がない場合は元の円額を表示する。CNY の記号は全言語で CN¥ とする。抽選の代金は為替を使わず、lamports の設定だけで決まる。
 
-Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
+Web 専用 GA4 の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は `wrangler.jsonc` の `vars` に置き、本番ホストのみで使う。[有効化条件と検証手順](analytics.md)。
 
 ## ブラウザ例外の調査
 

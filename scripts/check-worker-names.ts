@@ -6,8 +6,6 @@ import { readFileSync } from "node:fs"
 
 /** Every env access is typed by one of these files, relative to the repository root. */
 const envTypes = ["worker/env.ts", "worker/cloudflare.d.ts", "worker/v3/types.ts"]
-/** The Worker runs without these: analytics stays off. */
-const optional = ["GA4_MEASUREMENT_ID", "GA4_FRAME_ORIGIN"]
 
 export type WorkerConfig = { name: string; vars?: Record<string, unknown> }
 export const readConfig = (path: string | URL) =>
@@ -39,11 +37,7 @@ export function missingNames(config: WorkerConfig, secrets: string[]) {
     ...limits.map(({ name }) => name),
     ...secrets,
   ])
-  const absent = [...new Set(namesRead())].filter((name) => !available.has(name))
-  return {
-    required: absent.filter((name) => !optional.includes(name)),
-    optional: absent.filter((name) => optional.includes(name)),
-  }
+  return [...new Set(namesRead())].filter((name) => !available.has(name))
 }
 
 if (import.meta.main) {
@@ -58,9 +52,8 @@ if (import.meta.main) {
   const secrets = (JSON.parse(list) as { name: string }[]).map(({ name }) => name)
   const { name } = readConfig(path)
   const missing = missingNames(readConfig(path), secrets)
-  if (missing.optional.length) console.log(`Not set, optional: ${missing.optional.join(", ")}`)
-  if (missing.required.length) {
-    console.error(`${name} would lack: ${missing.required.join(", ")}`)
+  if (missing.length) {
+    console.error(`${name} would lack: ${missing.join(", ")}`)
     process.exit(1)
   }
   console.log(`${name} has every name this version reads.`)

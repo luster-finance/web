@@ -6,13 +6,16 @@ import { isDeepStrictEqual } from "node:util"
 import { parseArgs } from "node:util"
 
 import {
+  addMeasurement,
   config,
   configPath,
   hashes,
   importedArchive,
   localRollout,
+  measurementValues,
   prepareStop,
   stageDist,
+  verifyMeasurement,
   verifyStaging,
   type ArchivedDist,
   type StaticManifest,
@@ -21,10 +24,7 @@ import {
   allocationText,
   Cloud,
   guardChanges,
-  mergeTime,
   onlyVersion,
-  releaseHead,
-  requireCI,
   verifyUploaded,
   type Allocation,
   type Version,
@@ -37,7 +37,6 @@ import {
   parseJSON,
   targetBranch,
   ReleaseError,
-  repository,
   requireCheck,
   stages,
   versionID,
@@ -51,6 +50,7 @@ import {
   type ReleaseStore,
   type StoreLock,
 } from "./release/store"
+import { confirmTarget, selectTarget, type Selection, type Target } from "./release/target"
 
 const settingsPath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url))
 const checksPath = fileURLToPath(new URL("./release/checks.ts", import.meta.url))
@@ -60,9 +60,14 @@ const exits = {
   stopped: 9,
   restored: 10,
   unverified: 11,
-  superseded: 12,
+  noTarget: 12,
   delegated: 13,
 }
+/** A dropped connection must not end a restore, which keeps reading and writing for this long. */
+const restoreLimit = 5 * 60_000
+const briefLimit = 10_000
+/** Longer than any release, whose heavy steps can each wait an hour for the shared machine. */
+const lockLimit = 6 * 60 * 60_000
 let interrupted = false
 let switching = false
 const preparation = new AbortController()
@@ -77,15 +82,9 @@ function checkInterrupted() {
   requireCheck(!interrupted, "シグナルを受けて中断しました。")
 }
 
-class Superseded extends ReleaseError {
-  constructor(
-    sha: string,
-    readonly retry: boolean,
-  ) {
-    super(`新しいrelease先頭があります ${sha}`)
-  }
-}
-
+class NoTarget extends ReleaseError {}
+/** The target changed while a hold kept the release waiting. */
+class Reselect extends ReleaseError {}
 class Delegated extends ReleaseError {}
 
 const safeMessage = (error: unknown) =>
@@ -97,7 +96,7 @@ async function lock(
   restoring = false,
   onBlocked?: () => Promise<void>,
 ) {
-  const deadline = performance.now() + 60 * 60_000
+  const deadline = performance.now() + lockLimit
   do {
     if (!restoring) checkInterrupted()
     const release = store.lock(name)
@@ -132,6 +131,8 @@ const versionStage = (version: Version) =>
   stages.find((stage) => version.annotations?.["workers/tag"]?.endsWith(`-${stage}`))
 const notStopped = (stage: (typeof stages)[number] | undefined) =>
   requireCheck(stage !== "stop", "急停止用の版が公開中です。急停止を解除してから実行してください。")
+
+const pullText = (numbers: number[]) => numbers.map((number) => `#${number}`).join(" ") || "なし"
 
 const publicObservers = (values: Observer[]) => values.map(({ name, colo }) => ({ name, colo }))
 const holdText = (hold: Hold) => {
@@ -186,9 +187,10 @@ class Release {
     requireCheck(onlyVersion(await this.readAllocation(record)) === id, "公開中の版が想定外です。")
   }
 
-  private async requireHead(sha: string, retry = false) {
-    const head = await releaseHead()
-    if (head !== sha) throw new Superseded(head, retry)
+  /** A wait can outlast other merges, so the newest eligible commit is selected again. */
+  private async requireSelected(record: ReleaseRecord, live: string) {
+    const { target } = await selectTarget(live)
+    if (target?.sha !== record.sha) throw new Reselect("待っている間に公開する対象が変わりました。")
   }
 
   private async summarize(code: number, reason: string) {
@@ -215,6 +217,10 @@ class Release {
             : "公開停止"
     console.error(`${prefix} (終了${code}) ${reason} | 公開中 ${current}`)
     return code
+  }
+
+  private pullSummary({ sha, published, unpublished }: ReleaseRecord) {
+    return `${sha.slice(0, 8)}までのPR ${pullText(published ?? [])} | 未公開のPR ${pullText(unpublished ?? [])}`
   }
 
   private async step<T>(
@@ -343,39 +349,39 @@ class Release {
     throw new ReleaseError("配分変更後の100%を確認できません。")
   }
 
-  private async retryAllocation(record: ReleaseRecord) {
-    for (let attempt = 0; attempt < 3; attempt++) {
+  private async retryAllocation(
+    record: ReleaseRecord,
+    deadline = performance.now() + briefLimit,
+  ): Promise<Allocation> {
+    while (true) {
       try {
         return await this.readAllocation(record)
       } catch (error) {
-        if (attempt === 2) throw error
-        await Bun.sleep(1_000)
+        if (performance.now() >= deadline) throw error
+        await Bun.sleep(2_000)
       }
     }
-    throw new ReleaseError("公開中の配分を読み取れません。")
   }
 
   private async restoreAllocation(record: ReleaseRecord, trafficLock: StoreLock) {
     const candidates = [record.previous, record.versions.bridge, record.versions.next]
-    let writeFailed = false
-    for (let attempt = 0; attempt <= 3; attempt++) {
-      const current = onlyVersion(await this.retryAllocation(record))
+    const deadline = performance.now() + restoreLimit
+    while (true) {
+      const current = onlyVersion(await this.retryAllocation(record, deadline))
       requireCheck(
         current && candidates.includes(current),
         "公開中の版が想定外です。配分を変更しませんでした。",
       )
-      if (current === record.previous && !writeFailed) return
-      if (attempt === 3) break
+      // A write that reported a failure can still have taken effect.
+      if (current === record.previous) return
+      requireCheck(performance.now() < deadline, "切り戻し後の100%を確認できません。")
       try {
         await this.deploy(record, record.previous, current, trafficLock, true)
         return
       } catch {
-        // An ambiguous write can take effect after the client times out. Read again before retrying.
-        writeFailed = true
-        await Bun.sleep(1_000)
+        await Bun.sleep(2_000)
       }
     }
-    throw new ReleaseError("切り戻し後の100%を確認できません。")
   }
 
   private async restore(record: ReleaseRecord, reason: string, trafficLock: StoreLock) {
@@ -400,7 +406,7 @@ class Release {
       const previous = this.store.archives.read(record.previous)
       await this.verify(record, "restored-edge", [previous.dist], false, undefined, true)
       await this.verify(record, "restored-pages", [], false, undefined, true)
-      finalAllocation = await this.retryAllocation(record)
+      finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(
         onlyVersion(finalAllocation) === record.previous,
         "切り戻し先の版が100%ではありません。",
@@ -432,8 +438,9 @@ class Release {
     const permit = async (action: () => Promise<void>) => {
       const { unlock, waited, revision } = await waitForHolds(this.store, record.sha, local)
       try {
-        if (waited || revision !== initialHoldRevision) await this.requireHead(record.sha, true)
         await this.requireLive(previous.version, record)
+        if (waited || revision !== initialHoldRevision)
+          await this.requireSelected(record, previous.commit)
         requireCheck((await this.cloud.latest()) === latest, "最後に登録された版が想定外です。")
         checkInterrupted()
         await action()
@@ -441,16 +448,15 @@ class Release {
         unlock.release()
       }
     }
-    await permit(async () => {
-      await this.requireHead(record.sha)
-      await this.step(record, "sourcemaps", () =>
-        command(
+    await permit(() =>
+      this.step(record, "sourcemaps", async () => {
+        await command(
           "非公開sourcemapの登録",
           ["bun", "run", "maps:upload", "--remote", join(rollout, "next")],
           { cwd: checkout, timeout: 600_000, signal: preparation.signal },
-        ),
-      )
-    })
+        )
+      }),
+    )
     let next: Version | undefined
     for (const stage of stages) {
       const dist = stageDist(rollout, stage)
@@ -526,12 +532,15 @@ class Release {
   }
 
   private async prepareAttempt(
-    sha: string,
+    target: Target,
+    { skipped, unpublished }: Selection,
+    selecting: ReleaseRecord["steps"][string],
     previous: ArchivedDist,
     options: ReleaseOptions,
     points: Observer[],
     holdRevision: string,
   ) {
+    const { sha } = target
     const record: ReleaseRecord = {
       id: `web-${sha.slice(0, 12)}-${randomUUID()}`,
       sha,
@@ -541,8 +550,12 @@ class Release {
       pages: options.pages,
       observers: publicObservers(points),
       startedAt: now(),
-      mergedAt: null,
-      steps: {},
+      mergedAt: target.mergedAt,
+      published: target.published,
+      unpublished,
+      steps: {
+        select: { ...selecting, ok: true, checks: { ciRun: target.ciRun, skipped } },
+      },
       result: "preparing",
       allocation: this.lastAllocation,
     }
@@ -554,11 +567,6 @@ class Release {
     let checkoutAdded = false
     try {
       const { live, latest, secrets } = await this.step(record, "preflight", async () => {
-        const rawSeconds = process.env.LUSTER_RELEASE_CI_WAIT_SECONDS ?? "3600"
-        const seconds = Number(rawSeconds)
-        requireCheck(/^\d+$/.test(rawSeconds) && seconds <= 3600, "CIの待機上限の指定が不正です。")
-        record.steps.preflight.checks = { ciRun: await requireCI(sha, seconds, checkInterrupted) }
-        record.mergedAt = await mergeTime(sha)
         await this.verify(record, "observers", [previous.dist])
         const [live, latest] = await Promise.all([
           this.cloud.version(previous.version),
@@ -575,26 +583,6 @@ class Release {
       const targetConfig = join(checkout, "wrangler.jsonc")
       await this.step(record, "checkout-and-settings", async () => {
         await command(
-          "releaseの履歴取得",
-          [
-            "git",
-            "fetch",
-            "--no-tags",
-            `https://github.com/${repository}`,
-            `refs/heads/${targetBranch}`,
-          ],
-          { timeout: 120_000 },
-        )
-        await command("公開中のcommitの祖先確認", [
-          "git",
-          "merge-base",
-          "--is-ancestor",
-          previous.commit,
-          sha,
-        ]).catch(() => {
-          throw new ReleaseError("公開中のcommitが指定commitの祖先であることを確認できません。")
-        })
-        await command(
           "独立したcheckoutの作成",
           ["git", "worktree", "add", "--detach", checkout, sha],
           { timeout: 90_000 },
@@ -606,7 +594,7 @@ class Release {
           ).trim() === sha,
           "checkoutのSHAが指定と違います。",
         )
-        config(targetConfig)
+        measurementValues(config(targetConfig), "wrangler.jsonc")
         await this.cloud.triggers(targetConfig, triggers)
         await guardChanges(live, secrets, previous, sha, targetConfig, checkout, options.approvals)
       })
@@ -640,7 +628,9 @@ class Release {
         )
         const manifest = verifyStaging(rollout, previous)
         writeFileSync(join(rollout, "previous-active.json"), JSON.stringify(previous.activeStatic))
+        addMeasurement(rollout)
         prepareStop(rollout)
+        verifyMeasurement(rollout, config(targetConfig))
         const dist = stageDist(rollout, "next")
         await this.cloud.triggers(configPath(dist), triggers)
         await guardChanges(
@@ -709,7 +699,9 @@ class Release {
         await this.requireLive(previous.version, record)
         this.finish(record, "dry-run")
         console.log(
-          `DRY RUN ${sha} ${record.id} ${Object.entries(record.steps)
+          `DRY RUN ${sha} ${record.id} | ${this.pullSummary(record)} | ${Object.entries(
+            record.steps,
+          )
             .map(
               ([name, step]) =>
                 `${name}=${step.endedAt ? (Date.parse(step.endedAt) - Date.parse(step.startedAt)) / 1_000 : 0}s`,
@@ -719,16 +711,15 @@ class Release {
         return exits.success
       }
       const { unlock, waited, revision } = await waitForHolds(this.store, sha)
-      const retry = waited || revision !== holdRevision
       try {
-        await this.requireHead(sha, retry)
         await this.requireLive(previous.version, record)
+        if (waited || revision !== holdRevision) await this.requireSelected(record, previous.commit)
         requireCheck(
           (await this.cloud.latest()) === record.versions.stop,
           "別の版が最後に登録されています。",
         )
         await this.cloud.triggers(configPath(stageDist(rollout, "next")), triggers)
-        await this.requireHead(sha, retry)
+        record.unpublished = await confirmTarget(sha)
         await this.requireLive(previous.version, record)
         checkInterrupted()
         record.result = "switching"
@@ -752,7 +743,7 @@ class Release {
             await this.verify(record, stage, [stageDist(rollout, stage), rollout])
             await this.requireLive(record.versions[stage]!, record)
           }
-          await this.verify(record, "production", options.pages)
+          await this.verify(record, "production", [stageDist(rollout, "next"), ...options.pages])
           await this.requireLive(record.versions.next!, record)
           checkInterrupted()
           this.store.clearDeferredRelease()
@@ -772,7 +763,7 @@ class Release {
           ? ""
           : ` | マージから ${record.elapsedFromMergeSeconds}秒`
       console.log(
-        `公開成功 ${record.versions.next} ${origin} | bridge ${record.versions.bridge} | stop ${record.versions.stop} | 実行 ${elapsed}秒${mergeElapsed}`,
+        `公開成功 ${record.versions.next} ${origin} | bridge ${record.versions.bridge} | stop ${record.versions.stop} | 実行 ${elapsed}秒${mergeElapsed} | ${this.pullSummary(record)}`,
       )
       console.log(
         `bun run wrangler versions deploy --name ${worker} --version-tag "${record.id}-stop@100%" --yes`,
@@ -806,10 +797,9 @@ class Release {
         return !idle
       }
       unlock = await lock(this.store, "release", false, async () => {
-        if (options.dryRun || !holdWaiter()) return
-        const head = await releaseHead()
-        if (options.sha && options.sha !== head) throw new Superseded(head, false)
-        if (holdWaiter()) throw new Delegated("停止の印を待つ先行実行が最新の先頭を扱います。")
+        if (!holdWaiter()) return
+        requireCheck(!options.dryRun, "停止の印を待つ公開が動いているため、dry runを始めません。")
+        throw new Delegated("停止の印を待つ先行実行が、印が外れた後に対象を選び直します。")
       })
       const pending = this.store.pending()
       if (
@@ -828,38 +818,60 @@ class Release {
         )
       let requested = options.sha
       while (true) {
-        const sha = await releaseHead()
-        if (requested && requested !== sha) throw new Superseded(sha, false)
         const live = onlyVersion(await this.readAllocation())
         requireCheck(live, "公開中の版が単一の100%ではありません。")
         const previous = this.store.archives.read(live)
         notStopped(previous.stage)
-        if (previous.commit === sha && !options.dryRun) {
+        const selecting: ReleaseRecord["steps"][string] = { startedAt: now() }
+        const selection = await selectTarget(previous.commit)
+        selecting.endedAt = now()
+        const { target, head } = selection
+        if (requested && requested !== (target?.sha ?? previous.commit))
+          throw new NoTarget(
+            `指定したコミットは、公開できる一番新しいコミットではありません。対象 ${target?.sha ?? "なし"}`,
+          )
+        if (!target) {
           if (!previous.stage) notStopped(versionStage(await this.cloud.version(live)))
-          this.store.clearDeferredRelease()
-          console.log(`公開済み ${sha} ${live}@100% ${origin}`)
+          if (!options.dryRun) this.store.clearDeferredRelease()
+          if (head !== previous.commit && requested !== previous.commit)
+            throw new NoTarget(
+              `公開中より新しい、checkに合格したコミットがありません。${selection.skipped.join("、")} | 未公開のPR ${pullText(selection.unpublished)}`,
+            )
+          console.log(`公開済み ${previous.commit} ${live}@100% ${origin}`)
           return exits.success
         }
         const points = observers()
-        const traffic = await waitForHolds(this.store, sha)
-        traffic.unlock.release()
-        if (traffic.waited) {
-          requested = undefined
-          if (sha !== (await releaseHead()) || live !== onlyVersion(await this.readAllocation()))
+        // A dry run writes nothing, so it neither waits for holds nor stands in for a waiting release.
+        let holdRevision = ""
+        if (!options.dryRun) {
+          const traffic = await waitForHolds(this.store, target.sha)
+          traffic.unlock.release()
+          if (traffic.waited) {
+            requested = undefined
             continue
+          }
+          holdRevision = traffic.revision
+          this.store.clearDeferredRelease()
         }
-        this.store.clearDeferredRelease()
         try {
-          return await this.prepareAttempt(sha, previous, options, points, traffic.revision)
+          return await this.prepareAttempt(
+            target,
+            selection,
+            selecting,
+            previous,
+            options,
+            points,
+            holdRevision,
+          )
         } catch (error) {
-          if (!(error instanceof Superseded) || !error.retry) throw error
+          if (!(error instanceof Reselect)) throw error
           requested = undefined
         }
       }
     } catch (error) {
       return this.summarize(
-        error instanceof Superseded
-          ? exits.superseded
+        error instanceof NoTarget
+          ? exits.noTarget
           : error instanceof Delegated
             ? exits.delegated
             : exits.stopped,

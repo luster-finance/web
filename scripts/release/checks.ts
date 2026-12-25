@@ -6,6 +6,7 @@ import { join } from "node:path"
 import {
   config,
   configPath,
+  measurementValues,
   stageDist,
   staticHashes,
   type Hashes,
@@ -171,6 +172,11 @@ async function quoteCheck(child: LocalWorker, buyers: unknown) {
   }
 }
 
+const measurementOf = (dist: string) => {
+  const values = measurementValues(config(configPath(dist)), "next")
+  return { id: String(values.GA4_MEASUREMENT_ID), frame: String(values.GA4_FRAME_ORIGIN) }
+}
+
 async function local(rollout: string, extra: string[]) {
   const checks = join(output, "local")
   mkdirSync(checks, { recursive: true })
@@ -249,7 +255,11 @@ async function local(rollout: string, extra: string[]) {
           join(checks, child === bridge ? "bridge" : "next"),
           child === bridge ? [] : extra,
           true,
-          cancellation.signal,
+          {
+            signal: cancellation.signal,
+            // wrangler dev gives the Worker the hostname of the configured route.
+            measurement: child === next ? measurementOf(stageDist(rollout, "next")) : undefined,
+          },
         ),
       )
     }
@@ -282,8 +292,12 @@ async function local(rollout: string, extra: string[]) {
 
 async function run() {
   if (phase === "local") return local(args[0], args.slice(1))
-  if (phase === "production" || phase === "restored-pages")
-    return checkPages(origin, join(output, phase), args, false)
+  if (phase === "production")
+    return checkPages(origin, join(output, phase), args.slice(1), false, {
+      measurement: measurementOf(args[0]),
+    })
+  // The restored version can predate the analytics settings.
+  if (phase === "restored-pages") return checkPages(origin, join(output, phase), args, false)
   const [dist, rollout] = args
   if (phase === "observers") return checkObservers(origin, observers(), dist)
   if (phase === "restored-edge") {

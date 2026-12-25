@@ -4,9 +4,12 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 const sha = "a".repeat(40)
+const newerSha = "b".repeat(40)
+const live = { sha: "c".repeat(40), pr: 1 }
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
 const script = new URL("../release", import.meta.url).pathname
 const fake = new URL("./fixtures/release-cli.ts", import.meta.url).pathname
+const clock = new URL("./fixtures/release-clock.ts", import.meta.url).pathname
 const roots: string[] = []
 const running = new Set<ReturnType<typeof Bun.spawn>>()
 const releaseWait = 15_000
@@ -56,12 +59,11 @@ function fixture() {
       .map(([name, content]) => `${Bun.SHA256.hash(content, "hex")}  ${name}\n`)
       .join(""),
   )
-  writeFileSync(
-    join(root, "cloud.json"),
-    JSON.stringify({ live: id(1), latest: 1, polls: 0, refs: 0 }),
-  )
+  writeFileSync(join(root, "cloud.json"), JSON.stringify({ live: id(1), latest: 1 }))
   writeFileSync(join(root, "events"), "")
-  writeFileSync(join(root, "head"), sha)
+  const history = (...commits: { sha: string; ci?: string; pr?: number }[]) =>
+    writeFileSync(join(root, "history.json"), JSON.stringify(commits))
+  history({ sha, pr: 2 }, live)
   for (const cli of ["bun", "gh", "git", "wrangler"]) {
     writeFileSync(
       join(bin, cli),
@@ -69,8 +71,9 @@ function fixture() {
       { mode: 0o755 },
     )
   }
+  let speed = 1
   function start(scenario: string, ...args: string[]) {
-    const child = Bun.spawn([process.execPath, "run", script, ...args], {
+    const child = Bun.spawn([process.execPath, "run", "--preload", clock, script, ...args], {
       cwd: root,
       env: {
         ...process.env,
@@ -80,7 +83,7 @@ function fixture() {
         LUSTER_RELEASE_STORE: store,
         LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
         LUSTER_RELEASE_HEAVY: "",
-        LUSTER_RELEASE_CI_WAIT_SECONDS: "1",
+        FAKE_CLOCK: String(speed),
         VITE_RELEASE_FIXTURE: "must not reach the release build",
       },
       stdout: "pipe",
@@ -106,7 +109,18 @@ function fixture() {
     source,
     table,
     store,
-    head: (target: string) => writeFileSync(join(root, "head"), target),
+    history,
+    clock: (factor: number) => {
+      speed = factor
+    },
+    /** The last release record written to the store. */
+    record: () => {
+      const runs = join(store, "runs")
+      const records = readdirSync(runs).map((run) =>
+        JSON.parse(readFileSync(join(runs, run, "release.json"), "utf8")),
+      )
+      return records.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)
+    },
     resume: () => writeFileSync(join(root, "continue"), ""),
     liveVersion: (version: string) => {
       const path = join(root, "cloud.json")
@@ -142,58 +156,56 @@ test("import requires the live version's message to identify the supplied commit
   })
   expect(readdirSync(join(f.store, "versions"))).toEqual([])
   expect(f.events()).toEqual([])
-})
+}, 25_000)
 
 const cases = [
   ["success", 0, 3, [2, 3]],
-  ["ci-wait", 0, 3, [2, 3]],
-  ["ci-appears", 0, 3, [2, 3]],
-  ["ci-flaky", 0, 3, [2, 3]],
+  ["github-flaky", 0, 3, [2, 3]],
   ["manifest-only", 0, 3, [2, 3]],
   ["local-wrangler-scratch", 0, 3, [2, 3]],
-  ["ci-timeout", 9, 1, []],
-  ["ci-fail", 9, 1, []],
-  ["ci-job-fail", 9, 1, []],
-  ["ci-cancel", 9, 1, []],
-  ["ci-missing", 9, 1, []],
-  ["ci-pr", 9, 1, []],
   ["bridge-fails", 10, 1, [2, 1]],
   ["next-fails", 10, 1, [2, 3, 1]],
   ["pages-fail", 10, 1, [2, 3, 1]],
   ["signal", 10, 1, [2, 1]],
   ["hangup", 10, 1, [2, 1]],
-  ["restore-fails", 11, 2, [2, 1, 1, 1]],
   ["deploy-fails-after-write", 10, 1, [2, 1]],
   ["journal-fails", 11, 1, [2, 3, 1]],
   ["restored-foreign", 11, 9, [2, 1]],
   ["latest-moved", 10, 1, [2, 1]],
-  ["restore-read-flaky", 10, 1, [2, 1]],
-  ["restore-write-flaky", 10, 1, [2, 1, 1]],
-  ["head-moved-after-bridge", 0, 3, [2, 3]],
+  ["restore-read-outage", 10, 1, [2, 1]],
+  ["restore-write-outage", 10, 1, [2, 1, 1, 1, 1, 1, 1, 1]],
+  ["restore-reports-failure", 10, 1, [2, 1]],
+  ["head-advances", 0, 3, [2, 3]],
+  ["head-advances-after-bridge", 0, 3, [2, 3]],
   ["foreign", 11, 9, [2]],
-  ["not-ancestor", 9, 1, []],
-  ["head-moved", 12, 1, []],
+  ["target-removed", 9, 1, []],
+  ["measurement-missing", 9, 1, []],
   ["local-fails", 9, 1, []],
 ] as const
 
 for (const [scenario, code, end, moves] of cases) {
   test(`release: ${scenario}`, async () => {
     const f = await prepared()
+    // The outages last about 12 seconds.
+    if (scenario.startsWith("restore-")) f.clock(20)
     const result = await f.run(scenario, sha)
     expect(result).toMatchObject({ code })
     expect(f.live()).toBe(id(end))
     const writes = f.events().filter((row) => !row.startsWith("check "))
     const uploads = writes.filter((row) => row.startsWith("upload "))
-    if (moves.length || scenario === "local-fails") {
+    if (moves.length || ["local-fails", "target-removed"].includes(scenario)) {
       expect(uploads.map((row) => row.split("-").at(-1))).toEqual(["bridge", "next", "stop"])
       expect(new Set(uploads.map((row) => row.slice(0, row.lastIndexOf("-")))).size).toBe(1)
       expect(writes.slice(0, 4)).toEqual(["maps", ...uploads])
     }
-    if (
-      (scenario.startsWith("ci-") && code === 9) ||
-      ["not-ancestor", "head-moved"].includes(scenario)
-    )
+    if (scenario === "measurement-missing") {
       expect(writes).toEqual([])
+      expect(result.err).toContain("GA4_MEASUREMENT_ID GA4_FRAME_ORIGIN")
+    }
+    if (scenario === "head-advances") {
+      expect(uploads.every((row) => row.includes(sha.slice(0, 12)))).toBe(true)
+      expect(f.record()).toMatchObject({ sha, published: [2], unpublished: [9] })
+    }
     expect(writes.filter((row) => row.startsWith("deploy "))).toEqual(
       moves.map((n) => `deploy ${id(n)}`),
     )
@@ -205,15 +217,88 @@ for (const [scenario, code, end, moves] of cases) {
       expect(f.live()).toBe(id(9))
     }
     if (scenario === "journal-fails") {
-      const runs = join(f.store, "runs")
-      const record = JSON.parse(
-        readFileSync(join(runs, readdirSync(runs)[0], "release.json"), "utf8"),
-      )
-      expect(record.result).toBe("switching")
+      expect(f.record().result).toBe("switching")
       expect(f.events()).toContain("check restored-pages")
     }
   }, 25_000)
 }
+
+const unusable = ["running", "cancelled", "failure", "job-failure", "none"]
+
+test.each(unusable)(
+  "a head whose check is %s leaves the previous passing commit",
+  async (ci) => {
+    const f = await prepared()
+    f.history({ sha: newerSha, ci, pr: 3 }, { sha, pr: 2 }, live)
+    const result = await f.run("")
+    expect(result).toMatchObject({ code: 0, out: expect.stringContaining("未公開のPR #3") })
+    expect(f.live()).toBe(id(3))
+    expect(f.record()).toMatchObject({ sha, published: [2], unpublished: [3] })
+  },
+  25_000,
+)
+
+test.each([
+  ["the live commit", [live]],
+  ["older than the live commit", [{ ...live, ci: "none" }, { sha: "d".repeat(40) }]],
+])(
+  "nothing is published when the newest passing commit is %s",
+  async (_name, tail) => {
+    const f = await prepared()
+    for (const ci of unusable) {
+      f.history({ sha: newerSha, ci, pr: 3 }, ...tail)
+      expect(await f.run("")).toMatchObject({ code: 12, err: expect.stringContaining("bbbbbbbb") })
+    }
+    expect(f.events()).toEqual([])
+    expect(f.live()).toBe(id(1))
+  },
+  25_000,
+)
+
+test("a live commit outside the branch's history blocks the release", async () => {
+  const f = await prepared()
+  f.history({ sha }, { sha: "d".repeat(40) })
+  expect(await f.run("")).toMatchObject({ code: 9 })
+  expect(f.events()).toEqual([])
+}, 25_000)
+
+test("a restore gives up after its time limit and reports the last known allocation", async () => {
+  const f = await prepared()
+  f.clock(150)
+  const start = performance.now()
+  expect(await f.run("restore-never-reads", sha)).toMatchObject({
+    code: 11,
+    err: expect.stringContaining(`${id(2)}@100%`),
+  })
+  // Five minutes on the faster clock.
+  expect(performance.now() - start).toBeGreaterThan(2_000)
+  f.clock(1)
+  expect(f.record().result).toBe("switching")
+}, 25_000)
+
+test("a write that never succeeds ends the restore at its time limit", async () => {
+  const f = await prepared()
+  f.clock(150)
+  const result = await f.run("restore-fails", sha)
+  expect(result).toMatchObject({ code: 11, err: expect.stringContaining(`${id(2)}@100%`) })
+  expect(f.live()).toBe(id(2))
+  expect(written(f).filter((row) => row === `deploy ${id(1)}`).length).toBeGreaterThan(3)
+}, 25_000)
+
+test("a queued release outlasts one that takes over an hour, then selects again", async () => {
+  const f = await prepared()
+  const first = f.start("pause-local")
+  await eventually(() => f.events().includes("check local"))
+  // More than an hour passes for the second release while the first one runs.
+  f.clock(1_000)
+  const second = f.start("")
+  expect(await Promise.race([second.result, Bun.sleep(4_500)])).toBeUndefined()
+  f.history({ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live)
+  f.resume()
+  expect(await first.result).toMatchObject({ code: 0 })
+  expect(await second.result).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ sha: newerSha, published: [3], unpublished: [] })
+}, 25_000)
 
 test("restore recovers after a killed switch and blocks another release meanwhile", async () => {
   const f = await prepared()
@@ -232,7 +317,7 @@ test("restore recovers after a killed switch and blocks another release meanwhil
   ])
   expect(f.events()).toContain("check restored-edge")
   expect(f.events()).toContain("check restored-pages")
-})
+}, 25_000)
 
 test("the traffic lock survives its parent while a deployment child can still write", async () => {
   const f = await prepared()
@@ -262,7 +347,7 @@ test("a stopped version blocks any writes", async () => {
   expect(await f.run("")).toMatchObject({ code: 9, err: expect.stringContaining("急停止") })
   const archive = join(f.store, "versions", id(4), "archive.json")
   expect(JSON.parse(readFileSync(archive, "utf8")).stage).toBe("stop")
-  f.head("b".repeat(40))
+  f.history({ sha: newerSha }, { sha }, live)
   expect((await f.run("")).code).toBe(9)
   expect(written(f)).toEqual(before)
   expect(f.live()).toBe(id(4))
@@ -279,7 +364,7 @@ test("dry run verifies the local built artifacts with no remote writes", async (
   ])
   expect(f.live()).toBe(id(1))
   expect(readdirSync(join(f.store, "runs"))).toHaveLength(1)
-})
+}, 25_000)
 
 async function eventually(condition: () => boolean) {
   const deadline = performance.now() + releaseWait
@@ -346,7 +431,7 @@ test("the release stops if the currently deployed archive was changed", async ()
   expect(await f.run("", sha)).toMatchObject({ code: 9, err: expect.stringContaining("SHA-256") })
   expect(written(f)).toEqual([])
   expect(f.live()).toBe(id(1))
-})
+}, 25_000)
 
 test("SIGHUP cancels local verification before switching", async () => {
   const f = await prepared()
@@ -365,14 +450,15 @@ test("SIGHUP cancels local verification before switching", async () => {
   }
 }, 25_000)
 
-test("an explicit obsolete commit stops before writing", async () => {
+test("an explicit commit that is not the newest passing one stops before writing", async () => {
   const f = await prepared()
-  expect(await f.run("", "b".repeat(40))).toMatchObject({ code: 12 })
+  f.history({ sha: newerSha }, { sha }, live)
+  expect(await f.run("", sha)).toMatchObject({ code: 12 })
   expect(written(f)).toEqual([])
   expect(f.live()).toBe(id(1))
-})
+}, 25_000)
 
-test("all holds must be removed before publishing the newest head", async () => {
+test("all holds must be removed before publishing the newest passing commit", async () => {
   const f = await prepared()
   const first = await putHold(f)
   const second = await putHold(f)
@@ -388,7 +474,7 @@ test("all holds must be removed before publishing the newest head", async () => 
   expect(written(f)).toEqual([])
   expect(await f.run("")).toMatchObject({ code: 13 })
   expect((await f.run("", "--unhold", first)).code).toBe(0)
-  f.head("b".repeat(40))
+  f.history({ sha: newerSha }, { sha }, live)
   expect(await Promise.race([release.result, Bun.sleep(500)])).toBeUndefined()
   expect(written(f)).toEqual([])
   expect((await f.run("", "--unhold", second)).code).toBe(0)
@@ -398,6 +484,20 @@ test("all holds must be removed before publishing the newest head", async () => 
       .filter((row) => row.startsWith("upload "))
       .every((row) => row.includes("b".repeat(12))),
   ).toBe(true)
+  expect(f.live()).toBe(id(3))
+}, 25_000)
+
+test("a dry run ignores holds and never stands in for a waiting release", async () => {
+  const f = await prepared()
+  const hold = await putHold(f)
+  const dry = f.start("pause-local", "--dry-run")
+  await eventually(() => f.events().includes("check local"))
+  const release = f.start("")
+  expect(await Promise.race([release.result, Bun.sleep(750)])).toBeUndefined()
+  f.resume()
+  expect(await dry.result).toMatchObject({ code: 0 })
+  expect((await f.run("", "--unhold", hold)).code).toBe(0)
+  expect(await release.result).toMatchObject({ code: 0 })
   expect(f.live()).toBe(id(3))
 }, 25_000)
 
@@ -462,7 +562,7 @@ test("restore is allowed with a persisted hold", async () => {
   expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
   expect(f.live()).toBe("00000000-0000-4000-8000-000000000001")
   expect(written(f).slice(-1)).toEqual(["deploy 00000000-0000-4000-8000-000000000001"])
-})
+}, 25_000)
 
 test("unhold reports a release left waiting after the process was killed", async () => {
   const f = await prepared()
@@ -482,7 +582,7 @@ test("unhold reports a release left waiting after the process was killed", async
     out: expect.stringContaining("bun run release"),
   })
   expect(written(f)).toEqual([])
-})
+}, 25_000)
 
 test("a killed preparation can resume automatically if the original version is still live", async () => {
   const f = await prepared()

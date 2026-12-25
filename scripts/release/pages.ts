@@ -3,6 +3,7 @@ import { join } from "node:path"
 
 import { chromium, devices, webkit, type BrowserType } from "@playwright/test"
 
+import { productionFrame } from "../../src/analytics/events"
 import { ReleaseError, requireCheck } from "./process"
 
 const fullscreen =
@@ -48,6 +49,15 @@ export function isKnownPageError(engine: Engine, error: PageError, emailEntered:
   }
 }
 
+const googleHost =
+  /(?:^|\.)(?:google|google-analytics|googletagmanager|googlesyndication|doubleclick)\.(?:com|net)$/
+
+/** Names what a check must keep off the network, so that it never adds to the real measurements. */
+export function measurementRequest(url: URL) {
+  if (url.origin === productionFrame) return "frame"
+  return googleHost.test(url.hostname) ? "google" : undefined
+}
+
 const desktop = { viewport: { width: 1440, height: 1000 }, locale: "en-US" }
 const mobileDevice = devices["iPhone 14"]
 const mobile = { ...mobileDevice, locale: "en-US" }
@@ -57,7 +67,10 @@ export async function checkPages(
   output: string,
   extra: string[],
   bothEngines: boolean,
-  signal?: AbortSignal,
+  {
+    signal,
+    measurement,
+  }: { signal?: AbortSignal; measurement?: { id: string; frame: string } } = {},
 ) {
   mkdirSync(output, { recursive: true })
   const engines: [Engine, BrowserType][] = bothEngines
@@ -97,7 +110,21 @@ export async function checkPages(
               ] as const
             ).map(async ([screen, options]) => {
               const context = await browser.newContext(options)
+              const stubbed = { frame: 0, google: 0 }
               try {
+                await context.route(
+                  (url) => measurementRequest(url) !== undefined,
+                  async (route) => {
+                    const kind = measurementRequest(new URL(route.request().url()))!
+                    stubbed[kind]++
+                    // An empty frame loads no tag. Aborting it would log a console error.
+                    await route.fulfill(
+                      kind === "frame"
+                        ? { contentType: "text/html", body: "<!doctype html>" }
+                        : { status: 204 },
+                    )
+                  },
+                )
                 const page = await context.newPage()
                 page.setDefaultTimeout(12_000)
                 const rows: {
@@ -197,6 +224,14 @@ export async function checkPages(
                 try {
                   await visit("/")
                   await check("gacha", "/", "Luster Coin Pack")
+                  if (measurement) {
+                    const tag = page.locator('meta[name="luster-ga4"]')
+                    requireCheck(
+                      (await tag.getAttribute("content")) === measurement.id &&
+                        (await tag.getAttribute("data-frame")) === measurement.frame,
+                      "計測の2つの値がメタタグにありません。",
+                    )
+                  }
                   step = "market"
                   await nav("/market")
                   await check("market", "/market", "Market")
@@ -285,6 +320,7 @@ export async function checkPages(
                   exception,
                   reason,
                   emailEntered,
+                  stubbed,
                   known: diagnostics.filter(({ allowed }) => allowed).length,
                   http,
                   errors: diagnostics,

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers"
 import { headers } from "next/headers"
 import type { ReactNode } from "react"
 
-import { productionFrame, validId } from "../analytics/events"
+import { measurement } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
 import { drawIntentPageScript } from "../edition/draw-intent"
 import { requestRentReturn } from "../gacha/rent-return.server"
@@ -24,13 +24,7 @@ export const metadata = {
 }
 export const viewport = { viewportFit: "cover", themeColor: "#f6f4ee" }
 export default async function Layout({ children }: { children: ReactNode }) {
-  const frameOrigin = env.GA4_FRAME_ORIGIN === productionFrame ? productionFrame : ""
-  const id =
-    (await headers()).get("host") === "testnet.luster.finance" &&
-    frameOrigin &&
-    validId(env.GA4_MEASUREMENT_ID)
-      ? env.GA4_MEASUREMENT_ID
-      : ""
+  const { id, frame } = measurement((await headers()).get("host"), env)
   const d = await requestDisplay()
   const { copy } = labels(d)
   return (
@@ -48,7 +42,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
             __html: documentMotionScript + sessionHintScript + drawIntentPageScript,
           }}
         />
-        <meta name="luster-ga4" content={id} data-frame={id ? frameOrigin : ""} />
+        <meta name="luster-ga4" content={id} data-frame={frame} />
         <link
           rel="preload"
           href="/fonts/Newsreader-latin.woff2"

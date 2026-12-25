@@ -33,10 +33,10 @@ export const purchaseList =
     item("T2 断られた後、受付可否を読めない", "/", { purchase: "refused-unreadable" }),
     item("T3 押したが、受付可否を読めない", "/", { purchase: "unreadable", press: "1" }),
     item("T4 購入後に結果を読めない", "/", { purchase: "result-unknown" }),
-    item("T4 購入済み・結果を確認できない", "/", { purchase: "closed-history-unavailable" }),
-    item("T5 返金済み(返金額と本文)", "/", { purchase: "refunded" }),
-    item("T6 ウォレットから返事がない", "/", { purchase: "signature-timeout" }),
-    item("T7 外部ウォレットで署名が終わらない(承認画面でCancel)", "/", {
+    item("T5 購入済み・結果を確認できない", "/", { purchase: "closed-history-unavailable" }),
+    item("T6 返金済み(返金額と本文)", "/", { purchase: "refunded" }),
+    item("T7 ウォレットから返事がない", "/", { purchase: "signature-timeout" }),
+    item("T8 外部ウォレットで署名が終わらない(承認画面でCancel)", "/", {
       purchase: "ready",
       wallet: "external",
     }),

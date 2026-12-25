@@ -1,6 +1,13 @@
-import { expect, spyOn, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 
-import { confirmedLoginWallet, connectedWallet, type LinkedWallet } from "../src/wallet-access"
+import {
+  confirmedLoginWallet,
+  connectedWallet,
+  isEmbeddedClient,
+  walletAccess,
+  type LinkedWallet,
+} from "../src/wallet-access"
+import { loadPrivyProvider } from "./load-privy-provider"
 
 const guest = { ready: true, authenticated: false, user: null, wallets: [] }
 const linkedWallet = (address: string, verifiedAt?: number, client = "phantom"): LinkedWallet => ({
@@ -17,7 +24,7 @@ test("a login without a reported wallet is told apart from a buyer whose first w
     value: new URL("http://localhost/"),
   })
   const { finishLogin, publishProviderSession, signIn } = await import("../src/privy")
-  const provider = await import("../src/privy-provider")
+  const provider = await loadPrivyProvider()
   const start = spyOn(provider, "start").mockResolvedValue(undefined)
   const login = spyOn(provider, "login")
   const reported = async (method: string, answer: () => void) => {
@@ -190,7 +197,7 @@ test("a wallet sign-in uses the external account even when the buyer has an embe
     value: new URL("http://localhost/"),
   })
   const { finishLogin, publishProviderSession, session, signIn } = await import("../src/privy")
-  const provider = await import("../src/privy-provider")
+  const provider = await loadPrivyProvider()
   const start = spyOn(provider, "start").mockResolvedValue(undefined)
   const user = { id: "both-wallets", email: null }
   const embedded = linkedWallet("embedded", undefined, "privy")
@@ -229,4 +236,61 @@ test("a wallet sign-in uses the external account even when the buyer has an embe
     if (previous) Object.defineProperty(globalThis, "location", previous)
     else Reflect.deleteProperty(globalThis, "location")
   }
+})
+
+describe("wallets Privy holds for the buyer", () => {
+  const access = (linked: LinkedWallet[], preferred: string | null = null) =>
+    walletAccess(linked, [], preferred, false).account?.address
+  const indexed = (address: string, client: string, index?: number) => ({
+    ...linkedWallet(address, undefined, client),
+    index,
+  })
+
+  test("only privy and privy-v2 are embedded", () => {
+    expect(["privy", "privy-v2"].map(isEmbeddedClient)).toEqual([true, true])
+    expect(["phantom", "privy-v3", "", undefined].map(isEmbeddedClient)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ])
+  })
+
+  for (const client of ["privy", "privy-v2"]) {
+    test(`a ${client} wallet wins over a remembered external one`, () => {
+      const embedded = indexed("embedded", client)
+      expect(access([linkedWallet("external"), embedded], "external")).toBe("embedded")
+      expect(access([indexed("second", client, 1), indexed("first", client, 0)])).toBe("first")
+    })
+
+    test(`a ${client} wallet is never the external wallet of a login`, () => {
+      const embedded = linkedWallet("embedded", 10, client)
+      const signers = [connectedWallet("embedded", "Privy"), connectedWallet("external", "Phantom")]
+      expect(confirmedLoginWallet([embedded], signers, "embedded")).toBeNull()
+      expect(
+        confirmedLoginWallet([embedded, linkedWallet("external", 5)], signers, "external"),
+      ).toBe("external")
+    })
+
+    test(`a ${client} wallet has no external connection to ask for`, async () => {
+      const { publishProviderSession, reconnectWallet } = await import("../src/privy")
+      const user = { id: "email-user", email: "example@example.test", method: "email" }
+      try {
+        publishProviderSession({ ...guest, authenticated: true, user }, [
+          linkedWallet("embedded", undefined, client),
+        ])
+        expect(await reconnectWallet(new AbortController().signal)).toBe("unavailable")
+      } finally {
+        publishProviderSession(guest, [])
+      }
+    })
+  }
+
+  test("a buyer with a privy wallet keeps it when a privy-v2 wallet is linked too", () => {
+    const newer = indexed("newer", "privy-v2", 0)
+    expect(access([newer, indexed("second", "privy", 2), indexed("first", "privy", 1)])).toBe(
+      "first",
+    )
+    expect(access([newer, indexed("unnumbered", "privy")])).toBe("unnumbered")
+  })
 })

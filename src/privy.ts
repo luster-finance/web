@@ -2,6 +2,7 @@ import { emit, onceThisSession } from "./analytics/browser"
 import { showOperationFailure } from "./operation-notice"
 import {
   connectedWallet,
+  isEmbeddedClient,
   noWallet,
   walletAccess,
   type ConnectedWallet,
@@ -31,10 +32,17 @@ let rpc = "https://api.devnet.solana.com"
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
 let loginWallet: { user: string; address: string } | null = null
+const STARTUP_MS = 12_000
+// Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
+// without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
+const OAUTH_RETURN_MS = 60_000
 function provider() {
   if (!loading) {
     publish({ ready: false })
     const startup = new AbortController()
+    const startupLimit = new URLSearchParams(location.search).has("privy_oauth_code")
+      ? OAUTH_RETURN_MS
+      : STARTUP_MS
     const sdk = import("./privy-provider").then(async (module) => {
       startup.signal.throwIfAborted()
       await module.start(rpc, startup.signal)
@@ -46,7 +54,7 @@ function provider() {
         const error = new Error("Sign-in timed out")
         startup.abort(error)
         reject(error)
-      }, 12_000)
+      }, startupLimit)
     })
     loading = Promise.race([sdk, timeout])
       .catch((error) => {
@@ -161,7 +169,7 @@ function loginAddress(user: string | null | undefined, linked: LinkedWallet[]) {
   if (loginWallet?.user === user) return loginWallet.address
   const login = saved(walletLoginKey)
   const wallet = linked.find(
-    ({ client, address }) => client !== "privy" && login === user + ":" + address,
+    ({ client, address }) => !isEmbeddedClient(client) && login === user + ":" + address,
   )
   return wallet?.address ?? null
 }
@@ -223,7 +231,8 @@ export function finishLogin(
   reportedAddress?: string | null,
   loginMethod?: string | null,
 ) {
-  if (result === "success") {
+  // "handled" with a buyer is a finished sign-in whose page reloads before anything else can use it.
+  if (result === "success" || (result === "handled" && userId)) {
     saveLogin(userId, loginMethod, reportedAddress)
     if (userId)
       loginWallet =
@@ -352,7 +361,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   if (wallet.signer) return "connected"
   if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
-  if (account?.client === "privy") return "unavailable"
+  if (isEmbeddedClient(account?.client)) return "unavailable"
   const attempt = (connecting = new AbortController())
   const signal = AbortSignal.any([attempt.signal, lifetime])
   const leaving = () => attempt.abort()
@@ -447,7 +456,7 @@ export function embeddedWalletSession(address: string) {
   const user = state.user?.id
   if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
   const { identity, linked } = snapshot
-  if (!linked.some((wallet) => wallet.client === "privy" && wallet.address === address))
+  if (!linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address))
     return false
   return identity.onlyEmbeddedWallets === true || signedInWithoutWallet(user)
 }
@@ -480,8 +489,9 @@ export async function signTransaction(
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
   const external =
-    snapshot?.linked.some((wallet) => wallet.address === address && wallet.client !== "privy") ??
-    false
+    snapshot?.linked.some(
+      (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
+    ) ?? false
   return uiOptions && embeddedWalletSession(address)
     ? sdk.sign(bytes, address, external, uiOptions)
     : sdk.sign(bytes, address, external)

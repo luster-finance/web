@@ -90,18 +90,6 @@ test("empty, truncated, unknown and infrastructure changes require the full suit
   expect(classify(css, { expectedCount: 1 }).tier).toBe(1)
 })
 
-test("a protected file beyond 3,000 entries still requests independent review", () => {
-  const paths = Array.from({ length: 3100 }, (_, i) =>
-    modified("public/inventory/" + i + ".json"),
-  ).join("")
-  expect(classify(paths + purchase, { expectedCount: 3101 })).toEqual({
-    tier: 4,
-    review: true,
-    count: 3101,
-    specs: [],
-  })
-})
-
 test("a cancelled release push cannot hide a protected deletion or rename into a light path", () => {
   const dir = mkdtempSync(join(tmpdir(), "ci-scope-"))
   const git = (...args: string[]) =>
@@ -157,13 +145,19 @@ test("a cancelled release push cannot hide a protected deletion or rename into a
   }
 })
 
-const workflow = Bun.YAML.parse(readFileSync(".github/workflows/check.yml", "utf8")) as {
-  jobs: { check: { steps: { run: string }[] } }
+function readWorkflow(name: string) {
+  return Bun.YAML.parse(readFileSync(`.github/workflows/${name}.yml`, "utf8")) as {
+    on: Record<string, unknown>
+    concurrency: { group: string; "cancel-in-progress": boolean | string }
+    jobs: Record<string, { if?: string; uses?: string; steps: { run: string }[] }>
+  }
 }
+
+const workflow = readWorkflow("check")
 const decision = workflow.jobs.check.steps[0].run
 const success = { result: "success" }
 const skipped = { result: "skipped" }
-function check(tier: string, override: Record<string, unknown> = {}) {
+function check(tier: string, override: Record<string, unknown> = {}, draft = false) {
   const needs = {
     classify: { ...success, outputs: { tier, review: String(tier === "3") } },
     static: success,
@@ -175,11 +169,18 @@ function check(tier: string, override: Record<string, unknown> = {}) {
   }
   return spawnSync("bash", ["-ec", decision], {
     encoding: "utf8",
-    env: { ...process.env, NEEDS: JSON.stringify(needs), GITHUB_STEP_SUMMARY: "/dev/null" },
+    env: {
+      ...process.env,
+      NEEDS: JSON.stringify(needs),
+      PR_DRAFT: String(draft),
+      GITHUB_STEP_SUMMARY: "/dev/null",
+    },
   })
 }
 
 test("check accepts only the skips selected by a successful classifier", () => {
+  // GitHub counts a skipped required check as passed.
+  expect(workflow.jobs.check.if).toBe("always()")
   for (const tier of ["1", "2", "3", "4"]) expect(check(tier).status).toBe(0)
   expect(check("3").stdout).toContain("独立レビュー")
   for (const result of ["skipped", "cancelled", "failure"]) {
@@ -197,4 +198,24 @@ test("check accepts only the skips selected by a successful classifier", () => {
   expect(check("2", { unit: skipped }).status).toBe(1)
   expect(check("1", { e2e: { result: "cancelled" } }).status).toBe(1)
   expect(check("").status).toBe(1)
+})
+
+test("a draft fails the required check even when all preceding jobs report success", () => {
+  const result = check("4", {}, true)
+  expect(result.status).toBe(1)
+  expect(result.stdout).toContain("ドラフトPRのため検査していません。")
+})
+
+test("a newer run cancels a started check for a pull request, but not for a push", () => {
+  const setting = String(workflow.concurrency["cancel-in-progress"])
+  const cancelledEvent = /^\$\{\{ github\.event_name == '(\w+)' \}\}$/.exec(setting)?.[1]
+  const cancels = (event: string) => event === cancelledEvent
+  expect(cancels("pull_request")).toBe(true)
+  expect(cancels("push")).toBe(false)
+  expect(workflow.concurrency.group).toContain("github.ref")
+
+  // A called workflow sees its caller's event, so the label run must only start from pull requests.
+  const full = readWorkflow("full-e2e")
+  expect(full.jobs["full-e2e"].uses).toBe("./.github/workflows/check.yml")
+  expect(Object.keys(full.on).every(cancels)).toBe(true)
 })

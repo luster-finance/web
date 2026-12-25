@@ -1,0 +1,189 @@
+import { dlopen, FFIType } from "bun:ffi"
+import { randomUUID } from "node:crypto"
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  unlinkSync,
+} from "node:fs"
+import { isAbsolute, join } from "node:path"
+
+import { atomicJSON, readArchive, saveArchive, syncFile } from "./artifacts"
+import type { Allocation } from "./cloud"
+import type { PageFailure } from "./page-failures"
+import { fullSHA, parseJSON, requireCheck, versionID, type Stage } from "./process"
+
+export type Hold = { id: string; reason: string; by: string; createdAt: string }
+type HoldState = { revision: string; entries: Hold[] }
+export type Observer = { name: string; colo: string; ssh?: string }
+export type Step = {
+  startedAt: string
+  /** When a queued command got its turn. */
+  ranAt?: string
+  endedAt?: string
+  ok?: boolean
+  checks?: unknown
+}
+export type ReleaseRecord = {
+  id: string
+  sha: string
+  previous: string
+  versions: Partial<Record<Stage, string>>
+  url: string
+  observers: { name: string; colo: string }[]
+  pages: string[]
+  startedAt: string
+  mergedAt: string | null
+  /** Pull requests in this release, and those still unpublished after it. */
+  published?: number[]
+  unpublished?: number[]
+  elapsedFromMergeSeconds?: number
+  completedAt?: string
+  result:
+    | "preparing"
+    | "switching"
+    | "dry-run"
+    | "undecided"
+    | "released"
+    | "not-started"
+    | "restored"
+  steps: Record<string, Step>
+  /** What two page checks of the previous version showed before the switch. */
+  baseline?: PageFailure[]
+  accepted?: { by: string; reason: string; at: string }
+  allocation?: Allocation
+  failure?: string
+}
+
+type Lock = "release" | "traffic" | "waiter"
+export type StoreLock = { descriptor: number; release(): void }
+export interface ReleaseStore {
+  lock(name: Lock): StoreLock | undefined
+  pending(): ReleaseRecord | undefined
+  save(record: ReleaseRecord): void
+  archives: {
+    read(version: string): ReturnType<typeof readArchive>
+    save(data: Parameters<typeof saveArchive>[1], source: string): void
+  }
+  runDirectory(id: string): string
+  prune(live: string[], currentRun: string): string[]
+  holds(): HoldState
+  saveHolds(holds: Hold[]): void
+  deferRelease(sha: string): void
+  deferredRelease(): string | undefined
+  clearDeferredRelease(): void
+}
+
+/** An undecided release also needs an answer before another one can start. */
+const isUnfinished = ({ result }: ReleaseRecord) =>
+  ["preparing", "switching", "undecided"].includes(result)
+const rolloutID = /^web-[a-f0-9]{12}-[a-f0-9-]{36}$/
+
+export function localStore(path: string): ReleaseStore {
+  requireCheck(
+    isAbsolute(path),
+    "LUSTER_RELEASE_STOREには保管フォルダーの絶対パスを指定してください。",
+  )
+  requireCheck(
+    process.platform === "darwin" || process.platform === "linux",
+    "公開にはmacOSまたはLinuxが必要です。",
+  )
+  mkdirSync(path, { recursive: true, mode: 0o700 })
+  const root = realpathSync(path)
+  const runs = join(root, "runs")
+  const holds = join(root, "holds.json")
+  const deferred = join(root, "waiting.json")
+  mkdirSync(runs, { recursive: true, mode: 0o700 })
+  mkdirSync(join(root, "versions"), { recursive: true, mode: 0o700 })
+  syncFile(root)
+  const {
+    symbols: { flock },
+  } = dlopen(process.platform === "darwin" ? "libSystem.B.dylib" : "libc.so.6", {
+    flock: { args: [FFIType.i32, FFIType.i32], returns: FFIType.i32 },
+  })
+  const runDirectory = (id: string) => {
+    requireCheck(rolloutID.test(id), "公開記録のIDが不正です。")
+    return join(runs, id)
+  }
+  const read = <T>(file: string) =>
+    existsSync(file) ? parseJSON<T>("保管記録", readFileSync(file, "utf8")) : undefined
+  const readRuns = () =>
+    readdirSync(runs)
+      .filter((id) => rolloutID.test(id))
+      .flatMap((id) => {
+        const record = read<ReleaseRecord>(join(runDirectory(id), "release.json"))
+        if (!record) return []
+        requireCheck(
+          record.id === id &&
+            fullSHA.test(record.sha) &&
+            versionID.test(record.previous) &&
+            Object.values(record.versions).every((value) => versionID.test(value)),
+          "公開記録を読み取れません。",
+        )
+        return [record]
+      })
+  return {
+    lock(name) {
+      const descriptor = openSync(join(root, `${name}.lock`), "a", 0o600)
+      // flock(LOCK_EX | LOCK_NB). Copies of this descriptor keep the lock until the last holder exits.
+      if (flock(descriptor, 2 | 4) !== 0) {
+        closeSync(descriptor)
+        return undefined
+      }
+      return { descriptor, release: () => closeSync(descriptor) }
+    },
+    pending() {
+      const unfinished = readRuns().filter(isUnfinished)
+      requireCheck(unfinished.length <= 1, "未完了の公開記録が複数あります。")
+      return unfinished[0]
+    },
+    save(record) {
+      const dir = runDirectory(record.id)
+      if (mkdirSync(dir, { recursive: true, mode: 0o700 })) syncFile(runs)
+      atomicJSON(join(dir, "release.json"), record)
+    },
+    runDirectory,
+    prune(live, currentRun) {
+      const records = readRuns()
+      const recent = records
+        .filter(({ result }) => result === "released")
+        .sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))
+        .slice(0, 10)
+      const byVersion = (record: ReleaseRecord) => Object.values(record.versions)
+      const kept = new Set(live)
+      for (const record of records) {
+        const versions = byVersion(record)
+        if (
+          isUnfinished(record) ||
+          recent.includes(record) ||
+          versions.some((id) => live.includes(id))
+        ) {
+          for (const id of [record.previous, ...versions]) kept.add(id)
+        }
+      }
+      const archived = join(root, "versions")
+      for (const id of readdirSync(archived)) {
+        if (versionID.test(id) && !kept.has(id)) rmSync(join(archived, id), { recursive: true })
+      }
+      return records.flatMap((record) =>
+        record.id === currentRun || isUnfinished(record) ? [] : [runDirectory(record.id)],
+      )
+    },
+    archives: {
+      read: (version) => readArchive(root, version),
+      save: (data, source) => saveArchive(root, data, source),
+    },
+    holds: () => read<HoldState>(holds) ?? { revision: "", entries: [] },
+    saveHolds: (entries) => atomicJSON(holds, { revision: randomUUID(), entries }),
+    deferRelease: (sha) => atomicJSON(deferred, { sha }),
+    deferredRelease: () => read<{ sha: string }>(deferred)?.sha,
+    clearDeferredRelease() {
+      if (existsSync(deferred)) unlinkSync(deferred)
+    },
+  }
+}

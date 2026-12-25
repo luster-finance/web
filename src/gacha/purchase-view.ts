@@ -19,15 +19,15 @@ export type OwnPurchase = {
   unread?: boolean
 }
 
-/** What the last purchase left behind, until the next press. */
+/** What the last purchase left behind. A check keeps only a refusal, a refund or a signature timeout. */
 export type Aftermath =
   | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
   | { kind: "busy" }
   /** `embedded` when the buyer signed in without a wallet, so they do not know the one that did not answer. */
   | { kind: "signatureTimeout"; expired?: boolean; embedded?: boolean; canRetry?: boolean }
-  | { kind: "expiredPress" }
   | { kind: "walletDidNotSign" }
+  | { kind: "expiredPress" }
   | { kind: "walletCancelled" }
   | { kind: "unprepared" }
   | { kind: "refunded"; paid: number; signature?: string }

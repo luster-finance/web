@@ -8,7 +8,6 @@ import { SiteMenu } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
-import { routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
 import { publicSiteLinks, SiteLinks } from "./site-links"
 
@@ -27,9 +26,6 @@ export async function Site({ children }: { children: ReactNode }) {
   const { copy, attrs } = labels(d)
   return (
     <div id="app">
-      <style href="luster-route-motion" precedence="default">
-        {routeMotionCSS}
-      </style>
       <header className="site-header">
         <div className="bar">
           <a

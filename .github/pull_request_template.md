@@ -12,9 +12,8 @@
 
 ## Linked Issue
 
-<!-- Paste the full URL of the related issue, for example https://linear.app/luster-finance/issue/LUS-123 or https://github.com/luster-finance/web/issues/123. If there is no issue yet, create one first. -->
-
-https://linear.app/luster-finance/issue/LUS-NUMBER
+<!-- Paste the full GitHub issue URL here, for example https://github.com/luster-finance/web/issues/123. If there is no issue yet, create one first.
+Use Closes <URL> if this PR finishes the issue, or Refs <URL> if work remains. -->
 
 ## Visual Proof
 

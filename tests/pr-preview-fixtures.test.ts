@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from "bun:test"
 
 import { frameDocument } from "../src/analytics/document"
+import { SIZE } from "../src/inventory/v3"
 
 const analyticsFrame = () => frameDocument("https://testnet.luster.finance", "/frame.js")
 const htmlStatus: Partial<Record<string, number>> = {
@@ -242,6 +243,31 @@ test("ordinary PR previews return fixture data for the unavailable and slow desi
     timing.mockRestore()
   }
 }, 10_000)
+
+test("the page accepts the PR preview fixture of every coin", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+  Object.defineProperty(globalThis, "location", {
+    configurable: true,
+    value: new URL("https://example.test/"),
+  })
+  const reading = spyOn(globalThis, "fetch").mockImplementation(((path: string) =>
+    preview.fetch(new Request(new URL(path, "https://example.test")), {}, context)) as typeof fetch)
+  try {
+    const { assetBySerial, invalidateIndex } = await import("../src/v3/api")
+    const ids = new Set<string>()
+    for (let serial = 1; serial <= SIZE; serial++) {
+      const { asset } = await assetBySerial(serial, false)
+      ids.add(asset.id)
+    }
+    expect(ids.size).toBe(SIZE)
+    invalidateIndex()
+  } finally {
+    reading.mockRestore()
+    if (location) Object.defineProperty(globalThis, "location", location)
+    else Reflect.deleteProperty(globalThis, "location")
+  }
+})
 
 test("PR previews reject writes to fixture APIs", async () => {
   const { default: preview } = await import("../scripts/pr-preview/worker")

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 
 import { connectedWallet, onlyEmbeddedWallets } from "../src/wallet-access"
+import { loadPrivyProvider } from "./load-privy-provider"
 import { memoryStorage } from "./purchase-fixture"
 
 type Account = { type: string; address: string; walletClientType?: string }
@@ -8,6 +9,7 @@ type Privy = typeof import("../src/privy")
 
 const email: Account = { type: "email", address: "buyer@example.test" }
 const embedded: Account = { type: "wallet", address: "embedded", walletClientType: "privy" }
+const newerEmbedded: Account = { ...embedded, walletClientType: "privy-v2" }
 const phantom: Account = { type: "wallet", address: "phantom", walletClientType: "phantom" }
 const google: Account = { type: "google_oauth", address: "buyer@example.test" }
 const emailOnly = [email, embedded]
@@ -37,7 +39,7 @@ beforeEach(async () => {
   storage = memoryStorage()
   define("location", new URL("http://localhost/"))
   define("localStorage", storage)
-  provider = await import("../src/privy-provider")
+  provider = await loadPrivyProvider()
   const spies = [
     spyOn(provider, "start").mockResolvedValue(undefined),
     spyOn(provider, "sign").mockResolvedValue(Uint8Array.of(9)),
@@ -118,6 +120,7 @@ test("a buyer with a wallet who signed in by email or Google skips the confirmat
     [both, "email"],
     [[phantom, email, embedded], "email"],
     [googleAndWallet, "google"],
+    [[email, newerEmbedded, phantom], "email"],
   ] as const) {
     const first = await visit()
     await signIn(first, "buyer", [...accounts], method)
@@ -129,7 +132,7 @@ test("a buyer with a wallet who signed in by email or Google skips the confirmat
 })
 
 test("a buyer whose only way in is email skips the confirmation with nothing saved", async () => {
-  for (const accounts of [emailOnly, [embedded, email]]) {
+  for (const accounts of [emailOnly, [embedded, email], [email, newerEmbedded]]) {
     const returning = await visit()
     signedIn(returning, "buyer", accounts)
     expect(storage.values.size).toBe(0)
@@ -272,6 +275,7 @@ test("only the embedded wallet takes the option that hides Privy's confirmation"
 test("a buyer has only this site's wallets until another wallet or an unknown account is linked", () => {
   for (const type of ["email", "google_oauth", "passkey", "custom_auth", "wallet"])
     expect(onlyEmbeddedWallets([embedded, { type, walletClientType: "privy" }]), type).toBe(true)
+  expect(onlyEmbeddedWallets([email, newerEmbedded])).toBe(true)
   for (const other of [
     phantom,
     { type: "wallet" },
@@ -295,7 +299,7 @@ describe("the wallet a buyer signed in with", () => {
   }
 
   test("is still the page's wallet after a reload and a later visit", async () => {
-    for (const accounts of [both, [embedded, solflare, phantom]]) {
+    for (const accounts of [both, [embedded, solflare, phantom], [newerEmbedded, phantom]]) {
       const first = await visit()
       await signIn(first, "buyer", accounts, "siws")
       expect(account(first)).toBe(phantom.address)
@@ -304,6 +308,15 @@ describe("the wallet a buyer signed in with", () => {
         expect(wallet).toMatchObject({ kind: "connected", signer: { address: phantom.address } })
       }
     }
+  })
+
+  test("is the page's wallet after a sign-in that reloads the page itself", async () => {
+    const first = await visit()
+    spyOn(provider, "login").mockImplementation(() =>
+      first.finishLogin("handled", "buyer", phantom.address, phantom.address, "siws"),
+    )
+    expect(await first.signIn()).toBe(false)
+    expect(account(await reload())).toBe(phantom.address)
   })
 
   test("waits for its connection instead of giving way to the embedded wallet", async () => {

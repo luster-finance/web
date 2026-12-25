@@ -333,9 +333,9 @@ export default function profile(signal: AbortSignal) {
             )
           : "",
       )
-    } catch (error) {
+    } catch {
       if (!signal.aborted && current() && requestScope === walletScope())
-        coinsBox!.replaceChildren(errorBox(error, load))
+        coinsBox!.replaceChildren(errorBox(load))
     }
   }
 
@@ -368,7 +368,7 @@ export default function profile(signal: AbortSignal) {
           h(
             "p",
             { className: "wallet-sub" },
-            wait ? "One moment." : "Sign in with email or a Solana wallet.",
+            wait ? "One moment." : "Sign in with email, Google or a Solana wallet.",
           ),
         ),
         wait ? "" : signInButton(),

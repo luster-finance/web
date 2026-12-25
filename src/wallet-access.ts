@@ -6,6 +6,10 @@ export type LinkedWallet = DisplayWallet & {
   index?: number
 }
 
+/** Privy names the wallets it holds for the buyer `privy` or `privy-v2`. Every other client is external. */
+export const isEmbeddedClient = (client: string | undefined) =>
+  client === "privy" || client === "privy-v2"
+
 /** A wallet currently available to the signer in this document. */
 export type ConnectedWallet = DisplayWallet & { connected: true }
 
@@ -30,13 +34,19 @@ export function walletAccess(
   loginAddress: string | null = null,
 ): WalletAccess {
   const embedded = linked
-    .filter((wallet) => wallet.client === "privy")
-    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))[0]
+    .filter((wallet) => isEmbeddedClient(wallet.client))
+    // A buyer who already has a `privy` wallet keeps it when a `privy-v2` one is linked too.
+    .sort(
+      (a, b) =>
+        Number(a.client !== "privy") - Number(b.client !== "privy") ||
+        (a.index ?? 0) - (b.index ?? 0),
+    )[0]
   // Without an embedded wallet, the linked accounts alone decide, and the buyer chooses between unclear ones.
   const account =
     embedded && loginAddress
-      ? (linked.find((wallet) => wallet.client !== "privy" && wallet.address === loginAddress) ??
-        null)
+      ? (linked.find(
+          (wallet) => !isEmbeddedClient(wallet.client) && wallet.address === loginAddress,
+        ) ?? null)
       : (embedded ??
         (linked.length === 1 ? linked[0] : linked.find((wallet) => wallet.address === preferred)) ??
         null)
@@ -73,7 +83,7 @@ export function onlyEmbeddedWallets(
   accounts: readonly { type: string; walletClientType?: string }[],
 ) {
   return accounts.every(({ type, walletClientType }) =>
-    type === "wallet" ? walletClientType === "privy" : withoutWallet.has(type),
+    type === "wallet" ? isEmbeddedClient(walletClientType) : withoutWallet.has(type),
   )
 }
 
@@ -83,7 +93,7 @@ export function confirmedLoginWallet(
   connected: readonly { address: string }[],
   loginAddress: string,
 ) {
-  const external = linked.filter((wallet) => wallet.client !== "privy")
+  const external = linked.filter((wallet) => !isEmbeddedClient(wallet.client))
   const candidate = external.find((wallet) => wallet.address === loginAddress)
   const checked = candidate?.verifiedAt
   if (

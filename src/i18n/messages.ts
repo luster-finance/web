@@ -1,5 +1,7 @@
+import { errorMessages } from "./error-messages"
 import type { Locale } from "./preferences"
 const messages = {
+  ...errorMessages,
   "Swipe right to open": ["右へスワイプして開封", "向右滑动拆包", "오른쪽으로 밀어 열기"],
   "Open the pack": ["パックを開封する", "打开卡包", "팩 개봉하기"],
   Skip: ["スキップ", "跳过", "건너뛰기"],
@@ -120,7 +122,8 @@ const messages = {
   "30D": ["30日", "30天", "30일"],
   "all time": ["全期間", "全部时间", "전체 기간"],
   "{1} all time": ["全期間 {1}", "全部时间 {1}", "전체 기간 {1}"],
-  "in {1}": ["{1}間", "{1}内", "{1}간"],
+  "in 7D": ["7日間", "7天内", "7일간"],
+  "in 30D": ["30日間", "30天内", "30일간"],
   Up: ["上昇", "上涨", "상승"],
   Down: ["下落", "下跌", "하락"],
   "Price history, {1}: latest {2}, low {3}, high {4}, gacha value {5}.": [
@@ -134,6 +137,7 @@ const messages = {
     "无法加载数据。请检查网络连接后重试。",
     "데이터를 불러올 수 없습니다. 연결을 확인한 후 다시 시도해 주세요.",
   ],
+  "Coin not found": ["コインが見つかりません", "找不到该硬币", "코인을 찾을 수 없습니다"],
   "market price": ["市場価格", "市场价格", "시장가"],
   "This page could not load. Reload it; the site may be updating.": [
     "ページを読み込めませんでした。再読み込みしてください。",
@@ -300,7 +304,7 @@ const messages = {
   ],
   "Luster runs on Solana Devnet. If your wallet shows insufficient SOL, switch it to Devnet. If it has no Devnet option, sign in with email instead (this uses a separate account).":
     [
-      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでサインインできます (別の口座になります)。",
+      "LusterはSolana Devnetで動いています。残高不足と出たら、ウォレットをDevnetに切り替えてください。切り替えられない場合は、メールでログインできます (別の口座になります)。",
       "Luster 运行在 Solana Devnet 上。如果钱包提示 SOL 余额不足，请将钱包切换到 Devnet。如果钱包无法切换，可以改用邮箱登录（将使用另一个账户）。",
       "Luster는 Solana Devnet에서 작동합니다. 지갑에 SOL 잔액 부족이 표시되면 지갑을 Devnet으로 전환하세요. 전환할 수 없다면 이메일로 로그인할 수 있습니다(별도의 계정을 사용합니다).",
     ],
@@ -451,7 +455,6 @@ const messages = {
   Previous: ["前へ", "上一页", "이전"],
   Next: ["次へ", "下一页", "다음"],
   "One moment.": ["しばらくお待ちください。", "请稍候。", "잠시만 기다려 주세요."],
-  Reload: ["再読み込み", "重新加载", "새로고침"],
   Connected: ["接続済み", "已连接", "연결됨"],
   Connect: ["接続", "连接", "연결"],
   Disconnect: ["切断", "断开", "연결 해제"],
@@ -526,10 +529,10 @@ const messages = {
     "로그인하면 추첨 기록을 볼 수 있습니다",
   ],
   "Not signed in": ["未ログイン", "未登录", "로그아웃 상태"],
-  "Sign in with email or a Solana wallet.": [
-    "メールまたは Solana ウォレットでログインしてください。",
-    "使用邮箱或 Solana 钱包登录。",
-    "이메일 또는 Solana 지갑으로 로그인하세요.",
+  "Sign in with email, Google or a Solana wallet.": [
+    "メール、Google、Solana ウォレットのいずれかでログインしてください。",
+    "使用邮箱、Google 或 Solana 钱包登录。",
+    "이메일, Google 또는 Solana 지갑으로 로그인하세요.",
   ],
   "Not set": ["未設定", "未设置", "미설정"],
   "Recent pulls unavailable.": [
@@ -681,7 +684,6 @@ const messages = {
     "在 Solana Devnet 上用测试 SOL 抽取 100 枚预铸虚构硬币中的一枚。",
     "Solana Devnet에서 미리 발행한 가상 코인 100개 중 하나를 테스트 SOL로 뽑으세요.",
   ],
-  "{1} in {2}": ["{2}間で {1}", "{2}内 {1}", "{2}간 {1}"],
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {

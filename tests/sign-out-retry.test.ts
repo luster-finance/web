@@ -23,9 +23,7 @@ Object.defineProperty(globalThis, "location", {
   configurable: true,
   value: new URL("http://localhost/"),
 })
-const { publishProviderSession, session, signOut } = await import("../src/privy")
-if (priorLocation) Object.defineProperty(globalThis, "location", priorLocation)
-else Reflect.deleteProperty(globalThis, "location")
+const { finishLogin, publishProviderSession, session, signOut } = await import("../src/privy")
 
 let visitor = 0
 const signedInWith = (address: string) =>
@@ -50,9 +48,11 @@ beforeEach(async () => {
 })
 
 // Test files share one session module.
-afterAll(() =>
-  publishProviderSession({ ready: true, authenticated: false, user: null, wallets: [] }, []),
-)
+afterAll(() => {
+  publishProviderSession({ ready: true, authenticated: false, user: null, wallets: [] }, [])
+  if (priorLocation) Object.defineProperty(globalThis, "location", priorLocation)
+  else Reflect.deleteProperty(globalThis, "location")
+})
 
 test("Retry after a failed sign-out signs the visitor out", async () => {
   retry?.()
@@ -60,10 +60,23 @@ test("Retry after a failed sign-out signs the visitor out", async () => {
   expect({ logouts, signedIn: session().authenticated }).toEqual({ logouts: 2, signedIn: false })
 })
 
-// Known gap: the notice closes, but no second sign-out is sent. Drop `failing` with the fix.
-test.failing("Retry signs the visitor out after their wallet changed", async () => {
+test("Retry signs the visitor out after their wallet changed", async () => {
   signedInWith("second")
   retry?.()
   await nextTask()
   expect({ logouts, signedIn: session().authenticated }).toEqual({ logouts: 2, signedIn: false })
 })
+
+for (const [who, samePerson] of [
+  ["the same person", true],
+  ["another person", false],
+] as const)
+  test(`An old Retry leaves ${who} signed in after a new sign-in`, async () => {
+    await signOut()
+    if (!samePerson) visitor++
+    finishLogin("success", `visitor-${visitor}`)
+    signedInWith("first")
+    retry?.()
+    await nextTask()
+    expect({ logouts, signedIn: session().authenticated }).toEqual({ logouts: 2, signedIn: true })
+  })

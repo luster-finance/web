@@ -29,6 +29,8 @@ let state: Session = {
   wallet: noWallet,
 }
 let rpc = "https://api.devnet.solana.com"
+// Counts sign-ins and sign-outs only. `authRevision` below also counts wallet changes and attempts.
+let loginRevision = 0
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
 const STARTUP_MS = 12_000
@@ -73,6 +75,7 @@ export function onSession(listener: (s: Session) => void) {
   return () => listeners.delete(listener)
 }
 function publish(next: Partial<Session>) {
+  const previous = state
   const updated = { ...state, ...next }
   if (
     updated.authenticated !== state.authenticated ||
@@ -81,6 +84,8 @@ function publish(next: Partial<Session>) {
   )
     authRevision++
   state = updated
+  if (state.authenticated !== previous.authenticated || state.user?.id !== previous.user?.id)
+    loginRevision++
   for (const listener of listeners) listener(state)
 }
 
@@ -322,6 +327,7 @@ export const signOut = async () => {
   if (!injected) {
     if (logoutPending) return logoutPending
     const revision = ++authRevision
+    const login = loginRevision
     connecting?.abort()
     logoutPending = provider()
       .then(async (sdk) => {
@@ -347,7 +353,7 @@ export const signOut = async () => {
       })
       .catch((error) => {
         showOperationFailure("logout", () => {
-          if (revision === authRevision && state.authenticated) void signOut().catch(() => {})
+          if (login === loginRevision && state.authenticated) void signOut().catch(() => {})
         })
         throw error
       })

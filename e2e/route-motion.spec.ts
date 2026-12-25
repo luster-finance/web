@@ -1220,29 +1220,30 @@ test("a link to the page on screen keeps its position", async ({ page, isMobile 
   }
 })
 
-test("a full document load from a coin to Market cross-fades only for a menu press", async ({
-  page,
-}) => {
-  // Before hydration, or with target=_self, the browser loads a new document and may cross-fade it.
-  await page.addInitScript(() => {
-    window.addEventListener("pagereveal", (event) => {
-      const report = (motion: string) => {
-        document.documentElement.dataset.revealed = motion
-      }
-      const fades = () => {
-        const bodies = document
-          .getAnimations()
-          .flatMap(({ effect }) =>
-            effect instanceof KeyframeEffect && effect.pseudoElement?.includes("(route-content)")
-              ? [`${effect.pseudoElement} ${Number(effect.getTiming().duration)}`]
-              : [],
-          )
-        report(bodies.sort().join(", "))
-      }
-      if (event.viewTransition) void event.viewTransition.ready.then(fades, () => report("still"))
-      else report("still")
-    })
+// In the page: writes on the document how it was revealed, "still" or the motion of its body.
+function reportReveal() {
+  window.addEventListener("pagereveal", (event) => {
+    const report = (motion: string) => {
+      document.documentElement.dataset.revealed = motion
+    }
+    const fades = () => {
+      const bodies = document
+        .getAnimations()
+        .flatMap(({ effect }) =>
+          effect instanceof KeyframeEffect && effect.pseudoElement?.includes("(route-content)")
+            ? [`${effect.pseudoElement} ${Number(effect.getTiming().duration)}`]
+            : [],
+        )
+      report(bodies.sort().join(", "))
+    }
+    if (event.viewTransition) void event.viewTransition.ready.then(fades, () => report("still"))
+    else report("still")
   })
+}
+
+test("a full document load from a coin to Market shows it at once", async ({ page }) => {
+  // Before hydration, or with target=_self, the browser loads a new document.
+  await page.addInitScript(reportReveal)
   await page.goto("/market?lang=en")
   test.skip(!(await page.evaluate(() => "onpagereveal" in window)), "No document transitions")
   const revealed = page.locator("html[data-revealed]")
@@ -1271,11 +1272,64 @@ test("a full document load from a coin to Market cross-fades only for a menu pre
   })
   expect(await arrival()).toBe("still")
   expect(await page.evaluate(() => scrollY)).toBe(0)
+  // While the page starts, React stops a press before it reaches window.
+  await openCoin()
+  await page.locator("#content .back-link").evaluate((link: HTMLAnchorElement) => {
+    document.addEventListener("click", (event) => event.stopPropagation(), { once: true })
+    link.target = "_self"
+    link.click()
+  })
+  expect(await arrival()).toBe("still")
   await openCoin()
   await load('#main-navigation a[data-locale-path="/market"]')
-  expect(await arrival()).toBe(
-    "::view-transition-new(route-content) 160, ::view-transition-old(route-content) 120",
-  )
+  expect(await arrival()).toBe("still")
+})
+
+test("leaving a coin by its body link before the first frame shows Market at once", async ({
+  page,
+}) => {
+  const held = Promise.withResolvers<void>()
+  await page.route("**/held.css", async (route) => {
+    await held.promise
+    await route.fulfill({ contentType: "text/css", body: "" })
+  })
+  // A stylesheet that has not arrived keeps the coin from its first frame.
+  await page.route("**/coins/*", async (route) => {
+    if (route.request().resourceType() !== "document") return route.fallback()
+    const response = await route.fetch()
+    const html = await response.text()
+    const body = html.replace("</head>", '<link rel="stylesheet" href="/held.css"></head>')
+    await route.fulfill({ response, body })
+  })
+  await page.addInitScript(reportReveal)
+  await page.addInitScript(() => {
+    if (!location.pathname.startsWith("/coins/")) return
+    let revealed = false
+    window.addEventListener("pagereveal", () => (revealed = true))
+    window.addEventListener("pageswap", () =>
+      sessionStorage.setItem("left", revealed ? "after a frame" : "before a frame"),
+    )
+  })
+  try {
+    await page.goto("/market?lang=en")
+    test.skip(!(await page.evaluate(() => "onpagereveal" in window)), "No document transitions")
+    const card = page.locator(".market-catalog .prize").first()
+    await card.evaluate((link) => link.setAttribute("target", "_self"))
+    await card.click({ noWaitAfter: true })
+    const link = page.locator("#content .back-link")
+    await link.waitFor({ state: "attached" })
+    await link.evaluate((link: HTMLAnchorElement) => {
+      link.target = "_self"
+      link.click()
+    })
+    const left = await page.waitForFunction(
+      () => location.pathname === "/market" && sessionStorage.getItem("left"),
+    )
+    expect(await left.jsonValue()).toBe("before a frame")
+    await expect(page.locator("html[data-revealed]")).toHaveAttribute("data-revealed", "still")
+  } finally {
+    held.resolve()
+  }
 })
 
 test("the restored Gacha draw bar stays above the bottom tabs throughout the menu entrance", async ({

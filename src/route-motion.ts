@@ -1,5 +1,3 @@
-export const routeMotionCSS = "@view-transition { navigation: auto }"
-
 function skipIfIneligible(from: URL, to: URL) {
   const eligible = (url: URL) =>
     /^\/(?:market|profile|coins\/\d{1,3})?$/.test(url.pathname) &&
@@ -10,85 +8,30 @@ function skipIfIneligible(from: URL, to: URL) {
   )
 }
 
+// A full document load shows its page at once. Only a new visit from Market to a coin fades the live body in.
 function installDocumentMotion(skip: typeof skipIfIneligible) {
-  function prepare(
-    transition: ViewTransition,
-    from: string,
-    to: string,
-    phase: "outgoing" | "returning" | "incoming" | "restored",
-  ) {
-    const source = new URL(from)
-    const destination = new URL(to)
-    if (
-      phase === "returning" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      skip(source, destination)
-    ) {
-      void transition.ready.catch(() => {})
-      transition.skipTransition()
-      return
-    }
-    // A cached document retains the navigation timing from its first load.
-    const timing = phase === "incoming" && performance.getEntriesByType("navigation")[0]
-    if (timing instanceof PerformanceNavigationTiming && timing.responseStart > 700) {
-      void transition.ready.catch(() => {})
-      transition.skipTransition()
-      return
-    }
-  }
-  let backLink = false
-  window.addEventListener("click", (e) => {
-    backLink = e.target instanceof Element && e.target.closest(".back-link") !== null
-  })
-  window.addEventListener("pageswap", (e) => {
-    const { activation, viewTransition } = e
-    const to = activation?.entry?.url
-    if (!viewTransition || !to) return
-    // Only this document knows whether Market was reached by Back or the body link, or by a menu press, which keeps
-    // its cross-fade.
-    const returning =
-      /^\/coins\/\d{1,3}$/.test(location.pathname) &&
-      new URL(to).pathname === "/market" &&
-      (backLink || activation.navigationType === "traverse")
-    prepare(viewTransition, location.href, to, returning ? "returning" : "outgoing")
-  })
-  let cached = false
-  window.addEventListener("pagehide", (e) => {
-    cached = e.persisted
-  })
-  window.addEventListener("pagereveal", (e) => {
-    const phase = cached ? "restored" : "incoming"
-    cached = false
+  window.addEventListener("pagereveal", () => {
     const activation = window.navigation?.activation
     const from = activation?.from?.url
-    if (!e.viewTransition || !from) return
+    if (activation?.navigationType !== "push" || !from) return
     const source = new URL(from)
     if (
-      phase === "incoming" &&
-      activation?.navigationType === "push" &&
-      source.pathname === "/market" &&
-      /^\/coins\/\d{1,3}$/.test(location.pathname) &&
-      !skip(source, new URL(location.href))
-    ) {
-      // A captured body cannot receive pointer input. Fade the incoming live content instead.
-      void e.viewTransition.ready.catch(() => {})
-      e.viewTransition.skipTransition()
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const enter = () => {
-          const content = document.getElementById("content")
-          if (content) content.dataset.routeEnter = "coin-native"
-          return !!content
-        }
-        if (!enter()) {
-          const observer = new MutationObserver(() => {
-            if (enter()) observer.disconnect()
-          })
-          observer.observe(document.documentElement, { childList: true, subtree: true })
-        }
-      }
+      source.pathname !== "/market" ||
+      !/^\/coins\/\d{1,3}$/.test(location.pathname) ||
+      skip(source, new URL(location.href)) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
       return
+    const enter = () => {
+      const content = document.getElementById("content")
+      if (content) content.dataset.routeEnter = "coin-native"
+      return !!content
     }
-    prepare(e.viewTransition, from, location.href, phase)
+    if (enter()) return
+    const observer = new MutationObserver(() => {
+      if (enter()) observer.disconnect()
+    })
+    observer.observe(document.documentElement, { childList: true, subtree: true })
   })
 }
 

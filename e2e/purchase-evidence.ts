@@ -125,9 +125,10 @@ export async function recordPurchase({
   )
   const pack = page.getByRole("dialog", { name: "Open your pack" })
   const toast = page.locator(".operation-toast")
-  const refund = toast.getByText("The draw didn’t finish in time. Network costs aren’t refunded.", {
-    exact: true,
-  })
+  // The rest of the sentence depends on whether this site returns account rent.
+  const refund = toast.getByText(
+    /^The draw didn’t finish in time\. (?:Network costs aren’t refunded|Account rent is returned)/,
+  )
   const refusal = toast.getByText(/You weren’t charged for the (?:earlier )?draw/)
   const pressed = Date.now()
   let outcome: Outcome | null = null

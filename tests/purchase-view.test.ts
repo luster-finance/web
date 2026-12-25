@@ -63,6 +63,15 @@ test.each(["verified", "mismatch"] as const)(
 )
 
 describe("the purchase panel's priority", () => {
+  test("preparing, wallet approval, submission and settlement keep the same draw button", () => {
+    const ready = view({})
+    for (const stage of ["preparing", "wallet", "sent", "drawing", "refunding"]) {
+      const purchase = view({ own: own(stage) })
+      expect(purchase.label).toBe(ready.label)
+      expect(purchase.look).toBe(ready.look)
+    }
+  })
+
   // Each row wins over everything the rows below it can say.
   const rows: [string, Partial<PurchaseState>, string][] = [
     ["own purchase", { own: own("drawing") }, "drawing"],
@@ -100,18 +109,18 @@ describe("what the buyer is told", () => {
   const refused = { kind: "refused" } as const
   const told = (state: Partial<PurchaseState>) => view(state).notice
 
-  test("a rejected quote tells the reason and offers a reload or a check without payment", () => {
+  test("a rejected quote tells the reason and offers a reload or another press without payment", () => {
     expect(view({ quoteIssue: "reload" })).toMatchObject({
-      look: "reload",
-      label: "Reload this page",
+      look: "draw",
+      label: "Draw now",
       notice: { title: "This page is out of date", detail: "No payment was made." },
     })
     expect(view({ quoteIssue: "paused" })).toMatchObject({
-      look: "check",
-      label: "Check again",
+      look: "draw",
+      label: "Draw now",
       notice: {
         title: "Draws are paused because the network clock is behind.",
-        detail: "No payment was made.",
+        detail: "You weren’t charged for the draw. Wait a moment, then draw again.",
       },
     })
   })
@@ -128,7 +137,6 @@ describe("what the buyer is told", () => {
       "wallet",
       "confirming",
       "drawing",
-      "refunding",
       "cancelled",
       "preparing",
     ])
@@ -142,10 +150,11 @@ describe("what the buyer is told", () => {
       kind: "success",
       title: "1.23456789 SOL returned",
       detail: "The draw didn’t finish in time. Network costs aren’t refunded.",
+      detailWithoutRetry: "The draw didn’t finish in time. Network costs aren’t refunded.",
       stays: true,
       signature: "refund",
     })
-    expect(view({ own: own("refunding", { paid: 1_234_567_890 }) }).spoken).toContain(
+    expect(view({ own: own("refunding", { paid: 1_234_567_890 }) }).notice?.title).toBe(
       "Returning 1.23456789 SOL",
     )
   })
@@ -181,8 +190,8 @@ describe("what the buyer is told", () => {
   test("a confirmed purchase with no result offers only a recheck of the same purchase", () => {
     expect(view({ own: own("resultUnavailable", { unread: true, signature: "buy" }) })).toEqual({
       step: "resultUnknown",
-      look: "check",
-      label: "Check again",
+      look: "draw",
+      label: "Draw now",
       spoken: "",
       notice: {
         about: "resultUnavailable",
@@ -195,7 +204,7 @@ describe("what the buyer is told", () => {
     })
   })
 
-  test("a refusal waits to be closed, unless the buyer can draw again", () => {
+  test("a refusal waits to be closed and offers another draw only if available", () => {
     for (const state of [
       { pool: "busy" },
       { pool: "soldOut" },
@@ -208,14 +217,16 @@ describe("what the buyer is told", () => {
         kind: "info",
         title: "You weren’t charged for the draw",
         detail: "A network fee may have been charged.",
+        detailWithoutRetry: "A network fee may have been charged.",
         stays: true,
       })
     expect(told({ after: refused })).toEqual({
       about: "refused",
       kind: "info",
-      title: "You can draw now",
-      detail: "You weren’t charged for the earlier draw. A network fee may have been charged.",
-      stays: false,
+      title: "You weren’t charged for the draw",
+      detail: "A network fee may have been charged. You can draw again.",
+      detailWithoutRetry: "A network fee may have been charged.",
+      stays: true,
     })
   })
 
@@ -228,13 +239,15 @@ describe("what the buyer is told", () => {
     })
   })
 
-  test("a cancelled signature is only read out", () => {
-    const { notice, spoken, label } = view({ after: { kind: "cancelled" } })
-    expect({ notice, spoken, label }).toEqual({
+  test("a cancelled signature leaves the draw ready and quiet", () => {
+    const { notice, label } = view({ after: { kind: "cancelled" } })
+    expect({ notice, label }).toEqual({
       notice: null,
-      spoken: "Signature cancelled. Nothing was sent.",
       label: "Draw now",
     })
+    expect(view({ after: { kind: "walletCancelled" } }).spoken).toBe(
+      "Wallet not connected. Nothing was sent.",
+    )
   })
 })
 

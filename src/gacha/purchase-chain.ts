@@ -39,7 +39,7 @@ import { savedBlockValue } from "./block-value"
 import { NoAnswer, within } from "./deadline"
 import { DrawQuoteRejected } from "./draw-quote"
 import { DRAW_COMPUTE_UNIT_PRICE_MICROLAMPORTS } from "./network-cost"
-import { PREPARE_MS, type PurchaseRead, type PurchaseServices } from "./purchase"
+import { PREPARE_MS, type BuyOutcome, type PurchaseRead, type PurchaseServices } from "./purchase"
 import { readDraw, type ReadPublished } from "./purchase-evidence"
 import type { OpenPurchase, purchaseRecord, SavedPurchase } from "./purchase-record"
 import {
@@ -376,12 +376,21 @@ export function purchaseChain({
   }) => {
     const follow = (saved: OpenPurchase) => {
       current = saved
-      signed(saved.signature)
+      signed(saved.signature, saved.ticket)
       return "sent" as const
     }
-    const outcome = await lock(record.key, async () => {
+    let running = false
+    const purchase = async (): Promise<BuyOutcome> => {
+      running = true
       const saved = record.read().open
       if (saved) return follow(saved)
+      try {
+        // A purchase that could not be saved must not cost the buyer a quote and a signature first.
+        await record.ready()
+      } catch (error) {
+        reportError(error)
+        return "unprepared"
+      }
       let prepared: Awaited<ReturnType<typeof prepare>>
       try {
         prepared = await prepare(deadline, canStart)
@@ -446,20 +455,24 @@ export function purchaseChain({
         paid: price,
         signature: bs58.encode(signature),
       }
-      if (elapsed(quotedAt) >= quoteMs) return "signatureExpired"
+      const onTime = () => elapsed(quotedAt) < quoteMs
       try {
-        record.open(open)
-      } catch {
+        // Saving can wait for another tab, so the last checks before the send run right before the write.
+        if (!(await record.open(open, () => onTime() && active())))
+          return onTime() ? "unprepared" : "signatureExpired"
+      } catch (error) {
         // Unsaved, a reload could not find it again and might charge the buyer twice.
+        reportError(error)
         return "unprepared"
       }
       current = open
-      signed(open.signature)
+      signed(open.signature, open.ticket)
       try {
         const sending = connection.sendRawTransaction(bytes, { preflightCommitment: "confirmed" })
         submitted({
           ticket: open.ticket,
           signature: open.signature,
+          signedAt: approvedAt.monotonic,
           accepted: sending.then(
             (signature) => signature === open.signature,
             () => false,
@@ -468,20 +481,28 @@ export function purchaseChain({
         await within(SEND_MS, sending)
       } catch (error) {
         if (!refusedBeforeSending(error)) throw error
-        end(open.ticket)
+        await end(open.ticket, { still: active })
         return "refused"
       }
       return "sent"
-    })
+    }
+    let outcome: BuyOutcome | null = null
+    try {
+      outcome = await lock(record.key, purchase)
+    } catch (error) {
+      // Once it runs, nobody may know whether it was sent. Without the lock, nothing was asked for.
+      if (running) throw error
+      reportError(error)
+    }
     if (outcome !== null) return outcome
     // A tab may still hold its lock while it waits for the send to come back.
     const saved = active() ? record.read().open : undefined
     return saved ? follow(saved) : "unprepared"
   }
 
-  function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
+  async function end(ticket: string, ending?: Parameters<typeof record.close>[1]) {
     try {
-      record.close(ticket, ending)
+      await record.close(ticket, ending)
     } catch (error) {
       // The purchase is over either way. An old open record is read again on the next visit.
       reportError(error)
@@ -489,15 +510,16 @@ export function purchaseChain({
     if (current?.ticket === ticket) current = undefined
   }
 
-  /** This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again. */
+  /**
+   * This page's reads rely on it even when the browser refuses to save it, so every read tries to save it again. Later
+   * updates wait behind this one, so the answer goes to the page without waiting for it.
+   */
   function confirm(open: OpenPurchase) {
     open.confirmed = true
-    try {
-      record.confirm(open.signature)
-    } catch (error) {
+    record.confirm(open.signature).catch((error: unknown) => {
       if (unsavedConfirmation !== open.signature) reportError(error)
       unsavedConfirmation = open.signature
-    }
+    })
   }
 
   async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {
@@ -505,21 +527,22 @@ export function purchaseChain({
     const open = current
     const delivery = (delivered: SavedPurchase) => ({
       delivered,
-      close() {
+      canReopen: () => record.hasOpen(open.ticket),
+      async close() {
         try {
-          record.deliver(open.ticket, delivered)
+          await record.deliver(open.ticket, delivered)
         } catch (error) {
           reportError(error)
         }
       },
-      seen(discardOnFailure = false) {
+      async seen(discardOnFailure = false) {
         try {
-          record.deliver(open.ticket, delivered, true)
+          await record.deliver(open.ticket, delivered, true)
         } catch (error) {
           reportError(error)
           if (!discardOnFailure) return false
           try {
-            record.close(open.ticket)
+            await record.close(open.ticket)
           } catch (error) {
             reportError(error)
             return false
@@ -537,7 +560,10 @@ export function purchaseChain({
         at: Date.now(),
         purchaseSignature: open.signature,
       }
-      return { refunded, close: () => end(open.ticket, { refunded: saved }) }
+      return {
+        refunded,
+        close: (still: () => boolean) => end(open.ticket, { refunded: saved, still }),
+      }
     }
     const saved = record.read()
     const shown = saved.results.find(
@@ -567,7 +593,7 @@ export function purchaseChain({
     if (read.kind === "sent" || read.kind === "incomplete")
       return { stage: "sent", signature: open.signature, unread: read.kind === "incomplete" }
     if (read.kind === "refused" || read.kind === "notReceived") {
-      const close = () => end(open.ticket)
+      const close = (still: () => boolean) => end(open.ticket, { still })
       return read.kind === "refused" ? { refused: true, close } : { notReceived: true, close }
     }
     const { data, finalized } = read.snapshot

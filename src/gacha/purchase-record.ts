@@ -78,13 +78,41 @@ function isOpen(value: OpenPurchase | undefined) {
   )
 }
 
+/** Every tab holds the update lock for a moment. A browser can stop a hidden tab right there. */
+export const UPDATE_WAIT_MS = 5_000
+/**
+ * A write to localStorage reaches the other tabs a little later, in Safari after they could already have the lock.
+ * Keeping the lock this long lets the next tab read it.
+ */
+export const SHARE_MS = 100
+
+/**
+ * Runs one short update at a time across tabs, and resolves with whether it wrote. Rejects without running it when the
+ * browser has no Web Locks or the wait is over, so nothing is written unprotected or late. The caller goes on in the
+ * same task as the write, so what the update checked still holds there.
+ */
+export const updateAlone = (name: string, update: () => boolean) =>
+  new Promise<boolean>((resolve, reject) => {
+    navigator.locks
+      .request(name, { signal: AbortSignal.timeout(UPDATE_WAIT_MS) }, async () => {
+        const wrote = update()
+        resolve(wrote)
+        if (wrote) await new Promise((shared) => setTimeout(shared, SHARE_MS))
+      })
+      .catch(reject)
+  })
+
 /**
  * One buyer's purchases from one program, which has one fixed pool. The key shares no prefix with the free draw's records, which an earlier
  * version of the site finds by theirs, so neither version reads the other's.
+ *
+ * Every update reads and writes under its own lock. A purchase holds the lock named `key` while the wallet is open and
+ * takes the update lock inside it, never the other way round. Every update rejects when it could not be saved.
  */
 export function purchaseRecord(
   storage: Pick<Storage, "getItem" | "setItem">,
   { program, buyer }: { program: string; buyer: string },
+  alone: (name: string, update: () => boolean) => Promise<boolean> = updateAlone,
 ) {
   const key = ["luster-draw", program, buyer].join(":")
 
@@ -100,54 +128,67 @@ export function purchaseRecord(
       return { results: [], refunds: [] }
     }
   }
-  /** Throws when the browser refuses to save. */
-  const write = (record: PurchaseRecord) => storage.setItem(key, JSON.stringify(record))
+  /** The change must not wait for anything: the lock covers one read and one write. Null writes nothing. */
+  const update = (change: (saved: PurchaseRecord) => PurchaseRecord | null) =>
+    alone(key + ":update", () => {
+      const next = change(read())
+      if (next) storage.setItem(key, JSON.stringify(next))
+      return next !== null
+    })
 
   return {
     key,
     read,
-    open: (open: OpenPurchase) => write({ ...read(), open }),
-    confirm(signature: string) {
-      const record = read()
-      if (record.open?.signature === signature && record.open.confirmed !== true)
-        write({ ...record, open: { ...record.open, confirmed: true } })
-    },
+    hasOpen: (ticket: string) => read().open?.ticket === ticket,
+    /** Rejects when no update can run now. Writes nothing. */
+    ready: () => update(() => null),
+    /** `still` is asked right before the write. False means it no longer held, and nothing was saved. */
+    open: (open: OpenPurchase, still = () => true) =>
+      update((saved) => (still() ? { ...saved, open } : null)),
+    confirm: (signature: string) =>
+      update((saved) =>
+        saved.open?.signature === signature && saved.open.confirmed !== true
+          ? { ...saved, open: { ...saved.open, confirmed: true } }
+          : null,
+      ),
     /** If shown, save the verified result and clear its open record in the same write. */
-    deliver(ticket: string, result: SavedPurchase, shown = false) {
-      const { open, results, refunds } = read()
-      const clearOpen = shown && open?.ticket === ticket
-      const saved = results.find((entry) => entry.ticket === ticket && entry.buyer === result.buyer)
-      let delivered = results
-      if (!saved) delivered = adding(result, results)
-      else if (!saved.check && result.check)
-        delivered = results.map((entry) =>
-          entry === saved ? { ...entry, check: result.check } : entry,
+    deliver: (ticket: string, result: SavedPurchase, shown = false) =>
+      update(({ open, results, refunds }) => {
+        const clearOpen = shown && open?.ticket === ticket
+        const saved = results.find(
+          (entry) => entry.ticket === ticket && entry.buyer === result.buyer,
         )
-      if (delivered === results && !clearOpen) return
-      write({
-        ...(open && !clearOpen && { open }),
-        results: delivered,
-        refunds,
-      })
-    },
-    /** Ends the open purchase, and keeps a refund alongside past results. */
-    close(ticket: string, ending?: { refunded: RefundedPurchase }) {
-      const { open, results, refunds } = read()
-      write({
-        ...(open && open.ticket !== ticket && { open }),
-        results,
-        refunds: ending ? adding(ending.refunded, refunds) : refunds,
-      })
-    },
-    check(ticket: string, check: BlockAnswer) {
-      const record = read()
-      if (!record.results.some((saved) => saved.ticket === ticket && !saved.check)) return
-      write({
-        ...record,
-        results: record.results.map((saved) =>
-          saved.ticket === ticket && !saved.check ? { ...saved, check } : saved,
-        ),
-      })
-    },
+        let delivered = results
+        if (!saved) delivered = adding(result, results)
+        else if (!saved.check && result.check)
+          delivered = results.map((entry) =>
+            entry === saved ? { ...entry, check: result.check } : entry,
+          )
+        if (delivered === results && !clearOpen) return null
+        return { ...(open && !clearOpen && { open }), results: delivered, refunds }
+      }),
+    /** Ends the open purchase if `still` holds right before the write, and keeps a refund alongside past results. */
+    close: (
+      ticket: string,
+      { refunded, still = () => true }: { refunded?: RefundedPurchase; still?: () => boolean } = {},
+    ) =>
+      update(({ open, results, refunds }) => {
+        if (!still()) return null
+        return {
+          ...(open && open.ticket !== ticket && { open }),
+          results,
+          refunds: refunded ? adding(refunded, refunds) : refunds,
+        }
+      }),
+    check: (ticket: string, check: BlockAnswer) =>
+      update((record) => {
+        if (!record.results.some((saved) => saved.ticket === ticket && !saved.check)) return null
+        return {
+          ...record,
+          results: record.results.map((saved) =>
+            saved.ticket === ticket && !saved.check ? { ...saved, check } : saved,
+          ),
+        }
+      }),
   }
 }

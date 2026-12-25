@@ -6,7 +6,7 @@ import { join } from "node:path"
 export const worker = "luster-testnet"
 export const origin = "https://testnet.luster.finance"
 export const repository = "luster-finance/web"
-export const targetBranch = "release/testnet-v3-8857e596"
+export const targetBranch = "main"
 export const fullSHA = /^[a-f0-9]{40}$/
 export const versionID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 export const stages = ["bridge", "next", "stop"] as const

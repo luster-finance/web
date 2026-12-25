@@ -73,7 +73,9 @@ await mock.module("../../src/operation-notice", () => ({
     }
   },
 }))
+const { IndexError } = await import("../../src/v3/api")
 await mock.module("../../src/v3/api", () => ({
+  IndexError,
   events: async () => ({ events: [], pages: 1 }),
   inventory: () => new Promise(() => {}),
   indexPoll: () => () => {},
@@ -95,6 +97,7 @@ await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {}
 await mock.module("../../src/edition/pack-opening/audio-context", () => ({
   packSpeaker: () => ({ activate() {}, rest: () => rests++ }),
 }))
+await mock.module("../../src/edition/pack-opening/opening", () => ({ playOpening() {} }))
 await mock.module("../../src/edition/purchase-source", () => ({
   async purchaseSource() {
     loads.push(session.user?.id)

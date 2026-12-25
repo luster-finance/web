@@ -36,6 +36,7 @@ export default defineConfig({
         "index-read-deadline.spec.ts",
         "localized-errors.spec.ts",
         "opening.spec.ts",
+        "pack-submission.spec.ts",
         "profile-wallet.spec.ts",
         "response-headers.spec.ts",
         "route-motion.spec.ts",

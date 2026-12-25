@@ -15,7 +15,9 @@ export type PurchaseEnd<Result> =
   | {
       delivered: Result
       /** The next draw may clear only the open record if a shown result still cannot be saved. */
-      seen?: (discardOnFailure?: boolean) => boolean
+      seen?: (discardOnFailure?: boolean) => Promise<boolean>
+      /** A different tab may have already shown the result and cleared this record. */
+      canReopen?: () => boolean
     }
   | { refunded: { paid: number; signature?: string } }
   /** The chain confirms the contract refused it, which `buy` could not tell. */
@@ -30,9 +32,10 @@ export type PurchaseRead<Result> =
   | (PurchaseEnd<Result> & {
       /**
        * Saves this end when the page is ready to tell the buyer. A delivered purchase stays open until
-       * the result is actually shown and seen is called.
+       * the result is actually shown and seen is called. It resolves even when the end could not be saved.
+       * Every other end stays open too if `here` is false once it can be saved, so the next visit tells it.
        */
-      close: () => void
+      close: (here: () => boolean) => Promise<void>
     })
 
 export type BuyOutcome =
@@ -56,6 +59,7 @@ export type BuyOutcome =
 export type PurchaseSubmission = {
   ticket: string
   signature: string
+  signedAt: number
   accepted: Promise<boolean>
 }
 
@@ -76,7 +80,7 @@ export interface PurchaseServices<Result> {
   buy(progress: {
     deadline: number
     walletOpens: () => void
-    signed: (signature: string) => void
+    signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
     canStart: () => boolean
   }): Promise<BuyOutcome>
@@ -158,7 +162,13 @@ export function purchaseFlow<Result>({
   let buying = false
   let firstWatch = true
   let unseenDelivery:
-    | { result: Result; seen: () => void; shown: boolean; retry: () => boolean }
+    | {
+        result: Result
+        seen: () => void
+        shown: boolean
+        retry: () => Promise<boolean>
+        canReopen?: () => boolean
+      }
     | undefined
   let wake = () => {}
   let watchAfter = 0
@@ -209,12 +219,15 @@ export function purchaseFlow<Result>({
     return answer(read, change)
   }
 
-  async function refused(reason: "send" | "chain", close?: () => void) {
+  const here = () => !signal.aborted
+  async function refused(reason: "send" | "chain", close?: (here: () => boolean) => Promise<void>) {
     refusals++
+    const after = { kind: "refused", reason } as const
+    set({ own: null, checking: true, after })
     const next = await readConditions()
     if (signal.aborted) return
-    close?.()
-    answer(next, { after: { kind: "refused", reason }, held: canDraw(next) && refusals > 1 })
+    await close?.(here)
+    answer(next, { after, held: canDraw(next) && refusals > 1 })
   }
 
   const afterExpiredPress = (after: Aftermath | null): Aftermath => {
@@ -256,22 +269,36 @@ export function purchaseFlow<Result>({
     }
   }
 
+  const cannotStart = () =>
+    !!state.own || state.checking || state.quoteIssue === "reload" || signal.aborted
+
   async function draw(guard: DrawGuard = () => null) {
-    if (state.own || state.checking || state.quoteIssue || signal.aborted) return
+    if (cannotStart()) return
     const first = guard()
     if (first) {
       if (first === "expired") noteExpiredPress()
       return
     }
     if (unseenDelivery) {
-      if (!unseenDelivery.shown) return onDelivered(unseenDelivery.result, unseenDelivery.seen)
-      if (!unseenDelivery.retry()) return
+      if (unseenDelivery.shown) {
+        if (!(await unseenDelivery.retry())) return
+        // Another press may have started a purchase during that save.
+        if (cannotStart()) return
+      } else if (unseenDelivery.canReopen?.() !== false) {
+        return onDelivered(unseenDelivery.result, unseenDelivery.seen)
+      }
       unseenDelivery = undefined
     }
+    if (state.held && state.after?.kind === "refused") return check()
     const previousAfter = state.after
     let deadline = performance.now() + 2 * READ_MS + PREPARE_MS
     turn++
-    set({ own: { stage: "preparing", paid: price }, after: null, held: false })
+    set({
+      own: { stage: "preparing", paid: price },
+      after: null,
+      held: false,
+      quoteIssue: undefined,
+    })
     let limited = false
     const readRpc = <T>(run: (scope: PurchaseRpcRead) => Promise<T>) =>
       beforeSigning(READ_MS, signal, run).catch((error: unknown) => {
@@ -285,7 +312,8 @@ export function purchaseFlow<Result>({
       finish(read, { after: reason === "expired" ? afterExpiredPress(previousAfter) : null })
     const beforeFunding = guard()
     if (beforeFunding) return abandon(beforeFunding)
-    if (!canDraw(read)) return finish(read)
+    if (!canDraw(read))
+      return finish(read, { after: read.pool === "busy" ? { kind: "busy" } : null })
     // A closed pool needs no balance read. An open pool still needs a known balance.
     const funded = await readFunding(read.cost!)
     if (signal.aborted) return
@@ -316,15 +344,17 @@ export function purchaseFlow<Result>({
     }
     let outcome: BuyOutcome | "unknown"
     let signature: string | undefined
+    let ticket: string | undefined
     buying = true
     try {
       outcome = await services.buy({
         deadline,
         canStart: () => guard() === null,
         walletOpens,
-        signed(value) {
+        signed(value, id) {
           signature = value
-          set({ own: { stage: "sent", paid: price, signature } })
+          ticket = id
+          set({ own: { stage: "sent", paid: price, signature, ticket } })
         },
         submitted(submission) {
           if (!signal.aborted) onSubmitted?.(submission)
@@ -351,13 +381,16 @@ export function purchaseFlow<Result>({
     }
     if (outcome === "unprepared") {
       // Luster may have stopped taking purchases since the first read. When everything reads as open, the hold
-      // keeps the message until the buyer checks: the next read would take it away at once.
+      // keeps the message until the buyer's next press.
       const next = await readConditions()
-      return answer(next, { held: canDraw(next) })
+      return answer(next, {
+        after: next.pool === "busy" ? { kind: "busy" } : null,
+        held: canDraw(next),
+      })
     }
     purchaseFailures = 0
     lastResultUnavailable = false
-    set({ own: { stage: "sent", paid: price, signature, unread: outcome === "unknown" } })
+    set({ own: { stage: "sent", paid: price, signature, ticket, unread: outcome === "unknown" } })
     wake()
   }
 
@@ -431,7 +464,7 @@ export function purchaseFlow<Result>({
         ["drawing", "refunding", "resultUnavailable"].includes(own.stage)
       )
         return set({ own: { ...own, unread: own.stage === "resultUnavailable" }, checking: false })
-      return set({ own: { stage, paid, signature, unread }, checking: false })
+      return set({ own: { stage, paid, signature, ticket: own.ticket, unread }, checking: false })
     }
     purchaseFailures = 0
     lastResultUnavailable = false
@@ -441,7 +474,7 @@ export function purchaseFlow<Result>({
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
-      read.close()
+      await read.close(here)
       return answer(next, { after: { kind: "refused", reason: "expired" } })
     }
     refusals = 0
@@ -453,17 +486,19 @@ export function purchaseFlow<Result>({
             signature: read.refunded.signature,
           }
         : null
-    read.close()
+    await read.close(here)
+    if (signal.aborted) return
     if ("delivered" in read && read.seen) {
       const seen = read.seen
       const delivery = {
         result: read.delivered,
         shown: false,
         retry: () => seen(true),
-        seen() {
+        canReopen: read.canReopen,
+        async seen() {
           if (signal.aborted || unseenDelivery !== delivery) return
           delivery.shown = true
-          if (seen()) unseenDelivery = undefined
+          if ((await seen()) && unseenDelivery === delivery) unseenDelivery = undefined
         },
       }
       unseenDelivery = delivery

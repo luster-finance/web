@@ -33,6 +33,8 @@ export default defineConfig({
       name: "desktop-webkit",
       testMatch: [
         "draw-cost.spec.ts",
+        "index-read-deadline.spec.ts",
+        "localized-errors.spec.ts",
         "opening.spec.ts",
         "profile-wallet.spec.ts",
         "response-headers.spec.ts",
@@ -46,6 +48,7 @@ export default defineConfig({
       name: "mobile-chromium",
       testMatch: [
         "sort-filter.spec.ts",
+        "localized-errors.spec.ts",
         "opening.spec.ts",
         "pack-submission.spec.ts",
         "profile-wallet.spec.ts",

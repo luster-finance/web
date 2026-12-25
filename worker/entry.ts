@@ -60,21 +60,22 @@ export default {
     } else if (path === "/design-review" || path === "/api/design-rpc") {
       return new Response(null, { status: 404 })
     }
-    if (
-      path === "/" ||
-      /^\/coins\/\d{1,3}\/?$/.test(path) ||
-      ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
-    ) {
+    if (!path.startsWith("/api/")) {
+      // An unknown address follows the URL's language too. Its 404 page reads this header.
       const pageRequest = new Request(request)
       pageRequest.headers.set("x-luster-url-language", url.searchParams.get("lang") ?? "")
       const page = await renderer.fetch(pageRequest, env, ctx)
+      const known =
+        path === "/" ||
+        /^\/coins\/\d{1,3}\/?$/.test(path) ||
+        ["/market", "/profile", "/trade-demo"].includes(path.replace(/\/$/, ""))
+      if (!known) return pageResponse(page, url)
       const response = new Response(page.body, page)
       response.headers.set("Cache-Control", "private, no-store")
       response.headers.append("Vary", "Accept-Language, Cookie")
       return pageResponse(response, url)
     }
-    if (!url.pathname.startsWith("/api/v3/"))
-      return pageResponse(await renderer.fetch(request, env, ctx), url)
+    if (!path.startsWith("/api/v3/")) return renderer.fetch(request, env, ctx)
     try {
       const { status, body } = await handleV3(request, env, {
         local: ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname),

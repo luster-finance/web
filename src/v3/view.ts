@@ -1,7 +1,6 @@
 // Views shared by Market and Profile. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
 import { explorer, ext, h, short } from "../ui.ts"
-import { IndexError } from "./api.ts"
 import type { Asset, Metadata } from "./types"
 
 export const tierLabel = (id: string, name: string) =>
@@ -24,25 +23,20 @@ export const addressLink = (address: string, label?: string) =>
   ext(explorer("address", address), label ?? short(address))
 export const txLink = (sig: string, label?: string) => ext(explorer("tx", sig), label ?? short(sig))
 
-export function errorBox(error: unknown, retry?: () => void) {
+export function errorBox(retry: () => void, notFound = false) {
   return h(
     "div",
     { className: "notice error", role: "alert" },
     h(
       "p",
-      {
-        className:
-          error instanceof IndexError && error.status === 0 ? "index-unreachable" : undefined,
-      },
-      error instanceof Error ? error.message : String(error),
+      { className: notFound ? undefined : "index-unreachable" },
+      notFound ? "Coin not found" : "Couldn't load this data. Check your connection and try again.",
     ),
-    retry
-      ? h(
-          "button",
-          { type: "button", className: "btn btn-secondary small", onclick: retry },
-          "Try again",
-        )
-      : "",
+    h(
+      "button",
+      { type: "button", className: "btn btn-secondary small", onclick: retry },
+      "Try again",
+    ),
   )
 }
 

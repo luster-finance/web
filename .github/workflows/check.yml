@@ -129,11 +129,14 @@ jobs:
           - name: navigation, desktop
             server: public
             browsers: chromium webkit
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
+            tests: |
+              bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts index-read-deadline.spec.ts --project="desktop-*"
+              bunx playwright test index-read-failure.spec.ts --project=desktop-chromium
+              bunx playwright test localized-errors.spec.ts --project=desktop-webkit
           - name: navigation, mobile
             server: public
             browsers: chromium webkit
-            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts --project="mobile-*"
+            tests: bunx playwright test wallet-shell.spec.ts navigation.spec.ts route-motion.spec.ts localized-errors.spec.ts --project="mobile-*"
           - name: opening, chromium
             server: design-review
             browsers: chrome chromium

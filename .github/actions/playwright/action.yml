@@ -13,7 +13,9 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
       run: |
         version=$(bunx playwright --version)
-        echo "prefix=playwright-$ImageOS-$(uname -m)-${version#Version }-${BROWSERS// /+}-" >> "$GITHUB_OUTPUT"
+        # Chrome comes from the runner image, so it is not part of the cache.
+        cached=$(tr ' ' '\n' <<< "$BROWSERS" | sed '/^chrome$/d' | paste -sd+ -)
+        echo "prefix=playwright-$ImageOS-$(uname -m)-${version#Version }-$cached-" >> "$GITHUB_OUTPUT"
         echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
     # The packages follow the runner image, so a new image refreshes the cache from the previous one.
     - id: cache

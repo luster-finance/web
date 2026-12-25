@@ -2,6 +2,8 @@
 
 対象は `testnet.luster.finance` の Web 専用 GA4 ストリーム。オーナーの判断（2026-12-11）「analyticsのやつも普通にgoogle analyticsをつけるだけだからopt inとか不要」に従い、同意の手順は置かない。測定 ID が設定された本番ホストでは、全ページの表示ごとに計測フレームを読み込み、最初の画面から計測する。Analytics の On/Off の UI、cookie `luster_analytics`、localStorage の撤回記録は廃止した。以前の版が保存した値は読まない。
 
+自動操作のブラウザー（`navigator.webdriver` が `true`）では計測フレームを開かない。送信を確かめる試験では、ページを開く前にこの印を `false` に変える（E2E は `e2e/analytics-capture.ts` の `capture` が変える）。
+
 ## イベント
 
 | イベント           | 単位と発火条件                                                                                                                                                                    | 送るパラメータ                                           |

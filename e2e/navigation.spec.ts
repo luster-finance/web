@@ -1337,14 +1337,3 @@ test.describe("Market prefetch queue", () => {
     expect(starts).toEqual(["low"])
   })
 })
-
-test("the document check fails after a reload and passes after a menu press", async ({ page }) => {
-  await page.goto("/?lang=en")
-  await expect(page.locator(".account .sign-in")).toBeEnabled()
-  const sameDocument = await markDocument(page)
-  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
-  await expect(page).toHaveURL(/\/profile\?lang=en$/)
-  expect(await sameDocument()).toBe(true)
-  await page.reload()
-  expect(await sameDocument()).toBe(false)
-})

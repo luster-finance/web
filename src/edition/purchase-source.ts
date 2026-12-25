@@ -6,6 +6,7 @@ import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
 import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
+import { fetchRpc } from "../gacha/purchase-rpc"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
 import { refreshAfterDraw } from "../v3/api"
@@ -56,7 +57,7 @@ export async function purchaseSource({
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   let current: NetworkCost | undefined
   const shared = {
-    readIntake: () => readIntake(signal),
+    readIntake: () => readIntake(signal, wallet),
     async readCost() {
       current = await networkCost(false)
       return current.cost
@@ -78,13 +79,15 @@ export async function purchaseSource({
       indexDelivery: async (readLists) => readLists(),
     }
 
-  const [{ Connection }, chain, block] = await Promise.all([
+  const [{ Connection }, chain, block, evidence] = await Promise.all([
     import("@solana/web3.js"),
     import("../gacha/purchase-chain"),
     import("../gacha/block-value"),
+    import("../gacha/purchase-evidence"),
   ])
   const record = recordOf(wallet)
   const { open, results } = record.read()
+  const options = { commitment: "confirmed", disableRetryOnRateLimit: true } as const
   return {
     start: open
       ? { own: { stage: "sent", paid: open.paid, signature: open.signature } }
@@ -97,17 +100,21 @@ export async function purchaseSource({
         return balance >= balanceForDraw(price, { ...current, cost })
       },
       ...chain.purchaseChain({
-        connection: new Connection(rpc, {
-          commitment: "confirmed",
-          disableRetryOnRateLimit: true,
-        }),
+        connection: new Connection(rpc, options),
+        readConnection({ signal, read }) {
+          const send = (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+            read(() => fetchRpc(input, { ...init, signal }))
+          return new Connection(rpc, { ...options, fetch: send as typeof fetch })
+        },
         genesisHash,
         buyer: wallet,
         price,
         record,
         active,
         canSign: () => canSignTransaction(wallet),
-        quote: (request) => requestDrawQuote({ ...request, signal }),
+        signal,
+        quote: requestDrawQuote,
+        readPublished: evidence.fetchPublishedProof,
         signTransaction,
         isCancellation: isWalletCancellation,
         lock,

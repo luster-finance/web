@@ -16,14 +16,28 @@ export type DrawQuoteReply =
       signer: string
     }
   /** "limited": too many requests from this buyer or network in the last minute. */
-  | { state: "stopped" | "unavailable" | "limited" }
+  | { state: "stopped"; reason?: "QuoteTtlTooLong" }
+  | { state: "reload"; reason: "LegacyRequestId" }
+  | { state: "unavailable" | "limited" }
+
+export class DrawQuoteRejected extends Error {
+  constructor(readonly reason: "QuoteTtlTooLong" | "LegacyRequestId") {
+    super("No draw quote was issued")
+  }
+}
 
 /** The service signs for 90 seconds. The settlement Worker reserves 120 at most, so a longer quote is not one of ours. */
 const LONGEST_SECONDS = 120
 
 /** Whether Luster takes new draws now. Rejects when nobody can tell. */
-export async function readIntake(signal?: AbortSignal): Promise<"open" | "paused"> {
-  const response = await fetch("/api/gacha/status", { signal })
+export async function readIntake(
+  signal?: AbortSignal,
+  buyer?: string | null,
+): Promise<"open" | "paused"> {
+  const response = await fetch("/api/gacha/status", {
+    signal,
+    headers: buyer ? { "x-draw-buyer": buyer } : undefined,
+  })
   const { state }: IntakeReply = await response.json()
   if (state === "open") return "open"
   if (state === "stopped") return "paused"
@@ -56,6 +70,10 @@ export async function requestDrawQuote({
     import("@solana/web3.js"),
   ])
   const reply: DrawQuoteReply = await response.json()
+  if (reply.state === "reload" && reply.reason === "LegacyRequestId")
+    throw new DrawQuoteRejected(reply.reason)
+  if (reply.state === "stopped" && reply.reason === "QuoteTtlTooLong")
+    throw new DrawQuoteRejected(reply.reason)
   if (reply.state !== "signed") throw new Error("No draw quote was issued")
   const quote = fromBase64(reply.quote)
   const signed = decodeQuote(quote)

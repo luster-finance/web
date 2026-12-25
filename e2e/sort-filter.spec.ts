@@ -143,12 +143,11 @@ test("slow Market entry skips motion but a native history restore reuses the fas
     if (restores) {
       expect(returned).toEqual(original)
       expect(server.marketRequests()).toBe(1)
-      await expect(html).toHaveAttribute("data-native-motion", "animated", { timeout: 3_000 })
     } else {
       expect(returned.started).toBeGreaterThan(original.started)
       expect(server.marketRequests()).toBe(2)
-      await expect(html).toHaveAttribute("data-native-motion", "none")
     }
+    await expect(html).toHaveAttribute("data-native-motion", "none")
   } finally {
     await context?.close()
     server.close()

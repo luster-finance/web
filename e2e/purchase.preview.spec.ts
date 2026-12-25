@@ -1,6 +1,9 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+
 import { expect, test, type Browser, type Page } from "@playwright/test"
 
+import { fixtureWallet } from "../scripts/design-review/data"
 import {
   checks,
   refusals,
@@ -10,6 +13,8 @@ import {
 } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol, solAmount } from "../src/gacha/purchase-view"
+import { preparePurchaseOutput, recordPurchase } from "./purchase-evidence"
+import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")
@@ -625,6 +630,172 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   expect(await signatures()).toBe("2")
 })
 
+for (const { name, actual, expected, wait } of [
+  { name: "fast settlement", actual: "won", expected: "won", wait: "1" },
+  { name: "slow settlement", actual: "won", expected: "won", wait: "7" },
+  { name: "a refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an underpaid refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an unreadable refund", actual: "refunded", expected: "refunded", wait: "1" },
+  { name: "an unexpected refund", actual: "refunded", expected: "won", wait: "1" },
+  { name: "an unexpected win", actual: "won", expected: "refunded", wait: "1" },
+] as const) {
+  test(`purchase evidence reports ${name}`, async ({ page }, info) => {
+    const cost = drawPrice()!
+    // The preview never writes a receipt. Supply the saved record for the same sample ticket.
+    const receipt = savedPurchase(fixtureWallet, {
+      serial: 1,
+      ticket: "9pQmZ4vYcN8sKdE2wXbT6hRfL3gJuA7yPnMoV5iC4RtZ",
+      slot: 531_963_436,
+    })
+    const signed = { ticket: receipt.ticket, signature: "2".repeat(88) }
+    await savePurchases(
+      page,
+      fixtureWallet,
+      actual === "won" ? [receipt] : [],
+      actual === "refunded"
+        ? [{ ticket: signed.ticket, paid: cost, at: Date.now(), signature: "4".repeat(88) }]
+        : [],
+    )
+    await open(page, {
+      purchase: "ready",
+      wait,
+      ending: actual === "won" ? "delivered" : "refunded",
+    })
+    const { action, button, wallet } = panel(page)
+    const out = info.outputDir
+    const before = 1_000_000_000
+    const signatures = { asked: 0, given: 0 }
+    let refundReads = 0
+    const options = {
+      page,
+      out,
+      buyer: fixtureWallet,
+      expected,
+      async approve() {
+        await button.click()
+        await wallet.getByRole("button", { name: "Approve once" }).click()
+        Object.assign(signatures, { asked: 1, given: 1 })
+      },
+      balance: async () => before - (signatures.given ? cost + 10_000 : 0),
+      async settlementSlot(signature: string) {
+        expect(signature).toBe(receipt.signature)
+        return receipt.slot + 8
+      },
+      async refundTransaction(signature: string) {
+        expect(signature).toBe("4".repeat(88))
+        refundReads++
+        if (name === "an unreadable refund" || (name === "a refund" && refundReads === 1))
+          throw new Error("HTTP 429")
+        const fee = 5_000
+        if (name === "an underpaid refund")
+          return {
+            transaction: {
+              message: { accountKeys: [{ pubkey: signed.ticket }, { pubkey: fixtureWallet }] },
+            },
+            meta: {
+              err: null,
+              preBalances: [before, before],
+              postBalances: [before - fee, before + cost - 1],
+              fee,
+            },
+          }
+        return {
+          transaction: { message: { accountKeys: [{ pubkey: fixtureWallet }] } },
+          meta: {
+            err: null,
+            preBalances: [before],
+            postBalances: [before + cost + 1_000 - fee],
+            fee,
+          },
+        }
+      },
+      signatures,
+      purchase: () => (signatures.given ? signed : undefined),
+      verifySubmission: () => expect(action).toHaveAttribute("data-signatures", "1"),
+    }
+    const failure =
+      name === "an underpaid refund"
+        ? "The refund credited less than the purchase price"
+        : name === "an unreadable refund"
+          ? "Could not verify the refund amount"
+          : expected !== actual
+            ? `Expected ${expected}, saw ${actual}`
+            : null
+    const run = recordPurchase(options)
+    if (failure) {
+      await expect(run).rejects.toThrow(failure)
+      const report = JSON.parse(readFileSync(`${out}/purchase-failure.json`, "utf8"))
+      expect(report).toMatchObject({
+        outcome: actual,
+        purchaseSignature: signed.signature,
+        ticket: signed.ticket,
+        stages: expect.arrayContaining([expect.objectContaining({ label: "Checking purchase…" })]),
+      })
+      if (name === "an unreadable refund") {
+        expect(refundReads).toBe(3)
+        expect(report.refund).toEqual({ status: "unverified", paid: cost })
+      }
+      if (name === "an underpaid refund") {
+        expect(refundReads).toBe(1)
+        expect(report.refund).toMatchObject({ status: "measured", returned: cost - 1, feePaid: 0 })
+      }
+      expect(() => readFileSync(`${out}/purchase.json`, "utf8")).toThrow()
+      return
+    }
+
+    await run
+    const report = JSON.parse(readFileSync(`${out}/purchase.json`, "utf8"))
+    expect(report).toMatchObject({
+      outcome: actual,
+      ticket: signed.ticket,
+      purchaseSignature: signed.signature,
+    })
+    if (actual === "refunded") {
+      expect(refundReads).toBe(2)
+      expect(report).toMatchObject({
+        refund: {
+          paid: cost,
+          returned: cost + 1_000,
+          walletDelta: cost - 4_000,
+          feePaid: 5_000,
+          beyondPrice: 1_000,
+          seconds: expect.any(Number),
+        },
+        times: { delivered: null, refunded: expect.any(String) },
+        balance: null,
+        slots: null,
+        serial: null,
+        checks: null,
+      })
+    } else {
+      expect(report).toMatchObject({
+        serial: receipt.serial,
+        slots: { between: 8 },
+        times: {
+          confirming: expect.any(String),
+          drawing: wait === "1" ? null : expect.any(String),
+          delivered: expect.any(String),
+        },
+        checks: expect.arrayContaining(["Block value matches 2 network providers"]),
+      })
+    }
+  })
+}
+
+test("purchase evidence accepts an empty output directory and preserves previous records", () => {
+  const info = test.info()
+  const empty = info.outputPath("empty")
+  mkdirSync(empty, { recursive: true })
+  expect(() => preparePurchaseOutput(empty)).not.toThrow()
+  for (const file of ["purchase.json", "purchase-failure.json", "result.png"]) {
+    const used = info.outputPath(file.replace(".", "-"))
+    mkdirSync(used)
+    writeFileSync(`${used}/${file}`, "earlier record")
+    expect(() => preparePurchaseOutput(used)).toThrow(`DRAW_OUT already contains ${file}`)
+    expect(readFileSync(`${used}/${file}`, "utf8")).toBe("earlier record")
+  }
+})
+
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,
 }) => {
@@ -667,7 +838,6 @@ for (const [balance, opens] of [
   ["enough", false],
   ["short", true],
   ["empty", true],
-  ["unreadable", false],
 ] as const)
   test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
     page,
@@ -694,6 +864,17 @@ for (const [balance, opens] of [
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()
   })
+
+test("an unreadable balance stops before the wallet", async ({ page }) => {
+  await open(page, { purchase: "ready", balance: "unreadable" })
+  const { button, wallet, toast, signatures } = panel(page)
+  await button.click()
+  await expect(toast).toContainText("Can’t check now")
+  await expect(button).toHaveText("Draw now")
+  await expect(wallet).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
+  expect(await signatures()).toBe("0")
+})
 
 test("more SOL is not asked for while the buyer cannot draw", async ({ page }) => {
   await open(page, { purchase: "ready", balance: "empty" })

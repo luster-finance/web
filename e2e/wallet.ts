@@ -16,12 +16,24 @@ type Signer = Keypair | { publicKey: PublicKey; sign: (unsigned: string) => Prom
 export async function injectWallet(
   page: Page,
   key: Signer,
-  { beforeSign }: { beforeSign?: (transaction: Uint8Array) => void | Promise<void> } = {},
+  {
+    beforeSign,
+    augment,
+  }: {
+    beforeSign?: (transaction: Uint8Array) => void | Promise<void>
+    augment?: (transaction: Transaction) => void
+  } = {},
 ) {
   await page.exposeFunction("__lusterTestSign", async (base64: string) => {
     if ("sign" in key) return key.sign(base64)
     const bytes = Buffer.from(base64, "base64")
     if (beforeSign) await beforeSign(bytes)
+    if (augment) {
+      const tx = Transaction.from(bytes)
+      augment(tx)
+      tx.sign(key)
+      return tx.serialize().toString("base64")
+    }
     try {
       const tx = Transaction.from(bytes)
       tx.partialSign(key)

@@ -2,14 +2,13 @@
 // (vite.config.ts), so nothing else on the page knows which one it is talking to.
 import { clusters } from "../clusters"
 import type { BlockAnswer } from "../gacha/block-check"
-import { within } from "../gacha/deadline"
 import { requestDrawQuote, readIntake } from "../gacha/draw-quote"
 import type { NetworkCost } from "../gacha/network-cost"
 import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
-import { refresh } from "../v3/api"
+import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
 import { balanceForDraw, networkCost } from "./draw-balance"
 
@@ -20,7 +19,7 @@ export type PurchaseSource = {
   /** Compares a delivered draw's block value and saves the answer. Null once the page has moved on. */
   checkBlock(result: SavedPurchase): Promise<BlockAnswer | null>
   /** Asks for an index run, so the lists show the coin before the next scheduled one. */
-  indexDelivery(): Promise<unknown>
+  indexDelivery(readLists: () => void): Promise<void>
   /** The newest delivered purchase whose block value has no answer yet. */
   unchecked?: SavedPurchase
   /** The review builds switch between samples on one page. The live source is never replaced. */
@@ -36,9 +35,6 @@ export type PurchaseSourceOptions = {
   indexedPool: () => Exclude<Pool, "busy" | "unreadable">
   signal: AbortSignal
 }
-
-/** An index run reads the whole pool before it answers. After this the page reads the lists as they are. */
-const INDEX_MS = 30_000
 
 const { rpc, genesisHash, programId } = clusters.devnet
 const recordOf = (wallet: string) =>
@@ -79,7 +75,7 @@ export async function purchaseSource({
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
       checkBlock: async () => null,
-      indexDelivery: async () => {},
+      indexDelivery: async (readLists) => readLists(),
     }
 
   const [{ Connection }, chain, block] = await Promise.all([
@@ -97,7 +93,7 @@ export async function purchaseSource({
       ...shared,
       async canPay(cost) {
         const balance = await readBalance(wallet, false)
-        if (balance === null || !current) throw new Error("The wallet's balance is not known")
+        if (balance === null || !current) return null
         return balance >= balanceForDraw(price, { ...current, cost })
       },
       ...chain.purchaseChain({
@@ -122,7 +118,7 @@ export async function purchaseSource({
       if (answer) record.check(ticket, answer)
       return answer
     },
-    indexDelivery: () => within(INDEX_MS, refresh({ force: true })),
+    indexDelivery: (readLists) => refreshAfterDraw(signal, readLists),
     unchecked: results[0]?.check ? undefined : results[0],
   }
 }

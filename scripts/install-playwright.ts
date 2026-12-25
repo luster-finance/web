@@ -52,7 +52,9 @@ async function install() {
   ])
 }
 
-// The runner lists its nearest mirror first, then the main Ubuntu archive.
+// The runner lists its nearest mirror first, then the main Ubuntu archive. The security archive
+// alone cannot provide every package, so the first line stays unless a general archive follows it.
+const generalArchive = /^https?:\/\/([^/\s]+\.)?archive\.ubuntu\.com\//
 async function leaveFirstMirror() {
   let list: string[]
   try {
@@ -60,12 +62,17 @@ async function leaveFirstMirror() {
   } catch {
     return
   }
-  if (list.length < 2) return
+  if (!list.slice(1).some((line) => generalArchive.test(line))) return
   console.log(`Leaving package mirror ${list[0]!.split(/\s/)[0]}`)
   await run(["sudo", "sed", "-i", "1d", mirrors])
 }
 
-mkdirSync(join(packages, "partial"), { recursive: true })
+mkdirSync(packages, { recursive: true })
+// apt downloads as the _apt user, which must own this directory.
+await run([
+  ...["sudo", "install", "-d", "-o", "_apt", "-g", "root", "-m", "700"],
+  join(packages, "partial"),
+])
 for (let attempt = 1; attempt <= attempts; attempt++) {
   const code = await install()
   if (!code) {

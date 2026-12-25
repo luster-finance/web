@@ -1,6 +1,6 @@
 // How a page arrives inside the document (LUS-115): only the new body moves, the header and the tabs stay.
 // Each test records every frame from the action until the motion is over and judges what those frames show.
-import { expect, test, type Page, type Response } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { serve } from "./draw-chain"
@@ -20,6 +20,9 @@ import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./s
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
 const isMenuPayload = (url: URL) => url.searchParams.has("_rsc") && Object.hasOwn(h1, url.pathname)
+type PrefetchWindow = {
+  __VINEXT_RSC_PREFETCH_CACHE__?: Map<string, { pending?: Promise<void>; outcome: string }>
+}
 const lists = { "/": ".market", "/market": ".market-catalog" } as const
 
 async function press(page: Page, path: MenuPath, isMobile: boolean) {
@@ -115,18 +118,23 @@ async function recordCoinFade(page: Page, act: () => Promise<unknown>): Promise<
 async function open(page: Page, path: string) {
   await page.addInitScript(installRecorder)
   await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
-  let warmed = 0
-  const count = (response: Response) => {
-    if (isMenuPayload(new URL(response.url())) && response.ok()) warmed++
-  }
-  page.on("response", count)
   await page.goto(path)
   await expect(page.locator(".account .sign-in")).toBeEnabled()
-  await expect.poll(() => warmed, { timeout: 30_000 }).toBeGreaterThanOrEqual(2)
-  page.off("response", count)
+  // A response is not enough: the router answers from a payload only once it has read and decoded its body.
+  await page.waitForFunction(
+    (paths) => {
+      const { __VINEXT_RSC_PREFETCH_CACHE__: payloads } = window as unknown as PrefetchWindow
+      const settled = [...(payloads ?? [])].flatMap(([key, { pending, outcome }]) =>
+        !pending && outcome === "cache-seeded"
+          ? [new URL(key.split("\0")[0]!, location.href).pathname]
+          : [],
+      )
+      return paths.every((path) => path === location.pathname || settled.includes(path))
+    },
+    Object.keys(h1),
+    { timeout: 30_000 },
+  )
   await page.waitForLoadState("networkidle")
-  // Let the router finish storing the payloads it just received.
-  await page.waitForTimeout(300)
 }
 
 // In the page: calls `act` as soon as the body's fade runs while the URL starts with `at`. It listens for the fade's start
@@ -1498,22 +1506,27 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
       pausedAt: null as number | null,
       finished: [] as number[],
     }
-    content.addEventListener("animationstart", (event) => {
-      if (event.target !== content || !/^route-enter-menu-[ab]$/.test(event.animationName)) return
-      state.starts.push(
-        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
-      )
-      if (state.starts.length === 1) {
-        // Hold the real entrance inside the repeat window until the second mouse or touch input lands.
+    const isMenuEntrance = (name: string) => /^route-enter-menu-[ab]$/.test(name)
+    // Hold the real entrance inside the repeat window until the second mouse or touch input lands. The press has
+    // started it by the time the click reaches window; WebKit can deliver animationstart after it has ended.
+    window.addEventListener(
+      "click",
+      () => {
         const first = content
           .getAnimations()
-          .find(
-            (item) => item instanceof CSSAnimation && item.animationName === event.animationName,
-          )!
+          .find((item) => item instanceof CSSAnimation && isMenuEntrance(item.animationName))
+        if (!first) return
         first.pause()
         first.currentTime = 300
         state.pausedAt = Number(first.currentTime)
-      }
+      },
+      { once: true },
+    )
+    content.addEventListener("animationstart", (event) => {
+      if (event.target !== content || !isMenuEntrance(event.animationName)) return
+      state.starts.push(
+        document.querySelector<HTMLElement>("#main-navigation [aria-current]")!.dataset.localePath!,
+      )
     })
     content.addEventListener("animationend", (event) => {
       if (event.target === content && /^route-enter-menu-[ab]$/.test(event.animationName))
@@ -1524,6 +1537,7 @@ test("a warmed press after the first 120 ms starts one new menu entrance", async
   await press(page, "/market", isMobile)
   await expect(page.locator("#content h1:visible")).toHaveText("Market")
   await expect.poll(() => observation.evaluate((sample) => sample.pausedAt)).toBe(300)
+  await expect.poll(() => observation.evaluate((sample) => sample.starts)).toEqual(["/market"])
   await press(page, "/profile", isMobile)
   await expect(page).toHaveURL("/profile?lang=en")
   await expect(page.locator("#content h1:visible")).toHaveText("Profile")

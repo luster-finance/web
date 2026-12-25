@@ -888,6 +888,8 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 }
 
 #content[data-pending] > :not([data-route-skeleton]) { content-visibility: hidden; contain-intrinsic-size: none; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important }
+/* An inline box with no height still takes a line, which would push the opening screen down. */
+#content[data-pending] > .back-link { display: none }
 #content .sk { animation-delay: 300ms }
 .rehearsal { position: absolute; inset: 0 0 auto; visibility: hidden; contain: layout }
 

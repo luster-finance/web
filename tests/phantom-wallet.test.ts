@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 
 import type { Wallet, WalletAccount } from "@wallet-standard/base"
 
-import { reconnectingWallet } from "../src/phantom-wallet"
+import { reconnectingWallet, type SignIn } from "../src/phantom-wallet"
 
 const refusal = (code: number) => Object.assign(new Error("Refused"), { code })
 const failure = (request: Promise<unknown>) =>
@@ -10,6 +10,7 @@ const failure = (request: Promise<unknown>) =>
     () => undefined,
     (error: unknown) => error,
   )
+const siws = (chain: string) => new TextEncoder().encode(`Version: 1\nChain ID: ${chain}\nNonce: a`)
 const account = (address: string): WalletAccount => ({
   address,
   publicKey: new Uint8Array(32),
@@ -18,46 +19,57 @@ const account = (address: string): WalletAccount => ({
 })
 
 /** A wallet that answers `standard:connect` with the account it holds, and asks the app only without one. */
-function phantom(answers: { connect?: (string | Error)[]; sign: (Error | "signed")[] }) {
+function phantom(
+  answers: { connect?: (string | Error)[]; sign: (Error | "signed")[] },
+  signIn: SignIn = { attempt: () => 0, onDevnet: () => Promise.reject(new Error("Not expected")) },
+) {
   const asked: string[] = []
   let held: WalletAccount[] = [account("buyer")]
-  const sign = (what: string) => async (input: { account: WalletAccount }) => {
-    asked.push(what)
-    if (input.account !== held[0]) throw new Error("invalid account")
-    const answer = answers.sign.shift()
-    if (answer !== "signed") throw answer
-    return ["signed"]
-  }
-  const wallet = reconnectingWallet({
-    name: "Phantom",
-    version: "1.0.0",
-    icon: "data:image/svg+xml;base64,",
-    chains: ["solana:devnet"],
-    get accounts() {
-      return held
-    },
-    features: {
-      "standard:connect": {
-        async connect() {
-          if (!held.length) {
-            asked.push("connect")
-            const answer = answers.connect?.shift()
-            if (typeof answer !== "string") throw answer
-            held = [account(answer)]
-          }
-          return { accounts: held }
-        },
+  const sign =
+    (what: string) => async (input: { account: WalletAccount; message?: Uint8Array }) => {
+      asked.push(
+        new TextDecoder().decode(input.message).includes("Chain ID: devnet")
+          ? `${what} devnet`
+          : what,
+      )
+      if (input.account !== held[0]) throw new Error("invalid account")
+      const answer = answers.sign.shift()
+      if (answer !== "signed") throw answer
+      return [{ signature: new Uint8Array(64) }]
+    }
+  const wallet = reconnectingWallet(
+    {
+      name: "Phantom",
+      version: "1.0.0",
+      icon: "data:image/svg+xml;base64,",
+      chains: ["solana:devnet"],
+      get accounts() {
+        return held
       },
-      "standard:disconnect": {
-        async disconnect() {
-          asked.push("disconnect")
-          held = []
+      features: {
+        "standard:connect": {
+          async connect() {
+            if (!held.length) {
+              asked.push("connect")
+              const answer = answers.connect?.shift()
+              if (typeof answer !== "string") throw answer
+              held = [account(answer)]
+            }
+            return { accounts: held }
+          },
         },
+        "standard:disconnect": {
+          async disconnect() {
+            asked.push("disconnect")
+            held = []
+          },
+        },
+        "solana:signMessage": { signMessage: sign("message") },
+        "solana:signTransaction": { signTransaction: sign("transaction") },
       },
-      "solana:signMessage": { signMessage: sign("message") },
-      "solana:signTransaction": { signTransaction: sign("transaction") },
-    },
-  } satisfies Wallet)
+    } satisfies Wallet,
+    signIn,
+  )
   const [signedIn] = wallet.accounts
   const ask = (feature: string, method: string) =>
     (
@@ -65,7 +77,7 @@ function phantom(answers: { connect?: (string | Error)[]; sign: (Error | "signed
         string,
         (input: object) => Promise<unknown>
       >
-    )[method]!({ account: signedIn })
+    )[method]!({ account: signedIn, message: siws("mainnet") })
   return {
     asked,
     message: () => ask("solana:signMessage", "signMessage"),
@@ -76,7 +88,7 @@ function phantom(answers: { connect?: (string | Error)[]; sign: (Error | "signed
 describe("a sign-in message", () => {
   test("refused as unauthorized connects once and asks again", async () => {
     const { asked, message } = phantom({ connect: ["buyer"], sign: [refusal(4100), "signed"] })
-    expect(await message()).toEqual(["signed"])
+    expect(await message()).toHaveLength(1)
     expect(asked).toEqual(["message", "disconnect", "connect", "message"])
   })
 
@@ -105,8 +117,77 @@ describe("a sign-in message", () => {
       sign: [refusal(4100), "signed"],
     })
     expect(await failure(message())).toMatchObject({ code: -32603 })
-    expect(await message()).toEqual(["signed"])
+    expect(await message()).toHaveLength(1)
     expect(asked).toEqual(["message", "disconnect", "connect", "connect", "message"])
+  })
+})
+
+describe("a mainnet sign-in message refused by a Phantom on Devnet", () => {
+  const mismatch = new Error(
+    "the app's signature request cannot be shown as the chain ID does not match the provided chain ID for verification",
+  )
+  const devnet = (attempt = () => 0) => {
+    const signedIn: string[] = []
+    const signIn: SignIn = {
+      attempt,
+      async onDevnet(address, sign) {
+        await sign(siws("devnet"))
+        signedIn.push(address)
+      },
+    }
+    return { signedIn, signIn }
+  }
+  const settled = () => new Promise((resolve) => setTimeout(resolve))
+
+  test.each([mismatch, refusal(-32000)])(
+    "signs in once with a Devnet message: %p",
+    async (error) => {
+      const { signedIn, signIn } = devnet()
+      const { asked, message } = phantom({ sign: [error, "signed"] }, signIn)
+      void message()
+      await settled()
+      expect(asked).toEqual(["message", "message devnet"])
+      expect(signedIn).toEqual(["buyer"])
+    },
+  )
+
+  test("signs in after connecting again", async () => {
+    const { signedIn, signIn } = devnet()
+    const { asked, message } = phantom(
+      { connect: ["buyer"], sign: [refusal(4100), mismatch, "signed"] },
+      signIn,
+    )
+    void message()
+    await settled()
+    expect(asked).toEqual(["message", "disconnect", "connect", "message", "message devnet"])
+    expect(signedIn).toEqual(["buyer"])
+  })
+
+  test.each([4001, -32603, -32002])("is not replaced after error %p", async (code) => {
+    const { signedIn, signIn } = devnet()
+    const { asked, message } = phantom({ sign: [refusal(code)] }, signIn)
+    expect(await failure(message())).toMatchObject({ code })
+    expect(asked).toEqual(["message"])
+    expect(signedIn).toEqual([])
+  })
+
+  test("stops when the Devnet message is refused too", async () => {
+    const { signedIn, signIn } = devnet()
+    const { asked, message } = phantom({ sign: [mismatch, mismatch] }, signIn)
+    expect(await failure(message())).toBe(mismatch)
+    expect(asked).toEqual(["message", "message devnet"])
+    expect(signedIn).toEqual([])
+  })
+
+  test("asks for nothing more after the buyer closes the sign-in", async () => {
+    let attempt = 0
+    const { signedIn, signIn } = devnet(() => attempt)
+    const { asked, message } = phantom({ sign: [mismatch] }, signIn)
+    const answer = failure(message())
+    attempt++
+    expect(await answer).toHaveProperty("message", "User cancelled the sign-in.")
+    expect(asked).toEqual(["message"])
+    expect(signedIn).toEqual([])
   })
 })
 

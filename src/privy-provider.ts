@@ -2,6 +2,7 @@ import {
   PrivyProvider,
   useConnectWallet,
   useLogin,
+  useLoginWithSiws,
   useModalStatus,
   usePrivy,
 } from "@privy-io/react-auth"
@@ -16,7 +17,7 @@ import type { Wallet } from "@wallet-standard/base"
 // Privy sign-in for the whole app. React runs only Privy's provider and modal; a bridge component copies
 // Privy's state into a small store that the vanilla pages read, and exposes sign-in, sign-out and signing.
 import { createElement as e, useEffect } from "react"
-import { createRoot } from "react-dom/client"
+import { createRoot, type Root } from "react-dom/client"
 
 import { registerReconnectingPhantom } from "./phantom-wallet"
 import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
@@ -34,10 +35,11 @@ type Actions = {
   logout: ReturnType<typeof usePrivy>["logout"]
   wallets: ReturnType<typeof useWallets>["wallets"]
   signing: ReturnType<typeof useSignTransaction>
+  siws: Pick<ReturnType<typeof useLoginWithSiws>, "generateSiwsMessage" | "loginWithSiws">
   connectWallet: ReturnType<typeof useConnectWallet>["connectWallet"]
 }
 // The Privy SDK reads the registry when it mounts.
-registerReconnectingPhantom()
+registerReconnectingPhantom({ attempt: () => modalTurn, onDevnet: signInOnDevnet })
 const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || "cmxg0cqis00lw0gjtz1oy8b28"
 let actions: Actions | null = null
 let resolveReady: (() => void) | undefined
@@ -45,6 +47,9 @@ let modalConnection:
   | { answer: PromiseWithResolvers<string>; opening: ReturnType<typeof setTimeout> | undefined }
   | undefined
 let connectModalOpen = false
+let modalTurn = 0
+let restart: (() => void) | undefined
+let devnetLogin: string | undefined
 const EXTENSION_APPROVAL_MS = 60_000
 const MODAL_OPEN_MS = 10_000
 
@@ -52,6 +57,7 @@ function updateConnectModal(open: boolean) {
   if (open) clearTimeout(modalConnection?.opening)
   else if (connectModalOpen)
     modalConnection?.answer.reject(new Error("User cancelled the connection."))
+  if (open !== connectModalOpen) modalTurn++
   connectModalOpen = open
 }
 
@@ -91,6 +97,15 @@ function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[
   )
 }
 
+const loginWallet = (linked: LinkedWallet[], address: string) =>
+  confirmedLoginWallet(
+    linked,
+    getWallets()
+      .get()
+      .flatMap((wallet) => wallet.accounts),
+    address,
+  )
+
 function Bridge() {
   const { ready, authenticated, user, logout } = usePrivy()
   const { wallets, ready: walletsReady } = useWallets()
@@ -120,15 +135,7 @@ function Bridge() {
           ? loginAccount.address
           : undefined
       if (!wasAlreadyAuthenticated && loginMethod === "siws")
-        address = loginAddress
-          ? confirmedLoginWallet(
-              linked,
-              getWallets()
-                .get()
-                .flatMap((wallet) => wallet.accounts),
-              loginAddress,
-            )
-          : null
+        address = loginAddress ? loginWallet(linked, loginAddress) : null
       finishLogin(
         wasAlreadyAuthenticated ? "existing" : "success",
         user.id,
@@ -145,8 +152,16 @@ function Bridge() {
     },
   })
   const signing = useSignTransaction()
+  const { generateSiwsMessage, loginWithSiws } = useLoginWithSiws()
   useEffect(() => {
-    actions = { login, logout, wallets, signing, connectWallet }
+    actions = {
+      login,
+      logout,
+      wallets,
+      signing,
+      siws: { generateSiwsMessage, loginWithSiws },
+      connectWallet,
+    }
     if (ready) resolveReady?.()
     const linked = linkedWallets(user)
     const externalOnly =
@@ -169,11 +184,53 @@ function Bridge() {
       },
       linked,
     )
-  }, [ready, authenticated, user, wallets, walletsReady, login, logout, signing, connectWallet])
+  }, [
+    ready,
+    authenticated,
+    user,
+    wallets,
+    walletsReady,
+    login,
+    logout,
+    signing,
+    generateSiwsMessage,
+    loginWithSiws,
+    connectWallet,
+  ])
+  // Runs after the session above is published.
+  useEffect(() => {
+    const address = devnetLogin
+    const linked = linkedWallets(user)
+    if (!user || !address || !linked.some((wallet) => wallet.address === address)) return
+    devnetLogin = undefined
+    finishLogin("success", user.id, loginWallet(linked, address), address)
+    restart?.()
+  }, [user])
   return null
 }
 
-function mount(rpcUrl: string) {
+/** Signs in with a message for Devnet while Privy's window waits for its own message, which names mainnet. Privy
+ * has no call that closes its window, so the provider starts again and reads the session it has just saved. */
+async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Promise<Uint8Array>) {
+  if (!actions) throw new Error("Sign-in is not ready.")
+  const { generateSiwsMessage, loginWithSiws } = actions.siws
+  const message = await generateSiwsMessage({ address, chain: CHAIN })
+  const signature = await sign(new TextEncoder().encode(message))
+  devnetLogin = address
+  try {
+    await loginWithSiws({
+      message,
+      signature: btoa(String.fromCharCode(...signature)),
+      walletClientType: "phantom",
+      connectorType: "solana_adapter",
+    })
+  } catch (error) {
+    devnetLogin = undefined
+    throw error
+  }
+}
+
+function mount(rpcUrl: string, started?: Root, key = 0): Root {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
   const wss = rpcUrl.replace(/^http/, "ws")
@@ -182,9 +239,11 @@ function mount(rpcUrl: string) {
     /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
     navigator.platform.includes("iPad") ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
-  const root = createRoot(host)
+  const root = started ?? createRoot(host)
+  restart = () => mount(rpcUrl, root, key + 1)
   root.render(
     e(PrivyProvider, {
+      key,
       appId: PRIVY_APP_ID,
       config: {
         loginMethodsAndOrder: {
@@ -235,6 +294,7 @@ export function start(rpcUrl: string, signal: AbortSignal) {
     const abort = () => {
       root.unmount()
       actions = null
+      restart = undefined
       resolveReady = undefined
       reject(signal.reason)
     }

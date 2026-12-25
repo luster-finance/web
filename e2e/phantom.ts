@@ -1,11 +1,16 @@
 // Phantom as its in-app browser injects it, and the sign-in service, both answered inside the browser context. The
-// page runs the real Privy SDK. Nothing here holds a key: a message gets an empty signature, a transaction none.
+// page runs the real Privy SDK. Nothing here holds a key: a message gets its hash as the signature, which the
+// sign-in service compares, and a transaction gets none.
 //
 // From Phantom's documentation (docs.phantom.com/solana): `window.phantom.solana`, `isPhantom`, `isConnected`,
 // `connect({ onlyIfTrusted })`, the `connect`, `disconnect` and `accountChanged` events, and the error codes.
 // From the Wallet Standard reference wallet (anza-xyz/wallet-standard, packages/wallets/ghost): `standard:connect`
 // answers with the account it holds and asks the provider only without one, and only `disconnect` clears it.
+// From a report of the real app on Devnet (aomi-labs/aomi#856): the words that refuse a sign-in message for another
+// chain, without showing it. Its code is not in the report; -32000 is what Phantom's list gives an invalid message.
 // Assumed, not seen in the real app: Phantom registers such a wallet, and `drop("silent")` can happen to it.
+import { createHash } from "node:crypto"
+
 import type { Page } from "@playwright/test"
 import type { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
@@ -18,23 +23,32 @@ export type PhantomControl = {
   drop(how: "event" | "silent"): void
   /** What `connect` does next. */
   mode: "approve" | "refuse" | "fail"
+  /** The network the buyer switched the app to. */
+  network: "mainnet" | "devnet"
+  /** What the buyer does with the next signature request. "hold" leaves it open until `answer`. */
+  sign: "approve" | "decline" | "hold"
+  answer(): void
 }
 declare global {
   interface Window {
     phantomTest: PhantomControl
     phantomAsked(what: string): Promise<void>
+    phantomHash(message: string): Promise<number[]>
   }
 }
+
+const hash = (message: string) => createHash("sha512").update(message).digest()
 
 export async function injectPhantom(
   page: Page,
   key: PublicKey,
-  { standard = true }: { standard?: boolean } = {},
+  { standard = true, name = "Phantom" }: { standard?: boolean; name?: string } = {},
 ) {
   const asked: string[] = []
   await page.exposeFunction("phantomAsked", (what: string) => void asked.push(what))
+  await page.exposeFunction("phantomHash", (message: string) => [...hash(message)])
   await page.addInitScript(
-    ({ address, bytes, standard }) => {
+    ({ address, bytes, standard, name }) => {
       if (window !== window.top) return
       const trusted = "phantom-test-trusted"
       const failure = (code: number, message: string) => Object.assign(new Error(message), { code })
@@ -68,17 +82,36 @@ export async function injectPhantom(
           provider.publicKey = null
           emit("disconnect")
         },
-        async request(what: "signMessage" | "signTransaction") {
-          await window.phantomAsked(connection ? what : `${what} refused`)
+        async request(what: "signMessage" | "signTransaction", message?: Uint8Array) {
+          const chain = /^Chain ID: (?:solana:)?(\w+)$/m.exec(
+            new TextDecoder().decode(message),
+          )?.[1]
+          const problem = !connection
+            ? " refused"
+            : chain && chain !== control.network
+              ? ` for ${chain} refused`
+              : ""
+          await window.phantomAsked(what + (problem || (chain === "devnet" ? " for devnet" : "")))
           if (!connection)
             throw failure(
               4100,
               "The requested method and/or account has not been authorized by the user.",
             )
+          if (problem)
+            throw failure(
+              -32000,
+              "the app's signature request cannot be shown as the chain ID does not match the provided chain ID for verification",
+            )
+          if (control.sign === "hold")
+            await new Promise<void>((resolve) => (control.answer = resolve))
+          if (control.sign === "decline") throw failure(4001, "User rejected the request.")
         },
       }
       const control: PhantomControl = {
         mode: "approve",
+        network: "mainnet",
+        sign: "approve",
+        answer() {},
         drop(how) {
           connection = false
           if (how === "silent") return
@@ -119,7 +152,7 @@ export async function injectPhantom(
         if (used !== account) throw new Error("invalid account")
       }
       const wallet = {
-        name: "Phantom",
+        name,
         version: "1.0.0",
         icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
         chains,
@@ -147,8 +180,9 @@ export async function injectPhantom(
             version: "1.0.0",
             async signMessage(input: { account: Account; message: Uint8Array }) {
               own(input.account)
-              await provider.request("signMessage")
-              return [{ signedMessage: input.message, signature: new Uint8Array(64) }]
+              await provider.request("signMessage", input.message)
+              const signature = await window.phantomHash(new TextDecoder().decode(input.message))
+              return [{ signedMessage: input.message, signature: new Uint8Array(signature) }]
             },
           },
           "solana:signTransaction": {
@@ -170,7 +204,7 @@ export async function injectPhantom(
       )
       window.dispatchEvent(new CustomEvent("wallet-standard:register-wallet", { detail: register }))
     },
-    { address: key.toBase58(), bytes: [...key.toBytes()], standard },
+    { address: key.toBase58(), bytes: [...key.toBytes()], standard, name },
   )
   return asked
 }
@@ -249,7 +283,17 @@ const app = {
 export async function servePrivy(page: Page, key: PublicKey) {
   const asked: string[] = []
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
-  const session = () => {
+  const email = "buyer@example.com"
+  let nonce = 0
+  // The service signs in only the message it was sent with, for this site, this account and its last nonce.
+  const signedIn = ({ message, signature }: { message: string; signature: string }) =>
+    hash(message).toString("base64") === signature &&
+    message.startsWith(`${new URL(page.url()).host} wants you to sign in`) &&
+    message.includes(`\n${key.toBase58()}\n`) &&
+    message.includes(`\nNonce: phantomtest${nonce}\n`)
+      ? session()
+      : null
+  const session = (byEmail = false) => {
     const at = Math.floor(Date.now() / 1000)
     const token = [
       part({ alg: "ES256", typ: "JWT" }),
@@ -270,6 +314,17 @@ export async function servePrivy(page: Page, key: PublicKey) {
         has_accepted_terms: false,
         mfa_methods: [],
         linked_accounts: [
+          ...(byEmail
+            ? [
+                {
+                  type: "email",
+                  address: email,
+                  verified_at: at,
+                  first_verified_at: at,
+                  latest_verified_at: at,
+                },
+              ]
+            : []),
           {
             type: "wallet",
             address: key.toBase58(),
@@ -290,14 +345,17 @@ export async function servePrivy(page: Page, key: PublicKey) {
       is_new_user: false,
     }
   }
-  const answers: Record<string, () => object> = {
+  let last = () => session()
+  const answers: Record<string, (body: never) => object | null> = {
     "POST /api/v1/siws/init": () => ({
-      nonce: "phantomtest",
+      nonce: `phantomtest${++nonce}`,
       address: key.toBase58(),
       expires_at: new Date(Date.now() + 600_000).toISOString(),
     }),
-    "POST /api/v1/siws/authenticate": session,
-    "POST /api/v1/sessions": session,
+    "POST /api/v1/siws/authenticate": signedIn,
+    "POST /api/v1/passwordless/init": () => ({ success: true }),
+    "POST /api/v1/passwordless/authenticate": () => (last = () => session(true))(),
+    "POST /api/v1/sessions": () => last(),
     "POST /api/v1/sessions/logout": () => ({}),
     "POST /api/v1/analytics_events": () => ({}),
   }
@@ -321,7 +379,10 @@ export async function servePrivy(page: Page, key: PublicKey) {
     if (/^GET \/api\/v1\/apps\/[^/]+$/.test(name)) return route.fulfill({ headers, json: app })
     const answer = answers[name]
     if (!answer) return route.fulfill({ status: 404, headers, json: { error: `No ${name}` } })
-    return route.fulfill({ headers, json: answer() })
+    const json = answer(request.postDataJSON() as never)
+    return json
+      ? route.fulfill({ headers, json })
+      : route.fulfill({ status: 401, headers, json: { error: "Invalid signature" } })
   })
   await page.route("https://explorer-api.walletconnect.com/**", (route) => route.abort())
   await page.route("https://luster.finance/**", (route) => route.abort())

@@ -61,6 +61,7 @@ BASE_URL=http://localhost:4173 bun run test:e2e  # use an already built preview
 bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: videos and per-frame checks
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run db:prepare --remote  # migrate the index database and check it, before any version upload
+bun run release [<40-digit-sha>]  # publish the newest release commit that passed check
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 
@@ -81,7 +82,7 @@ WALLET_RELOAD_E2E=1 BASE_URL=http://127.0.0.1:5179 bunx playwright test wallet-r
 ```
 
 See [Web PR previews](docs/PR-PREVIEW.md) for the approved upload and PR comment.
-See [Testnet deployment](docs/DEPLOYMENT.md) for the bridge, promotion and rollback steps.
+See [Testnet deployment](docs/DEPLOYMENT.md) for release setup, holds and recovery.
 
 Web 専用 GA4 の [イベントと検証手順](docs/analytics.md)。独立したフレーム Worker は `bun run build:analytics-frame` でビルドする。
 

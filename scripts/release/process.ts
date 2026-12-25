@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process"
-import { randomUUID } from "node:crypto"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 export const worker = "luster-testnet"
 export const origin = "https://testnet.luster.finance"
@@ -19,7 +21,8 @@ type CommandOptions = {
   env?: Record<string, string | undefined>
   signal?: AbortSignal
   lockDescriptor?: number
-  queue?: { marker: string; timeout: number }
+  /** The queued command creates `started` when its turn comes. */
+  queue?: { started: string; timeout: number }
 }
 
 export const quietEnv = {
@@ -63,20 +66,33 @@ export function command(
       if (stopped) return
       stopped = true
       signal("SIGTERM")
-      killTimer = setTimeout(() => {
-        signal("SIGKILL")
-        drainTimer = setTimeout(() => {
-          child.stdin?.destroy()
-          child.stdout?.destroy()
-          child.stderr?.destroy()
-          child.unref()
-          finish(null)
-        }, 250)
-      }, 10_000)
+      killTimer = setTimeout(
+        () => {
+          signal("SIGKILL")
+          drainTimer = setTimeout(() => {
+            child.stdin?.destroy()
+            child.stdout?.destroy()
+            child.stderr?.destroy()
+            child.unref()
+            finish(null)
+          }, 250)
+          // A queue wrapper needs longer to cancel its job.
+        },
+        queue ? 30_000 : 10_000,
+      )
     }
     abort?.addEventListener("abort", stop, { once: true })
     let started = !queue
     let timer = setTimeout(stop, queue?.timeout ?? timeout)
+    const poll =
+      queue &&
+      setInterval(() => {
+        if (stopped || !existsSync(queue.started)) return
+        started = true
+        clearInterval(poll)
+        clearTimeout(timer)
+        timer = setTimeout(stop, timeout)
+      }, 100)
     child.stdout?.on("data", (chunk: Buffer) => {
       bytes += chunk.length
       if (bytes > 16 * 1024 * 1024) {
@@ -84,17 +100,13 @@ export function command(
         return
       }
       output.push(chunk)
-      if (!started && !stopped && queue && Buffer.concat(output).includes(queue.marker + "\n")) {
-        started = true
-        clearTimeout(timer)
-        timer = setTimeout(stop, timeout)
-      }
     })
     child.stderr?.resume()
     child.stdin?.on("error", () => {})
     child.stdin?.end(input)
     const cleanup = () => {
       abort?.removeEventListener("abort", stop)
+      clearInterval(poll)
       clearTimeout(timer)
       clearTimeout(killTimer)
       clearTimeout(drainTimer)
@@ -118,18 +130,22 @@ export function command(
   })
 }
 
-export function heavyCommand(label: string, args: string[], options: CommandOptions = {}) {
+export async function heavyCommand(label: string, args: string[], options: CommandOptions = {}) {
   const wrapper = process.env.LUSTER_RELEASE_HEAVY
   if (!wrapper) return command(label, args, options)
-  const marker = `LUSTER_HEAVY_STARTED_${randomUUID()}`
-  return command(
-    label,
-    [wrapper, "/bin/sh", "-c", `printf "%s\\n" "$0"; exec "$@"`, marker, ...args],
-    {
-      ...options,
-      queue: { marker, timeout: 60 * 60_000 },
-    },
-  )
+  // A wrapper may hold back the output until the end, so a file reports the start.
+  // Removing its folder also keeps an abandoned job from starting later.
+  const turn = mkdtempSync(join(tmpdir(), "luster-release-turn-"))
+  const started = join(turn, "started")
+  try {
+    return await command(
+      label,
+      [wrapper, "/bin/sh", "-c", `: > "$0" && exec "$@"`, started, ...args],
+      { ...options, queue: { started, timeout: 60 * 60_000 } },
+    )
+  } finally {
+    rmSync(turn, { recursive: true, force: true })
+  }
 }
 
 export function parseJSON<T>(label: string, value: string): T {

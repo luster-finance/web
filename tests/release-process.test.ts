@@ -5,11 +5,17 @@ import { join } from "node:path"
 
 import { command, heavyCommand } from "../scripts/release/process"
 
-test("the heavy wrapper's execution timeout starts after its queue", async () => {
+test.each([
+  ["passes output through", '#!/bin/sh\n/bin/sleep 0.65\nexec "$@"\n'],
+  [
+    "prints the output at the end",
+    '#!/bin/sh\n/bin/sleep 0.65\nout=$("$@") || exit\necho queued\nprintf "%s\\n" "$out"\n',
+  ],
+])("the execution timeout starts after the queue of a wrapper that %s", async (_name, source) => {
   const root = mkdtempSync(join(tmpdir(), "luster-release-wrapper-"))
   const wrapper = join(root, "heavy")
   const previous = process.env.LUSTER_RELEASE_HEAVY
-  writeFileSync(wrapper, '#!/bin/sh\n/bin/sleep 0.65\nexec "$@"\n', { mode: 0o700 })
+  writeFileSync(wrapper, source, { mode: 0o700 })
   process.env.LUSTER_RELEASE_HEAVY = wrapper
   try {
     expect(await heavyCommand("fixture", ["/bin/echo", "ran"], { timeout: 350 })).toEndWith("ran\n")

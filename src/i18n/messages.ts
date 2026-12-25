@@ -676,6 +676,8 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
+  // The coin page’s Proof tab also shows who holds the coin, so its Japanese name differs.
+  "purchase.proof": ["Proof", "抽選の証明", "证明", "증명"],
   // Chinese puts no space after its colon, so the space belongs to each language.
   "purchase.contact": ["Contact ", "お問い合わせ: ", "联系我们：", "문의: "],
   // One entry per sentence, so Japanese and Korean can break between them. The space between belongs to each language.

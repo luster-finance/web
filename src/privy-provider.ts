@@ -236,7 +236,7 @@ function mount(rpcUrl: string) {
       appId: PRIVY_APP_ID,
       config: {
         loginMethodsAndOrder: {
-          primary: ["email", "phantom", "solflare"],
+          primary: ["email", "google", "phantom", "solflare"],
           overflow: [
             "detected_solana_wallets",
             "backpack",

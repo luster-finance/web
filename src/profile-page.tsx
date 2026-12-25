@@ -21,7 +21,7 @@ export function ProfilePage({ display }: { display: Display }) {
         <div className="session-out">
           <div>
             <p className="wallet-address">{copy("Not signed in")}</p>
-            <p className="wallet-sub">{copy("Sign in with email or a Solana wallet.")}</p>
+            <p className="wallet-sub">{copy("Sign in with email, Google or a Solana wallet.")}</p>
           </div>
           {signIn}
         </div>

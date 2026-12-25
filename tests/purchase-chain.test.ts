@@ -143,6 +143,7 @@ async function visit(
       readIntake: async () => "open",
       readCost: async () => COST,
       canPay: async () => true,
+      signedInByEmail: () => false,
       ...answers,
     },
     price: PRICE,

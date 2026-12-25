@@ -38,7 +38,7 @@ function setup(
   const calls = { buy: 0, wallet: 0, purchase: 0, short: 0, conditions: 0, closed: 0, balance: 0 }
   /** Whether each cost read could repeat what a screen had read before. */
   const reuses: (boolean | undefined)[] = []
-  const tab = { hidden: false }
+  const tab = { hidden: false, email: false }
   let quote: Promise<"ready" | "unprepared" | "paused" | "reload" | "limited"> =
     Promise.resolve("ready")
   let buying = Promise.withResolvers<BuyOutcome>()
@@ -63,6 +63,7 @@ function setup(
       return typeof answer === "function" ? answer() : read(answer)
     },
     connectWallet,
+    signedInByEmail: () => tab.email,
     async buy({ walletOpens, signed }) {
       calls.buy++
       buying = Promise.withResolvers()
@@ -319,21 +320,28 @@ describe("a read that never answers", () => {
     expect(p.view().notice?.detail).not.toContain("You can draw again.")
   })
 
-  test("wallet timeout offers a retry only while a fresh read confirms it", async () => {
-    const p = setup()
-    await p.press()
-    const fresh = Promise.withResolvers<"open">()
-    p.chain.pool = fresh.promise
-    await p.answer("signatureTimeout")
-    expect(p.view().notice?.detail).not.toContain("You can draw again.")
-    fresh.resolve("open")
-    await settle()
-    await p.tick()
-    expect(p.view().notice?.detail).toContain("You can draw again.")
-    p.chain.pool = failure
-    await p.tick()
-    expect(p.view().notice?.detail).not.toContain("You can draw again.")
-  })
+  test.each([
+    ["an email buyer", true, "The purchase didn’t go through."],
+    ["an external wallet", false, "Your wallet didn’t respond, so we stopped the purchase."],
+  ])(
+    "a timeout for %s offers a retry only while a fresh read confirms it",
+    async (_, email, detail) => {
+      const p = setup()
+      p.tab.email = email
+      await p.press()
+      const fresh = Promise.withResolvers<"open">()
+      p.chain.pool = fresh.promise
+      await p.answer("signatureTimeout")
+      expect(p.view().notice).toMatchObject({ title: "You weren’t charged for the draw", detail })
+      fresh.resolve("open")
+      await settle()
+      await p.tick()
+      expect(p.view().notice?.detail).toBe(detail + " You can draw again.")
+      p.chain.pool = failure
+      await p.tick()
+      expect(p.view().notice?.detail).toBe(detail)
+    },
+  )
 
   test("of the pool, the intake or the cost ends as unreadable, and its late answer changes nothing", async () => {
     for (const [name, answer] of [
@@ -924,6 +932,7 @@ describe("reads in the background", () => {
         readIntake: () => Promise.resolve("open"),
         readCost: () => Promise.resolve(1),
         canPay: () => Promise.resolve(true),
+        signedInByEmail: () => false,
         buy: () => Promise.resolve("cancelled"),
         readPurchase: () => Promise.reject(failure),
       },

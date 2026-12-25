@@ -116,6 +116,8 @@ let outage: boolean
 let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
 let signatureFailure: "signatureTimeout" | "signatureExpired" | "cancelled" | undefined
+/** Holds the answer of the wallet that is asked to sign. */
+let answering: Promise<void> | undefined
 let unprepared = false
 let feeUnreadable = false
 let outdated = false
@@ -370,6 +372,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         return 3_000_000
       },
       canPay: async () => funded,
+      signedInByEmail: () => true,
       async buy({ walletOpens, signed, submitted, hideWalletUI }) {
         quotes++
         if (outdated) return "reload"
@@ -380,6 +383,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         walletOpens()
         signatures++
         hidden.push(hideWalletUI)
+        if (answering) await answering
         if (signatureFailure) return signatureFailure
         signed(signature, ticket)
         submitted({ ticket, signature, signedAt: performance.now(), accepted: accepted.promise })
@@ -474,7 +478,7 @@ beforeEach(() => {
   restoredPurchase = undefined
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
-  signatureFailure = undefined
+  signatureFailure = answering = undefined
   unprepared = outdated = feeUnreadable = false
   quotes = 0
   amounts = undefined
@@ -1006,6 +1010,21 @@ test("a linked draw continues through sign-in and wallet selection on the same p
   reconnecting.resolve("connected")
   await settle()
   expect(signatures).toBe(1)
+})
+
+test("a signature that times out after another buyer signs in tells that buyer nothing", async () => {
+  const answer = Promise.withResolvers<void>()
+  answering = answer.promise
+  signatureFailure = "signatureTimeout"
+  await boot()
+  await draw()
+  expect(signatures).toBe(1)
+  buyerId = "another user"
+  publishSession()
+  await settle()
+  answer.resolve()
+  await settle()
+  expect(headlines()).toEqual([])
 })
 
 test("the pack comes down when another buyer replaces the selected wallet during loading", async () => {

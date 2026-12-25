@@ -94,7 +94,10 @@ async function confirmation(privy: Privy, address = embedded.address) {
   sign.mockClear()
   await privy.signTransaction(bytes, address, hide)
   expect(sign).toHaveBeenCalledTimes(1)
-  return sign.mock.calls[0][3] ? "skipped" : "shown"
+  const skipped = !!sign.mock.calls[0][3]
+  // What the page tells this buyer about a purchase goes by the same answer.
+  expect(privy.emailSessionWallet(address)).toBe(skipped)
+  return skipped ? "skipped" : "shown"
 }
 
 test("an email buyer who signed in with a wallet confirms after a reload", async () => {

@@ -442,7 +442,7 @@ export const signOut = async () => {
 export type SignTransactionUIOptions = { showWalletUIs: false }
 
 /** Whether this is the buyer's own embedded wallet in a session that can only have started by email. */
-function emailSessionWallet(address: string) {
+export function emailSessionWallet(address: string) {
   const user = state.user?.id
   if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
   const { identity, linked } = snapshot

@@ -24,7 +24,8 @@ export type Aftermath =
   | { kind: "refused"; reason?: "send" | "chain" | "expired" }
   | { kind: "cancelled" }
   | { kind: "busy" }
-  | { kind: "signatureTimeout"; expired?: boolean; canRetry?: boolean }
+  /** `email` when the buyer signed in by email, so they do not know the wallet that did not answer. */
+  | { kind: "signatureTimeout"; expired?: boolean; email?: boolean; canRetry?: boolean }
   | { kind: "expiredPress" }
   | { kind: "walletDidNotSign" }
   | { kind: "walletCancelled" }
@@ -218,7 +219,7 @@ function noticeOf(
       kind: "info",
       title: "You weren’t charged for the draw",
       ...again(
-        after.expired
+        after.expired || after.email
           ? "The purchase didn’t go through."
           : "Your wallet didn’t respond, so we stopped the purchase.",
         !!after.canRetry,

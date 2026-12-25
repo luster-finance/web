@@ -165,6 +165,7 @@ function sampleServices(
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
+    signedInByEmail: () => emailSignIn(signIn) === "only",
     async buy({ walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"

@@ -63,6 +63,9 @@ function dev(wrangler: string, path: string, state: string, port: number): Local
       "0",
       "--persist-to",
       state,
+      // The Worker sees the hostname of the configured route and redirects plain HTTP there.
+      "--upstream-protocol",
+      "https",
     ],
     {
       detached: true,

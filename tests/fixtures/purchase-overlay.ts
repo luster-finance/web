@@ -785,6 +785,22 @@ test("Draw again goes by the price and fee beside it on the result", async () =>
   expect(signatures).toBe(2)
 })
 
+for (const [missing, atPress] of [
+  ["neither its price nor its fee", undefined],
+  ["no price", { price: null, cost: 3_000_000 }],
+  ["no fee", { price: 120_000, cost: null }],
+] as const)
+  test(`Draw again keeps the wallet screen with ${missing} on screen`, async () => {
+    amounts = { price: 120_000, cost: 3_000_000 }
+    await begin()
+    await afterRead(delivered)
+    amounts = atPress
+    drawAgain.click()
+    await settle()
+    // What the first press showed does not count for the second.
+    expect(hidden).toEqual([true, false])
+  })
+
 test("the unselected wallet keeps Draw now steady and continues one press after connecting", async () => {
   wallet = { ...noWallet, kind: "unselected" }
   await boot()

@@ -347,6 +347,37 @@ for (const [name, end, told] of [
     }
   })
 
+for (const [state, account] of [
+  ["one is connected", selected("A")],
+  ["none is chosen", buyer("A")],
+] as const)
+  test(`a guest draw ends when the sign-in names no wallet while ${state}`, async () => {
+    const page = boot({ ...signedOut, ready: true })
+    login = async (afterLogin) => {
+      publish(account)
+      // The answer reaches a purchase that could start at once.
+      await settle()
+      afterLogin({ user: "A", address: undefined })
+      return true
+    }
+    try {
+      await settle()
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      await settle()
+      expect(requests).toEqual([])
+      expect(signatures).toEqual([])
+      publish(selected("A"))
+      await settle()
+      expect(signatures).toEqual([])
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      expect(signatures).toEqual(["wallet-A"])
+    } finally {
+      page.abort()
+    }
+  })
+
 test("a guest draw survives a sign-in that failed and is tried again, for one signature", async () => {
   const page = boot({ ...signedOut, ready: true })
   let retry: () => void

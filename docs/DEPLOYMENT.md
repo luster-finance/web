@@ -190,7 +190,7 @@ bun run release --restore
      --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
-試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開で`DRAW_RENT_RETURN=1`にした後は、
+試験者だけに発行している間は`DRAW_RENT_RETURN`を設定しない。一般再開後の公開版は`wrangler.jsonc`で`DRAW_RENT_RETURN=1`を設定し、
 緊急停止中もその設定を保ち、費用、返金、Proofに保管料の説明を出す。
 
 ### 止めた後に起きること

@@ -21,12 +21,13 @@ import {
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
-import { clusters } from "../src/clusters"
+import { clusters, MAX_TRANSACTION_VERSION } from "../src/clusters"
 import {
   ecvrfConfigAddress,
   ecvrfRecordAddress,
   gachaProgram,
   machineTicket,
+  maxTransactionVersion,
   poolAddress,
   readEcvrfProof,
   restoreEcvrfProof,
@@ -1181,6 +1182,114 @@ describe("claimed and closed purchases", () => {
     })
   }
 })
+
+/** Answers `getTransaction` over JSON-RPC in one version. As a validator does, it refuses a version above the requested one. */
+function serveVersion(chain: ReturnType<typeof testChain>, version: "legacy" | 0 | 1) {
+  const answer = (signature: string, highest = -1) => {
+    const tx = chain.transaction(signature)
+    if (!tx) return { result: null }
+    if (version !== "legacy" && version > highest)
+      return {
+        error: {
+          code: -32015,
+          message: `Transaction version (${version}) is not supported by the requesting client`,
+        },
+      }
+    const message = {
+      ...tx.transaction.message,
+      ...(version === 0 && { addressTableLookups: [] }),
+      ...(version === 1 && {
+        transactionConfig: {
+          priorityFee: null,
+          computeUnitLimit: 200_000,
+          loadedAccountsDataSizeLimit: null,
+          heapSize: null,
+        },
+      }),
+    }
+    return { result: { ...tx, version, transaction: { ...tx.transaction, message } } }
+  }
+  const { connection } = chain
+  const served = new Connection(connection.rpcEndpoint, {
+    fetch: Object.assign(
+      async (_url: unknown, init?: { body?: unknown }) => {
+        const { id, params } = JSON.parse(String(init?.body)) as {
+          id: string
+          params: [string, { maxSupportedTransactionVersion?: number }?]
+        }
+        const reply = answer(params[0], params[1]?.maxSupportedTransactionVersion)
+        return Response.json({ jsonrpc: "2.0", id, ...reply })
+      },
+      { preconnect: fetch.preconnect },
+    ),
+  })
+  connection.getTransaction = served.getTransaction.bind(served) as Connection["getTransaction"]
+}
+
+for (const version of ["legacy", 0, 1] as const)
+  describe(`transactions in version ${version}`, () => {
+    /** The replies cross the JSON-RPC client, which takes longer than a call in memory. */
+    const until = async (done: () => unknown) => {
+      for (let i = 0; i < 50 && !done(); i++) await settle()
+    }
+
+    test("a purchase shows its result, and Proof verifies it before and after closing", async () => {
+      const tab = await visit()
+      const { chain } = tab
+      serveVersion(chain, version)
+      await tab.press()
+      const { signature: purchaseSignature } = tab.record.read().open!
+      const { position, signature } = await chain.settle()
+      await tab.tick()
+      await until(() => tab.delivered.length)
+      expect(tab.delivered[0]).toMatchObject({ serial: position, signature, purchaseSignature })
+      const published = jest.fn(async () => ({ kind: "missing" }) as const)
+      const verify = () => evidence.verifySavedProof(chain.connection, tab.delivered[0]!, published)
+      expect(await verify()).toBe("verified")
+      await chain.claim(new PublicKey(chain.facts.treasury))
+      await chain.close()
+      expect(await verify()).toBe("verified")
+      expect(published).not.toHaveBeenCalled()
+    })
+
+    test("a closed purchase recovers its result on the next visit", async () => {
+      const tab = await visit()
+      const { chain } = tab
+      await tab.press()
+      const { signature: purchaseSignature, ticket } = tab.record.read().open!
+      tab.leave()
+      const { position } = await chain.settle()
+      await chain.claim(new PublicKey(chain.facts.treasury))
+      await chain.close()
+      serveVersion(chain, version)
+      const proof = await restoreEcvrfProof(chain.connection, {
+        ticket: new PublicKey(ticket),
+        purchaseSignature,
+      })
+      expect(proof.outcome.settlement?.position).toBe(position)
+      const next = await visit(chain, tab.storage)
+      await until(() => next.delivered.length)
+      expect(next.delivered[0]).toMatchObject({ serial: position, purchaseSignature })
+      expect(next.record.read().open).toBeUndefined()
+      expect(next.wallet.asked).toBe(0)
+    })
+
+    test("a closed refund recovers the transaction that paid it back", async () => {
+      const tab = await visit()
+      const { chain } = tab
+      await tab.press()
+      tab.leave()
+      await chain.refund()
+      const signature = await chain.claim()
+      await chain.close()
+      serveVersion(chain, version)
+      const next = await visit(chain, tab.storage)
+      await until(() => next.view().notice)
+      expect(next.view().notice).toMatchObject({ about: "refunded", signature })
+      expect(next.record.read().open).toBeUndefined()
+      expect(next.wallet.asked).toBe(0)
+    })
+  })
 
 describe("the quote", () => {
   type Quote = PurchaseChainOptions["quote"]
@@ -3183,6 +3292,10 @@ test("the site and the index follow the program of the SDK's IDL", () => {
   expect(clusters.devnet.programId).toBe(idl.address)
   expect(clusters.devnet.genesisHash).toBe(GENESIS)
   expect(v3Config({}).programId).toBe(idl.address)
+})
+
+test("the purchase screens and the index read the same transaction versions", () => {
+  expect(MAX_TRANSACTION_VERSION).toBe(maxTransactionVersion)
 })
 
 test("the deployed index reads the program of the IDL into the database made for it", async () => {

@@ -91,7 +91,7 @@ export default function profile(signal: AbortSignal) {
   if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
-  // The row stays in use after the wallet card replaces the server's markup.
+  // The row stays where the server put it for the first wallet, and moves into every card built after that.
   const drawCost = drawCostRow
   let historySheet: Sheet | null = null,
     address: string | null = null,
@@ -177,18 +177,28 @@ export default function profile(signal: AbortSignal) {
     reconnectStatus?.replaceChildren()
   }
 
+  /** The server's card, for the first wallet and only as a whole. Another wallet gets a new card, so a press that
+   * began on the card of one wallet never ends on that of another. */
+  function servedCard() {
+    if (walletCard) return null
+    const card = walletBox!.querySelector(".session-other")
+    const summary = card?.querySelector(".wallet-summary"),
+      add = card?.querySelector<HTMLButtonElement>(".wallet-actions button"),
+      draw = card?.querySelector<HTMLAnchorElement>(".wallet-actions a[data-free-draw]")
+    return summary && add && draw ? { summary, add, draw } : null
+  }
+
   function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
-    // The first wallet fills the server's card around its controls: removing one that is being pressed, even to
-    // put it back, loses the click. Another wallet gets new ones, so a press never moves to it.
-    const served = walletCard ? null : walletBox!.querySelector(".session-other")
+    // The served controls never leave the document: taking out one that is being pressed, even to put it back,
+    // loses the click.
+    const served = servedCard()
     const balance = h("span")
     const add =
-      served?.querySelector<HTMLButtonElement>(".wallet-actions button") ??
-      h("button", { type: "button", className: "btn btn-secondary" }, "Add SOL")
+      served?.add ?? h("button", { type: "button", className: "btn btn-secondary" }, "Add SOL")
     add.removeAttribute("aria-disabled")
     add.onclick = (event) => openDeposit(event)
     const draw =
-      served?.querySelector<HTMLAnchorElement>("a[data-free-draw]") ??
+      served?.draw ??
       h(
         "a",
         {
@@ -222,7 +232,8 @@ export default function profile(signal: AbortSignal) {
       ),
     )
     if (served) {
-      served.querySelector(".wallet-summary")!.replaceWith(summary)
+      served.summary.replaceWith(summary)
+      // Hidden, but its text and its Sign in button would stay in the card.
       walletBox!.querySelector(".session-out")?.remove()
     } else
       walletBox!.replaceChildren(

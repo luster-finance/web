@@ -7,6 +7,7 @@ import { loadPrivyProvider } from "./load-privy-provider"
 let retry: (() => void) | undefined
 let logouts = 0
 let failures = 0
+let duringLogout: (() => void) | undefined
 let open: { failure: string }[] = []
 const priorLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
 Object.defineProperty(globalThis, "location", {
@@ -27,6 +28,7 @@ const spies = [
   spyOn(provider, "start").mockResolvedValue(undefined),
   spyOn(provider, "logout").mockImplementation(async () => {
     logouts++
+    duringLogout?.()
     if (failures-- > 0) throw new Error("offline")
   }),
 ]
@@ -48,6 +50,7 @@ beforeEach(async () => {
   visitor++
   logouts = 0
   failures = 1
+  duringLogout = undefined
   open = []
   signedInWith("first")
   await signOut().catch(() => {})
@@ -107,4 +110,19 @@ test("Signing out leaves other notices open", async () => {
   notice.showOperationFailure("login")
   await signOut()
   expect(open).toEqual([{ failure: "login" }])
+})
+
+test("A sign-out that fails after the login ended shows no notice", async () => {
+  failures = 1
+  duringLogout = () =>
+    publishProviderSession({ ready: true, authenticated: false, user: null, wallets: [] }, [])
+  const failed = await signOut().then(
+    () => false,
+    () => true,
+  )
+  expect({ open, failed, signedIn: session().authenticated }).toEqual({
+    open: [],
+    failed: true,
+    signedIn: false,
+  })
 })

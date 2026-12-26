@@ -447,9 +447,11 @@ export const signOut = async () => {
       })
       .catch((error) => {
         closeLogoutFailure?.()
-        closeLogoutFailure = showOperationFailure("logout", () => {
-          if (login === loginRevision && state.authenticated) void signOut().catch(() => {})
-        })
+        closeLogoutFailure = undefined
+        if (login === loginRevision)
+          closeLogoutFailure = showOperationFailure("logout", () => {
+            if (login === loginRevision && state.authenticated) void signOut().catch(() => {})
+          })
         throw error
       })
       .finally(() => {

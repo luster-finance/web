@@ -54,6 +54,22 @@ const proofCopy = {
     alert: "뽑기 증명이 구매 기록과 일치하지 않습니다. 이 결과를 확인할 수 없습니다.",
   },
 }
+/** What an unchecked block value says: the fact, then the reassurance. */
+const uncheckedCopy = {
+  en: [
+    "This device didn’t get the same block value from 2 network providers.",
+    " Your draw result and coin won’t change.",
+  ],
+  ja: [
+    "この端末では、ブロックの値について2つの接続先の答えがそろいませんでした。",
+    "抽選結果とコインは変わりません。",
+  ],
+  "zh-CN": ["此设备未能从 2 个网络服务获得相同的区块值。", "抽取结果和硬币不会改变。"],
+  ko: [
+    "이 기기에서는 네트워크 제공처 2곳에서 같은 블록 값을 받지 못했습니다.",
+    " 추첨 결과와 코인은 바뀌지 않습니다.",
+  ],
+}
 const viewports = [
   { width: 1440, height: 1000 },
   { width: 390, height: 844 },
@@ -1323,6 +1339,30 @@ test.describe("the block check in the proof", () => {
       })
     })
 
+  for (const lang of languages)
+    test(`an unchecked block value reassures only while the draw proof stands (${lang})`, async ({
+      page,
+    }) => {
+      const [fact, reassurance] = uncheckedCopy[lang]
+      const rows = resultSheet(page).locator(".draw-checks li span:last-child")
+      const says = (proof: string, block: string) =>
+        // Compared as it is, because a matcher for text would forgive a missing or doubled space.
+        expect
+          .poll(async () => (await rows.allTextContents()).slice(0, 2))
+          .toEqual([message(proof, lang), block])
+
+      await open(page, { check: "unchecked", lang })
+      await says("Draw calculation verified with Luster’s proof", fact + reassurance)
+      await open(page, { check: "unchecked", "draw-proof": "unavailable", lang })
+      await says("Proof not verified. History unavailable", fact + reassurance)
+      await open(page, { check: "unchecked", "draw-proof": "checking", lang })
+      await says("Checking draw proof…", fact + reassurance)
+      // The proof answers late, and the reassurance leaves with it.
+      await send(page, { drawProof: "mismatch" })
+      await says("Draw proof doesn’t match the purchase", fact)
+      await expect(resultSheet(page).getByRole("alert")).toHaveText(proofCopy[lang].alert)
+    })
+
   test("says which of the three answers it is in words alone", async ({ page }) => {
     const words = new Set<string>()
     for (const check of ["matched", "unchecked", "mismatched"] as const) {
@@ -1398,7 +1438,7 @@ test.describe("the block check in the proof", () => {
       const sheet = resultSheet(page)
       await expect(sheet.locator(".draw-checks .sk")).toHaveCount(1)
       await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(1)
-      await expect(sheet.locator(".draw-checks")).not.toContainText("not checked")
+      await expect(sheet.locator(".draw-checks")).not.toContainText("same block value")
       await sheet.getByRole("button", { name: focused }).focus()
       await send(page, { check: "mismatched" })
       await expect(sheet.getByRole("alert")).toHaveCount(1)

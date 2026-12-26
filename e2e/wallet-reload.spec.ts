@@ -661,14 +661,15 @@ for (const funded of [true, false])
     const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
     if (funded) await expect.poll(() => requests.signatures).toBe(1)
     else await expect(sheet).toBeVisible()
-    const arrived = page.evaluate(
-      () =>
-        new Promise<void>((resolve) =>
-          document.addEventListener("luster-route", () => resolve(), { once: true }),
-        ),
-    )
+    // The page listens before Gacha's answer is let go: it cannot hear an arrival that is already over.
+    await page.evaluate(() => {
+      const arrived = new Promise<void>((resolve) =>
+        document.addEventListener("luster-route", () => resolve(), { once: true }),
+      )
+      Object.assign(window, { arrived })
+    })
     gacha.resolve()
-    await arrived
+    await page.evaluate(() => (window as unknown as { arrived: Promise<void> }).arrived)
     await page.waitForTimeout(500)
     await expect(sheet).toHaveCount(funded ? 0 : 1)
     await expect(page).toHaveURL("/?lang=en")

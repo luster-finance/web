@@ -1,17 +1,26 @@
-import { expect, test } from "bun:test"
+import { expect, mock, spyOn, test } from "bun:test"
+import { runInThisContext } from "node:vm"
+
+import { renderToStaticMarkup } from "react-dom/server"
 
 import {
   accountAtDrawPress,
+  bindFirstDrawWallet,
   claimLinkedDraw,
   discardLinkedDraw,
   drawAccountKey,
+  drawDeadline,
   drawIntentKey,
   pressIsCurrent,
   rememberDrawAccount,
   sameDrawAccount,
+  takeLinkedDraw,
+  type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
-import { memoryStorage } from "./purchase-fixture"
+import { drawIntentSettings, installFreeDrawIntent } from "../src/edition/free-draw-intent"
+import type { ShownDrawAmounts } from "../src/gacha/draw-wallet-ui"
+import { memoryStorage, tabLocks } from "./purchase-fixture"
 
 const account = { user: "buyer", address: "wallet" }
 
@@ -27,6 +36,16 @@ test("an early press uses the last complete account only until logout", () => {
   rememberDrawAccount(null, writes)
   expect(beforeReady()).toBeUndefined()
   expect(accountAtDrawPress(undefined, storage.getItem(drawAccountKey), true)).toBeNull()
+})
+
+test("a press made while the first wallet is created keeps that wallet when it is replaced", () => {
+  const press: DrawPress = { at: 1_000, account: { user: "buyer", address: null } }
+  expect(bindFirstDrawWallet(press, null)).toBe(false)
+  expect(bindFirstDrawWallet(press, { user: "another buyer", address: "wallet" })).toBe(false)
+  expect(bindFirstDrawWallet(press, account)).toBe(true)
+  expect(bindFirstDrawWallet(press, { ...account, address: "replacement" })).toBe(false)
+  expect(press.account).toEqual(account)
+  expect(sameDrawAccount(press.account!, { ...account, address: "replacement" })).toBe(false)
 })
 
 test("a signed-in press is bounded by its wallet, user and 30 seconds", () => {
@@ -85,48 +104,299 @@ test("signing out clears an earlier signed-in press without clearing a guest's p
   }
 })
 
-test("one pending press can be claimed across tabs and needs shared storage", async () => {
+const origin = "https://luster.test"
+const coin = origin + "/coins/10"
+class Link {
+  readonly href = origin + "/"
+  readonly target = ""
+  constructor(readonly draws: boolean) {}
+  closest() {
+    return this
+  }
+  hasAttribute(name: string) {
+    return this.draws && name === "data-free-draw"
+  }
+}
+
+/** One tab whose pages each load as a new document. */
+function withTab(
+  run: (tab: {
+    load: (href: string, referrer?: string, shown?: ShownDrawAmounts) => void
+    route: (href: string) => void
+    press: (link: Link) => void
+    saved: () => LinkedDraw | null
+  }) => void,
+) {
+  const session = memoryStorage()
+  const local = memoryStorage()
+  rememberDrawAccount(account, { ...local, removeItem() {} })
+  const names = [
+    "document",
+    "location",
+    "window",
+    "addEventListener",
+    "scrollY",
+    "sessionStorage",
+    "localStorage",
+    "Element",
+  ]
+  const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  const define = (values: Record<string, unknown>) => {
+    for (const [name, value] of Object.entries(values))
+      Object.defineProperty(globalThis, name, { configurable: true, value })
+  }
+  const navigation = spyOn(performance, "getEntriesByType").mockReturnValue([
+    { type: "navigate" } as unknown as PerformanceEntry,
+  ])
+  try {
+    define({
+      Element: Link,
+      localStorage: local,
+      sessionStorage: {
+        ...session,
+        removeItem: (key: string) => void session.values.delete(key),
+      },
+    })
+    run({
+      /** Without amounts, the wallet shell has not mounted yet. */
+      load(href, referrer = "", shown) {
+        const documentElement = { dataset: { sessionHint: "in" } }
+        const window = new EventTarget()
+        define({
+          document: Object.assign(new EventTarget(), { documentElement, referrer }),
+          location: new URL(href),
+          window,
+          addEventListener: window.addEventListener.bind(window),
+          scrollY: 0,
+        })
+        if (shown)
+          installFreeDrawIntent(
+            drawIntentSettings,
+            () => account,
+            () => shown,
+          )
+        else installFreeDrawIntent(drawIntentSettings)
+      },
+      /** The router moves on without a new document. */
+      route: (href) => define({ location: new URL(href) }),
+      press(link) {
+        const event = Object.assign(new Event("click"), { button: 0, detail: 1 })
+        Object.defineProperty(event, "target", { value: link })
+        document.dispatchEvent(event)
+      },
+      saved: () => JSON.parse(session.getItem(drawIntentKey) ?? "null"),
+    })
+  } finally {
+    navigation.mockRestore()
+    for (const [index, name] of names.entries()) {
+      const descriptor = previous[index]
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else Reflect.deleteProperty(globalThis, name)
+    }
+  }
+}
+
+test("Gacha draws only when the last link pressed in the tab was a draw link", () =>
+  withTab(({ load, press }) => {
+    load(coin)
+    press(new Link(true))
+    load(origin + "/", coin)
+    const arrived = takeLinkedDraw()
+    expect(arrived).toMatchObject({ source: coin, account })
+    // No amounts were read this early, so the wallet's confirmation is shown.
+    expect(arrived?.shown).toBeUndefined()
+
+    load(coin)
+    press(new Link(true))
+    load(coin)
+    press(new Link(false))
+    load(origin + "/", coin)
+    expect(takeLinkedDraw()).toBeUndefined()
+  }))
+
+test("a press reaches only the page its link opens", async () => {
+  await mock.module("cloudflare:workers", () => ({ env: {} }))
+  await mock.module("next/headers", () => ({ headers: async () => new Headers() }))
+  const mode = process.env.MODE
+  // The design fixtures read no exchange rates.
+  process.env.MODE = "design-review"
+  let page: string
+  try {
+    const { default: Layout } = await import("../src/app/layout")
+    page = renderToStaticMarkup(await Layout({ children: null }))
+  } finally {
+    if (mode === undefined) delete process.env.MODE
+    else process.env.MODE = mode
+  }
+  const head = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!
+  withTab(({ load, press, saved }) => {
+    load(coin)
+    press(new Link(true))
+    load(origin + "/", coin)
+    runInThisContext(head)
+    expect(takeLinkedDraw()).toMatchObject({ source: coin, account })
+
+    load(coin)
+    press(new Link(true))
+    load(coin)
+    runInThisContext(head)
+    expect(saved()).toBeNull()
+  })
+})
+
+test("a press keeps the amounts it showed only while its document stays", () =>
+  withTab(({ load, route, press, saved }) => {
+    const shown = { price: 120_000, cost: 3_000_000 }
+    load(coin, "", shown)
+    press(new Link(true))
+    route(origin + "/")
+    expect(takeLinkedDraw()?.shown).toEqual(shown)
+
+    load(coin, "", shown)
+    press(new Link(true))
+    expect(saved()?.shown).toEqual(shown)
+    load(origin + "/", coin)
+    const arrived = takeLinkedDraw()
+    expect(arrived).toMatchObject({ source: coin, account })
+    expect(arrived?.shown).toBeUndefined()
+  }))
+
+/** A verbatim copy of the claim in the version before this one, which a tab or a rollback can still run. */
+async function claimInPreviousVersion(intent: LinkedDraw) {
+  const usedIntentsKey = "luster-used-draw-intents"
+  try {
+    return await navigator.locks.request(usedIntentsKey, () => {
+      const now = Date.now()
+      if (!pressIsCurrent(intent, now)) return false
+      const used = JSON.parse(localStorage.getItem(usedIntentsKey) ?? "[]") as [string, number][]
+      const live = used.filter(([, until]) => until > now)
+      if (live.some(([id]) => id === intent.id)) return false
+      live.push([intent.id, drawDeadline(intent)])
+      localStorage.setItem(usedIntentsKey, JSON.stringify(live))
+      return true
+    })
+  } catch {
+    return false
+  }
+}
+
+const usedKey = "luster-used-draw-intents"
+const checkedKey = "luster-draw-intents-checked-at"
+const start = 1_800_000_000_000
+const linkedPress = (id: string, at = start): LinkedDraw => ({
+  id,
+  source: "https://luster.test/market",
+  target: "https://luster.test/",
+  route: "document",
+  account,
+  at,
+})
+
+/** Tabs that share one storage, one device clock and one set of locks. */
+async function withSharedTabs(
+  run: (shared: {
+    storage: ReturnType<typeof memoryStorage>
+    lockNames: Set<string>
+    setClock: (now: number) => void
+    useStorage: (storage: Pick<Storage, "getItem" | "setItem">) => void
+  }) => Promise<void>,
+) {
   const descriptors = {
     locks: Object.getOwnPropertyDescriptor(navigator, "locks"),
     storage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
   }
-  const intent: LinkedDraw = {
-    id: "one-press",
-    source: "https://luster.test/market",
-    target: "https://luster.test/",
-    route: "document",
-    account,
-    at: Date.now(),
-  }
-  let held: Promise<unknown> = Promise.resolve()
+  let now = start
+  const clock = spyOn(Date, "now").mockImplementation(() => now)
+  const locks = tabLocks()
+  const lockNames = new Set<string>()
+  const useStorage = (value: Pick<Storage, "getItem" | "setItem">) =>
+    void Object.defineProperty(globalThis, "localStorage", { configurable: true, value })
   Object.defineProperty(navigator, "locks", {
     configurable: true,
     value: {
-      request<T>(_key: string, run: () => T) {
-        const next = held.then(run)
-        held = next.catch(() => {})
-        return next
+      request(name: string, claim: () => boolean) {
+        lockNames.add(name)
+        return locks.request(name, {}, claim)
       },
     },
   })
+  const storage = memoryStorage()
   try {
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: memoryStorage(),
-    })
-    const claimed = await Promise.all([claimLinkedDraw(intent), claimLinkedDraw({ ...intent })])
-    expect(claimed.filter(Boolean)).toHaveLength(1)
-    expect(await claimLinkedDraw({ ...intent, id: "next-press" })).toBe(true)
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: memoryStorage(true),
-    })
-    expect(await claimLinkedDraw(intent)).toBe(false)
-    expect(await claimLinkedDraw({ ...intent, at: Date.now() - 30_001 })).toBe(false)
+    useStorage(storage)
+    await run({ storage, lockNames, setClock: (value) => void (now = value), useStorage })
   } finally {
+    clock.mockRestore()
     if (descriptors.locks) Object.defineProperty(navigator, "locks", descriptors.locks)
     else Reflect.deleteProperty(navigator, "locks")
     if (descriptors.storage) Object.defineProperty(globalThis, "localStorage", descriptors.storage)
     else Reflect.deleteProperty(globalThis, "localStorage")
   }
-})
+}
+
+test("one pending press can be claimed across tabs and needs shared storage", () =>
+  withSharedTabs(async ({ setClock, useStorage }) => {
+    const intent = linkedPress("one-press")
+    const claimed = await Promise.all([claimLinkedDraw(intent), claimLinkedDraw({ ...intent })])
+    expect(claimed.filter(Boolean)).toHaveLength(1)
+    expect(await claimLinkedDraw(linkedPress("next-press"))).toBe(true)
+    setClock(start + 30_001)
+    expect(await claimLinkedDraw(linkedPress("later-press", start + 30_001))).toBe(true)
+    setClock(start + 1)
+    expect(await claimLinkedDraw({ ...intent })).toBe(false)
+    setClock(start + 30_002)
+    expect(await claimLinkedDraw(linkedPress("new-press", start + 30_002))).toBe(true)
+    useStorage(memoryStorage(true))
+    expect(await claimLinkedDraw(linkedPress("unsaved-press", start + 30_002))).toBe(false)
+    expect(await claimLinkedDraw(linkedPress("expired-press", start + 1))).toBe(false)
+  }))
+
+for (const [order, first, second] of [
+  ["this version, then the previous one", claimLinkedDraw, claimInPreviousVersion],
+  ["the previous version, then this one", claimInPreviousVersion, claimLinkedDraw],
+] as const)
+  test(`each press continues once in ${order}`, () =>
+    withSharedTabs(async ({ lockNames }) => {
+      const press = linkedPress("shared-press")
+      const claimed = await Promise.all([first(press), second({ ...press })])
+      expect(claimed).toEqual([true, false])
+      expect(await second(linkedPress("next-press"))).toBe(true)
+      expect(await first(linkedPress("next-press"))).toBe(false)
+      expect(await first(linkedPress("last-press"))).toBe(true)
+      expect([...lockNames]).toEqual([usedKey])
+    }))
+
+for (const checkedAt of [null, "", "not a time", "Infinity", "{}"])
+  test(`a press continues once when the last checked time is ${JSON.stringify(checkedAt)}`, () =>
+    withSharedTabs(async ({ storage }) => {
+      if (checkedAt !== null) storage.setItem(checkedKey, checkedAt)
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(true)
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(false)
+      expect(storage.getItem(checkedKey)).toBe(String(start))
+    }))
+
+for (const key of [usedKey, checkedKey])
+  test(`a press is not used when ${key} cannot be written`, () =>
+    withSharedTabs(async ({ storage, useStorage }) => {
+      useStorage({
+        getItem: storage.getItem,
+        setItem(name, value) {
+          if (name === key) throw new Error("full")
+          storage.setItem(name, value)
+        },
+      })
+      expect(await claimLinkedDraw(linkedPress("press"))).toBe(false)
+      expect(storage.getItem(usedKey)).toBeNull()
+    }))
+
+for (const saved of ["{", "null", '{"intents":[]}', "[null]", '[["used"]]'])
+  test(`presses continue again after one meets the unreadable record ${saved}`, () =>
+    withSharedTabs(async ({ storage }) => {
+      storage.setItem(usedKey, saved)
+      const press = linkedPress("press")
+      // Whether this press was used cannot be known, so it ends here in every tab and version.
+      expect(await claimLinkedDraw(press)).toBe(false)
+      expect(await claimLinkedDraw({ ...press })).toBe(false)
+      expect(await claimInPreviousVersion({ ...press })).toBe(false)
+      expect(await claimLinkedDraw(linkedPress("next-press"))).toBe(true)
+      expect(await claimInPreviousVersion(linkedPress("last-press"))).toBe(true)
+    }))

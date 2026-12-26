@@ -11,6 +11,7 @@ import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { installRecorder, record, type Recorder } from "./motion-recorder"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
@@ -118,6 +119,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   page,
   request,
 }) => {
+  await answerRent(page)
   await page.goto("/?lang=en")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
@@ -1004,6 +1006,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
 })
 
 test("changing Market to English keeps the draw in English", async ({ page }) => {
+  await answerRent(page)
   let allowScripts!: () => void
   const paused = new Promise<void>((resolve) => {
     allowScripts = resolve
@@ -1599,8 +1602,9 @@ async function checkGachaLoading(
 }
 
 for (const lang of locales) {
-  // At 430px the English cost label fits on one line in some fallback fonts and on two in Geist.
-  const phones = { en: [390, 430], ja: [390], "zh-CN": [360, 390], ko: [390] }[lang]
+  // At 430px in English, 354px in Chinese and 384px in Korean, the cost label can take one line in a fallback font and two
+  // in Geist, or the reverse.
+  const phones = { en: [390, 430], ja: [390], "zh-CN": [354, 360, 390], ko: [384, 390] }[lang]
   for (const width of [...phones, 1440]) {
     for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
@@ -1703,7 +1707,10 @@ async function loadShifts(page: Page, path: string, viewport: { width: number; h
   })
   await page.goto(path, { waitUntil: "networkidle" })
   // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
+  // The hidden row that a result copies keeps its placeholder, because only the copy reads the fee.
+  await expect(page.locator("main .sk:not(#result-draw-cost-source .sk), dialog .sk")).toHaveCount(
+    0,
+  )
   await page.waitForTimeout(1500)
   const shifts = await page.evaluate(
     () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,

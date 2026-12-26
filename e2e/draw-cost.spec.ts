@@ -57,8 +57,8 @@ function geometry(row: Locator) {
       textFits:
         price.left >= box.left &&
         fee.right <= box.right + 0.5 &&
-        (node.classList.contains("draw-cost-stacked") ||
-          (price.right <= label.left && label.right <= fee.left)),
+        label.right <= fee.left &&
+        (price.bottom <= fee.top + 1 || price.right <= label.left),
     }
   })
 }
@@ -146,7 +146,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               [
                 message("Per draw", lang),
                 price,
-                message("+ Network costs", lang),
+                message("+ Fee (no refund)", lang),
                 localizedAmount,
               ].join(" "),
             )
@@ -180,6 +180,139 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
       }
     })
 
+test("the short fee name of the version that returns rent fits a 360px screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 664 })
+  for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
+    for (const { path, row } of locations) {
+      await open(page, path, `lang=${lang}&purchase=ready&rent=returned`)
+      if (path === "/") await revealBar(page)
+      await expect(page.locator(`${row} .draw-cost-label`).last()).toHaveText(
+        message("+ Fee (part returned)", lang),
+      )
+      expect((await geometry(page.locator(row))).textFits, `${lang} ${path}`).toBe(true)
+    }
+})
+
+// One line needs 6px between the price and the name. English and Japanese lack it on the narrowest screens.
+for (const [lang, width, lines] of [
+  ["en", 320, 2],
+  ["en", 333, 2],
+  ["en", 334, 1],
+  ["ja", 320, 2],
+  ["ja", 322, 2],
+  ["ja", 323, 1],
+  ["zh-CN", 320, 1],
+  ["ko", 320, 1],
+] as const)
+  test(`pack cards show the cost in ${lines} lines at ${width}px and keep their height (${lang})`, async ({
+    browser,
+  }, info) => {
+    // On a phone the scroll bar takes no width from the page.
+    const context = await browser.newContext({
+      viewport: { width, height: 664 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const page = await context.newPage()
+    const fonts = Promise.withResolvers<void>()
+    await page.route(/\/fonts\/.*\.woff2$/, async (route) => {
+      await fonts.promise
+      await route.continue()
+    })
+    const expected = {
+      card: lines === 2 ? 106 : 90,
+      height: lines === 2 ? 36 : 20,
+      buttonGap: 4,
+      textFits: true,
+    }
+    try {
+      for (const { path, row, unit, button } of [locations[1], locations[3]])
+        for (const fee of ["loading", "unavailable", "ready"]) {
+          const query = `lang=${lang}&purchase=ready&rent=returned${fee === "ready" ? "" : `&fee=${fee}`}`
+          // The page counts as loaded only after its fonts.
+          await page.goto(`${origin}${path}?${query}`, { waitUntil: "commit" })
+          const shown = page.locator(`${row} .draw-cost-fee`)
+          if (fee === "loading") await expect(shown.locator(".sk")).toBeVisible()
+          else
+            await expect(settled(shown)).toHaveText(fee === "ready" ? message(amount, lang) : "—")
+          const measure = async () => ({
+            card: (await page.locator(unit).boundingBox())!.height,
+            ...(await geometry(page.locator(row))),
+          })
+          const state = `${path} ${fee}`
+          await expect(page.locator(`${row} > .sr-only`)).toHaveCSS(
+            "position",
+            lines === 2 ? "static" : "absolute",
+          )
+          if (fee === "loading" && path === "/market")
+            expect((await measure()).card, "before the fonts arrive").toBe(expected.card)
+          fonts.resolve()
+          await page.evaluate(() => document.fonts.ready)
+          expect(await measure(), state).toEqual(expected)
+          if (path === "/coins/51" && lines === 2) {
+            const bar = await page.locator("#main-navigation").boundingBox()
+            const bounds = await page.locator(button).boundingBox()
+            expect(bounds!.y + bounds!.height, state).toBeLessThan(bar!.y)
+          }
+          if (process.env.DRAW_COST_SCREENSHOTS)
+            await info.attach(`${unit}-${path.slice(1, 5)}-${fee}`, {
+              body: await page.screenshot({ animations: "disabled" }),
+              contentType: "image/png",
+            })
+        }
+    } finally {
+      fonts.resolve()
+      await context.close()
+    }
+  })
+
+for (const [width, side] of [
+  [320, 224],
+  [322, 224],
+  [323, 240],
+] as const)
+  test(`the Japanese coin photo takes ${side}px at ${width}px when it fails, while it loads and when it shows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 664 })
+    const frame = page.locator("#coin-page .coin-photo")
+    const photos = /\/images\/coins\/|\/inventory\//
+    const release = Promise.withResolvers<void>()
+    const url = `${origin}/coins/51?lang=ja&purchase=ready&rent=returned`
+    // The failure comes first, because WebKit shows a photo it has read before without asking again.
+    await page.route(photos, (route) => route.fulfill({ status: 404 }))
+    await page.goto(url)
+    await expect(frame).toHaveAttribute("data-photo", "failed")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    await page.unroute(photos)
+    await page.route(photos, async (route) => {
+      await release.promise
+      await route.continue()
+    })
+    await page.goto(url, { waitUntil: "commit" })
+    await expect(frame).toHaveAttribute("data-photo", "pending")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    release.resolve()
+    await expect(frame).toHaveAttribute("data-photo", "ready")
+    await expect(frame).toHaveCSS("height", `${side}px`)
+    await expect(frame.locator("img")).toHaveCSS("width", `${side}px`)
+  })
+
+test("fees keep one refund policy when the menu opens another page", async ({ page }) => {
+  await open(page, "/coins/51", "lang=en&purchase=ready&rent=returned")
+  // The menu keeps the document, and the address it opens no longer names the policy.
+  for (const { path, row } of [locations[1], locations[2], locations[0]]) {
+    await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+    await page.waitForURL((url) => url.pathname === path)
+    await expect(page.locator(`${row} .draw-cost-label`).last()).toHaveText("+ Fee (part returned)")
+  }
+  await expect(page.locator("#m-action .network-cost dt")).toHaveText(
+    "+ Network costs (account rent is returned later)",
+  )
+})
+
 test("the price row shares one rent request across page loads until it expires", async ({
   page,
 }) => {
@@ -207,7 +340,7 @@ test("the price row shares one rent request across page loads until it expires",
 })
 
 for (const { path, row } of locations.slice(1))
-  test(`the ${path} price row retries one failed RPC read only when visible`, async ({ page }) => {
+  test(`the ${path} price row retries a failed RPC read only when visible`, async ({ page }) => {
     await page.clock.install()
     await page.addInitScript(() => {
       Object.defineProperty(document, "hidden", { configurable: true, value: true })
@@ -220,7 +353,8 @@ for (const { path, row } of locations.slice(1))
       rentReads++
       if (limit && rentReads === 1)
         return route.fulfill({ status: 429, headers: { "Retry-After": "45" } })
-      if (path === "/coins/51" || rentReads === 1) return route.fulfill({ status: 503 })
+      if (rentReads === 1 || (path === "/coins/51" && rentReads === 2))
+        return route.fulfill({ status: 503 })
       return route.fulfill({
         json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
       })
@@ -242,8 +376,19 @@ for (const { path, row } of locations.slice(1))
     expect(rentReads).toBe(1)
     await show(false)
     await expect.poll(() => rentReads).toBe(2)
-    await expect(fee).toHaveText(path === "/coins/51" ? "—" : amount)
+    const button = page.locator(`[aria-describedby="${row.slice(1)}"]`)
+    if (path === "/coins/51") {
+      await expect(fee).toHaveText("—")
+      await expect(button).not.toHaveAttribute("aria-disabled")
+      // The second wait is twice the first.
+      await page.clock.fastForward(8_000)
+      expect(rentReads).toBe(2)
+      await page.clock.fastForward(3_000)
+      await expect.poll(() => rentReads).toBe(3)
+    }
+    await expect(fee).toHaveText(amount)
+    await expect(button).not.toHaveAttribute("aria-disabled")
     await page.clock.fastForward(60_000)
-    expect(rentReads).toBe(2)
+    expect(rentReads).toBe(path === "/coins/51" ? 3 : 2)
     expect((await page.locator(row).boundingBox())!.height).toBe(height)
   })

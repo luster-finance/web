@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { chromium, expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import { answerRent } from "./rent"
 import { test } from "./test"
 
 const settingsName = "Sort & filter"
@@ -528,6 +529,7 @@ test("reduced motion opens and closes settings without displacement", async ({ p
 test("real links navigate Gacha, Market, coin and Profile with Back and Forward", async ({
   page,
 }) => {
+  await answerRent(page)
   await page.addInitScript(() => {
     const start = document.startViewTransition?.bind(document)
     if (!start) return
@@ -560,6 +562,7 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
 })
 
 test("Market and detail use opacity without a moving coin snapshot", async ({ page }) => {
+  await answerRent(page)
   await page.addInitScript(() => {
     const sampleLiveEntrance = () => {
       const content = document.getElementById("content")

@@ -8,7 +8,12 @@ import type { PurchaseServices } from "../gacha/purchase"
 import { purchaseRecord, type SavedPurchase } from "../gacha/purchase-record"
 import { fetchRpc } from "../gacha/purchase-rpc"
 import type { Pool, PurchaseState } from "../gacha/purchase-view"
-import { canSignTransaction, isWalletCancellation, signTransaction } from "../privy"
+import {
+  canSignTransaction,
+  embeddedWalletSession,
+  isWalletCancellation,
+  signTransaction,
+} from "../privy"
 import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
 import { balanceForDraw, cachedNetworkCost, networkCost } from "./draw-balance"
@@ -89,6 +94,7 @@ export async function purchaseSource({
         ...shared,
         readPool: async () => indexedPool(),
         canPay: async () => false,
+        embeddedSession: () => false,
         buy: async () => "unprepared",
         readPurchase: () => Promise.reject(new Error("A visitor has no purchase")),
       },
@@ -111,6 +117,7 @@ export async function purchaseSource({
       : { pool: indexedPool(), cost: displayCost },
     services: {
       ...shared,
+      embeddedSession: () => embeddedWalletSession(wallet),
       async canPay(cost) {
         const balance = await readBalance(wallet, false)
         if (balance === null || !current) return null
@@ -132,7 +139,10 @@ export async function purchaseSource({
         signal,
         quote: requestDrawQuote,
         readPublished: evidence.fetchPublishedProof,
-        signTransaction,
+        signTransaction: (bytes, address, hideWalletUI) =>
+          hideWalletUI
+            ? signTransaction(bytes, address, { showWalletUIs: false })
+            : signTransaction(bytes, address),
         isCancellation: isWalletCancellation,
         lock,
       }),

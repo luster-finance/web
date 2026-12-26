@@ -10,7 +10,7 @@ const buyer = (id: string): Session => ({
   ready: true,
   authenticated: true,
   wallet: unselected,
-  user: { id, email: null, method: "wallet" },
+  user: { id, email: null },
 })
 const selected = (id: string, address = `wallet-${id}`) => {
   const wallet = connectedWallet(address, "Test wallet")
@@ -26,6 +26,14 @@ function publish(next: Session) {
   session = next
   for (const listener of listeners) listener(next)
 }
+type AfterLogin = (account: LoginAccount) => void
+type LoginFailure = (retryable: boolean) => void
+async function signInWithoutWallet(afterLogin: AfterLogin) {
+  publish(buyer("A"))
+  afterLogin({ user: "A", address: null })
+  return true
+}
+let login: (afterLogin: AfterLogin, onFailure: LoginFailure) => Promise<boolean>
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve))
 type Panel = Parameters<typeof import("../../src/edition/purchase-panel").purchasePanel>[0]
 let draw: Panel["onDraw"]
@@ -34,8 +42,12 @@ let shown: PurchaseState
 let requests: (string | null | undefined)[]
 let loads: (string | null | undefined)[]
 let signatures: (string | undefined)[]
+/** How often the page itself told the buyer that a press started nothing. */
+let answers: number
 let notice: { buyer: string | null | undefined; retry: () => void } | undefined
 let rests: number
+let restsBeforeSigning: number | undefined
+let sourceFails: boolean
 
 await mock.module("../../src/privy", () => ({
   session: () => session,
@@ -44,10 +56,8 @@ await mock.module("../../src/privy", () => ({
     fn(session)
     return () => listeners.delete(fn)
   },
-  async signIn(afterLogin: (account: LoginAccount) => void) {
-    publish(buyer("A"))
-    afterLogin({ user: "A", address: null })
-    return true
+  signIn(afterLogin: AfterLogin, onFailure: LoginFailure) {
+    return login(afterLogin, onFailure)
   },
   async reconnectWallet(signal: AbortSignal) {
     if (signal.aborted) return "cancelled"
@@ -58,7 +68,8 @@ await mock.module("../../src/privy", () => ({
 await mock.module("../../src/edition/purchase-panel", () => ({
   purchasePanel({ onDraw }: Panel) {
     draw = onDraw
-    return (state: PurchaseState) => {
+    return (state: PurchaseState, options?: { asked?: boolean }) => {
+      if (options?.asked || (state.after?.kind === "expiredPress" && !shown.after)) answers++
       shown = state
       view = purchaseView(state)
     }
@@ -101,6 +112,7 @@ await mock.module("../../src/edition/pack-opening/opening", () => ({ playOpening
 await mock.module("../../src/edition/purchase-source", () => ({
   async purchaseSource() {
     loads.push(session.user?.id)
+    if (sourceFails) throw new Error("Fixture source failed")
     return {
       start: {},
       services: {
@@ -111,6 +123,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         async buy({ walletOpens }: { walletOpens: () => void }) {
           walletOpens()
           signatures.push(session.wallet.signer?.address)
+          restsBeforeSigning ??= rests
           return "cancelled" as const
         },
       },
@@ -131,10 +144,14 @@ function storage(entries?: [string, string][]) {
 
 function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<void> }) {
   publish(first)
+  login = signInWithoutWallet
   loads = []
   requests = []
   signatures = []
   rests = 0
+  restsBeforeSigning = undefined
+  answers = 0
+  sourceFails = false
   notice = undefined
   const page = new AbortController()
   const node = { isConnected: true, dataset: {} }
@@ -149,6 +166,7 @@ function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<voi
     sessionStorage: storage(handoff ? [[drawIntentKey, JSON.stringify(handoff.intent)]] : []),
     localStorage: storage(),
     matchMedia: () => new EventTarget(),
+    Element: class {},
     IntersectionObserver: class {
       observe() {}
       disconnect() {}
@@ -228,6 +246,158 @@ test("a guest draw continues after signing in and can retry for the same unselec
     await settle()
     expect(requests).toEqual(["A", "A"])
     expect(loads).toEqual([undefined])
+  } finally {
+    page.abort()
+  }
+})
+
+test("a guest draw continues with the wallet of the sign-in when another wallet appears first", async () => {
+  const page = boot({ ...signedOut, ready: true })
+  login = async (afterLogin) => {
+    publish(selected("A", "embedded"))
+    await settle()
+    publish(selected("A", "external"))
+    afterLogin({ user: "A", address: "external" })
+    return true
+  }
+  try {
+    await settle()
+    draw(new Event("click") as MouseEvent)
+    await settle()
+    await settle()
+    expect(loads).toEqual([undefined, "A", "A"])
+    expect(signatures).toEqual(["external"])
+    // The sound the press started is still there for the pack.
+    expect(restsBeforeSigning).toBe(0)
+  } finally {
+    page.abort()
+  }
+})
+
+/** Goes to another page of the site and comes back. */
+function visitProfile() {
+  for (const path of ["/profile", "/"]) {
+    location.pathname = path
+    window.dispatchEvent(new Event("popstate"))
+  }
+}
+type Waiting = { answer: (address: string) => void; fail: LoginFailure; clock: { now: number } }
+for (const [name, end, told] of [
+  [
+    "the purchase cannot be loaded",
+    async () => {
+      sourceFails = true
+      publish(selected("A", "embedded"))
+      await settle()
+      sourceFails = false
+    },
+    true,
+  ],
+  ["the buyer visits another page", visitProfile],
+  ["the page is left and restored", () => window.dispatchEvent(new Event("pagehide"))],
+  ["another buyer signs in", () => publish(selected("B"))],
+  [
+    "the sign-in names another wallet",
+    ({ answer }) => {
+      answer("other")
+      return settle()
+    },
+  ],
+  [
+    "the wallet goes away after the sign-in named it",
+    ({ answer }) => {
+      publish(selected("A", "external"))
+      answer("external")
+      publish({ ...buyer("A"), wallet: { ...noWallet, kind: "connecting" } })
+    },
+  ],
+  ["five minutes pass", ({ clock }) => (clock.now += 5 * 60_000), true],
+  ["the sign-in is cancelled", ({ fail }) => fail(false)],
+] as [string, (waiting: Waiting) => unknown, boolean?][])
+  test(`a guest draw waiting for its sign-in starts nothing once ${name}`, async () => {
+    const clock = { now: Date.now() }
+    const now = spyOn(Date, "now").mockImplementation(() => clock.now)
+    const page = boot({ ...signedOut, ready: true })
+    let answer: Waiting["answer"]
+    let fail: LoginFailure
+    login = (afterLogin, onFailure) => {
+      answer = (address) => afterLogin({ user: "A", address })
+      fail = onFailure
+      return new Promise(() => {})
+    }
+    try {
+      await settle()
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      if (name !== "the purchase cannot be loaded") publish(selected("A", "embedded"))
+      await end({ answer: answer!, fail: fail!, clock })
+      // The answer the press was waiting for comes all the same.
+      publish(selected("A", "external"))
+      answer!("external")
+      await settle()
+      await settle()
+      expect(signatures).toEqual([])
+      expect(answers).toBe(told ? 1 : 0)
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      expect(signatures).toEqual(["external"])
+    } finally {
+      page.abort()
+      now.mockRestore()
+    }
+  })
+
+for (const [state, account] of [
+  ["one is connected", selected("A")],
+  ["none is chosen", buyer("A")],
+] as const)
+  test(`a guest draw ends when the sign-in names no wallet while ${state}`, async () => {
+    const page = boot({ ...signedOut, ready: true })
+    login = async (afterLogin) => {
+      publish(account)
+      // The answer reaches a purchase that could start at once.
+      await settle()
+      afterLogin({ user: "A", address: undefined })
+      return true
+    }
+    try {
+      await settle()
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      await settle()
+      expect(requests).toEqual([])
+      expect(signatures).toEqual([])
+      publish(selected("A"))
+      await settle()
+      expect(signatures).toEqual([])
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      expect(signatures).toEqual(["wallet-A"])
+    } finally {
+      page.abort()
+    }
+  })
+
+test("a guest draw survives a sign-in that failed and is tried again, for one signature", async () => {
+  const page = boot({ ...signedOut, ready: true })
+  let retry: () => void
+  login = async (afterLogin, onFailure) => {
+    onFailure(true)
+    retry = () => {
+      publish(selected("A"))
+      afterLogin({ user: "A", address: "wallet-A" })
+    }
+    return false
+  }
+  try {
+    await settle()
+    draw(new Event("click") as MouseEvent)
+    await settle()
+    expect(signatures).toEqual([])
+    retry!()
+    await settle()
+    await settle()
+    expect(signatures).toEqual(["wallet-A"])
   } finally {
     page.abort()
   }

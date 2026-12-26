@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import { serve } from "./draw-chain"
 import { useTestWallet } from "./read-only-wallet"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 import { test } from "./test"
@@ -273,6 +275,8 @@ test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and
   isMobile,
 }) => {
   await useTestWallet(page)
+  // The connected wallet's balance and the draw settings.
+  await serve(page, undefined, { injectSigner: false })
   // The wallet's coins answer only when the test says so; until then the placeholders stay.
   const owned = Promise.withResolvers<void>()
   await page.route("**/api/v3/inventory?*", async (route) => {
@@ -695,6 +699,7 @@ test("leaving Gacha adds no pulls to the row the visitor no longer sees", async 
 test("the visible Market coin opens even when new detail requests stop responding", async ({
   page,
 }) => {
+  await answerRent(page)
   const payloads: string[] = []
   const assets: string[] = []
   page.on("request", (request) => {

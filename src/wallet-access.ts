@@ -31,6 +31,7 @@ export function walletAccess(
   connected: readonly ConnectedWallet[],
   preferred: string | null,
   connecting: boolean,
+  loginAddress: string | null = null,
 ): WalletAccess {
   const embedded = linked
     .filter((wallet) => isEmbeddedClient(wallet.client))
@@ -40,15 +41,50 @@ export function walletAccess(
         Number(a.client !== "privy") - Number(b.client !== "privy") ||
         (a.index ?? 0) - (b.index ?? 0),
     )[0]
+  // Without an embedded wallet, the linked accounts alone decide, and the buyer chooses between unclear ones.
   const account =
-    embedded ??
-    (linked.length === 1 ? linked[0] : linked.find((wallet) => wallet.address === preferred)) ??
-    null
+    embedded && loginAddress
+      ? (linked.find(
+          (wallet) => !isEmbeddedClient(wallet.client) && wallet.address === loginAddress,
+        ) ?? null)
+      : (embedded ??
+        (linked.length === 1 ? linked[0] : linked.find((wallet) => wallet.address === preferred)) ??
+        null)
   const signer = account && connected.find((wallet) => wallet.address === account.address)
   if (account && signer) return { kind: "connected", account, signer }
   if (connecting) return { kind: "connecting", account, signer: null }
   if (account) return { kind: "disconnected", account, signer: null }
   return { kind: linked.length ? "unselected" : "creating", account: null, signer: null }
+}
+
+// The kinds of linked account in Privy 3.53.0 that carry no wallet. `smart_wallet`, `cross_app` (another app's
+// wallets), `farcaster` (its owner's address) and `authorization_key` are left out, as is any kind added later.
+const withoutWallet = new Set([
+  "email",
+  "phone",
+  "passkey",
+  "telegram",
+  "custom_auth",
+  "google_oauth",
+  "twitter_oauth",
+  "discord_oauth",
+  "github_oauth",
+  "spotify_oauth",
+  "instagram_oauth",
+  "tiktok_oauth",
+  "line_oauth",
+  "twitch_oauth",
+  "linkedin_oauth",
+  "apple_oauth",
+])
+
+/** Whether every wallet linked to the buyer is one this site made. An unknown account counts as another wallet. */
+export function onlyEmbeddedWallets(
+  accounts: readonly { type: string; walletClientType?: string }[],
+) {
+  return accounts.every(({ type, walletClientType }) =>
+    type === "wallet" ? isEmbeddedClient(walletClientType) : withoutWallet.has(type),
+  )
 }
 
 /** A fresh SIWS completion can remember a wallet only when the SDK evidence agrees. */

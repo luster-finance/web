@@ -13,6 +13,7 @@ import type { PurchaseServices } from "../../src/gacha/purchase"
 import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-record"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
+import { onlyEmbeddedWallets } from "../../src/wallet-access"
 import {
   isDrawProof,
   isScenario,
@@ -48,7 +49,7 @@ const sampleCheck = (check: Check): BlockCheck =>
     : { kind: check }
 
 /** The design review names its samples with one word. These are the ones that show a purchase. */
-const reviews: Record<string, { check?: Check; delivers?: number; press?: true }> = {
+const reviews: Record<string, { check?: Check; delivers?: number; press?: true; opened?: true }> = {
   result: { check: "matched" },
   opening: { delivers: 10 },
   "opening-alt": { delivers: 62 },
@@ -58,6 +59,13 @@ const reviews: Record<string, { check?: Check; delivers?: number; press?: true }
   "pack-common": { delivers: 35 },
   "pack-measure": { delivers: 55 },
   approval: { press: true },
+  "draw-again": { delivers: 35, opened: true },
+}
+
+/** How the sample buyer can sign in, as Privy lists it. */
+const signIns = {
+  email: [{ type: "email" }, { type: "wallet", walletClientType: "privy" }],
+  wallet: [{ type: "wallet", walletClientType: "phantom" }],
 }
 
 type Options = ReturnType<typeof params> & { price: number }
@@ -67,19 +75,31 @@ function params() {
   const review = reviews[query.get("review") ?? ""] ?? {}
   const proofParam = import.meta.env.MODE === "pr-preview" ? query.get("draw-proof") : null
   const drawProof = isDrawProof(proofParam) ? proofParam : undefined
+  const external = query.get("wallet") === "external"
   return {
     scenario: query.get("purchase"),
     check: (query.get("check") as Check | null) ?? review.check ?? (drawProof ? "matched" : null),
     drawProof,
     refused: query.get("refused") as Refusal | null,
     ending: (query.get("ending") ?? "delivered") as Ending,
-    external: query.get("wallet") === "external",
+    external,
+    signIn: signIns[query.get("login") === "email" && !external ? "email" : "wallet"],
+    /**
+     * "late" keeps the fee off the panel until a press. "raised" costs more at the press than on the screen.
+     * "loading", "unavailable" and "pending" (until a press) answer the page's own reads, so they reach every fee row.
+     */
+    fee: query.get("fee"),
     paid: Number(query.get("paid")) || undefined,
-    /** Seconds from the approval to the end, to do something else on the page in between. */
+    /**
+     * Seconds from the approval to the end, to do something else on the page in between. When the signature of a buyer
+     * without an external wallet timed out, "You can draw again." waits as long, so both sentences can be read.
+     */
     wait: Number(query.get("wait")) || 5,
     /** Seconds from there until the money of an `ending=refunded` is back. */
     refund: Number(query.get("refund")) || 4,
     delivers: review.delivers,
+    /** Starts at the result of the coin it delivers, with the pack already skipped. */
+    opened: review.opened,
     /** Presses the button once the page is ready, to open what only a press shows. */
     press: review.press ?? query.get("press") === "1",
   }
@@ -123,16 +143,51 @@ function approve(price: number, signal: AbortSignal) {
   return approval.promise
 }
 
+/** Skips the first pack as its own button does. The next one is the buyer's to open. */
+function skipPack(signal: AbortSignal) {
+  const observer = new MutationObserver(() => {
+    const skip = document.querySelector<HTMLElement>(".pack-skip")
+    if (!skip) return
+    observer.disconnect()
+    skip.click()
+  })
+  observer.observe(document.body, { childList: true })
+  signal.addEventListener("abort", () => observer.disconnect(), { once: true })
+}
+
+/** Holds the page's reads of the fee until `answerFee`, past the time limit that would turn them into a dash. */
+let answerFee = () => {}
+function holdFee() {
+  const { fetch } = globalThis
+  const { promise, resolve } = Promise.withResolvers<void>()
+  answerFee = resolve
+  const held = async (...[input, init]: Parameters<typeof fetch>) => {
+    const { body } = init ?? {}
+    if (typeof body !== "string" || !body.includes("getMinimumBalanceForRentExemption"))
+      return fetch(input, init)
+    await promise
+    return fetch(input, { ...init, signal: null })
+  }
+  globalThis.fetch = Object.assign(held, fetch)
+}
+
 type Chain = { pool: Pool; intake: Intake; cost: number | null }
 
 /** Reads and one purchase against a sample chain. Only an approved sample purchase or a test moves it. */
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, external, price, paid = price, delivers, wait, refund }: Options,
+  { refused, ending, external, signIn, fee, price, paid = price, delivers, wait, refund }: Options,
   { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
 ): PurchaseServices<SavedPurchase> {
+  const embeddedSession = () => onlyEmbeddedWallets(signIn)
+  const poolAt =
+    start.after?.kind === "signatureTimeout" && embeddedSession()
+      ? performance.now() + wait * 1_000
+      : 0
   let approvedAt: number | undefined
+  // The first press reads the late fee. From then on every read answers, as after a slow start.
+  let feeRead = fee !== "late"
   let signatures = 0
   let refusals = 0
   const answer = <T extends string>(value: T) =>
@@ -142,24 +197,37 @@ function sampleServices(
   }
   count()
   return {
-    readPool: () => (start.checking ? never : answer(chain.pool)),
+    async readPool() {
+      if (start.checking) return never
+      const held = poolAt - performance.now()
+      if (held > 0) await after(held)
+      return answer(chain.pool)
+    },
     readIntake: () => answer(chain.intake),
     async readCost() {
+      const pressed = action.dataset.purchaseStep === "preparing"
+      feeRead ||= pressed
+      if (!feeRead) return never
       await after(300)
-      return chain.cost ?? unavailable()
+      if (chain.cost === null) return unavailable()
+      return chain.cost + (fee === "raised" && pressed ? 500_000 : 0)
     },
     async canPay() {
       const balance = await readBalance(buyer, false)
       if (balance === null) throw new Error("The sample wallet changed")
       return balance >= balanceForDraw(price, await networkCost())
     },
-    async buy({ walletOpens, signed, submitted }) {
+    embeddedSession,
+    async buy({ walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
       if (ending === "unprepared") return "unprepared"
       walletOpens()
       signatures++
       count()
-      if (!(await approve(paid, signal))) return external ? "walletDidNotSign" : "cancelled"
+      // The page decides by the amounts on screen and src/privy.ts by the sign-in, here as in the real purchase.
+      const confirms = !hideWalletUI || !embeddedSession()
+      if (confirms && !(await approve(paid, signal)))
+        return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"
       const signedAt = performance.now()
       action.dataset.purchase = `sample-${signatures}`
@@ -276,6 +344,7 @@ function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?
       sheet?.close()
       document.querySelector<HTMLElement>("#m-action button")?.click()
     },
+    signal,
     fixture ? () => fixture.promise : undefined,
   )
   sheet = openResultSheet(card, { fullHeight: true, opener: null })
@@ -313,6 +382,8 @@ export async function purchaseSource({
   moves = {}
   if (wallet && !opened) {
     opened = true
+    if (options.fee === "pending") holdFee()
+    if (options.opened) skipPack(signal)
     if (options.check && !options.scenario)
       showResult(options.check, buyer, signal, options.drawProof)
     // After the page has started the purchase this source belongs to.
@@ -321,16 +392,23 @@ export async function purchaseSource({
   }
   const replaced = Promise.withResolvers<void>()
   replace = replaced.resolve
-  const fee = new URLSearchParams(location.search).get("fee")
-  const fixtureCost = fee === "loading" || fee === "unavailable"
+  const { fee } = options
+  if (fee === "late") state.cost = undefined
+  const fixtureCost = fee === "loading" || fee === "unavailable" || fee === "pending"
+  const action = document.getElementById("m-action")!
   const services = sampleServices(state, chain, options, {
-    action: document.getElementById("m-action")!,
+    action,
     buyer,
     signal,
   })
+  if (state.after?.kind === "signatureTimeout")
+    state.after = { ...state.after, embedded: services.embeddedSession() }
   if (fixtureCost) {
     state.cost = fee === "unavailable" ? null : undefined
-    services.readCost = async () => (await networkCost()).cost
+    services.readCost = async () => {
+      if (action.dataset.purchaseStep === "preparing") answerFee()
+      return (await networkCost()).cost
+    }
   }
   return {
     start: options.delivers

@@ -51,6 +51,8 @@ export function mountPrivy() {
   rpc.searchParams.set("lamports", String(lamports ?? "unreadable"))
   const fee = query.get("fee")
   if (fee === "loading" || fee === "unavailable") rpc.searchParams.set("fee", fee)
+  // The page keeps an answer per address for a minute. A reload has to wait for its own.
+  if (fee === "pending") rpc.searchParams.set("visit", String(Date.now()))
   clusters.devnet.rpc = rpc.href
   scenario = query.get("wallet-reload")
   if (scenario === "unselected") publish(unselected)

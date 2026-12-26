@@ -16,12 +16,27 @@ function watchEarlyMenuPress(
   let press = 0
   // The press this script makes itself, once the mark is on screen.
   let repeating = false
+  // Whether an earlier press may already have the browser on its way to another page.
+  let leaving = false
   const clear = () => {
     press++
     clearTimeout(timer)
     cancelAnimationFrame(frame)
     marked?.removeAttribute("data-opening")
     marked = null
+  }
+  const clearOnceStaying = () => {
+    const mine = press
+    setTimeout(() =>
+      stays(
+        () => press === mine,
+        () => {
+          leaving = false
+          clear()
+        },
+        resumes,
+      ),
+    )
   }
   // WebKit draws no frame from the start of a navigation until the next page. So the press waits for the frame that
   // shows the mark. Pressing the link again, instead of setting the location, leaves the rest to the browser or, if it
@@ -32,8 +47,7 @@ function watchEarlyMenuPress(
         repeating = true
         link.click()
         repeating = false
-        const mine = press
-        setTimeout(() => stays(() => press === mine, clear, resumes))
+        clearOnceStaying()
       })
     })
   }
@@ -51,13 +65,10 @@ function watchEarlyMenuPress(
       )
         return
       const link = event.target.closest<HTMLAnchorElement>("a[href]")
-      if (
-        !link ||
-        link.target ||
-        link.hasAttribute("download") ||
-        link.relList.contains("external")
-      )
-        return
+      if (!link || link.target || link.hasAttribute("download")) return
+      const waits = !leaving
+      leaving = true
+      if (link.relList.contains("external")) return
       const menu = link.closest("#main-navigation")
       const early = menu && !menu.hasAttribute(routed)
       if (repeating && early) return
@@ -70,17 +81,24 @@ function watchEarlyMenuPress(
         return
       marked = link
       link.setAttribute("data-opening", "")
-      if (webkit) {
+      if (webkit && waits) {
+        leaving = false
         event.preventDefault()
         event.stopImmediatePropagation()
         pressAfterFrame(link)
       }
+      // No frame comes while the browser is leaving, so this press goes on at once.
+      else if (webkit) clearOnceStaying()
       // Chromium reports neither an empty response nor a stop after the start-up has replaced the history entry.
       else timer = window.setTimeout(clear, 30_000)
     },
     { capture: true },
   )
-  for (const event of ["pagehide", "popstate"]) window.addEventListener(event, clear)
+  for (const event of ["pagehide", "popstate"])
+    window.addEventListener(event, () => {
+      leaving = false
+      clear()
+    })
   if (webkit) return
   // Replacing the history entry during the start-up reports the pending page as aborted, although it keeps loading. The
   // replacement announces itself in the same task. A stopped load announces nothing more.

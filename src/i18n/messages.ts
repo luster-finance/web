@@ -461,6 +461,13 @@ const messages = {
   "(opens in a new tab)": ["（新しいタブで開く）", "（在新标签页中打开）", "(새 탭에서 열기)"],
   Market: ["マーケット", "市场", "마켓"],
   Profile: ["マイページ", "个人主页", "프로필"],
+  "https://docs.luster.finance": [
+    "https://docs.luster.finance/ja",
+    "https://docs.luster.finance",
+    "https://docs.luster.finance",
+  ],
+  "About Luster": ["Lusterについて", "关于 Luster", "Luster 소개"],
+  Contact: ["問い合わせ", "联系我们", "문의하기"],
   Language: ["言語", "语言", "언어"],
   "Recent pulls": ["最近の抽選", "最近抽取", "최근 추첨"],
   "Coin gacha": ["コインガチャ", "硬币扭蛋", "코인 뽑기"],

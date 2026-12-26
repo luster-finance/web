@@ -35,9 +35,9 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       const { sources }: { sources: string[] } = JSON.parse(
         readFileSync(join(staging, name + ".map"), "utf8"),
       )
-      return sources.some((source) => source.endsWith("/src/i18n/switcher.tsx"))
+      return sources.some((source) => source.endsWith("/src/site-menu.ts"))
     })
-    if (!chunk) throw new Error("No private map for the preferences component")
+    if (!chunk) throw new Error("No private map for the menu")
     const key = "client-errors/" + release + "/" + chunk + ".map"
     const uploaded = await request.put(
       explorer + "/r2/buckets/luster-client-sourcemaps/objects/" + encodeURIComponent(key),
@@ -72,22 +72,20 @@ test("report an uncaught error, a rejection and a React boundary through the sam
     name: oldClient ? "Settings" : "Menu",
     exact: !oldClient,
   })
-  const currentLanguage = oldClient
-    ? null
-    : page.getByRole("menuitem", { name: "日本語", exact: true })
+  const firstRow = oldClient ? null : page.getByRole("menuitem", { name: /^Docs/ })
   await expect(async () => {
     if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click()
     await expect(trigger).toHaveAttribute("aria-expanded", "true", { timeout: 1000 })
   }).toPass({ timeout: 30000 })
-  if (currentLanguage) {
-    await expect(currentLanguage).toBeVisible()
-    await expect(currentLanguage).toBeFocused()
+  if (firstRow) {
+    await expect(firstRow).toBeVisible()
+    await expect(firstRow).toBeFocused()
   }
   if (analytics)
     await expect.poll(() => analytics.names.filter((n) => n === "page_view")).toEqual(["page_view"])
   await trigger.click()
   await expect(trigger).toHaveAttribute("aria-expanded", "false")
-  if (currentLanguage) await expect(currentLanguage).toBeHidden()
+  if (firstRow) await expect(firstRow).toBeHidden()
   const url = baseURL + "/api/client-errors"
   const receive = () =>
     page.waitForResponse((res) => res.url() === url && res.request().method() === "POST")
@@ -117,17 +115,18 @@ test("report an uncaught error, a rejection and a React boundary through the sam
   const uncaught = await uncaughtReport
   expect(uncaught.status()).toBe(204)
   const second = receive()
-  // Opening the menu focuses the first available language in a React effect.
+  // Opening the menu focuses its first row in a React effect.
   await page.evaluate(
     (current) => {
-      HTMLButtonElement.prototype.focus = function (options) {
+      const focus = Reflect.get(HTMLElement.prototype, "focus") as (options?: FocusOptions) => void
+      HTMLElement.prototype.focus = function (options) {
         if (this.matches(current)) {
           throw new TypeError("synthetic_private_marker")
         }
-        return HTMLElement.prototype.focus.call(this, options)
+        return focus.call(this, options)
       }
     },
-    oldClient ? "[lang][aria-pressed=true]" : ".menu-languages button[lang=ja]",
+    oldClient ? "[lang][aria-pressed=true]" : ".menu-row",
   )
   await trigger.click()
   const caught = await second
@@ -163,8 +162,8 @@ test("report an uncaught error, a rejection and a React boundary through the sam
       expect(await script.text()).not.toMatch(/\/\/[#@] sourceMappingURL=/)
       expect((await request.get(script.url() + ".map")).status()).toBe(404)
       if (local) {
-        const lines = readFileSync("src/i18n/switcher.tsx", "utf8").split("\n")
-        const start = lines.findIndex((text) => text.startsWith("function focusRow("))
+        const lines = readFileSync("src/site-menu.ts", "utf8").split("\n")
+        const start = lines.findIndex((text) => text.startsWith("export function focusMenuRow("))
         const line = lines.findIndex(
           (text, index) => index > start && text.trimStart().startsWith("row.focus("),
         )
@@ -192,7 +191,7 @@ test("report an uncaught error, a rejection and a React boundary through the sam
               expect.objectContaining({
                 ...frame,
                 original: {
-                  file: "src/i18n/switcher.tsx",
+                  file: "src/site-menu.ts",
                   line: line + 1,
                   column: lines[line].indexOf("focus") + 1,
                 },

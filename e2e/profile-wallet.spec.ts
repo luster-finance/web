@@ -77,7 +77,7 @@ test("an old Pulls row cannot open a result while the wallet is changing", async
 
 async function openAccountCopy(page: Page, name: string) {
   const avatar = page.locator(".account-trigger")
-  const menu = page.locator("#account-menu")
+  const menu = page.locator("#site-menu-panel")
   const copy = menu.getByRole("menuitem", { name, exact: true })
   await expect(avatar).toBeVisible()
   await avatar.focus()
@@ -258,16 +258,17 @@ test("Account discards a pending copy when the wallet changes", async ({ isMobil
     })
   })
   await profile(page, "en", "result")
-  const { menu } = await openAccountCopy(page, "Copy address")
+  const { menu, copy } = await openAccountCopy(page, "Copy address")
   await page.keyboard.press("Enter")
   await expect.poll(() => page.evaluate(() => "finishAccountCopy" in window)).toBe(true)
   await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-  await expect(menu).toHaveCount(0)
+  // The menu stays open and shows the new wallet.
+  await expect(menu).toContainText("cGf")
   await expect(wallet(page).locator(".wallet-id").getByRole("link")).toHaveAttribute(
     "href",
     /cGfHiC/,
   )
-  const { copy } = await openAccountCopy(page, "Copy address")
+  await expect(copy).toBeFocused()
 
   await page.evaluate(() => {
     ;(window as unknown as { finishAccountCopy: () => void }).finishAccountCopy()

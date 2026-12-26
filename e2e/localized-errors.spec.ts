@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
 import { markDocument } from "./same-document"
-import { openLanguageMenu } from "./site-menu"
+import { openLanguageMenu, openMenu } from "./site-menu"
 
 const missingPath = "/localized-error-example/missing"
 const copy = {
@@ -51,17 +51,18 @@ const copy = {
   },
 }
 
-async function breakLanguageMenu(page: Page, digest?: string) {
+async function breakMenu(page: Page, digest?: string) {
   // Like the reporting test, throw from the menu's layout effect on the next real click.
   await page.evaluate((digest) => {
-    HTMLButtonElement.prototype.focus = function (options) {
-      if (this.matches(".menu-languages button")) {
+    const focus = Reflect.get(HTMLElement.prototype, "focus") as (options?: FocusOptions) => void
+    HTMLElement.prototype.focus = function (options) {
+      if (this.matches(".menu-row")) {
         throw Object.assign(new TypeError("Synthetic menu error"), { digest })
       }
-      return HTMLElement.prototype.focus.call(this, options)
+      return focus.call(this, options)
     }
   }, digest)
-  await openLanguageMenu(page)
+  await openMenu(page)
 }
 
 for (const [locale, text] of Object.entries(copy)) {
@@ -111,7 +112,7 @@ for (const [locale, text] of Object.entries(copy)) {
     await page.emulateMedia({ colorScheme: locale === "ja" ? "dark" : "light" })
     await page.goto("/market?lang=" + locale)
     await page.goto(path)
-    await breakLanguageMenu(page)
+    await breakMenu(page)
     const heading = page.getByRole("heading", { level: 1 })
     await expect(heading, `${locale} global error heading`).toHaveText(text.error, {
       timeout: 5000,
@@ -127,12 +128,12 @@ for (const [locale, text] of Object.entries(copy)) {
     await expect(page).toHaveURL(path)
     await expect(page.locator(".profile h1")).toBeVisible()
     expect(await sameDocument()).toBe(false)
-    await breakLanguageMenu(page)
+    await breakMenu(page)
     await page.getByRole("button", { name: text.back, exact: true }).click()
     await expect(page).toHaveURL("/market?lang=" + locale)
 
     await page.goto(path)
-    await breakLanguageMenu(page, "208")
+    await breakMenu(page, "208")
     await expect(heading).toHaveText(text.error)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
     await expect(page.getByText(text.server, { exact: true })).toBeVisible()
@@ -157,7 +158,7 @@ test.describe("error page language fallbacks", () => {
     })
     // vinext shows its own error page over a directly opened 404, so break a regular page.
     await page.goto("/profile?lang=unsupported")
-    await breakLanguageMenu(page)
+    await breakMenu(page)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.ko.error)
     await expect(page.locator("html")).toHaveAttribute("lang", "ko")
   })
@@ -181,7 +182,7 @@ test.describe("error page language fallbacks", () => {
       }
     })
     await page.context().setOffline(true)
-    await breakLanguageMenu(page)
+    await breakMenu(page)
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.en.error, {
       timeout: 5000,
     })

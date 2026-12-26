@@ -226,6 +226,31 @@ test("an expired Market press shows a notice after arriving at Gacha", async ({ 
   }
 })
 
+test("Profile keeps the server's controls for the first wallet and none of them for the next", async ({
+  page,
+}) => {
+  await serve(page, testChain({ buyer: a }))
+  await installSession(page, alice, null)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+  await page.goto("/profile?lang=en")
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  const wallet = page.locator("#p-wallet")
+  const controls = wallet.locator(".wallet-actions .btn")
+  const shown = (address: string) => wallet.locator(`.wallet-id a[href*="${address}"]`)
+  await expect(controls).toHaveCount(2)
+  const served = await controls.elementHandles()
+  const connected = () => Promise.all(served.map((node) => node.evaluate((el) => el.isConnected)))
+  await changeWallet(page, alice)
+  await expect(shown(alice.address)).toBeVisible()
+  expect(await connected()).toEqual([true, true])
+  await changeWallet(page, changedWallet)
+  await expect(shown(changedWallet.address)).toBeVisible()
+  await expect(shown(alice.address)).toHaveCount(0)
+  expect(await connected()).toEqual([false, false])
+  await expect(controls).toHaveText(["Add SOL", "Draw now"])
+  await expect(controls.first()).toBeEnabled()
+})
+
 test("a Market press before the buyer is ready only shows a notice at Gacha", async ({ page }) => {
   const { control } = await serve(page, testChain({ buyer: a }))
   const calls = await installSession(page, alice, null)

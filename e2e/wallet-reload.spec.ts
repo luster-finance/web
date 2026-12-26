@@ -243,7 +243,10 @@ for (const clickCount of [1, 2])
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-/** Holds the file with the shared parts of every page, so React has started but has not reached the links. */
+/**
+ * Holds the file with the shared parts of every page, so React has started but has not reached the links. The browser
+ * context must not have read it before: WebKit takes a file it kept in memory without asking this route.
+ */
 async function holdHydration(page: Page) {
   const manifest: Record<string, { file: string; dynamicImports?: string[] }> = JSON.parse(
     readFileSync("dist/client/.vite/manifest.json", "utf8"),
@@ -254,23 +257,31 @@ async function holdHydration(page: Page) {
       dynamicImports?.includes("src/edition/market.ts"),
   )
   const held = Promise.withResolvers<void>()
+  const released = Promise.withResolvers<void>()
   await page.route("/" + shell![1].file, async (route) => {
-    await held.promise
+    held.resolve()
+    await released.promise
     await route.fallback().catch(() => {})
   })
-  return held.resolve
+  return { held: held.promise, release: released.resolve }
 }
 
 for (const path of ["/profile", "/coins/10"])
   test(`Draw now pressed on ${path} while React hydrates it asks for one signature`, async ({
-    page,
+    browser,
+    context,
+    page: earlier,
   }) => {
+    await setup(earlier)
+    await signIn(earlier)
+    const returning = await browser.newContext({ storageState: await context.storageState() })
+    const page = await returning.newPage()
     const { control, requests } = await setup(page)
-    await signIn(page)
-    const hydrate = await holdHydration(page)
+    const hydration = await holdHydration(page)
     await page.goto(path + "?lang=en", { waitUntil: "commit" })
     const link = page.locator("#content a[data-free-draw]")
     await expect(link).toBeVisible()
+    await hydration.held
     await page.waitForFunction(() =>
       Object.keys(document).some((name) => name.startsWith("_reactListening")),
     )
@@ -279,12 +290,13 @@ for (const path of ["/profile", "/coins/10"])
     ).toBe(false)
     await link.click({ noWaitAfter: true })
     await expect(page).toHaveURL("/?lang=en")
-    hydrate()
+    hydration.release()
     await expect.poll(() => requests.signatures).toBe(1)
     await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
-    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(requests).toEqual({ connects: 1, signatures: 1 })
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
+    await returning.close()
   })
 
 // A press on the screen that the Profile menu opens over Gacha, before Profile itself arrives.

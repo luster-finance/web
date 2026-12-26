@@ -98,7 +98,7 @@ export function rememberDrawAccount(
   } catch {}
 }
 
-/** A new document of a signed-out tab starts without an account, so only an account is stored. */
+/** Only a signed-in account is stored. */
 export function rememberTabAccount(account: DrawAccount | null) {
   drawTab().tabAccount = account
   try {

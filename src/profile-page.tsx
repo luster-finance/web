@@ -6,7 +6,7 @@ import type { Display } from "./i18n/server"
 // Each panel carries the signed-out notes and placeholders of the final size. The browser shows the notes only
 // once it knows the visitor is signed out (`html[data-session=out]`), so the screen a menu press draws and the
 // page the router commits agree from their first frame. Profile's module then fills the panels.
-export function ProfilePage({ display }: { display: Display }) {
+export function ProfilePage({ display, rentReturns }: { display: Display; rentReturns: boolean }) {
   const { copy, attrs } = labels(display)
   // The module's sign-in button, which signs in only once the module has replaced it.
   const signIn = (
@@ -36,7 +36,7 @@ export function ProfilePage({ display }: { display: Display }) {
             </p>
           </div>
           <div className="wallet-purchase">
-            <DrawCost id="profile-draw-cost" display={display} stacked />
+            <DrawCost id="profile-draw-cost" display={display} rentReturns={rentReturns} stacked />
             <div className="wallet-actions">
               <button type="button" className="btn btn-secondary" aria-disabled="true">
                 {copy("Add SOL")}

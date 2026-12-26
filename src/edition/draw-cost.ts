@@ -35,24 +35,39 @@ function whenVisibleAfter(retryAt: number, signal: AbortSignal) {
   })
 }
 
+const RETRY_MS = 5_000
+const SLOWEST_RETRY_MS = 60_000
+
+/** Reads until there is an answer, with longer and longer waits. `wait` says whether anyone still needs it. */
+export async function readUntilKnown<T>({
+  read,
+  onUnreadable,
+  wait,
+}: {
+  read: () => Promise<T>
+  onUnreadable: () => void
+  wait: (until: number) => Promise<boolean>
+}): Promise<T | undefined> {
+  for (let delay = RETRY_MS; ; delay = Math.min(delay * 2, SLOWEST_RETRY_MS)) {
+    try {
+      return await read()
+    } catch (error) {
+      onUnreadable()
+      const limited = error instanceof NetworkCostRateLimit ? error.retryAt : 0
+      if (!(await wait(Math.max(limited, Date.now() + delay)))) return
+    }
+  }
+}
+
 export async function mountDrawCost(root: HTMLElement, signal: AbortSignal) {
   const node = root.querySelector<HTMLElement>(".draw-cost-fee")!
-  showDrawFee(node, cachedNetworkCost()?.cost)
   const active = () => !signal.aborted && node.isConnected
-  const paint = (cost: number | null) => {
-    if (active()) showDrawFee(node, cost)
-  }
-  const read = async () => {
-    const value = await networkCost()
-    paint(value.cost)
-    return value
-  }
-  try {
-    return await read()
-  } catch (error) {
-    paint(null)
-    if (!active()) return
-    const retryAt = error instanceof NetworkCostRateLimit ? error.retryAt : Date.now() + 5_000
-    if ((await whenVisibleAfter(retryAt, signal)) && active()) return read().catch(() => undefined)
-  }
+  showDrawFee(node, cachedNetworkCost()?.cost)
+  const value = await readUntilKnown({
+    read: () => networkCost(),
+    onUnreadable: () => active() && showDrawFee(node, null),
+    wait: async (until) => active() && (await whenVisibleAfter(until, signal)) && active(),
+  })
+  if (value && active()) showDrawFee(node, value.cost)
+  return value
 }

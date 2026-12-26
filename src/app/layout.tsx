@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 
 import { measurement } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
+import { drawIntentPageScript } from "../edition/draw-intent"
 import { requestRentReturn } from "../gacha/rent-return.server"
 import { headerScrollScript } from "../header-scroll"
 import { labels } from "../i18n/labels"
@@ -40,7 +41,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: documentMotionScript + menuPressScript + headerScrollScript + sessionHintScript,
+            __html:
+              documentMotionScript +
+              menuPressScript +
+              headerScrollScript +
+              sessionHintScript +
+              drawIntentPageScript,
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />

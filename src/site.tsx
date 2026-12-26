@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { AnalyticsScreen } from "./analytics/screen"
+import { requestRentReturn } from "./gacha/rent-return.server"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
 import { SiteMenu } from "./i18n/switcher"
@@ -83,7 +84,7 @@ export async function Site({ children }: { children: ReactNode }) {
           </SiteMenu>
         </div>
       </header>
-      <PageFrame drawBar={<DrawBar display={d} />}>
+      <PageFrame drawBar={<DrawBar display={d} rentReturns={await requestRentReturn()} />}>
         {import.meta.env.MODE === "design-review" && (
           <a className="review-note" href="/design-review">
             Design review · Simulated · 状態一覧

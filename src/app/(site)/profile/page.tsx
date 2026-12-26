@@ -1,3 +1,4 @@
+import { requestRentReturn } from "../../../gacha/rent-return.server"
 import { requestDisplay } from "../../../i18n/server"
 import { ProfilePage } from "../../../profile-page"
 import { metadataFor } from "../../../routes"
@@ -8,7 +9,7 @@ export async function generateMetadata() {
 export default async function Page() {
   return (
     <Screen path="/profile">
-      <ProfilePage display={await requestDisplay()} />
+      <ProfilePage display={await requestDisplay()} rentReturns={await requestRentReturn()} />
     </Screen>
   )
 }

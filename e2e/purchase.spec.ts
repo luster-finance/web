@@ -1420,7 +1420,7 @@ async function confirmByEmail(page: Page) {
   }
 }
 
-test("closing the confirmation is not a failure, and the next press asks to confirm again", async ({
+test("closing the confirmation is not a failure, and a press after the fee rises again asks to confirm again", async ({
   page,
 }) => {
   const { chain, service, modal, approve, draw } = await confirmByEmail(page)

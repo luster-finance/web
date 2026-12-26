@@ -401,7 +401,7 @@ export function signingOptions(standardWallet: object, uiOptions?: SignTransacti
 }
 
 // Privy reports a closed confirmation, or the screen it opens first, as a failure to connect. Only the cause tells that
-// the buyer closed it. After a failure on the same screen, the cause is that failure.
+// the buyer closed it. While the screen shows a failure, the cause is that failure, until the buyer presses Retry.
 const closedByBuyer = new Set([
   "User exited the modal before submitting the transaction",
   "User exited before wallet could be connected",

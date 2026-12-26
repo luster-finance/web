@@ -1690,11 +1690,16 @@ test.describe("submitted pack opening", () => {
           })
       })
 
-  /** Counts the pieces of the reveal that are set up, and the timers that end within a frame, as the setup's do. */
+  /**
+   * Counts the pieces of the reveal that are set up, and the timers that end within a frame, as the setup's do. The sound
+   * is off: its recording is taken apart with such timers too, whenever the network brings it.
+   */
   async function watchSetup(page: Page) {
     await page.addInitScript(() => {
-      const setup = { moves: 0, timers: 0 }
+      localStorage.setItem("luster-pack-audio", "off")
+      const setup = { moves: 0, timers: 0, resizes: 0 }
       Object.assign(window, { setup })
+      window.addEventListener("resize", () => setup.resizes++)
       window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
         construct(target, args, self) {
           setup.moves++
@@ -1709,7 +1714,8 @@ test.describe("submitted pack opening", () => {
     })
     const read = () =>
       page.evaluate(
-        () => (window as unknown as { setup: Record<"moves" | "timers", number> }).setup,
+        () =>
+          (window as unknown as { setup: Record<"moves" | "timers" | "resizes", number> }).setup,
       )
     const timersIn = async (ms: number) => {
       const { timers } = await read()
@@ -1722,7 +1728,7 @@ test.describe("submitted pack opening", () => {
       await expect.poll(() => timersIn(300)).toBe(0)
       return (await read()).moves
     }
-    return { read, timersIn, settled }
+    return { read, settled }
   }
 
   for (const reason of ["a finger", "reduced motion"] as const)
@@ -1736,22 +1742,23 @@ test.describe("submitted pack opening", () => {
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")
       const moves = await setup.settled()
       // A new page size asks for the whole setup again.
-      const resizeWhileHeld = async () => {
+      const resizeWhileHeld = async (attribute: string, value: string) => {
+        await expect(opening(page)).toHaveAttribute(attribute, value)
+        const { timers, resizes } = await setup.read()
         const { width, height } = page.viewportSize()!
         await page.setViewportSize({ width, height: height - 40 })
-        await page.waitForTimeout(200)
-        expect(await setup.timersIn(500)).toBeLessThan(5)
-        expect((await setup.read()).moves).toBe(moves)
+        await expect.poll(async () => (await setup.read()).resizes).toBeGreaterThan(resizes)
+        await page.waitForTimeout(500)
+        expect(await setup.read()).toMatchObject({ moves, timers })
+        await expect(opening(page)).toHaveAttribute(attribute, value)
       }
       if (reason === "a finger")
-        await swipe(page, 0.5, isMobile && browserName === "chromium", async () => {
-          await expect(opening(page)).toHaveAttribute("data-phase", "drag")
-          await resizeWhileHeld()
-        })
+        await swipe(page, 0.5, isMobile && browserName === "chromium", () =>
+          resizeWhileHeld("data-phase", "drag"),
+        )
       else {
         await page.emulateMedia({ reducedMotion: "reduce" })
-        await expect(opening(page)).toHaveAttribute("data-rm", "1")
-        await resizeWhileHeld()
+        await resizeWhileHeld("data-rm", "1")
         await page.emulateMedia({ reducedMotion: "no-preference" })
       }
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")

@@ -26,7 +26,10 @@ function subscribeToDisplay(change: () => void) {
 function relabel(path: PagePath | null, locale: Locale) {
   const url = new URL(location.href)
   url.searchParams.set("lang", locale)
-  history.replaceState(null, "", url)
+  // Keeps the marks of an open purchase. The router adds its own keys, and with them given back it would take this for
+  // a write of its own and miss the new address.
+  const own = Object.entries(history.state ?? {}).filter(([key]) => !key.startsWith("__vinext_"))
+  history.replaceState(own.length ? Object.fromEntries(own) : null, "", url)
   const meta = metadataFor(path, locale)
   for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-locale-path]"))
     a.href = a.dataset.localePath + "?lang=" + locale + a.hash

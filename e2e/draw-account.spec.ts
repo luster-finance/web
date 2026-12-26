@@ -447,6 +447,45 @@ for (const { from, signedIn, leave, back, early } of [
     }
   })
 
+test("a menu press while an early draw press is on its way opens that menu page and draws nothing", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const { hold, release } = await holdGachaScript(page)
+  release()
+  await page.goto("/coins/10?lang=en")
+  await expect(account(page)).toBeVisible()
+  const shell = Promise.withResolvers<void>()
+  hold.shell = shell
+  await page.reload({ waitUntil: "commit" })
+  await expect(drawLink(page)).toBeVisible()
+  const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  // Read before the page starts to leave, when it may answer nothing.
+  const market = (await menu("/market").boundingBox())!
+  const resume = await holdGacha(page)
+  try {
+    const gacha = page.waitForRequest((request) => new URL(request.url()).pathname === "/")
+    await drawLink(page).click({ noWaitAfter: true })
+    await gacha
+    const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/market")
+    await page.mouse.click(market.x + market.width / 2, market.y + market.height / 2)
+    await asked
+    resume()
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/market")
+    shell.resolve()
+    await expect(account(page)).toBeVisible()
+    await menu("/").click()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+  } finally {
+    resume()
+    shell.resolve()
+  }
+})
+
 for (const [way, move] of [
   [
     "Back within the page",

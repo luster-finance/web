@@ -23,7 +23,7 @@ WebKit はページを離れ始めると、取得中の JS を取り消す。Rea
 | 離れていない                                 | 約0.25秒後にエラー画面を出す                                               |
 | 30秒たっても分からない                       | エラー画面を出す。次のページが届く途中かもしれないので、再読み込みはしない |
 
-画面が残るかは、小さな`data:`の画像が0.25秒の間を空けて2回続けて読めるかで決める。間に1回でも失敗したら、離れる途中として扱う。間の長さは `src/leaving-imports.ts` の `betweenLooks` だけで決まる。WebKit は一度読めた画像を、離れる途中でも読み込まずにメモリーから出すため、画像の URL は毎回変える。
+画面が残るかは、小さな`data:`の画像が0.25秒の間を空けて2回続けて読めるかで決める。間に1回でも失敗したら、離れる途中として扱う。確かめ方と間の長さは `src/document-resume.ts` の `whenDocumentStays` にまとめ、準備の前に押したメニューの印を外すときにも使う。WebKit は一度読めた画像を、離れる途中でも読み込まずにメモリーから出すため、画像の URL は毎回変える。
 
 離れかけて残った画面では、読み込みをやり直す前に、コインの抽選リンクを押した記録を消す。離れる操作を取りやめの合図とみなし、抽選の続きを始めないため。ほかの状態では記録を残す。
 
@@ -34,6 +34,14 @@ WebKit はページを離れ始めると、取得中の JS を取り消す。Rea
 Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の代金だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
 
 メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
+
+起動が終わる前の押下は、ブラウザが文書ごと移動する。`<head>` に埋め込む `src/menu-press-entry.ts` が、React より先にクリックを受け取り、押したリンクに `data-opening` を付けて次のページまで選択中の見た目にする。`aria-current` は変えない。WebKit は移動を始めると次のページまで画面を描かないため、クリックをいったん止め、印を1コマ描いてから同じリンクを押し直す。先の押下で移動がもう始まっている時は、描画を待たずにそのまま移動する。`ShellControls` がクリックを受け取り始めると `#main-navigation` に `data-routed` を付け、その後の押下は `src/menu-press.ts` だけが扱う。ページが来ないときは次の合図で外す。
+
+| ブラウザ | 印を外す合図                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 共通     | `pagehide`（「戻る」で復元される文書に印を残さない）、`popstate`、別のリンクの押下                                                                     |
+| WebKit   | `whenDocumentStays` が、画面が残ったと確かめたとき                                                                                                     |
+| それ以外 | 中断を知らせる `navigateerror`。起動時の履歴の置き換えでも届くため、同じ処理の中で `navigate` が続けば残す。空の応答と起動後の停止は届かず、30秒で外す |
 
 確定のコミットでは新しい画面全体のレイアウトを強制しない。押した時点で先頭に移っているため Vinext のスクロール確認（`scroll: false`）を使わず、`#content` へのフォーカスは次のフレームで、ページのモジュールの起動はそのフレームの後に行う。言語・通貨・レートが表示中と同じなら、全文の書き換え（`updateDisplay`）もしない。
 
@@ -55,6 +63,25 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 - 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
 - 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
 - 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
+- 読めなかった取引: 読み取る版の上限は `MAX_TRANSACTION_VERSION`（`src/clusters.ts`）で決める。`V3_RPC_URLS` のどの RPC も版が新しいと答えた取引は、内容を空にして `v3_events` に種類 `unsupported-version` で残し、署名、slot、理由、見つけた所（`pool` か `collection` の署名の一覧、読み直しでは `requeue`）を Worker のエラーログ `Index transaction not read` に出す。RPC が返さなかった取引の種類は `unavailable`。読めなかった取引をまたぐ移転は、前の持ち主を不明（`null`）にする。抽選の精算（種類 `settle`）で移転したコインの前の持ち主は、いつもプールになる。
+- 読み直し: 上限を上げた Worker を配信した後や、RPC が取引を返すようになった後に行う。以後の cron が古い順に読み、前の持ち主も計算し直す。何度実行しても記録は重複しない。
+
+  1. 種類ごとの件数を数える。まだ読めない `unavailable` は1件につき約4分かかり、その間は新しい履歴の反映が遅れる。持ち主と在庫は遅れない。
+
+     ```sh
+     bunx wrangler d1 execute INDEX_DB --remote --command="SELECT kind, COUNT(*) FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable') GROUP BY kind"
+     ```
+
+  2. 読み直しを始める。`unavailable` が多い時は、先に `unsupported-version` だけを読み直す。
+
+     ```sh
+     # 両方
+     bunx wrangler d1 execute INDEX_DB --remote --command="$(cat worker/v3/requeue-unread.sql)"
+     # unsupported-version だけ
+     bunx wrangler d1 execute INDEX_DB --remote --command="$(sed "s/, 'unavailable'//" worker/v3/requeue-unread.sql)"
+     ```
+
+  3. すぐに1のコマンドで数え直す。索引の更新と重なると残ることがあるので、読み直す種類が0件でなければ、もう一度2を実行する。
 
 列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
 

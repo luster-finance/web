@@ -9,6 +9,7 @@ import { requestRentReturn } from "../gacha/rent-return.server"
 import { headerScrollScript } from "../header-scroll"
 import { labels } from "../i18n/labels"
 import { requestDisplay } from "../i18n/server"
+import { menuPressScript } from "../menu-press-entry"
 import { documentMotionScript } from "../route-motion"
 import { sessionHintScript } from "../session-hint"
 
@@ -41,7 +42,11 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html:
-              documentMotionScript + headerScrollScript + sessionHintScript + drawIntentPageScript,
+              documentMotionScript +
+              menuPressScript +
+              headerScrollScript +
+              sessionHintScript +
+              drawIntentPageScript,
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />

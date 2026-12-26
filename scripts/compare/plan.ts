@@ -86,6 +86,31 @@ export function parsePlan(env: Record<string, string | undefined>): Plan {
   }
 }
 
+/** Serves a build with fixed data. Both commits need it, so that both sides show the same coins. */
+export const server = "e2e/serve.ts"
+
+/** What a side's running Worker says about its data. */
+export type Stock = { fixed: boolean; coins: number }
+
+/** Why the two sides cannot be compared, or null. Two empty markets look the same whatever changed. */
+export function dataProblem(
+  hasServer: Record<Side, boolean>,
+  stock?: Record<Side, Stock>,
+): string | null {
+  for (const side of sides)
+    if (!hasServer[side])
+      return `${label[side]}に${server}がなく、固定データで開けないため、比較しません。${server}を含むコミットを選んでください`
+  if (!stock) return null
+  for (const side of sides) {
+    if (!stock[side].fixed)
+      return `${label[side]}のサーバーが固定データで動いていないため、比較しません`
+    if (!stock[side].coins) return `${label[side]}の在庫が空のため、比較しません`
+  }
+  if (stock.base.coins !== stock.candidate.coins)
+    return `在庫の数が違うため、比較しません。${label.base}は${stock.base.coins}枚、${label.candidate}は${stock.candidate.coins}枚です`
+  return null
+}
+
 // Playwright reads each file argument as a pattern, so header.spec.ts alone would also run auth-header.spec.ts.
 export const playwrightArgs = (plan: Plan) => [
   "test",

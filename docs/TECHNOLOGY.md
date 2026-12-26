@@ -116,7 +116,7 @@ Proofを開くと、まず確定済みの取引履歴からProofを組み立て�
 | `QUOTE_REQUEST_ID`                                               | 変数            | 受け付ける購入番号の形。`timed-only` は8バイトだけ。未設定か `compatible` なら旧16バイトも受ける。ほかの値では、誰にも出さない |
 | `DRAW_RENT_RETURN`                                               | 変数            | `1` なら、費用、返金、Proofに、保管料が後で戻る説明を出す。未設定かほかの値なら、費用は戻らないと説明する                      |
 | `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                                   |
-| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                               |
+| `V3_RPC_URLS`                                                    | secret          | SDK とインデックスがチェーンを読む RPC。既定の値はなく、ない間は読まずに更新の失敗として残す                                   |
 | `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                            |
 
 `SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
@@ -186,7 +186,7 @@ Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-previ
 
 ### 2つのコミットの比較
 
-[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
+[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。どちらも`e2e/serve.ts`の固定データで開く。片方に`e2e/serve.ts`がない時、在庫が空の時、在庫の数が違う時は、比べずに理由を出して失敗にする。
 
 - SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
 - spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/site-menu.ts`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。

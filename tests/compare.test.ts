@@ -6,6 +6,7 @@ import { join } from "node:path"
 
 import { fetchBranches, gitEnv, isOnBranch } from "../scripts/compare/branches.ts"
 import {
+  dataProblem,
   parsePlan,
   playwrightArgs,
   problems,
@@ -70,6 +71,49 @@ describe("inputs", () => {
     const pattern = new RegExp(args[1])
     expect(pattern.test("/tmp/compare/tests/e2e/header.spec.ts")).toBe(true)
     expect(pattern.test("/tmp/compare/tests/e2e/auth-header.spec.ts")).toBe(false)
+  })
+})
+
+describe("data", () => {
+  const both = { base: true, candidate: true }
+  const stock = { fixed: true, coins: 100 }
+
+  test("two sides with the same fixed coins are compared", () => {
+    expect(dataProblem(both, { base: stock, candidate: stock })).toBeNull()
+  })
+
+  test.each<[string, string, Parameters<typeof dataProblem>]>([
+    ["a base older than the fixed data", "基準", [{ ...both, base: false }]],
+    ["a candidate older than the fixed data", "候補", [{ ...both, candidate: false }]],
+    [
+      "a side on other data",
+      "候補",
+      [both, { base: stock, candidate: { ...stock, fixed: false } }],
+    ],
+    [
+      "two empty sides",
+      "在庫が空",
+      [both, { base: { ...stock, coins: 0 }, candidate: { ...stock, coins: 0 } }],
+    ],
+    [
+      "one empty side",
+      "候補の在庫が空",
+      [both, { base: stock, candidate: { ...stock, coins: 0 } }],
+    ],
+    [
+      "sides with different stocks",
+      "在庫の数が違う",
+      [both, { base: stock, candidate: { ...stock, coins: 12 } }],
+    ],
+  ])("%s is not compared, and the summary says why", (_, reason, args) => {
+    const failure = dataProblem(...args)!
+    expect(failure).toContain(reason)
+    const summary = renderSummary(
+      { plan, failure, rounds: [], shots: [] },
+      { outcome: "", url: "" },
+    )
+    expect(summary).toContain("比較は成立していません")
+    expect(summary).toContain(reason)
   })
 })
 

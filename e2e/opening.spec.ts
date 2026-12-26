@@ -1368,6 +1368,31 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "rare", false)
   })
 
+  for (const [broken, shows] of [
+    ["the copy for the show", true],
+    ["the picture of the result", false],
+  ] as const)
+    test(`the result ${shows ? "keeps" : "goes without"} its coin when only ${broken} cannot be read`, async ({
+      page,
+    }) => {
+      await page.addInitScript((copyFails) => {
+        // Both come from one address, so a failed request would break them together.
+        const cloneNode = Reflect.get(Node.prototype, "cloneNode") as Node["cloneNode"]
+        HTMLImageElement.prototype.cloneNode = function (deep) {
+          const copy = cloneNode.call(this, deep) as HTMLImageElement
+          if (this.src.endsWith("/inventory/images/laureate.webp"))
+            (copyFails ? copy : this).src = "data:image/webp,broken"
+          return copy
+        }
+      }, shows)
+      const id = await visit(page, "pack-rare")
+      await packButton(page).press("Enter")
+      await proof(page, id, "rare", shows)
+      const coin = result(page).getByRole("img")
+      await expect(coin).toHaveCount(shows ? 1 : 0)
+      if (shows) await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+    })
+
   for (const [action, delay] of [
     ["Skip", 700],
     ["Escape", 700],

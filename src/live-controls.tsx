@@ -12,6 +12,7 @@ import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
 import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import { routeMenuPresses } from "./menu-press-entry"
 import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
@@ -205,6 +206,7 @@ export function ShellControls() {
       })
     })
     document.addEventListener("click", navigate)
+    const releaseMenu = routeMenuPresses()
     document.addEventListener("luster-route", committed)
     document.addEventListener("luster-display", warm)
     document.addEventListener("luster-history-restored", warmAfterHistory)
@@ -216,6 +218,7 @@ export function ShellControls() {
       gone = true
       rest()
       document.removeEventListener("click", navigate)
+      releaseMenu()
       document.removeEventListener("luster-route", committed)
       document.removeEventListener("luster-display", warm)
       document.removeEventListener("luster-history-restored", warmAfterHistory)

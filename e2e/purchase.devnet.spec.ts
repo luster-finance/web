@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test"
 import { PublicKey, Transaction } from "@solana/web3.js"
 import bs58 from "bs58"
 
-import { clusters } from "../src/clusters"
+import { clusters, MAX_TRANSACTION_VERSION } from "../src/clusters"
 import { drawPrice } from "../src/gacha/draw-price"
 import { sol } from "../src/gacha/purchase-view"
 import {
@@ -132,7 +132,11 @@ test(`a declined signature sends nothing, and one approval ends as ${expected}`,
           method: "getTransaction",
           params: [
             signature,
-            { commitment: "finalized", encoding: "jsonParsed", maxSupportedTransactionVersion: 0 },
+            {
+              commitment: "finalized",
+              encoding: "jsonParsed",
+              maxSupportedTransactionVersion: MAX_TRANSACTION_VERSION,
+            },
           ],
         }),
         signal: AbortSignal.timeout(4_000),

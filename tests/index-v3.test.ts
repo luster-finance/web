@@ -18,13 +18,21 @@ import {
 } from "../worker/v3/decode.ts"
 import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
-import type { ChainTransaction, IndexDb, IndexEnv, Statement } from "../worker/v3/types"
+import type {
+  AccountData,
+  ChainTransaction,
+  IndexDb,
+  IndexEnv,
+  Statement,
+} from "../worker/v3/types"
 import { testChain } from "./purchase-fixture"
 import {
   ALL,
   addr,
   assetBytes,
+  burnedAccount,
   buyer,
+  collectedAccount,
   config,
   fakeChain,
   poolBytes,
@@ -777,6 +785,71 @@ describe("index runs", () => {
     expect((await api(env, "/inventory?status=escrow")).total).toBe(99)
     expect((await api(env, "/inventory")).index.pool?.pending).toBe(0)
   })
+  test("a burned coin has no owner, and its burn is in the history", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    chain.settle(10)
+    await run()
+    const sig = chain.burn(10)
+    chain.settle(11)
+    expect(await run()).toMatchObject({ indexedSlot: chain.slot, backlog: 0, historyError: null })
+
+    const inv = await api(env, "/inventory")
+    expect(inv.index.lastError).toBe(null)
+    expect(inv.counts).toEqual({ size: 100, indexed: 100, minted: 99, inEscrow: 98, claimed: 1 })
+    expect(inv.index.pool?.availableSerials).toHaveLength(98)
+    expect(inv.index.pool?.availableSerials).not.toContain(10)
+    const held = await api(env, `/inventory?owner=${buyer}`)
+    expect(held.items.map(({ serial }) => serial)).toEqual([11])
+
+    const { asset, history } = await api(env, "/assets/10")
+    expect(asset).toMatchObject({
+      minted: false,
+      owner: null,
+      inEscrow: false,
+      name: "Coin #10",
+      lastSignature: sig,
+    })
+    expect(history.map(({ kind, from, to }) => [kind, from, to])).toEqual([
+      ["burn", buyer, null],
+      ["transfer", addr.pool, buyer],
+      ["create", null, addr.pool],
+    ])
+  })
+  test("both accounts of a burned coin read the same", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    chain.settle(10)
+    chain.burn(10)
+    await run()
+    const { asset } = await api(env, "/assets/10")
+    chain.accounts.set(10, collectedAccount)
+    chain.settle(11)
+    expect(await run()).toMatchObject({ indexedSlot: chain.slot, backlog: 0, historyError: null })
+    expect((await api(env, "/assets/10")).asset).toEqual({ ...asset, updatedSlot: chain.slot })
+    expect((await api(env, "/assets/11")).asset.owner).toBe(buyer)
+  })
+  for (const [shape, account] of [
+    ["one zero byte of another program", { ...burnedAccount, owner: stranger }],
+    ["one byte that is not zero", { ...burnedAccount, data: ["AQ==", "base64"] }],
+    ["two zero bytes", { ...burnedAccount, data: ["AAA=", "base64"] }],
+    ["no bytes", { ...burnedAccount, data: ["", "base64"] }],
+    ["the System Program without bytes", { ...collectedAccount, data: ["", "base64"] }],
+  ] satisfies [string, AccountData][])
+    test(`an account of ${shape} is not read as a burned coin`, async () => {
+      const { chain, run, env } = setup()
+      chain.seed()
+      chain.settle(10)
+      await run()
+      const before = await api(env, "/assets/10")
+      chain.accounts.set(10, account)
+      expect(await run().catch((error: Error) => error)).toMatchObject({
+        message: "Not a Core AssetV1 account",
+      })
+      const after = await api(env, "/assets/10")
+      expect(after.asset).toEqual(before.asset)
+      expect(after.index.lastError).toBe("The index could not update. Try again in a moment.")
+    })
   test("an ECVRF settlement is one arrival of its coin in the history, the API and recent pulls", async () => {
     const { chain, run, env } = setup()
     chain.seed()

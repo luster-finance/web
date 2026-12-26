@@ -2077,7 +2077,8 @@ test.describe("submitted pack opening", () => {
   test("navigation during an opening cannot reveal a stale coin", async ({ page }) => {
     await page.goto(new URL("/profile?lang=en", review).href)
     await visit(page, "pack-grail")
-    await modal(page).getByRole("button", { name: "Skip" }).click()
+    // Not a press of the buyer, after which the first Back would keep the pack open.
+    await modal(page).getByRole("button", { name: "Skip" }).dispatchEvent("click")
     await page.goBack()
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)

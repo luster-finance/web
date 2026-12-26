@@ -375,15 +375,18 @@ async function discover(db: IndexDb, rpc: Rpc, name: string, address: string) {
 
 // Sets the previous owner of every transfer from `slot` on to the receiver of the coin's transfer before it. A
 // transaction that was not read, or is still queued, can hold a transfer of any coin. When one lies in between,
-// the previous owner is unknown (null) rather than guessed. So is that of an asset without an earlier transfer. A
-// transfer that the pool authorized names the pool itself, so that value stays.
+// the previous owner is unknown (null) rather than guessed. So is that of an asset without an earlier transfer. Only
+// a settlement sends a coin with the pool's authority, so the pool stays as its previous owner. On any other transfer
+// the pool can be an older guess and is set again.
 const linkOwners = (db: IndexDb, pool: string, slot: number) =>
   db
     .prepare(
       `WITH unread AS MATERIALIZED (
          SELECT slot FROM v3_events WHERE kind IN ('unavailable', 'unsupported-version') UNION SELECT slot FROM v3_queue
        )
-       UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL WHEN from_owner = ? THEN from_owner ELSE (
+       UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL WHEN from_owner = ? AND EXISTS (
+         SELECT 1 FROM v3_events e WHERE e.signature = t.signature AND e.kind = 'settle'
+       ) THEN from_owner ELSE (
          SELECT p.to_owner FROM v3_transfers p
          WHERE p.asset = t.asset AND (p.slot, p.signature) < (t.slot, t.signature)
            AND NOT EXISTS (SELECT 1 FROM unread WHERE slot BETWEEN p.slot AND t.slot)

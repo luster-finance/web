@@ -466,6 +466,32 @@ describe("version 1 transactions", () => {
     expect((await owners(10))[0]).toEqual([addr.pool, buyer])
   })
 
+  test("reading a settlement again corrects a later transfer recorded as from the pool", async () => {
+    const { chain, db, answers, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    const next = chain.transfer(10, stranger)
+    answers.set(settled.signature, () => Response.json({ jsonrpc: "2.0", id: 1, result: null }))
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 5; i++) await run()
+    } finally {
+      logged.mockRestore()
+    }
+    // An earlier Worker took the previous owner from the transfer before the settlement.
+    await db
+      .prepare("UPDATE v3_transfers SET from_owner = ? WHERE signature = ?")
+      .bind(addr.pool, next.signature)
+      .run()
+    answers.clear()
+    await requeue()
+    expect(await run()).toMatchObject({ events: 1, backlog: 0 })
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+  })
+
   for (const [failure, answer] of [
     ["a network failure", () => Promise.reject(new TypeError("offline")) as never],
     ["an HTTP error", () => new Response("", { status: 503 })],

@@ -1896,6 +1896,29 @@ test.describe("a menu press before the page has started", () => {
       }
     })
 
+  test("a second press opens its own page while the first is on its way", async ({
+    page,
+    isMobile,
+  }) => {
+    const profile = await holdDocument(page, "/profile")
+    const load = await openEarly(page)
+    // Read before the page starts to leave, when it may answer nothing.
+    const gacha = (await page.locator('#main-navigation a[data-locale-path="/"]').boundingBox())!
+    const [x, y] = [gacha.x + gacha.width / 2, gacha.y + gacha.height / 2]
+    try {
+      await press(page, "/profile", isMobile)
+      await profile.requested
+      const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/")
+      await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+      await asked
+      load()
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      load()
+      profile.answer("page")
+    }
+  })
+
   test("leaves a press the router handles to the router", async ({ page, isMobile }) => {
     await page.addInitScript(() =>
       // A frame that shows the early mark would be a second one next to the router's.

@@ -1,6 +1,6 @@
 import { Buffer } from "buffer"
 
-import { Connection } from "@solana/web3.js"
+import { Connection, PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import {
@@ -27,6 +27,7 @@ export const savedBlockValue = ({ slotHash }: EcvrfDelivery) => shown(slotHash)
 export const BLOCK_READ_MS = 10_000
 
 type ReadAccount = Connection["getAccountInfoAndContext"]
+const sysvarOwner = new PublicKey("Sysvar1111111111111111111111111111111111111")
 
 /** One provider. Once it has answered for the slot, later rounds use that answer instead of asking again. */
 class Provider extends Connection {
@@ -41,7 +42,9 @@ class Provider extends Connection {
   override async getAccountInfoAndContext(...request: Parameters<ReadAccount>) {
     if (this.#answer) return this.#answer
     const read = await within(BLOCK_READ_MS, super.getAccountInfoAndContext(...request))
-    const { status } = findEcvrfSlotHash(read.value?.data ?? Buffer.alloc(0), this.#slot)
+    // The SDK reads a reply without the account, or with another owner, as no answer.
+    if (!read.value?.owner.equals(sysvarOwner)) return read
+    const { status } = findEcvrfSlotHash(read.value.data, this.#slot)
     // A provider that is behind may still get the value, and a malformed reply is no answer.
     if (status !== "pending" && status !== "malformed") this.#answer = read
     return read

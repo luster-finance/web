@@ -18,6 +18,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
   type Message,
+  SYSVAR_SLOT_HASHES_PUBKEY,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
@@ -3987,7 +3988,8 @@ describe("the block value", () => {
   })
 
   /** Two providers whose answers follow a script, one entry per request. The last entry repeats. */
-  type Answer = "found" | "other" | "missing" | "expired" | "pending" | "silent" | Error
+  type Broken = "no account" | "another owner" | "cut short"
+  type Answer = "found" | "other" | "missing" | "expired" | "pending" | "silent" | Broken | Error
   const limited = new Error("429 Too Many Requests: ")
   const accepted = 1_000
   const askProviders = async (script: Record<"solana" | "onfinality", Answer[]>, age = 40) => {
@@ -4016,12 +4018,14 @@ describe("the block value", () => {
           queueMicrotask(() => jest.advanceTimersByTime(BLOCK_READ_MS))
           return new Promise<never>(() => {})
         }
-        const owner = new PublicKey("Sysvar1111111111111111111111111111111111111")
-        const data = slotHashes(answer)
-        return {
-          context: { slot: accepted + age },
-          value: { owner, data, executable: false, lamports: 1 },
-        }
+        const context = { slot: accepted + age }
+        if (answer === "no account") return { context, value: null }
+        const owner =
+          answer === "another owner"
+            ? PublicKey.default
+            : new PublicKey("Sysvar1111111111111111111111111111111111111")
+        const data = slotHashes(answer).subarray(0, answer === "cut short" ? 48 : undefined)
+        return { context, value: { owner, data, executable: false, lamports: 1 } }
       },
     )
     jest.useFakeTimers()
@@ -4030,6 +4034,9 @@ describe("the block value", () => {
         { saved, slot: accepted },
         { sleep: async (ms) => void (clock += ms), active: () => true },
       )
+      // An answer is kept because a finalized value never changes.
+      for (const [account, commitment] of reading.mock.calls)
+        expect([account, commitment]).toEqual([SYSVAR_SLOT_HASHES_PUBKEY, "finalized"])
       return { check, asked }
     } finally {
       jest.useRealTimers()
@@ -4092,6 +4099,14 @@ describe("the block value", () => {
         asked: { solana: 1, onfinality: 1 },
       })
   })
+
+  for (const broken of ["no account", "another owner", "cut short"] as const)
+    test(`asks again after a broken reply (${broken}), and matches`, async () => {
+      expect(await askProviders({ solana: ["found"], onfinality: [broken, "found"] })).toEqual({
+        check: { kind: "matched" },
+        asked: { solana: 1, onfinality: 2 },
+      })
+    })
 
   test("asks a provider that has not reached the slot again", async () => {
     expect(await askProviders({ solana: ["found"], onfinality: ["pending", "found"] })).toEqual({

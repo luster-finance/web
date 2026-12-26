@@ -169,7 +169,11 @@ const againWithoutAnswer =
 // memory. The warm-up runs in idle time, which a slow runner reaches late.
 async function open(page: Page, path: string) {
   await page.addInitScript(installRecorder)
-  await page.addInitScript({ content: `window.onMotion = ${onMotion.toString()}` })
+  // Browsers call the window's popstate listeners in the order they were added, so this one comes before the site's.
+  await page.addInitScript({
+    content: `window.onMotion = ${onMotion.toString()}
+addEventListener("popstate", () => window.onTraverse?.())`,
+  })
   await page.goto(path)
   await expect(page.locator(".account .sign-in")).toBeEnabled()
   // A response is not enough: the router answers from a payload only once it has read and decoded its body.
@@ -189,61 +193,66 @@ async function open(page: Page, path: string) {
   await page.waitForLoadState("networkidle")
 }
 
-// In the page: calls `act` as soon as the body's fade runs while the URL starts with `at`. It listens for the fade's start
-// and polls with timers, so it does not depend on the runner painting a frame. Fails after five seconds with what the
-// page showed.
-function onMotion(at: string, act: () => void, fail: (reason: string) => void) {
+// In the page: calls `act` with the body's fade as soon as it runs while the URL starts with `at`. The site writes the
+// attribute that starts the fade, so the fade is looked for then, before any frame, and with timers after that. Fails
+// after five seconds with what the page showed.
+function onMotion(at: string, act: (fade: Animation) => void, fail: (reason: string) => void) {
   const content = document.getElementById("content")!
   const deadline = performance.now() + 5_000
   let done = false
-  const running = () =>
-    location.pathname.startsWith(at) &&
-    content.getAnimations().some(({ playState }) => playState === "running")
   const check = () => {
     if (done) return
-    if (running()) {
+    const fade = content.getAnimations().find(({ playState }) => playState === "running")
+    if (fade && location.pathname.startsWith(at)) {
       done = true
-      document.removeEventListener("animationstart", check, true)
-      return act()
+      started.disconnect()
+      return act(fade)
     }
     if (performance.now() < deadline) return void setTimeout(check, 1)
     done = true
+    started.disconnect()
     fail(`no motion at ${at}: url ${location.pathname}, enter ${content.dataset.routeEnter}`)
   }
-  document.addEventListener("animationstart", check, true)
+  const started = new MutationObserver(check)
+  started.observe(content, { attributeFilter: ["data-route-enter"] })
   check()
 }
 
-type Watcher = { onMotion: typeof onMotion }
+type Watcher = { onMotion: typeof onMotion; onTraverse?: () => void }
 
-// Acts in the page while a motion runs: presses a tab, or goes back or forward. With `first`, the move whose motion
-// is cut starts inside the same call, so the watch is in place before it.
-const whileMoving = (
+// Goes back or forward while the motion that `move` starts runs. The watch is in place before `move`, so a slow runner
+// cannot miss the motion. The browser delivers the traversal later, on a slow runner after a 120 ms fade, so the fade
+// is held until the page hears of it and runs again before the site does. Fails when the fade was gone by then.
+async function whileMoving(
   page: Page,
-  action: { press: MenuPath } | "back" | "forward",
-  at = "/",
-  first?: "back",
-) =>
-  page.evaluate(
-    ([action, at, first]) =>
-      new Promise<void>((resolve, reject) => {
-        const { onMotion: watch } = window as unknown as Watcher
-        const act = () => {
-          if (action === "back") history.back()
-          else if (action === "forward") history.forward()
-          else
-            document
-              .querySelector<HTMLAnchorElement>(
-                `#main-navigation a[data-locale-path="${action.press}"]`,
-              )!
-              .click()
-          resolve()
+  action: "back" | "forward",
+  at: string,
+  move: () => Promise<unknown>,
+) {
+  const watch = await page.evaluateHandle(
+    ([action, at]) => {
+      const watcher = window as unknown as Watcher
+      const cut = new Promise<AnimationPlayState>((resolve, reject) => {
+        const act = (fade: Animation) => {
+          watcher.onTraverse = () => {
+            watcher.onTraverse = undefined
+            if (fade.playState === "paused") fade.play()
+            resolve(fade.playState)
+          }
+          fade.pause()
+          history[action]()
         }
-        if (first === "back") history.back()
-        watch(at, act, (reason) => reject(new Error(reason)))
-      }),
-    [action, at, first] as const,
+        watcher.onMotion(at, act, (reason) => reject(new Error(reason)))
+      })
+      return { cut }
+    },
+    [action, at] as const,
   )
+  await move()
+  const fade = await watch.evaluate(({ cut }) => cut)
+  expect(fade, `the fade at ${at} when the page heard of ${action}`).toBe("running")
+  await watch.dispose()
+}
 // `running` lists what ran on the body when the press landed (each fade's duration in ms), and `cutIds` the recorder's
 // ids of those fades.
 type Click = {
@@ -1376,8 +1385,7 @@ for (const native of [false, true])
           }),
         )
       const back = await record(page, async () => {
-        await card.click()
-        await whileMoving(page, "back", "/coins/")
+        await whileMoving(page, "back", "/coins/", () => card.click())
         await page.waitForURL(from + "?lang=en")
       })
       for (const frame of back.frames) {
@@ -1400,13 +1408,18 @@ for (const native of [false, true])
       await page.waitForURL(coin)
       await expect(page.locator("#coin-page")).toBeVisible()
       await page.waitForTimeout(400)
+      // A slow runner can still show the coin's fade. It ends before the recording, so Forward cuts Back's own fade.
+      await page.evaluate(async () => {
+        const fades = document.getElementById("content")!.getAnimations()
+        await Promise.allSettled(fades.map(({ finished }) => finished))
+      })
       const forward = await record(page, async () => {
         if (narrow(page)) {
           await page.goBack({ waitUntil: "commit" })
           await expect(page.locator(lists[from])).toBeVisible()
           await page.evaluate(() => history.forward())
         } else {
-          await whileMoving(page, "forward", from, "back")
+          await whileMoving(page, "forward", from, () => page.evaluate(() => history.back()))
         }
         await page.waitForURL(coin)
       })
@@ -1436,8 +1449,8 @@ test("Back during a coin's motion after a language change still shows the list a
   await page.waitForTimeout(400)
   const list = (await page.locator("#content h1").first().textContent())!
   const back = await record(page, async () => {
-    await page.locator(".market-catalog .prize").first().click()
-    await whileMoving(page, "back", "/coins/")
+    const card = page.locator(".market-catalog .prize").first()
+    await whileMoving(page, "back", "/coins/", () => card.click())
     await page.waitForURL("**/market?lang=ja")
   })
   const returned = back.frames.map(({ heads }) => heads[0] !== list).lastIndexOf(true) + 1

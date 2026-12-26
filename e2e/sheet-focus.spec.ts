@@ -629,6 +629,31 @@ test("a direct legacy coin link leaves the page without an opener ring", async (
   await expect(page.getByRole("heading", { name: "Market", exact: true })).toBeVisible()
 })
 
+test("a menu opened in the frame a page arrives keeps focus", async ({ page }) => {
+  await page.goto("/market?lang=en")
+  await expect(page.locator(".menu-trigger")).toBeEnabled()
+  await page.waitForLoadState("networkidle")
+  // The press lands after the page's commit and before the frame that shows it. No input from outside can aim there.
+  const shown = page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        document.addEventListener(
+          "luster-route",
+          () =>
+            queueMicrotask(() => {
+              document.querySelector<HTMLElement>(".menu-trigger")!.click()
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+            }),
+          { once: true },
+        ),
+      ),
+  )
+  await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
+  await shown
+  await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
+  await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused()
+})
+
 for (const pointer of ["mouse", "touch"] as const) {
   test(`mobile Sort & filter can swipe closed with ${pointer} after keyboard opening`, async ({
     page,

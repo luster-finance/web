@@ -53,7 +53,11 @@ export async function checkOutside(
     )
   if (reached.length)
     throw new Error(
-      [...reached, "Answer them with fixed data (see docs/TECHNOLOGY.md)."].join("\n"),
+      [
+        ...reached,
+        "Answer them with fixed data (see docs/TECHNOLOGY.md).",
+        "If the browser itself opened a connection and no page asked, add the host and the reason to ownConnections in e2e/test.ts.",
+      ].join("\n"),
     )
 }
 

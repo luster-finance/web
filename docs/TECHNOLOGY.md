@@ -166,7 +166,7 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 - 試験のコードの`node:http`、`node:https`、`node:net`
 - Workerの`cloudflare:sockets`と`node:net`の接続。`new WebSocket`は失敗するが、記録されない
-- 固定の返事を持つ宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
+- 固定の返事を持つ宛先と、`ownConnections`に書いた宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
 - 最後の試験が終わった後に届いた通信。画面と試験のコードの通信は止まり、Workerの`fetch`も失敗するが、報告する試験がない
 - 固定の返事を持つ宛先への要求のうち、試験が終わってから次の試験が始まるまでに届いたもの。返事がなくても数えない。Playwrightは、`page.route`が答えている途中の要求を、ページを閉じる時に外へ流すため
 

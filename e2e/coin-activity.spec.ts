@@ -45,6 +45,8 @@ test("shows the indexed mint, destination and transaction for the selected coin"
 test("back within the same document dismisses an open coin Activity filter", async ({ page }) => {
   await page.route("**/api/v3/assets/52", (route) => route.fulfill({ json: indexedMint }))
   await page.goto("/market?lang=en")
+  // Until the page has started, a press on a card loads the coin as a new document.
+  await expect(page.locator("#main-navigation")).toHaveAttribute("data-routed")
   const sameDocument = await markDocument(page)
   await page.locator('.market-catalog a.prize[href^="/coins/52"]').first().click()
   await page.getByRole("tab", { name: "Activity" }).click()

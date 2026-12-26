@@ -633,23 +633,23 @@ test("a menu opened in the frame a page arrives keeps focus", async ({ page }) =
   await page.goto("/market?lang=en")
   await expect(page.locator(".menu-trigger")).toBeEnabled()
   await page.waitForLoadState("networkidle")
-  // The press lands after the page's commit and before the frame that shows it. No input from outside can aim there.
-  const shown = page.evaluate(
+  // The press lands in the first frame after the page's commit, ahead of the callbacks the page asked that frame for.
+  // Input from outside cannot be aimed there.
+  const pressed = page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        document.addEventListener(
-          "luster-route",
-          () =>
-            queueMicrotask(() => {
-              document.querySelector<HTMLElement>(".menu-trigger")!.click()
-              requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-            }),
-          { once: true },
-        ),
-      ),
+      new Promise<void>((resolve) => {
+        let arrived = false
+        document.addEventListener("luster-route", () => (arrived = true), { once: true })
+        const frame = () => {
+          if (!arrived) return requestAnimationFrame(frame)
+          document.querySelector<HTMLElement>(".menu-trigger")!.click()
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+        }
+        requestAnimationFrame(frame)
+      }),
   )
   await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
-  await shown
+  await pressed
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused()
 })

@@ -253,17 +253,17 @@ export function LiveControls({
     // inside the commit that holds the frame back.
     if (currentPath !== undefined && currentPath !== path) {
       routeArrived(path, document.getElementById("content"))
-      // The router focuses the page's first element in a microtask of this commit. The second microtask here runs
-      // after that one and before any input, so a later move of the focus is the visitor's, who keeps it.
-      let left: Element | null = null
+      // The router focuses the page's first element in a microtask of this commit. The inner microtask here runs
+      // after that one and before any input. If the focus moves after it, the visitor moved it and keeps it.
+      let settled: Element | null = null
       queueMicrotask(() =>
         queueMicrotask(() => {
-          left = document.activeElement
+          settled = document.activeElement
         }),
       )
       requestAnimationFrame(() => {
         const focused = document.activeElement
-        if (focused === left || focused === document.body)
+        if (focused === settled || focused === document.body)
           document.getElementById("content")?.focus({ preventScroll: true })
       })
     }

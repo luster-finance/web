@@ -41,6 +41,22 @@ jobs:
               r"https://github\.com/luster-finance/[A-Za-z0-9_.-]+/issues/[1-9][0-9]*/?(?:[?#]\S*)?"
           )
 
+          summary_start = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->"
+          summary_end = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->"
+
+          def without_coderabbit_summary(markdown):
+              kept = []
+              start = None
+              for line in markdown.split("\n"):
+                  kept.append(line)
+                  marker = line.removesuffix("\r")
+                  if marker == summary_start:
+                      start = len(kept) - 1
+                  elif marker == summary_end and start is not None:
+                      kept[start:] = [""]
+                      start = None
+              return "\n".join(kept)
+
           def sections(markdown):
               xml = subprocess.run(
                   ["cmark-gfm", "--to", "xml", "-e", "autolink", "-e", "table", "-e", "tagfilter", "-e", "tasklist"],
@@ -116,7 +132,7 @@ jobs:
           event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
           template = Path(os.environ["RUNNER_TEMP"], "luster-pr-template.md").read_text()
           expected = sections(template)
-          actual = sections(event["pull_request"]["body"] or "")
+          actual = sections(without_coderabbit_summary(event["pull_request"]["body"] or ""))
           if [heading for heading, _ in actual] != [heading for heading, _ in expected]:
               fail("Keep the PR template headings in order, once each.")
 

@@ -465,13 +465,16 @@ export const signOut = async () => {
 
 export type SignTransactionUIOptions = { showWalletUIs: false }
 
+/** Whether this is the wallet Privy holds for the buyer, however they signed in. */
+export const isEmbeddedWallet = (address: string) =>
+  !!snapshot?.linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address)
+
 /** Whether this is the buyer's own embedded wallet in a session known to have started without an external wallet. */
 export function embeddedWalletSession(address: string) {
   const user = state.user?.id
   if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
-  const { identity, linked } = snapshot
-  if (!linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address))
-    return false
+  const { identity } = snapshot
+  if (!isEmbeddedWallet(address)) return false
   return identity.onlyEmbeddedWallets === true || signedInWithoutWallet(user)
 }
 

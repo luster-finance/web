@@ -113,6 +113,9 @@ test("an email buyer who signed in with a wallet confirms after a reload", async
   const returning = await visit()
   signedIn(returning, "buyer", both)
   expect(await confirmation(returning)).toBe("shown")
+  // That confirmation can offer Retry, so the page still has to know whose wallet it is.
+  expect(returning.isEmbeddedWallet(embedded.address)).toBe(true)
+  expect(returning.isEmbeddedWallet(phantom.address)).toBe(false)
 })
 
 test("a buyer with a wallet who signed in by email or Google skips the confirmation, and still does after a reload", async () => {

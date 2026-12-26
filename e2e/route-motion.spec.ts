@@ -371,6 +371,15 @@ function expectCleanFrames(frames: Frame[], destination: string) {
   expect(frames.at(-1)!.heads).toEqual([destination])
 }
 
+// Chromium's compositor sets a fade's start, and the page's rounded clock can read under 0.1 ms before it for one frame.
+// That frame computes the unfaded opacity 1, but the screen never shows it (#210). WebKit gets no such allowance.
+const beforeStart = ({ opacity, fadeClock }: Frame) =>
+  test.info().project.use.defaultBrowserType === "chromium" &&
+  opacity === 1 &&
+  fadeClock !== null &&
+  fadeClock < 0 &&
+  fadeClock > -0.1
+
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
 function expectFade(
   { frames, fades, paint }: { frames: Frame[]; fades: number[]; paint?: Paint },
@@ -382,9 +391,11 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  const judged = arrived.filter((frame) => !beforeStart(frame))
+  expect(arrived.length - judged.length, "frames before the start").toBeLessThanOrEqual(1)
   // WebKit can round computed opacity to 1 before the animation finishes.
   // Check translucency on every early sample, including the first if it arrives in time.
-  for (const frame of arrived)
+  for (const frame of judged)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
   expect(first.animation).toMatch(
@@ -395,24 +406,27 @@ function expectFade(
         : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
-  for (const frame of arrived) expect(frame.filter).toBe("none")
+  for (const frame of arrived) {
+    expect(frame.filter).toBe("none")
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+  }
   expect(
-    arrived.find((frame) => frame.opacity === 1),
+    judged.find((frame) => frame.opacity === 1),
     "reaches full opacity",
   ).toBeDefined()
   const samples = JSON.stringify(
-    arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+    arrived.map(({ t, opacity, filter, fadeTime, fadeClock, opening }) => ({
       t,
       opacity,
       filter,
       fadeTime,
+      fadeClock,
       opening,
     })),
   )
   const said = paint ? `${paint.verdict} (${paint.detail}) ` : ""
-  for (const [index, frame] of arrived.entries()) {
-    expect(frame.transform).toBe("none")
-    expect(frame.snapshot).toBeNull()
+  for (const [index, frame] of judged.entries()) {
     // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
     // to 0.00024 near the end, while a second fade drops back toward 0.4. One value may fall as the fade ends, but only
     // when the pictures show that the page did not.
@@ -421,7 +435,7 @@ function expectFade(
       !(frame === paint?.frame && (paint.verdict === "not fainter" || unanswered(paint)))
     )
       expect(frame.opacity, said + samples).toBeGreaterThanOrEqual(
-        Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
+        Math.max(...judged.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
       )
   }
   // Last, so that a recording that is wrong in another way fails for that.

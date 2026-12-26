@@ -14,6 +14,7 @@ import {
   drawTab,
   pressIsCurrent,
   rememberDrawAccount,
+  rememberTabAccount,
   routeLinkedDraw,
   sameDrawAccount,
   takeLinkedDraw,
@@ -227,6 +228,26 @@ test("Gacha draws only when the last link pressed in the tab was a draw link", (
     load(origin + "/", coin)
     expect(takeLinkedDraw()).toBeUndefined()
   }))
+
+const another = { user: "another buyer", address: "another wallet" }
+for (const [number, { tabAccount, reload = false, expected }] of [
+  { expected: account },
+  { tabAccount: { ...account, address: "another wallet" }, reload: true, expected: account },
+  { tabAccount: another, expected: another },
+  { tabAccount: another, reload: true, expected: another },
+  { tabAccount: null, expected: null },
+  { tabAccount: null, reload: true, expected: account },
+].entries())
+  test(`the account of the sign-in session (${number + 1})`, () =>
+    withTab(async ({ load, press, saved }) => {
+      load(coin)
+      if (tabAccount !== undefined) rememberTabAccount(tabAccount)
+      if (reload) load(coin)
+      await press(new Link(true))
+      expect(saved()?.account).toEqual(expected)
+      expect(saved()?.tabAccount).toEqual(reload ? (tabAccount ?? undefined) : tabAccount)
+      expect(saved()?.noticeOnly).toBeUndefined()
+    }))
 
 test("a press reaches only the page its link opens", async () => {
   await mock.module("cloudflare:workers", () => ({ env: {} }))

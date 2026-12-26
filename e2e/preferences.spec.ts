@@ -483,6 +483,45 @@ test("each Japanese chart range keeps space around its full label", async ({ pag
   }
 })
 
+// If this breaks, the page shows one coin in two currencies, and a buyer can misread its price.
+displayTest(
+  "changing the language rewrites the price chart as a reload shows it, in the chosen range",
+  async ({ page, displayURL }) => {
+    await page.clock.setFixedTime("2026-12-20T03:00:00Z")
+    // The chart draws sample prices. Nothing here needs the index.
+    await page.route("**/api/v3/**", (route) => route.fulfill({ status: 503, json: {} }))
+    const chart = page.getByRole("figure")
+    const open = async (locale: string) => {
+      await page.goto(`${displayURL}/coins/51?lang=${locale}`)
+      await chart.locator(".chart-ranges button").first().click()
+    }
+    const read = () =>
+      chart.evaluate((figure) => ({
+        name: figure.ariaLabel,
+        text: [
+          ...figure.querySelectorAll(".chart-read, .chart-ref, .chart-gutter span, .chart-foot"),
+        ].map((part) => part.textContent),
+        range: figure.querySelector("[aria-pressed=true]")?.textContent,
+      }))
+    const values = { en: "$11.00", ja: "￥2,000", "zh-CN": "CN¥80.00", ko: "₩15,000" }
+    const reloaded: Record<string, unknown> = {}
+    for (const [locale, value] of Object.entries(values)) {
+      await open(locale)
+      await expect(chart.locator(".chart-ref")).toContainText(value)
+      reloaded[locale] = await read()
+    }
+    await open("en")
+    const line = (await chart.locator(".chart-line").elementHandle())!
+    for (const locale of ["ko", "ja", "zh-CN", "en"]) {
+      await openLanguageMenu(page)
+      await page.locator(`#site-menu-panel [role=menuitem][lang="${locale}"]`).click()
+      await expect(page.locator("html")).toHaveAttribute("lang", locale)
+      expect(await read()).toEqual(reloaded[locale])
+    }
+    expect(await line.evaluate((path) => path.isConnected)).toBe(true)
+  },
+)
+
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
   for (const width of [360, 390]) {
     await page.setViewportSize({ width, height: 844 })

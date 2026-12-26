@@ -9,10 +9,8 @@ const presentation = new Set([
   "README.md",
   "AGENTS.md",
   "public/brand/apple-touch-icon.png",
-  "public/brand/favicon-16.png",
   "public/brand/favicon-32.png",
   "public/brand/favicon.svg",
-  "public/brand/lockup-20-ink.svg",
   "public/brand/lockup-ink.svg",
   "public/brand/mark-ink.svg",
 ])

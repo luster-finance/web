@@ -45,6 +45,7 @@ export function openCoin(
   let drawAfterClose = false
   const activityFilters: ActivityFilters = { oldestFirst: false, kinds: [] }
   let disposeActivity: (() => void) | undefined
+  let chartLife = new AbortController()
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
@@ -53,6 +54,9 @@ export function openCoin(
   function render() {
     disposeActivity?.()
     disposeActivity = undefined
+    chartLife.abort()
+    chartLife = new AbortController()
+    const { signal: chartSignal } = chartLife
     const latest = start()
     const current = () =>
       latest() && !signal?.aborted && !!(root?.isConnected || sheet?.dialog.open)
@@ -177,7 +181,7 @@ export function openCoin(
     show(tab)
 
     void priceHistory(serial).then((history) => {
-      if (current()) chart.replaceChildren(priceChart(history))
+      if (current()) chart.replaceChildren(priceChart(history, chartSignal))
     })
     assetBySerial(serial)
       .then((data) => {
@@ -219,7 +223,14 @@ export function openCoin(
 
   let sheet: ReturnType<typeof openSheet> | undefined
   if (root) {
-    signal?.addEventListener("abort", () => disposeActivity?.(), { once: true })
+    signal?.addEventListener(
+      "abort",
+      () => {
+        disposeActivity?.()
+        chartLife.abort()
+      },
+      { once: true },
+    )
   } else {
     const image = h("img", coinPhotoProps(coin))
     const frame = h("div", { className: "coin-photo" }, image)
@@ -237,6 +248,7 @@ export function openCoin(
       onClose() {
         start()
         disposeActivity?.()
+        chartLife.abort()
         if (drawAfterClose && !signal?.aborted) onDraw?.()
       },
     })

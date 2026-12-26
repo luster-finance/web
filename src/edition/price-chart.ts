@@ -18,8 +18,11 @@ const day = (seconds: number) =>
 /** A placeholder of the chart's exact size, shown until the history arrives. */
 export const chartSkeleton = () => h("div", { className: "chart sk", ariaHidden: "true" })
 
-export function priceChart(history: PriceHistory, now = Date.now()) {
+/** Follows the chosen language and currency until `signal` aborts. */
+export function priceChart(history: PriceHistory, signal: AbortSignal, now = Date.now()) {
   let range: RangeId = "30d"
+  // Writes the words and prices again over the drawing that is already there.
+  let relabel = () => {}
   const price = h("b", {}),
     note = h("span", {})
   const plot = h("div", { className: "chart-plot" })
@@ -61,10 +64,18 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
       setText(note, "No sales yet")
       plot.replaceChildren()
       gutter.replaceChildren()
+      relabel = () => {}
       return
     }
     const label = RANGES.find((r) => r.id === range)!.label
-    const rest = () => {
+    // What the pointer is on, if anything.
+    let pointed: { priceJpy: number; time: number } | null = null
+    const read = () => {
+      if (pointed) {
+        price.textContent = yen(pointed.priceJpy)
+        note.textContent = day(pointed.time)
+        return
+      }
       price.textContent = yen(stats.last)
       note.replaceChildren(
         priceTrend(stats.change * 100),
@@ -72,7 +83,6 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
         textNode(range === "all" ? "all time" : `in ${label}`),
       )
     }
-    rest()
     const t0 = points[0].time,
       t1 = points.at(-1)!.time
     const low = Math.min(stats.low, history.declaredJpy),
@@ -85,6 +95,9 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
     let line = `M0 ${y(points[0].priceJpy).toFixed(2)}`
     for (const point of points.slice(1))
       line += `H${x(point.time).toFixed(2)}V${y(point.priceJpy).toFixed(2)}`
+    const reference = h("em", {})
+    const highest = h("span", { style: `top:${y(stats.high).toFixed(2)}%` })
+    const lowest = h("span", { style: `top:${y(stats.low).toFixed(2)}%` })
     const cross = h("span", { className: "chart-cross", hidden: true }, h("i", {}))
     plot.innerHTML =
       `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
@@ -93,28 +106,30 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
       h(
         "span",
         { className: "chart-ref", style: `top:${y(history.declaredJpy).toFixed(2)}%` },
-        h("em", {}, `Gacha value ${yen(history.declaredJpy)}`),
+        reference,
       ),
       h("span", { className: "chart-end", style: `top:${y(stats.last).toFixed(2)}%` }),
       cross,
     )
-    gutter.replaceChildren(
-      h("span", { style: `top:${y(stats.high).toFixed(2)}%` }, yen(stats.high)),
-      stats.low === stats.high
-        ? ""
-        : h("span", { style: `top:${y(stats.low).toFixed(2)}%` }, yen(stats.low)),
-    )
-    from.textContent = day(t0)
-    figure.setAttribute(
-      "aria-label",
-      message(
-        `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}, gacha value ${yen(history.declaredJpy)}.`,
-        display().locale,
-      ) +
-        (history.source === "index"
-          ? ""
-          : " " + message("Demo data, not real sales", display().locale) + "."),
-    )
+    gutter.replaceChildren(highest, stats.low === stats.high ? "" : lowest)
+    relabel = () => {
+      read()
+      setText(reference, `Gacha value ${yen(history.declaredJpy)}`)
+      highest.textContent = yen(stats.high)
+      lowest.textContent = yen(stats.low)
+      from.textContent = day(t0)
+      figure.setAttribute(
+        "aria-label",
+        message(
+          `Price history, ${range === "all" ? "all time" : label}: latest ${yen(stats.last)}, low ${yen(stats.low)}, high ${yen(stats.high)}, gacha value ${yen(history.declaredJpy)}.`,
+          display().locale,
+        ) +
+          (history.source === "index"
+            ? ""
+            : " " + message("Demo data, not real sales", display().locale) + "."),
+      )
+    }
+    relabel()
     plot.onpointermove = (event) => {
       const box = plot.getBoundingClientRect()
       const part = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width))
@@ -123,14 +138,16 @@ export function priceChart(history: PriceHistory, now = Date.now()) {
       cross.hidden = false
       cross.style.left = `${part * 100}%`
       cross.querySelector("i")!.style.top = `${y(at.priceJpy)}%`
-      price.textContent = yen(at.priceJpy)
-      note.textContent = day(time)
+      pointed = { priceJpy: at.priceJpy, time }
+      read()
     }
     plot.onpointerleave = () => {
       cross.hidden = true
-      rest()
+      pointed = null
+      read()
     }
   }
   draw(range)
+  document.addEventListener("luster-display", () => relabel(), { signal })
   return figure
 }

@@ -419,6 +419,51 @@ test("reloading before opening the pack presents the same purchased coin", async
   expect(chain.calls.sent).toBe(1)
 })
 
+// If this breaks, a buyer whose phone goes Back past an open pack cannot find the coin again, or pays for it twice.
+test("Back past an open pack, Forward and a reload lead to the same coin for one payment", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  const signIn = async () => {
+    await page.locator(".account button").click()
+    await expect(page.locator(".account-trigger")).toBeVisible()
+  }
+  const onPackEntry = () => page.evaluate(() => !!history.state?.lusterPack)
+  await page.goto("/market?lang=en&signer=injected")
+  await signIn()
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(pack(page)).toBeVisible()
+  const id = (await pack(page).getAttribute("data-opening-id"))!
+  await expect.poll(onPackEntry).toBe(true)
+
+  await page.evaluate(() => history.back())
+  await expect.poll(onPackEntry).toBe(false)
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id)
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await expect(pack(page)).toHaveCount(0)
+
+  await chain.settle()
+  await page.goForward()
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id)
+  // The press gives the pack its own entry again, and the reload keeps that entry.
+  await pack(page).getByRole("button", { name: "Pack opening sound" }).click()
+  await expect.poll(onPackEntry).toBe(true)
+  await page.reload()
+  await signIn()
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id)
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+  expect(control.quoted).toEqual([BigInt(price)])
+
+  await page.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+})
+
 for (const kind of ["matched", "mismatched"] as const) {
   test(`shows the saved ${kind} block proof in the first result card after reload`, async ({
     page,

@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs"
 
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+
+import { test } from "./test"
 
 test("missing build assets return an uncacheable 404 without falling through to a page", async ({
   request,

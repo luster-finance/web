@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 
 import { serve } from "./draw-chain"
+import { test } from "./test"
 
 // Playwright's Chromium cannot decode the recording.
 test.use({

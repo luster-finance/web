@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { drawPrice } from "../src/gacha/draw-price"
 import { sol } from "../src/gacha/purchase-view"
@@ -6,6 +6,7 @@ import { serve } from "./draw-chain"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
 const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)

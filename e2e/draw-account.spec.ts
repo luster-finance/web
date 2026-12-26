@@ -1,9 +1,10 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
 import { markDocument } from "./same-document"
+import { test } from "./test"
 
 test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the local draw-account fixture build")
 

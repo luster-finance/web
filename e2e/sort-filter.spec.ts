@@ -3,8 +3,10 @@ import { createServer, request as requestHTTP } from "node:http"
 import { request as requestHTTPS } from "node:https"
 import { setTimeout as delay } from "node:timers/promises"
 
-import { chromium, expect, test, type Page } from "@playwright/test"
+import { chromium, expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
+
+import { test } from "./test"
 
 const settingsName = "Sort & filter"
 

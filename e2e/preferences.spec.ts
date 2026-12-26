@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -9,6 +9,7 @@ import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 test("keyboard focus moves from sign in to the language menu and back", async ({ page }) => {
@@ -328,6 +329,15 @@ test("changing the language reformats an existing Profile pull timestamp", async
   const at = Date.UTC(2026, 10, 20, 10, 30)
   const address = wallet.publicKey.toBase58()
   await savePurchases(page, address, [savedPurchase(address, { serial: 62, at })])
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
   await page.goto("/profile?lang=ja&signer=injected")
   await page.locator(".account button").click()
   await page.locator("label:has(input[value=pulls])").click()

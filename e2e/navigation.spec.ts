@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const

@@ -1,6 +1,6 @@
 // The built site with a wallet, a chain and a quote service the test controls. The page, the SDK and the saved
 // record are the real ones, so this follows a purchase the way a buyer does.
-import { expect, test, type Page, type Request, type Route } from "@playwright/test"
+import { expect, type Page, type Request, type Route } from "@playwright/test"
 import {
   ComputeBudgetProgram,
   Keypair,
@@ -17,6 +17,7 @@ import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { savedPurchase, savePurchases } from "./saved-purchase"
+import { test } from "./test"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")

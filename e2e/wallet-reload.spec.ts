@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 
@@ -8,6 +8,7 @@ import { short } from "../src/ui"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureWallet } from "./fixtures/wallet-reload/auth"
+import { test } from "./test"
 
 test.skip(!process.env.WALLET_RELOAD_E2E, "Needs the Worker built with --mode wallet-reload")
 

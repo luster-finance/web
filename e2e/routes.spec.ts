@@ -1,7 +1,7 @@
 import { createServer, request as requestHTTP } from "node:http"
 import { request as requestHTTPS } from "node:https"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
 import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
@@ -14,6 +14,7 @@ import { installRecorder, record, type Recorder } from "./motion-recorder"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"

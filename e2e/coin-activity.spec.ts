@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 
 import { markDocument } from "./same-document"
+import { test } from "./test"
 
 const signature =
   "3NdRmTsz4cr8WueG7mhc1p7fy32YWsHENMgVwrbe8QE8aqrHVUkXgufW78nUvL8km9ST5SechCLY9VUqsXReeAAW"

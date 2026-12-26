@@ -152,9 +152,16 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 `e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、別のページから始める購入の試験用の`draw-account`(5180)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
+必須CIのE2Eは、公開中のデータを読まない。見る道は2つある。
+
+- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。この入口は写したWorkerにだけ足すので、配布物には入らない。
+- 画面: [e2e/test.ts](../e2e/test.ts)の`test`が、手元以外への通信をすべて試験用のproxyに通す。アプリが自分で読む保管料、Privyの公開設定、ウォレットの一覧には[e2e/outside.ts](../e2e/outside.ts)の固定の返事を返す。試験ごとの返事は、今までどおり`page.route`で書く。
+
+返事のない宛先へ通信した試験は、試験の名前と宛先を出して落ちる。外への通信を許す宛先はない。新しい宛先を読むアプリの変更では、`e2e/outside.ts`か`files.ts`に返事を足す。specは`test`を`./test`(固定のデータを変える時は`./display-worker`)から読み、`@playwright/test`から直接読むと`bun run lint`が落ちる。手で動かす`purchase.devnet`と`deployment-stages`は対象外。`BASE_URL`などに配信済みのURLを渡した時は、そのサイトのデータを読む確認なので見張らない。
+
 `browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗し、取得元の一覧の2行目以降に`archive.ubuntu.com`があれば、1行目を外して切り替える。やり直すのは導入だけで、テストはやり直さない。
 
-Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivyに接続するので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
+Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivy SDKを動かすので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
 
 ### 開封のレビュー用 Worker
 

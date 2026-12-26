@@ -1,7 +1,7 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 
-import { expect, test, type Browser, type Page } from "@playwright/test"
+import { expect, type Browser, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
 import {
@@ -15,6 +15,7 @@ import { proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { preparePurchaseOutput, recordPurchase } from "./purchase-evidence"
 import { savedPurchase, savePurchases } from "./saved-purchase"
+import { test } from "./test"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires a server built with --mode pr-preview")

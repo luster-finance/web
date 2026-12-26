@@ -116,11 +116,13 @@ export function SiteMenu({
     panel.scrollTop = 0
     const focusFirst = () => focusMenuRow(panel, menuRows(panel)[0], opened.byKey)
     focusFirst()
-    if (document.activeElement !== document.body) return
-    // WebKit can keep the page inert until it renders the removal of the sheet that opened this menu.
+    if (panel.contains(document.activeElement)) return
+    // Right after a sheet closes, WebKit can keep the page inert, or this panel at display: none, until the next frame.
+    // The focus is then nowhere, or still on what opened the menu. Focus that has moved on to something else stays there.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        if (document.activeElement === document.body) focusFirst()
+        const focus = document.activeElement
+        if (focus === document.body || focus === opened.opener) focusFirst()
       })
     })
     return () => cancelAnimationFrame(frame)

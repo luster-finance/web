@@ -25,6 +25,7 @@ const deployed = ["BASE_URL", "DESIGN_REVIEW_URL", "PR_PREVIEW_URL", "DEMO_PREVI
 const ownConnections: Record<string, Record<string, string>> = {
   chromium: {
     "accounts.google.com": "A full Chromium profile looks for a signed-in Google account.",
+    "content-autofill.googleapis.com": "Branded Chrome asks what it could fill in a page's fields.",
   },
 }
 

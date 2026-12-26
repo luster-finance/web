@@ -810,7 +810,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .bar .brand .lockup {display:none}
   .bar .brand .mark {display:block}
   .bar nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tab-bar);padding-bottom:env(safe-area-inset-bottom);gap:0;background:var(--neutral);border-top:1px solid var(--outline)}
-  .bar nav a {display:grid;place-items:center;width:100%;height:auto;padding:0;border-radius:0}
+  .bar nav a {display:grid;grid-template:none;place-items:center;width:100%;height:auto;padding:0;border-radius:0}
   /* Only the icon shows. Screen readers still read the label. */
   .bar nav [data-copy] {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] {background:none;box-shadow:none}

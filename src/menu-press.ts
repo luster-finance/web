@@ -34,6 +34,17 @@ export function noPress(signal: AbortSignal) {
   })
 }
 
+/** Resolves once no press is pending or `signal` aborts, for a caller that has to end with its page. */
+export function pressEnded(signal: AbortSignal) {
+  if (signal.aborted) return Promise.resolve()
+  return Promise.race([
+    noPress(signal),
+    new Promise<void>((resolve) =>
+      signal.addEventListener("abort", () => resolve(), { once: true }),
+    ),
+  ])
+}
+
 export function menuPathOf(link: HTMLAnchorElement): MenuPath | null {
   const path = link.closest("#main-navigation") && asPagePath(new URL(link.href).pathname)
   return path && path in pages ? (path as MenuPath) : null

@@ -137,7 +137,10 @@ export function ShellControls() {
         committed()
         if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
         try {
+          const leaving = to.pathname !== location.pathname
           router.push(target)
+          // Nothing takes this press back, so the page on screen ends what it was about to start.
+          if (leaving) document.dispatchEvent(new Event("luster-leave"))
         } catch (error) {
           discardLinkedDraw()
           throw error

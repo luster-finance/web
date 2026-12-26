@@ -21,11 +21,18 @@ import { createRoot } from "react-dom/client"
 
 import { countLoginAfterReload } from "./analytics/browser"
 import { registerReconnectingPhantom } from "./phantom-wallet"
-import { CHAIN, finishLogin, isWalletCancellation, publishProviderSession } from "./privy"
+import {
+  CHAIN,
+  finishLogin,
+  isWalletCancellation,
+  publishProviderSession,
+  type SignTransactionUIOptions,
+} from "./privy"
 import {
   confirmedLoginWallet,
   connectedWallet,
   isEmbeddedClient,
+  onlyEmbeddedWallets,
   walletAccess,
   type LinkedWallet,
   type WalletSignature,
@@ -139,10 +146,10 @@ function Bridge() {
         wasAlreadyAuthenticated ? "existing" : "success",
         user.id,
         address,
-        loginAddress ??
-          (loginMethod === "siws"
-            ? undefined
-            : walletAccess(linked, [], null, false).account?.address),
+        loginMethod === "siws"
+          ? (loginAddress ?? null)
+          : walletAccess(linked, [], null, false).account?.address,
+        loginMethod,
       )
     },
     onError: (error) => {
@@ -169,6 +176,7 @@ function Bridge() {
       {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
         authenticated,
+        onlyEmbeddedWallets: onlyEmbeddedWallets(user?.linkedAccounts ?? []),
         wallets: wallets
           .filter(signingAccount)
           .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),
@@ -177,7 +185,6 @@ function Bridge() {
             ? {
                 id: user.id,
                 email: user.email?.address ?? user.google?.email ?? null,
-                method: user.linkedAccounts?.[0]?.type ?? null,
               }
             : null,
       },
@@ -215,7 +222,7 @@ async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Pr
   try {
     countLoginAfterReload()
     // "handled" keeps the wallet for the next page and starts nothing that waited for the sign-in.
-    finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address)
+    finishLogin("handled", user.id, loginWallet(linkedWallets(user), address), address, "siws")
   } finally {
     location.reload()
   }
@@ -387,10 +394,17 @@ function signer(address: string) {
 
 export const canSign = (address: string) => !!signer(address)
 
+/** Only the buyer's embedded wallet follows the page's choice. Another wallet always shows its own confirmation. */
+export function signingOptions(standardWallet: object, uiOptions?: SignTransactionUIOptions) {
+  const embedded = "isPrivyWallet" in standardWallet && standardWallet.isPrivyWallet === true
+  return embedded && uiOptions ? { options: { uiOptions } } : undefined
+}
+
 export async function sign(
   bytes: Uint8Array,
   address: string,
   external: boolean,
+  uiOptions?: SignTransactionUIOptions,
 ): Promise<WalletSignature> {
   const wallet = signer(address)
   if (!actions || !wallet) throw new Error("The signed-in wallet is no longer available.")
@@ -399,6 +413,7 @@ export async function sign(
       wallet,
       transaction: bytes,
       chain: CHAIN,
+      ...signingOptions(wallet.standardWallet, uiOptions),
     })
     if (external && !signedTransaction?.length) return "walletDidNotSign"
     return signedTransaction

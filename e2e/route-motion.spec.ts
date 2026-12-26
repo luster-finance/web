@@ -17,6 +17,7 @@ import {
   type Recorder,
   type Start,
 } from "./motion-recorder"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
 
@@ -1895,6 +1896,29 @@ test.describe("a menu press before the page has started", () => {
       }
     })
 
+  test("a second press opens its own page while the first is on its way", async ({
+    page,
+    isMobile,
+  }) => {
+    const profile = await holdDocument(page, "/profile")
+    const load = await openEarly(page)
+    // Read before the page starts to leave, when it may answer nothing.
+    const gacha = (await page.locator('#main-navigation a[data-locale-path="/"]').boundingBox())!
+    const [x, y] = [gacha.x + gacha.width / 2, gacha.y + gacha.height / 2]
+    try {
+      await press(page, "/profile", isMobile)
+      await profile.requested
+      const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/")
+      await (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
+      await asked
+      load()
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      load()
+      profile.answer("page")
+    }
+  })
+
   test("leaves a press the router handles to the router", async ({ page, isMobile }) => {
     await page.addInitScript(() =>
       // A frame that shows the early mark would be a second one next to the router's.
@@ -2236,6 +2260,7 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
 test("a visible Gacha coin opens with its name, price and live action while fresh detail requests wait", async ({
   page,
 }) => {
+  await answerRent(page)
   const href = "/coins/51?lang=en"
   const isCoinPayload = (url: URL) => url.pathname === "/coins/51" && url.searchParams.has("_rsc")
   const warmed = page
@@ -2380,6 +2405,7 @@ for (const motion of ["no-preference", "reduce"] as const) {
 
 for (const from of ["/market", "/coins/10"])
   test(`Draw now from ${from} opens Gacha at the top with the pack in view`, async ({ page }) => {
+    await answerRent(page)
     await page.goto(from + "?lang=en")
     await page.locator("#content a[data-free-draw]").first().click()
     await expect(page).toHaveURL((url) => url.pathname === "/")
@@ -2396,6 +2422,7 @@ for (const hydrated of [false, true]) {
     page,
     isMobile,
   }) => {
+    await answerRent(page)
     const release = Promise.withResolvers<void>()
     if (!hydrated) {
       await page.route(/\.js(?:\?|$)/, async (route) => {

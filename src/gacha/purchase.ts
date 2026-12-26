@@ -1,5 +1,6 @@
 import type { WalletConnection } from "../wallet-access"
 import { within } from "./deadline"
+import { mayHideDrawWalletUI, type ShownDrawAmounts } from "./draw-wallet-ui"
 import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
 import {
   initialPurchase,
@@ -70,6 +71,8 @@ export interface PurchaseServices<Result> {
   readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean | null>
+  /** Whether the buyer of this purchase is still the one signed in, without an external wallet. */
+  embeddedSession(): boolean
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
   connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
@@ -82,7 +85,9 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
-    canStart: () => boolean
+    /** Asked before the quote and right before the signature. It can wait for the buyer's next page. */
+    canStart: () => boolean | Promise<boolean>
+    hideWalletUI: boolean
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It may remember finality even if a result arrives too late to show.
@@ -272,7 +277,7 @@ export function purchaseFlow<Result>({
   const cannotStart = () =>
     !!state.own || state.checking || state.quoteIssue === "reload" || signal.aborted
 
-  async function draw(guard: DrawGuard = () => null) {
+  async function draw(guard: DrawGuard = () => null, shown?: ShownDrawAmounts) {
     if (cannotStart()) return
     const first = guard()
     if (first) {
@@ -350,6 +355,7 @@ export function purchaseFlow<Result>({
       outcome = await services.buy({
         deadline,
         canStart: () => guard() === null,
+        hideWalletUI: mayHideDrawWalletUI(shown, price, read.cost!),
         walletOpens,
         signed(value, id) {
           signature = value
@@ -371,7 +377,11 @@ export function purchaseFlow<Result>({
       return answer(read, { after: { kind: outcome } })
     if (outcome === "signatureTimeout" || outcome === "signatureExpired")
       return answer(read, {
-        after: { kind: "signatureTimeout", expired: outcome === "signatureExpired" },
+        after: {
+          kind: "signatureTimeout",
+          expired: outcome === "signatureExpired",
+          embedded: services.embeddedSession(),
+        },
       })
     if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })
     if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })

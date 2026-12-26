@@ -27,7 +27,6 @@ export interface RecentDraw {
 export function pullItem(
   draw: RecentDraw,
   open: (serial: number, opener: HTMLButtonElement) => void,
-  now = Date.now(),
 ) {
   const coin = asset(draw.serial),
     prize = prizeOf(draw.serial),
@@ -55,7 +54,7 @@ export function pullItem(
           "small",
           {},
           tierLabel(prize.tier, prize.tierName),
-          draw.blockTime ? " " + ago(now - draw.blockTime * 1000) : "",
+          draw.blockTime ? " " + ago(Date.now() - draw.blockTime * 1000) : "",
         ),
       ),
       h(

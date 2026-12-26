@@ -9,7 +9,6 @@ import {
 } from "./material"
 
 /** A click opens the file and tells where the pieces are: decoders add a different silence in front of an m4a. */
-export const markerSeconds = 0.03
 export const slotSeconds = 0.08
 
 /** Where a piece starts, in seconds after the click. */

@@ -18,7 +18,8 @@ const day = (seconds: number) =>
 /** A placeholder of the chart's exact size, shown until the history arrives. */
 export const chartSkeleton = () => h("div", { className: "chart sk", ariaHidden: "true" })
 
-export function priceChart(history: PriceHistory, now = Date.now()) {
+export function priceChart(history: PriceHistory) {
+  const now = Date.now()
   let range: RangeId = "30d"
   const price = h("b", {}),
     note = h("span", {})

@@ -1,15 +1,10 @@
 // Views shared by Market and Profile. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
 import { explorer, ext, h, short } from "../ui.ts"
-import type { Asset, Metadata } from "./types"
+import type { Asset } from "./types"
 
 export const tierLabel = (id: string, name: string) =>
   h("span", { className: "tier-label", dataset: { tier: id } }, name)
-
-export const trait = (metadata: Metadata | null | undefined, name: string) => {
-  const v = metadata?.attributes?.find((a) => a.trait_type === name)?.value
-  return v == null ? undefined : String(v)
-}
 
 export function holder(item: Asset, me?: string | null) {
   if (!item.minted) return { text: "Not minted", tone: "warn" }
@@ -19,8 +14,7 @@ export function holder(item: Asset, me?: string | null) {
   return { text: "Held by " + short(item.owner), tone: "" }
 }
 
-export const addressLink = (address: string, label?: string) =>
-  ext(explorer("address", address), label ?? short(address))
+export const addressLink = (address: string) => ext(explorer("address", address), short(address))
 export const txLink = (sig: string, label?: string) => ext(explorer("tx", sig), label ?? short(sig))
 
 export function errorBox(retry: () => void, notFound = false) {
@@ -39,11 +33,3 @@ export function errorBox(retry: () => void, notFound = false) {
     ),
   )
 }
-
-export const loading = (text: string) =>
-  h(
-    "p",
-    { className: "loading", role: "status" },
-    h("span", { className: "spinner", ariaHidden: "true" }),
-    text,
-  )

@@ -536,7 +536,7 @@ test("cancelling in the wallet does not call off the page the buyer pressed", as
   )
   await button(page).click()
   await asked.promise
-  await page.locator('#main-navigation a[href^="/profile"]').click()
+  await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
   answered.reject(new Error("User rejected the request."))
   await page.waitForTimeout(500)
   arrives.resolve()

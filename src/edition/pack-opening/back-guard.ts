@@ -11,16 +11,10 @@ function arrived() {
 function leave() {
   if (leaving || !held()) return
   leaving = new AbortController()
-  const top = scrollY
-  window.addEventListener(
-    "popstate",
-    ({ state }: PopStateEvent) => {
-      // The router scrolls to the position in this state. The buyer may have scrolled since it was saved.
-      if (state) state.__vinext_scrollY = top
-      setTimeout(arrived)
-    },
-    { once: true, capture: true, signal: leaving.signal },
-  )
+  window.addEventListener("popstate", () => setTimeout(arrived), {
+    once: true,
+    signal: leaving.signal,
+  })
   history.back()
 }
 
@@ -55,9 +49,16 @@ export function backGuard(signal: AbortSignal): BackGuard {
   // press on the page, so the press that starts the purchase adds the entry. This check is stricter than both.
   function take() {
     if (leaving || held() || navigator.userActivation?.isActive === false) return
-    // The router scrolls to the address's hash when it comes back to an entry without a position.
-    history.replaceState({ ...history.state, __vinext_scrollY: scrollY }, "")
+    // Coming back to the page's own entry must not scroll: the buyer may have moved since. The router scrolls to a
+    // position in the state, or without one to the address's hash. The browser scrolls unless it is told not to.
+    const own = { ...history.state }
+    delete own.__vinext_scrollX
+    delete own.__vinext_scrollY
+    if (location.hash) own.__vinext_scrollY = scrollY
+    history.replaceState(own, "")
+    history.scrollRestoration = "manual"
     history.pushState({ [mark]: true }, "")
+    history.scrollRestoration = "auto"
     before = true
   }
   function tidy() {
@@ -77,14 +78,17 @@ export function backGuard(signal: AbortSignal): BackGuard {
       if (forward && !expected && !scope && window.navigation?.canGoForward)
         return history.forward()
       if (!past) return tidy()
-      if (!leaving) {
+      if (!leaving && !scope) {
         // No pack is open, so this Back was meant for the page.
-        if (!scope) history.back()
-        return
+        history.scrollRestoration = "auto"
+        return history.back()
       }
-      // A purchase can start while the entry of the last one goes away.
+      const stepped = !!leaving
       setTimeout(() => {
-        if (!signal.aborted && (expected || scope)) take()
+        if (held() || location.pathname !== page) return
+        history.scrollRestoration = "auto"
+        // A purchase can start while the entry of the last one goes away.
+        if (stepped && !signal.aborted && (expected || scope)) take()
       })
     },
     { signal },

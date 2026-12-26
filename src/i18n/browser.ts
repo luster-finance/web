@@ -19,6 +19,12 @@ export function textNode(source: string) {
 export function setText(el: Element, source: string) {
   el.replaceChildren(textNode(source))
 }
+// WebKit sends no click when the text node under a press is replaced before the release, so the same text stays.
+function writeText(el: Element, text: string) {
+  const [node, ...others] = el.childNodes
+  if (node instanceof Text && node.data === text && !others.length) return
+  el.textContent = text
+}
 export function displayYen(n: number, compact = false) {
   const d = display()
   return fiat(n, "JPY", d, d.rates, compact)
@@ -41,10 +47,11 @@ export function updateActivityTime(el: HTMLTimeElement) {
   const absolute = timeLabel(el.dateTime)
   el.title = absolute
   el.setAttribute("aria-label", absolute)
-  el.textContent = new Intl.RelativeTimeFormat(document.documentElement.lang, {
+  const relative = new Intl.RelativeTimeFormat(document.documentElement.lang, {
     numeric: "auto",
     style: "short",
-  }).format(Math.trunc(elapsed / seconds), unit)
+  })
+  writeText(el, relative.format(Math.trunc(elapsed / seconds), unit))
 }
 
 export function translateDynamic(root: HTMLElement, locale: Locale) {
@@ -65,13 +72,13 @@ export function translateDynamic(root: HTMLElement, locale: Locale) {
 export function updateDisplay() {
   const d = display()
   for (const el of document.querySelectorAll<HTMLElement>("[data-copy]"))
-    el.textContent = message(el.dataset.copy!, d.locale)
+    writeText(el, message(el.dataset.copy!, d.locale))
   for (const el of document.querySelectorAll<HTMLElement>("[data-jpy]"))
-    el.textContent = displayYen(Number(el.dataset.jpy), el.hasAttribute("data-compact"))
+    writeText(el, displayYen(Number(el.dataset.jpy), el.hasAttribute("data-compact")))
   translateDynamic(document.body, d.locale)
   for (const el of document.querySelectorAll<HTMLTimeElement>("time[datetime]")) {
     if (el.hasAttribute("data-activity-time")) updateActivityTime(el)
-    else el.textContent = timeLabel(el.dateTime)
+    else writeText(el, timeLabel(el.dateTime))
   }
   document.dispatchEvent(new Event("luster-display"))
 }

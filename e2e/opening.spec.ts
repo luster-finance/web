@@ -824,6 +824,112 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
+  for (const way of [
+    "after the reveal",
+    "after Skip during the reveal",
+    "with reduced motion",
+    "with reduced motion chosen during the reveal",
+  ] as const)
+    test(`the coin stays painted until the result ${way}`, async ({ page }) => {
+      // Elements and styles say that a picture shows while it is still blank, so the test looks at what was painted. The
+      // coin is one plain colour, and what asks for its picture only after the press gets it too late.
+      await page.goto("about:blank")
+      const coin = await page.evaluate(() => {
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = 2400
+        const context = canvas.getContext("2d")!
+        context.fillStyle = "#f0f"
+        context.fillRect(0, 0, 2400, 2400)
+        return canvas.toDataURL("image/png").split(",")[1]!
+      })
+      let pressed = false
+      await page.route("**/inventory/images/pillars.webp", async (route) => {
+        // With reduced motion the coin shows for a moment only. Late, it would show in the result alone.
+        if (pressed && way !== "with reduced motion")
+          await new Promise((resolve) => setTimeout(resolve, 600))
+        await route.fulfill({
+          contentType: "image/png",
+          headers: { "cache-control": "public, max-age=0, must-revalidate" },
+          body: Buffer.from(coin, "base64"),
+        })
+      })
+      if (way === "with reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
+      const id = await visit(page, "pack-common")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await page.waitForLoadState("networkidle")
+      const from = (await opening(page).locator(".coin-pos").boundingBox())!
+      const jpegs: string[] = []
+      await page.screencast.start({
+        size: page.viewportSize()!,
+        onFrame: ({ data }) => {
+          jpegs.push(data.toString("base64"))
+        },
+      })
+      pressed = true
+      await packButton(page).press("Enter")
+      if (way !== "with reduced motion" && way !== "after the reveal") {
+        await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+        if (way === "after Skip during the reveal")
+          await modal(page).getByRole("button", { name: "Skip", exact: true }).click()
+        else await page.emulateMedia({ reducedMotion: "reduce" })
+      }
+      await expect(resultDialog(page).getByRole("heading")).toBeFocused()
+      await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(0)
+      const to = (await result(page).getByRole("img").boundingBox())!
+      await page.waitForTimeout(200)
+      await page.screencast.stop()
+
+      // The coin covers the middle of this box all the way from the one place to the other.
+      const left = Math.max(from.x, to.x)
+      const top = Math.max(from.y, to.y)
+      const box = {
+        x: left,
+        y: top,
+        width: Math.min(from.x + from.width, to.x + to.width) - left,
+        height: Math.min(from.y + from.height, to.y + to.height) - top,
+      }
+      expect(Math.min(box.width, box.height), "the two places overlap").toBeGreaterThan(40)
+      const shares = await page.evaluate(
+        async ({ jpegs, box, viewport }) => {
+          const canvas = document.createElement("canvas")
+          canvas.width = canvas.height = 24
+          const context = canvas.getContext("2d", { willReadFrequently: true })!
+          const shares: number[] = []
+          for (const jpeg of jpegs) {
+            const image = new Image()
+            image.src = "data:image/jpeg;base64," + jpeg
+            await image.decode()
+            const scale = image.width / viewport.width
+            context.drawImage(
+              image,
+              (box.x + box.width / 4) * scale,
+              (box.y + box.height / 4) * scale,
+              (box.width / 2) * scale,
+              (box.height / 2) * scale,
+              0,
+              0,
+              24,
+              24,
+            )
+            const { data } = context.getImageData(0, 0, 24, 24)
+            let coloured = 0
+            for (let i = 0; i < data.length; i += 4)
+              if (Math.min(data[i]!, data[i + 2]!) > data[i + 1]! + 60) coloured++
+            shares.push(coloured / (data.length / 4))
+          }
+          return shares
+        },
+        { jpegs, box, viewport: page.viewportSize()! },
+      )
+      const first = shares.findIndex((share) => share > 0.9)
+      expect(first, "the coin was painted").toBeGreaterThanOrEqual(0)
+      const blank = shares.flatMap((share, i) => (i > first && share < 0.5 ? [i] : []))
+      expect(blank, `painted frames without the coin, of ${first} to ${shares.length - 1}`).toEqual(
+        [],
+      )
+      await proof(page, id, "common")
+    })
+
   test("Escape during the coin handoff keeps the same result open", async ({
     page,
     browserName,

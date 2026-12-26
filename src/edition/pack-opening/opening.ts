@@ -38,6 +38,7 @@ type PreparedPrize = {
   card: PackCard
   /** The coin to show, ready to paint. */
   art: () => Promise<HTMLImageElement | null>
+  /** The picture of the result itself, once it can be painted. */
   decoded: Promise<HTMLImageElement | null>
   /** Whether the wait for the art is over, with it or without it. */
   settled: boolean
@@ -1123,17 +1124,17 @@ export function playOpening(
     if (image) image.decoding = "sync"
     // Asked for together, both come from one request. A copy made later can need its own.
     const copy = image?.cloneNode(false) as HTMLImageElement | undefined
-    const decoded = Promise.all([image?.decode(), copy?.decode()]).then(
-      () => {
-        decodedArt = copy ?? null
-        return image
-      },
+    const loading = Promise.resolve(image?.decode())
+    // The result shows its own picture even when the show has none.
+    const decoded = loading.then(
+      () => image,
       () => null,
     )
-    const bounded = Promise.race([
-      decoded.then(() => decodedArt),
-      wait(artDeadlineMs, signal).then(() => null),
-    ])
+    const bothReady = Promise.all([loading, copy?.decode()]).then(
+      () => (decodedArt = copy ?? null),
+      () => null,
+    )
+    const bounded = Promise.race([bothReady, wait(artDeadlineMs, signal).then(() => null)])
     // Art can finish while the user still has an intact pack on screen.
     ready = {
       card,

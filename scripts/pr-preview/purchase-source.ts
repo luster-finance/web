@@ -260,8 +260,9 @@ function sampleServices(
         if (delivers && !resultHeld)
           return { delivered: { ...sample, serial: delivers, buyer }, close }
         if (start.checking) return never
-        if (start.own!.unread) return unavailable()
-        return { stage: start.own!.stage }
+        if (start.own?.unread) return unavailable()
+        // The purchase of a held review pack is not part of `start`. It is still being drawn.
+        return { stage: start.own?.stage ?? "drawing" }
       }
       const elapsed = Date.now() - approvedAt
       if (elapsed < 2_000) return { stage: "sent" }
@@ -297,7 +298,10 @@ function startOf(name: ScenarioName, { paid, price }: Options) {
   } satisfies Partial<PurchaseState>
 }
 
-/** `result=held` opens a review pack before its result, which then waits for a "purchase-preview" event. */
+/**
+ * `result=held` opens a review pack before its result, which then waits for a "purchase-preview" event. Until then the
+ * page reads that the coin is being drawn, or with `purchase=result-unknown` cannot read it.
+ */
 let resultHeld = new URLSearchParams(location.search).get("result") === "held"
 let scenario: ScenarioName | undefined
 let chain: Chain

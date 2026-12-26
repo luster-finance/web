@@ -167,7 +167,7 @@ async function visit(page: Page, state = "pack-grail", lang = "en") {
  * Opens the Rare pack before its result and holds the art. The page waits 4 s for art from the moment the result
  * arrives, so `deliver` sends the result only once a test is ready for it, and ends when the page asks for the art.
  */
-async function visitBeforeResult(page: Page) {
+async function visitBeforeResult(page: Page, purchase = "drawing") {
   const requested = Promise.withResolvers<void>()
   const art = Promise.withResolvers<void>()
   await page.route(rareArt, async (route) => {
@@ -176,7 +176,7 @@ async function visitBeforeResult(page: Page) {
     await route.continue()
   })
   return {
-    id: await visit(page, "pack-rare&result=held"),
+    id: await visit(page, `pack-rare&result=held&purchase=${purchase}`),
     deliver: async () => {
       await page.evaluate(() =>
         document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
@@ -912,7 +912,12 @@ test.describe("submitted pack opening", () => {
       await packButton(page).press("Enter")
       if (held) {
         await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+        // With a result that cannot be read, this change closes the opening instead. A second failed read would tell,
+        // 2.5 seconds after the first.
+        await page.waitForTimeout(3000)
+        await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "drawing")
         await page.emulateMedia({ reducedMotion: "reduce" })
+        await expect(opening(page)).toHaveAttribute("data-rm", "1")
         await page.evaluate(() =>
           document.dispatchEvent(
             new CustomEvent("purchase-preview", { detail: { deliver: true } }),
@@ -1971,7 +1976,7 @@ test.describe("submitted pack opening", () => {
 
   test("a result that arrives while a failed opening fades sets nothing up", async ({ page }) => {
     await page.clock.install()
-    const { deliver, releaseArt } = await visitBeforeResult(page)
+    const { deliver, releaseArt } = await visitBeforeResult(page, "result-unknown")
     try {
       await packButton(page).press("Enter")
       await expect(opening(page)).toHaveAttribute("data-phase", "wait")
@@ -1982,7 +1987,7 @@ test.describe("submitted pack opening", () => {
             for (const fade of dialog.getAnimations()) fade.pause()
         }).observe(dialog, { attributeFilter: ["data-phase"] })
       })
-      // This sample cannot read its purchase, so the wait ends after ten seconds.
+      // The page cannot read this purchase, so the wait ends after ten seconds.
       await page.clock.fastForward(10_000)
       await expect(opening(page)).toHaveAttribute("data-phase", "error")
       await deliver()

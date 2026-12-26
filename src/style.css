@@ -821,6 +821,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 @media(prefers-reduced-motion:reduce){.stage > video {display:none}}
 .prize-name {font:500 14px/18px var(--sans)}
 .prize-row {flex-direction:row-reverse}
+/* "Drawn" arrives after the first frame. In 18px lines it hung .2px below the price and made its row of cards taller. */
+.pool .prize-left {line-height:16px}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
 .machine .action {position:relative}

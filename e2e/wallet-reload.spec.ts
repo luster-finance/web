@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
@@ -234,6 +236,50 @@ for (const clickCount of [1, 2])
     const start = await pressBeforeStart(page, { clickCount })
     await expect(page).toHaveURL("/?lang=en")
     start()
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+/** Holds the file with the shared parts of every page, so React has started but has not reached the links. */
+async function holdHydration(page: Page) {
+  const manifest: Record<string, { file: string; dynamicImports?: string[] }> = JSON.parse(
+    readFileSync("dist/client/.vite/manifest.json", "utf8"),
+  )
+  const shell = Object.entries(manifest).find(
+    ([name, { dynamicImports }]) =>
+      name.startsWith("virtual:vinext-client-reference-group") &&
+      dynamicImports?.includes("src/edition/market.ts"),
+  )
+  const held = Promise.withResolvers<void>()
+  await page.route("/" + shell![1].file, async (route) => {
+    await held.promise
+    await route.fallback().catch(() => {})
+  })
+  return held.resolve
+}
+
+for (const path of ["/profile", "/coins/10"])
+  test(`Draw now pressed on ${path} while React hydrates it asks for one signature`, async ({
+    page,
+  }) => {
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    const hydrate = await holdHydration(page)
+    await page.goto(path + "?lang=en", { waitUntil: "commit" })
+    const link = page.locator("#content a[data-free-draw]")
+    await expect(link).toBeVisible()
+    await page.waitForFunction(() =>
+      Object.keys(document).some((name) => name.startsWith("_reactListening")),
+    )
+    expect(
+      await link.evaluate((node) => Object.keys(node).some((name) => name.startsWith("__react"))),
+    ).toBe(false)
+    await link.click({ noWaitAfter: true })
+    await expect(page).toHaveURL("/?lang=en")
+    hydrate()
     await expect.poll(() => requests.signatures).toBe(1)
     await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
     expect(requests).toEqual({ connects: 2, signatures: 1 })

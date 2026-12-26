@@ -11,6 +11,7 @@ import {
   drawAccountKey,
   drawDeadline,
   drawIntentKey,
+  drawTab,
   pressIsCurrent,
   rememberDrawAccount,
   routeLinkedDraw,
@@ -109,8 +110,10 @@ const origin = "https://luster.test"
 const coin = origin + "/coins/10"
 class Link {
   readonly href = origin + "/"
-  readonly target = ""
-  constructor(readonly draws: boolean) {}
+  constructor(
+    readonly draws: boolean,
+    readonly target = "",
+  ) {}
   closest() {
     return this
   }
@@ -119,14 +122,17 @@ class Link {
   }
 }
 
+/** What the page does with a click on its way from window to document. "stop" keeps it from document. */
+type Listen = (event: MouseEvent) => "stop" | void
+
 /** One tab whose pages each load as a new document. */
-function withTab(
+async function withTab(
   run: (tab: {
     load: (href: string, referrer?: string, shown?: ShownDrawAmounts) => void
     route: (href: string) => void
-    press: (link: Link) => void
+    press: (link: Link, click?: Partial<MouseEvent>, listen?: Listen) => void
     saved: () => LinkedDraw | null
-  }) => void,
+  }) => void | Promise<void>,
 ) {
   const session = memoryStorage()
   const local = memoryStorage()
@@ -158,7 +164,7 @@ function withTab(
         removeItem: (key: string) => void session.values.delete(key),
       },
     })
-    run({
+    await run({
       /** Without amounts, the wallet shell has not mounted yet. */
       load(href, referrer = "", shown) {
         const documentElement = { dataset: { sessionHint: "in" } }
@@ -180,10 +186,15 @@ function withTab(
       },
       /** The router moves on without a new document. */
       route: (href) => define({ location: new URL(href) }),
-      press(link) {
-        const event = Object.assign(new Event("click"), { button: 0, detail: 1 })
+      press(link, click, listen) {
+        const event = Object.assign(new Event("click", { cancelable: true }), {
+          button: 0,
+          detail: 1,
+          ...click,
+        }) as MouseEvent
         Object.defineProperty(event, "target", { value: link })
-        document.dispatchEvent(event)
+        window.dispatchEvent(event)
+        if (listen?.(event) !== "stop") document.dispatchEvent(event)
       },
       saved: () => JSON.parse(session.getItem(drawIntentKey) ?? "null"),
     })
@@ -230,7 +241,7 @@ test("a press reaches only the page its link opens", async () => {
     else process.env.MODE = mode
   }
   const head = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!
-  withTab(({ load, press, saved }) => {
+  await withTab(({ load, press, saved }) => {
     load(coin)
     press(new Link(true))
     load(origin + "/", coin)
@@ -244,6 +255,69 @@ test("a press reaches only the page its link opens", async () => {
     expect(saved()).toBeNull()
   })
 })
+
+test("a press that React stops while it hydrates the link still draws on Gacha", () =>
+  withTab(async ({ load, press }) => {
+    load(coin)
+    press(new Link(true), {}, () => "stop")
+    await Bun.sleep(1)
+    load(origin + "/", coin)
+    expect(takeLinkedDraw()).toMatchObject({ source: coin, account })
+  }))
+
+for (const [name, click, target] of [
+  ["with the Command key", { metaKey: true }],
+  ["with the Control key", { ctrlKey: true }],
+  ["with the Shift key", { shiftKey: true }],
+  ["with the Option key", { altKey: true }],
+  ["of the middle button", { button: 1 }],
+  ["on a link to a new tab", {}, "_blank"],
+] as const)
+  test(`a press ${name} records no draw`, () =>
+    withTab(({ load, press, saved }) => {
+      load(coin)
+      press(new Link(true, target), click)
+      expect(saved()).toBeNull()
+    }))
+
+for (const stops of [false, true])
+  test(`a press that the page takes back${stops ? " and stops" : ""} records no draw`, () =>
+    withTab(async ({ load, press, route, saved }) => {
+      load(coin)
+      press(new Link(true), {}, (event) => {
+        event.preventDefault()
+        if (stops) return "stop"
+      })
+      await Bun.sleep(1)
+      expect(saved()).toBeNull()
+      route(origin + "/")
+      expect(takeLinkedDraw()).toBeUndefined()
+    }))
+
+test("a press that the router takes stays one draw", () =>
+  withTab(async ({ load, press, route }) => {
+    load(coin)
+    let pressed: string | undefined
+    press(new Link(true), {}, (event) => {
+      pressed = drawTab().linkedDraw?.id
+      event.preventDefault()
+      routeLinkedDraw(event, origin + "/")
+    })
+    await Bun.sleep(1)
+    route(origin + "/")
+    expect(pressed).toBeString()
+    expect(takeLinkedDraw()).toMatchObject({ id: pressed, route: "client" })
+    expect(takeLinkedDraw()).toBeUndefined()
+  }))
+
+test("another link pressed in the same document ends the press before it", () =>
+  withTab(({ load, press, saved }) => {
+    load(coin)
+    press(new Link(true), {}, () => "stop")
+    expect(saved()).not.toBeNull()
+    press(new Link(false), {}, () => "stop")
+    expect(saved()).toBeNull()
+  }))
 
 test("a press keeps the amounts it showed only while its document stays", () =>
   withTab(({ load, route, press, saved }) => {

@@ -1351,7 +1351,8 @@ function serveVersion(chain: ReturnType<typeof testChain>, version: "legacy" | 0
         },
       }),
     }
-    return { result: { ...tx, version, transaction: { ...tx.transaction, message } } }
+    const meta = { ...tx.meta, loadedAddresses: { readonly: [], writable: [] } }
+    return { result: { ...tx, version, meta, transaction: { ...tx.transaction, message } } }
   }
   const { connection } = chain
   const served = new Connection(connection.rpcEndpoint, {

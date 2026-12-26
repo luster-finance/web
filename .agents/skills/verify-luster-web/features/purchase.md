@@ -46,7 +46,7 @@ In the screenshots, check these at both widths:
 ## Gotchas
 
 - `press=1` opens the next screen with fixture data. Do not select an approval action or use those URLs on a normal build.
-- `result=held` keeps the sample result back, so the pack waits. It needs no approval.
+- `result=held` keeps the sample result back, so the pack waits. It needs no approval. With `purchase=result-unknown` instead of `drawing`, the page cannot read the result.
 - `opening.spec.ts` and `pack-submission.spec.ts` test the tear and the reveal on a separate design-review build. `drive` cannot run them. The pull request checks do.
 - `drive` sets `PR_PREVIEW_URL` only for a local `pr-preview` run. On a normal run these tests are skipped, so `drive` fails.
 - Use the [preview isolation notes](../../../../docs/PR-PREVIEW.md#isolation-and-rollout) for what the fixture Worker serves.

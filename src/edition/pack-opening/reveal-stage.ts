@@ -201,11 +201,10 @@ export function revealStage(signal: AbortSignal, free: () => boolean) {
     },
     /** Puts the won coin in place, still invisible. */
     place(image: HTMLImageElement) {
-      const copy = image.cloneNode(false) as HTMLImageElement
       spin.querySelector("img")?.remove()
-      spin.prepend(copy)
+      spin.prepend(image)
       coinFx.style.setProperty("--coin-img", `url("${image.src}")`)
-      return copy
+      return image
     },
     /** Writes the name of the tier, still behind its window. */
     label(tier: TierId | null) {

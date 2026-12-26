@@ -36,7 +36,9 @@ type Phase =
 
 type PreparedPrize = {
   card: PackCard
+  /** The coin to show, ready to paint. */
   art: () => Promise<HTMLImageElement | null>
+  /** The picture of the result itself, once it can be painted. */
   decoded: Promise<HTMLImageElement | null>
   /** Whether the wait for the art is over, with it or without it. */
   settled: boolean
@@ -773,7 +775,9 @@ export function playOpening(
     }
     const prize = ready
     if (!prize || stage.aborted) return
-    if (!image || reduceMotion()) return handoff(prize, null, stage)
+    if (!image) return handoff(prize, null, stage)
+    // Reduced motion was chosen during the wait: no show, but the coin still comes before its result.
+    if (reduceMotion()) return advance()
 
     // Nothing after this waits for anything: the picture and the sound follow the same table from the same moment. With
     // the coin at hand that moment is the tear itself.
@@ -871,15 +875,6 @@ export function playOpening(
     const { card, decoded } = prize
     setPhase("handoff")
     audio.leave()
-    const reduced = reduceMotion()
-    if (reduced)
-      await animate(
-        coin,
-        opacity(Number(getComputedStyle(coin).opacity), 0),
-        { duration: 180 },
-        stage,
-      )
-    if (stage.aborted) return
     const before = source?.getBoundingClientRect()
     const target = card.content.querySelector<HTMLImageElement>("img")
     const artSlot = target?.parentElement
@@ -892,7 +887,8 @@ export function playOpening(
     const cover = div("pack-result-handoff")
     resultDialog.append(cover)
     cover.inert = true
-    resultDialog.dataset.packHandoff = ""
+    const reduced = reduceMotion()
+    resultDialog.dataset.packHandoff = reduced ? "fade" : "move"
     content.inert = true
     if (controls) controls.inert = true
     if (close) close.disabled = true
@@ -923,41 +919,47 @@ export function playOpening(
     )
     resultDialog.addEventListener("close", () => handoffInput.abort(), { once: true })
     dialog.close()
-    if (before && target && !reduced) {
+    if (source && before && target) {
       const after = target.getBoundingClientRect()
-      const flight = target.cloneNode(false) as HTMLImageElement
-      cover.append(flight)
-      Object.assign(flight.style, {
-        left: `${after.x}px`,
-        top: `${after.y}px`,
-        width: `${after.width}px`,
-        height: `${after.height}px`,
+      const { x, y, width, height } = reduced ? before : after
+      Object.assign(source.style, {
+        left: `${x}px`,
+        top: `${y}px`,
+        width: `${width}px`,
+        height: `${height}px`,
       })
+      // The picture on the screen goes on itself: a new copy has nothing to paint until it is loaded and decoded.
+      cover.append(source)
+      if (!reduced)
+        void animate(
+          source,
+          [
+            {
+              transform: `${translate(before.x - after.x, before.y - after.y)} scale(${(before.width / after.width).toFixed(3)})`,
+            },
+            { transform: "none" },
+          ],
+          { duration: 400, easing: cubicInOut },
+          stage,
+        )
+    }
+    if (reduced)
+      // The last picture stays over the finished result and fades, so one coin shows until the other does.
+      await animate(
+        cover,
+        opacity(1, 0).map((frame) => ({ ...frame, backgroundColor: "#16140f" })),
+        { duration: 300, easing: cubicInOut },
+        stage,
+      )
+    else {
       void animate(
-        flight,
-        [
-          {
-            transform: `${translate(before.x - after.x, before.y - after.y)} scale(${(before.width / after.width).toFixed(3)})`,
-          },
-          { transform: "none" },
-        ],
+        cover,
+        [{ backgroundColor: "#16140f" }, { backgroundColor: "transparent" }],
         { duration: 400, easing: cubicInOut },
         stage,
       )
+      await animate(content, opacity(0, 1), { delay: 140, duration: 320, easing: cubicOut }, stage)
     }
-    const duration = reduced ? 300 : 400
-    void animate(
-      cover,
-      [{ backgroundColor: "#16140f" }, { backgroundColor: "transparent" }],
-      { duration, easing: cubicInOut },
-      stage,
-    )
-    await animate(
-      content,
-      opacity(0, 1),
-      { delay: reduced ? 0 : 140, duration: reduced ? 300 : 320, easing: cubicOut },
-      stage,
-    )
     // Restore the real image and controls together after the flying image reaches its layout box.
     handoffInput.abort()
     delete resultDialog.dataset.packHandoff
@@ -1010,7 +1012,7 @@ export function playOpening(
       )
     }
     const source = light.spin.querySelector("img")
-    if (landed && ready && source && !reduceMotion()) {
+    if (landed && ready && source) {
       // The coin is already there, so it leaves for the result from where it is.
       coin.style.opacity = "1"
       light.spin.style.transform = "none"
@@ -1118,16 +1120,21 @@ export function playOpening(
     const card = value.renderCard()
     const image = card.content.querySelector<HTMLImageElement>("img")
     let decodedArt: HTMLImageElement | null = null
-    const decoded = image
-      ? image.decode().then(
-          () => {
-            decodedArt = image
-            return image
-          },
-          () => null,
-        )
-      : Promise.resolve(null)
-    const bounded = Promise.race([decoded, wait(artDeadlineMs, signal).then(() => null)])
+    // Without this a browser may paint the page first and the picture some frames later.
+    if (image) image.decoding = "sync"
+    // Asked for together, both come from one request. A copy made later can need its own.
+    const copy = image?.cloneNode(false) as HTMLImageElement | undefined
+    const loading = Promise.resolve(image?.decode())
+    // The result shows its own picture even when the show has none.
+    const decoded = loading.then(
+      () => image,
+      () => null,
+    )
+    const bothReady = Promise.all([loading, copy?.decode()]).then(
+      () => (decodedArt = copy ?? null),
+      () => null,
+    )
+    const bounded = Promise.race([bothReady, wait(artDeadlineMs, signal).then(() => null)])
     // Art can finish while the user still has an intact pack on screen.
     ready = {
       card,
@@ -1138,11 +1145,11 @@ export function playOpening(
     }
     const prize = ready
     void bounded.then(() => (prize.settled = true))
-    if (!reduceMotion() && !advancing) {
+    if (!reduceMotion() && !advancing && phase !== "error") {
       const tier = prize.tier ?? "common"
       light.prepare(tier)
       void prize.art().then((image) => {
-        if (!image || torn || advancing || signal.aborted) return
+        if (!image || torn || advancing || phase === "error" || signal.aborted) return
         arrange = () => light.arrange(tier, lightPath(orbRestScale), () => void dress(prize, image))
         arrange()
       })

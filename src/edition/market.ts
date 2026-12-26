@@ -11,7 +11,7 @@ import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { pressEnded } from "../menu-press"
+import { pressEnded, pressedMenu } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
 import { showToast } from "../toast"
@@ -299,6 +299,7 @@ export default function market(signal: AbortSignal) {
   /** The buyer is on the way to another page, so a purchase that has not asked for its signature ends here. */
   function leave() {
     pageDrawRevision++
+    back.release(false)
     dropDraw()
   }
   window.addEventListener("pagehide", leave, { signal })
@@ -314,6 +315,7 @@ export default function market(signal: AbortSignal) {
   /** The signature of the purchase on the page, which identifies it to the analytics. */
   let purchased: string | undefined
   let resumePurchase = (_check = false, _activate = false) => false
+  let packPending = () => false
   /** The last press, and its button: an event forgets its button once it has been handled. */
   let pressed: { event?: MouseEvent; button?: EventTarget | null } = {}
 
@@ -511,6 +513,12 @@ export default function market(signal: AbortSignal) {
     }
     forgetDraw()
     restDrawAudio()
+    endWithoutPack()
+  }
+  /** A purchase that ends before its pack opens gives Back to the page again. */
+  function endWithoutPack() {
+    if (packPending() || drawWhenReady?.handoff) return
+    if (!state?.own || state.own.stage === "refunding") back.release(!pressedMenu())
   }
 
   function onState(next: PurchaseState, panel?: Parameters<typeof show>[1]) {
@@ -525,10 +533,12 @@ export default function market(signal: AbortSignal) {
     }
     if (next.own?.stage === "preparing" && state?.own?.stage !== "preparing") {
       machinePack.dataset.purchaseLift = ""
+      back.expect()
       void import("./pack-opening/opening").catch(reportError)
     } else if (!next.own && !drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
     state = next
     show(next, panel)
+    endWithoutPack()
     if (timedOut) focusPurchase()
     const signature = next.own?.signature
     if (!signature || signature === purchased) return
@@ -572,6 +582,7 @@ export default function market(signal: AbortSignal) {
     reveal = null
     flow = undefined
     resumePurchase = () => false
+    packPending = () => false
     if (!drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
     const active = () => !flowSignal.aborted && walletScope() === scope
     const onPage = () => active() && machine.isConnected && location.pathname === path
@@ -707,6 +718,7 @@ export default function market(signal: AbortSignal) {
         })
       },
     })
+    packPending = () => !!pending
     const { resume } = flow
     resumePurchase = (check, activate) => {
       if (state?.own?.stage === "refunding" && !pending?.live) {
@@ -1013,6 +1025,7 @@ export default function market(signal: AbortSignal) {
       flow = undefined
       sourceFailed = false
       resumePurchase = () => false
+      packPending = () => false
       current = undefined
       purchased = undefined
       connectionNotice?.()

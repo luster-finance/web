@@ -453,6 +453,102 @@ test("Back past an open pack and Forward lead to the same coin for one payment",
   expect(control.quoted).toEqual([BigInt(price)])
 })
 
+/** Gacha with Market behind it. Only the buyer's own presses count as presses: Playwright's calls into the page would. */
+async function connectFromMarket(page: Page) {
+  await page.addInitScript(() => {
+    let last = -Infinity
+    for (const type of ["pointerup", "click", "keydown"])
+      addEventListener(type, (event) => event.isTrusted && (last = event.timeStamp), true)
+    Object.defineProperty(UserActivation.prototype, "isActive", {
+      get: () => performance.now() - last < 5000,
+    })
+  })
+  await page.goto("/market?lang=en")
+  await connect(page)
+}
+
+// If this breaks, a buyer who takes a while to approve in the wallet loses the pack to the first stray Back.
+test("after more than 10 seconds in the wallet, Back before any touch keeps the pack", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  control.signing = () => new Promise((resolve) => setTimeout(resolve, 10_500))
+  await connectFromMarket(page)
+  await button(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+  await page.evaluate(() => history.back())
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+  await chain.settle()
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+// If this breaks, a buyer who changes their mind at the wallet has to press Back twice to leave Gacha.
+for (const moment of ["while the wallet waits", "after the wallet is cancelled"] as const)
+  test(`one Back leaves Gacha ${moment}`, async ({ page }) => {
+    const { chain, control } = await serve(page)
+    const asked = Promise.withResolvers<void>()
+    const answered = Promise.withResolvers<void>()
+    control.signing = () => {
+      asked.resolve()
+      return answered.promise
+    }
+    await connectFromMarket(page)
+    await button(page).click()
+    await asked.promise
+    await expect.poll(() => onPackEntry(page)).toBe(true)
+    if (moment === "after the wallet is cancelled") {
+      await page.evaluate(() => scrollTo(0, 200))
+      answered.reject(new Error("User rejected the request."))
+      await expect.poll(() => onPackEntry(page)).toBe(false)
+      await atStep(page, "ready")
+      expect(await page.evaluate(() => scrollY)).toBe(200)
+    }
+    await page.evaluate(() => history.back())
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    answered.resolve()
+    expect(chain.calls.sent).toBe(0)
+  })
+
+// If this breaks, a buyer who cancels in the wallet just after pressing a link stays on Gacha.
+test("cancelling in the wallet does not call off the page the buyer pressed", async ({ page }) => {
+  const { control } = await serve(page)
+  const asked = Promise.withResolvers<void>()
+  const answered = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return answered.promise
+  }
+  await connectFromMarket(page)
+  const loading = Promise.withResolvers<void>()
+  const arrives = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname.startsWith("/profile"),
+    async (route) => {
+      loading.resolve()
+      await arrives.promise
+      await route.continue()
+    },
+  )
+  await button(page).click()
+  await asked.promise
+  await page.locator('#main-navigation a[href^="/profile"]').click()
+  answered.reject(new Error("User rejected the request."))
+  await page.waitForTimeout(500)
+  arrives.resolve()
+  await expect(page).toHaveURL((url) => url.pathname === "/profile")
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await page.evaluate(() => history.forward())
+  await expect(page).toHaveURL((url) => url.pathname === "/profile")
+})
+
 // If this breaks, a buyer who reloads during the opening has to press Back twice to leave Gacha.
 test("after a reload with the pack open, one Back still leaves Gacha", async ({ page }) => {
   const { chain, signed } = await serve(page)

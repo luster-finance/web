@@ -32,6 +32,7 @@ import {
   drawInteractiveWaitMs,
   pressIsCurrent,
   sameDrawAccount,
+  sameTabUser,
   takeLinkedDraw,
   type DrawAccount,
   type DrawPress,
@@ -397,6 +398,12 @@ export default function market(signal: AbortSignal) {
     const scope = walletScope()
     if (pending.noticeOnly) {
       const owner = pending.owner
+      if (
+        authenticated &&
+        pending.press.tabAccount &&
+        !sameTabUser(pending.press, user?.id ?? null)
+      )
+        return discard()
       if (owner && (!authenticated || owner.user !== (user?.id ?? null))) return discard()
       if (owner?.address && scope && !sameDrawAccount(owner, scope)) return discard()
       if (!flow || current !== scope || (authenticated && wallet.kind === "creating")) return
@@ -453,7 +460,8 @@ export default function market(signal: AbortSignal) {
       pending.owner = { user: pending.login.user, address: pending.login.address }
     }
     let owner = pending.owner
-    if (!authenticated || owner.user !== (user?.id ?? null)) return discard()
+    if (!authenticated || owner.user !== (user?.id ?? null) || !ownSession(pending.press))
+      return discard()
     if (scope && owner.address === null) pending.owner = owner = scope
     if (scope && !sameDrawAccount(owner, scope)) return discard()
     if (wallet.kind === "connecting") pending.waitingForWallet = true
@@ -486,6 +494,7 @@ export default function market(signal: AbortSignal) {
         // Back changes the address before `popstate` tells this page that the buyer leaves it.
         if (signal.aborted || pageDrawRevision !== revision || location.pathname !== path)
           return "differentAccount"
+        if (!ownSession(pending.press)) return "differentAccount"
         if (scope) {
           if (!sameDrawAccount(owner, walletScope())) return "differentAccount"
         } else if (drawWhenReady !== pending || session().user?.id !== owner.user) {
@@ -499,6 +508,12 @@ export default function market(signal: AbortSignal) {
       .finally(() => {
         if (pending.selecting) discard()
       })
+  }
+
+  /** A visitor's press gets its account from the sign-in it opens. */
+  function ownSession(press: DrawPress) {
+    const { authenticated, user } = session()
+    return !press.account || sameTabUser(press, authenticated ? (user?.id ?? null) : undefined)
   }
 
   function forgetDraw() {

@@ -1,7 +1,12 @@
 import { mountAccountMenu } from "./account-menu"
 import { clusters } from "./clusters"
 import { whenDocumentResumes } from "./document-resume"
-import { discardLinkedDraw, rememberDrawAccount } from "./edition/draw-intent"
+import { shownDrawAmounts } from "./edition/draw-amounts"
+import {
+  discardLinkedDraw,
+  rememberDrawAccount,
+  rememberLinkedDrawWallet,
+} from "./edition/draw-intent"
 import {
   drawIntentSettings,
   installFreeDrawIntent,
@@ -32,20 +37,25 @@ export function mountShellControls() {
     buyerId = nextBuyerId
     rememberSession(authenticated)
     const account = walletScope()
+    if (account) rememberLinkedDrawWallet(account)
     if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })
   warmIndex()
-  const stopDraw = installFreeDrawIntent(drawIntentSettings, () => {
-    const { ready, authenticated, user, wallet } = session()
-    if (!ready) return
-    if (!authenticated) return null
-    return (
-      walletScope() ??
-      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
-        ? { user: user.id, address: null }
-        : undefined)
-    )
-  })
+  const stopDraw = installFreeDrawIntent(
+    drawIntentSettings,
+    () => {
+      const { ready, authenticated, user, wallet } = session()
+      if (!ready) return
+      if (!authenticated) return null
+      return (
+        walletScope() ??
+        ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+          ? { user: user.id, address: null }
+          : undefined)
+      )
+    },
+    shownDrawAmounts,
+  )
   const account = document.querySelector(".account")
   const lifetime = new AbortController()
   document.addEventListener("luster-draw-intent", primeLinkedDrawAudio, { signal: lifetime.signal })

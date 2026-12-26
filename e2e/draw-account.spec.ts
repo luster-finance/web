@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 
+import { clusters } from "../src/clusters"
+import { drawIntentKey } from "../src/edition/draw-intent"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
@@ -178,6 +180,69 @@ for (const from of ["/", "/market", "/coins/10"]) {
     })
 }
 
+test("a press from Market stays with the first wallet while Gacha is loading", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, { id: alice.id, address: null }, null)
+  const resume = await holdGacha(page)
+  try {
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await drawLink(page).click({ noWaitAfter: true })
+    await changeWallet(page, alice)
+    await changeWallet(page, changedWallet)
+    resume()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+    expect(control.quoted).toEqual([BigInt(price)])
+  } finally {
+    resume()
+  }
+})
+
+test("an expired Market press shows a notice after arriving at Gacha", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const resume = await holdGacha(page)
+  try {
+    await page.clock.install()
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await drawLink(page).click({ noWaitAfter: true })
+    await page.clock.fastForward(30_001)
+    resume()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    await panel(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+  } finally {
+    resume()
+  }
+})
+
+test("a Market press before the buyer is ready only shows a notice at Gacha", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+  await page.goto("/market?lang=en")
+  // The page is running by now, so the press stays in this document. Only the buyer is still unknown.
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  await drawLink(page).click()
+  await expect(page).toHaveURL("/?lang=en")
+  await changeWallet(page, alice)
+  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+})
+
 test("a guest press does not use another wallet of the same newly signed-in buyer", async ({
   page,
 }) => {
@@ -217,6 +282,249 @@ test("a wallet login does not use another wallet while the extension is connecti
   await panel(page).click()
   await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
 })
+
+test("a Solana login without a reported account waits for a new draw press", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: b }))
+  const calls = await installSession(page, null, changedWallet)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-authenticated-address", ""))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect(account(page)).toBeVisible()
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toEqual([{ address: changedWallet.address }])
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
+/** The router's requests for these pages, held until the returned function runs. */
+async function holdPayload(page: Page, ...paths: string[]) {
+  const held = Promise.withResolvers<void>()
+  await page.route(
+    (url) => paths.includes(url.pathname) && url.searchParams.has("_rsc"),
+    async (route) => {
+      await held.promise
+      await route.continue().catch(() => {})
+    },
+  )
+  return held.resolve
+}
+
+for (const { way, to, menu } of [
+  { way: "Back", to: "/coins/10" },
+  { way: "a link", to: "/profile" },
+  { way: "the menu", to: "/market", menu: "/market" },
+  { way: "the menu and then Back", to: "/coins/10", menu: "/market" },
+])
+  test(`leaving for another page by ${way} during the preparation asks for no signature`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.goto("/coins/10?lang=en")
+    await expect(account(page)).toBeVisible()
+    await page.locator(".brand").click()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    // A new document has no copy of the page before it, so Back asks for that page.
+    const show = await holdPayload(page, to, "/market")
+    await page.reload()
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    const balance = Promise.withResolvers<void>()
+    control.waitForBalance = balance.promise
+    try {
+      await panel(page).click()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      if (way === "Back") await page.goBack({ waitUntil: "commit" })
+      else if (menu) await page.locator(`#main-navigation a[data-locale-path="${menu}"]`).click()
+      else {
+        await account(page).click()
+        await page.getByRole("menuitem", { name: "Your coins" }).click()
+      }
+      const blockhashes = control.asked.getLatestBlockhash ?? 0
+      balance.resolve()
+      // The menu's press can be taken back, so its purchase waits. The others end theirs on the page still shown.
+      if (menu)
+        await expect.poll(() => control.asked.getLatestBlockhash ?? 0).toBeGreaterThan(blockhashes)
+      if (way === "the menu and then Back") await page.goBack({ waitUntil: "commit" })
+      if (menu !== to) await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      expect(calls.signatures).toHaveLength(0)
+      show()
+      await expect(page).toHaveURL((url) => url.pathname === to)
+      await expect(action(page)).toHaveCount(0)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+    } finally {
+      balance.resolve()
+      show()
+    }
+  })
+
+/** Gacha's own script, held until `release`. `shell` holds the page's other scripts as well. */
+async function holdGachaScript(page: Page) {
+  const gacha = Promise.withResolvers<void>()
+  const asked = Promise.withResolvers<void>()
+  const hold: { shell?: PromiseWithResolvers<void> } = {}
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    try {
+      const response = await route.fetch()
+      const body = await response.text()
+      if (body.includes("m-recent") && body.includes("Recent pulls unavailable.")) {
+        asked.resolve()
+        await gacha.promise
+      } else await hold.shell?.promise
+      await route.fulfill({ response, body })
+    } catch {
+      // The page that asked for this script is gone.
+    }
+  })
+  return { hold, asked: asked.promise, release: gacha.resolve }
+}
+
+for (const { from, signedIn, leave, back, early } of [
+  { from: "/market", signedIn: true, leave: "the menu", back: "the menu" },
+  { from: "/coins/10", signedIn: false, leave: "Back", back: "Forward" },
+  { from: "/profile", signedIn: true, leave: "Back", back: "the menu" },
+  { from: "/market", signedIn: false, leave: "a coin", back: "the menu" },
+  // Pressed before the page's scripts run, so Gacha opens as a new document.
+  { from: "/coins/10", signedIn: true, leave: "the menu", back: "the menu", early: true },
+])
+  test(`Gacha waits for a new press after leaving by ${leave} and returning by ${back} (${early ? "early press" : "press"} from ${from}, signed ${signedIn ? "in" : "out"})`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, signedIn ? alice : null, alice)
+    const { hold, asked, release } = await holdGachaScript(page)
+    const ready = () => expect(signedIn ? account(page) : signIn(page)).toBeVisible()
+    const menu = (path: string) =>
+      page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+    /** The press of a draw link that Gacha takes up when its script runs. */
+    const linkPress = () => page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)
+    // The held script keeps a new document from finishing, so this reads the address alone.
+    const at = (path: RegExp) => expect.poll(() => new URL(page.url()).pathname).toMatch(path)
+    try {
+      await page.goto(from + "?lang=en")
+      await ready()
+      if (early) {
+        hold.shell = Promise.withResolvers()
+        await page.reload({ waitUntil: "commit" })
+      }
+      await drawLink(page).click({ noWaitAfter: true })
+      await at(/^\/$/)
+      hold.shell?.resolve()
+      await asked
+      await ready()
+      expect(await linkPress()).not.toBeNull()
+
+      if (leave === "Back") await page.goBack({ waitUntil: "commit" })
+      else if (leave === "a coin") await page.locator(".pool a.prize").first().click()
+      else await menu("/market")
+      await at(leave === "Back" ? new RegExp(`^${from}$`) : /^\/(?:market|coins\/\d+)$/)
+      await expect(action(page)).toHaveCount(0)
+
+      if (back === "Forward") await page.goForward({ waitUntil: "commit" })
+      else await menu("/")
+      await at(/^\/$/)
+      await expect(action(page)).toBeVisible()
+      expect(await linkPress()).toBeNull()
+      release()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(calls.logins).toBe(0)
+
+      await panel(page).click()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(calls.logins).toBe(signedIn ? 0 : 1)
+    } finally {
+      hold.shell?.resolve()
+      release()
+    }
+  })
+
+test("a menu press while an early draw press is on its way opens that menu page and draws nothing", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const { hold, release } = await holdGachaScript(page)
+  release()
+  await page.goto("/coins/10?lang=en")
+  await expect(account(page)).toBeVisible()
+  const shell = Promise.withResolvers<void>()
+  hold.shell = shell
+  await page.reload({ waitUntil: "commit" })
+  await expect(drawLink(page)).toBeVisible()
+  const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+  // Read before the page starts to leave, when it may answer nothing.
+  const market = (await menu("/market").boundingBox())!
+  const resume = await holdGacha(page)
+  try {
+    const gacha = page.waitForRequest((request) => new URL(request.url()).pathname === "/")
+    await drawLink(page).click({ noWaitAfter: true })
+    await gacha
+    const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/market")
+    await page.mouse.click(market.x + market.width / 2, market.y + market.height / 2)
+    await asked
+    resume()
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/market")
+    shell.resolve()
+    await expect(account(page)).toBeVisible()
+    await menu("/").click()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+  } finally {
+    resume()
+    shell.resolve()
+  }
+})
+
+for (const [way, move] of [
+  [
+    "Back within the page",
+    async (page: Page) => {
+      await page.goBack()
+      await expect(page).toHaveURL("/?lang=en")
+    },
+  ],
+  [
+    "a menu press that is taken back",
+    async (page: Page) => {
+      await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+      await page.locator('#main-navigation a[data-locale-path="/"]').click()
+    },
+  ],
+] as const)
+  test(`${way} during the preparation keeps the purchase`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const show = await holdPayload(page, "/market")
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator(".skip").press("Enter")
+    await expect(page).toHaveURL("/?lang=en#content")
+    const balance = Promise.withResolvers<void>()
+    control.waitForBalance = balance.promise
+    try {
+      await panel(page).click()
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      await move(page)
+      balance.resolve()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      balance.resolve()
+      show()
+    }
+  })
 
 for (const first of ["timer", "session"] as const) {
   test(`an expired guest press tells the buyer once when the ${first} updates first`, async ({
@@ -262,6 +570,45 @@ test("cancelling after the guest login deadline tells the buyer once", async ({ 
   expect(calls.signatures).toHaveLength(0)
 })
 
+test("an expired guest press tells the buyer after the first wallet is ready", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, null, { id: alice.id, address: null })
+  await page.clock.install()
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect.poll(() => calls.logins).toBe(1)
+  await page.clock.fastForward(5 * 60_000 + 1)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+  await expect(account(page)).toBeVisible()
+  const notice = page.getByRole("alert").filter({ hasText: "Can’t check now" })
+  await expect(notice).toHaveCount(0)
+  await changeWallet(page, alice)
+  await expect(notice).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+})
+
+test("retrying a failed sign-in continues the original draw once", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, null, alice)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-login", "1"))
+  await page.goto("/?lang=en")
+  await expect(signIn(page)).toBeVisible()
+  await panel(page).click()
+  await expect.poll(() => calls.logins).toBe(1)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-fail-login")))
+  const notice = page.locator(".operation-toast").filter({ hasText: "Couldn’t sign in." })
+  await notice.getByRole("button", { name: "Retry" }).click()
+  await expect.poll(() => calls.logins).toBe(2)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-finish-login")))
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
 test("a page left while its quote is coming back asks for no signature", async ({ page }) => {
   const { control } = await serve(page, testChain({ buyer: a }))
   const calls = await installSession(page, alice, null)
@@ -294,6 +641,226 @@ test("a page left while its quote is coming back asks for no signature", async (
   } finally {
     release.resolve()
   }
+})
+
+const fee = (page: Page, from: string) =>
+  from === "/" ? page.locator("#m-action .network-cost dd") : page.locator(".draw-cost-fee").first()
+const press = (page: Page, from: string) => (from === "/" ? panel(page) : drawLink(page))
+
+/** Answers the rent read, which the fee is made of, only as the test says. */
+async function holdFee(page: Page) {
+  const release = Promise.withResolvers<void>()
+  const rent = { unreadable: false, release: release.resolve }
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    if (route.request().postDataJSON().method !== "getMinimumBalanceForRentExemption")
+      return route.fallback()
+    if (rent.unreadable) return route.fulfill({ status: 503 })
+    await release.promise
+    await route.fallback()
+  })
+  return rent
+}
+
+// At 320px a pack card shows its cost in two lines.
+for (const [from, width] of [
+  ["/"],
+  ["/market"],
+  ["/profile"],
+  ["/coins/10"],
+  ["/market", 320],
+  ["/coins/10", 320],
+] as const)
+  for (const seen of [true, false])
+    test(`a press from ${from}${width ? ` at ${width}px` : ""} ${seen ? "beside its fee skips" : "before its fee keeps"} the confirmation`, async ({
+      page,
+    }) => {
+      const { control } = await serve(page, testChain({ buyer: a }))
+      const calls = await installSession(page, alice, null)
+      const rent = await holdFee(page)
+      if (seen) rent.release()
+      if (width) await page.setViewportSize({ width, height: 664 })
+      try {
+        await page.goto(from + "?lang=en")
+        await expect(account(page)).toBeVisible()
+        if (width) await expect(page.locator(".pack-link .draw-cost")).toHaveCSS("height", "36px")
+        if (seen) await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+        else await expect(fee(page, from).locator(".sk")).toHaveCount(1)
+        await press(page, from).click()
+        rent.release()
+        await expect.poll(() => calls.signatures).toHaveLength(1)
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-draw-confirmation",
+          seen ? "hidden" : "shown",
+        )
+        expect(control.quoted).toEqual([BigInt(price)])
+      } finally {
+        rent.release()
+      }
+    })
+
+/** How far the fee's text lies over the end of its own name, and the amounts past either end of their row, in CSS pixels. */
+const crowding = (page: Page) =>
+  page.locator(".pack-link .draw-cost").evaluate((row) => {
+    const box = (selector: string) => {
+      const range = document.createRange()
+      range.selectNodeContents(row.querySelector(selector)!)
+      return range.getBoundingClientRect()
+    }
+    const [price, fee] = [box(".draw-cost-price"), box(".draw-cost-fee")]
+    const { left, right } = row.getBoundingClientRect()
+    return {
+      overName: box(".draw-cost-label:not(.sr-only)").right - fee.left,
+      pastLeft: left - Math.min(price.left, fee.left),
+      pastRight: Math.max(price.right, fee.right) - right,
+    }
+  })
+
+/** Larger text in boxes of the same width, as Firefox's "Zoom Text Only" and some phones' text size do. */
+const enlargeText = (page: Page, scale: number) =>
+  page.locator(".pack-link").evaluate((card, scale) => {
+    const enlarge = (nodes: Iterable<HTMLElement>) => {
+      const sizes = [...nodes].map(
+        (node) => [node, parseFloat(getComputedStyle(node).fontSize)] as const,
+      )
+      for (const [node, size] of sizes) node.style.fontSize = `${size * scale}px`
+    }
+    enlarge(card.querySelectorAll(":not(.draw-cost-price > span)"))
+    // The price first shrinks to the column that the larger name leaves.
+    enlarge(card.querySelectorAll(".draw-cost-price > span"))
+  }, scale)
+
+// At 320px, text a little larger pushes the price out of its row, and text larger still also moves the fee.
+for (const [amount, crowded, width, scale] of [
+  ["fee", "overName", 223, 1],
+  ["price", "pastRight", 320, 1.35],
+  ["fee", "overName", 320, 1.5],
+] as const)
+  test(`a Market press beside a ${amount} without room keeps the confirmation (${width}px, text ${Math.round(scale * 100)}%)`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.setViewportSize({ width, height: 664 })
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await page.evaluate(() => document.fonts.ready)
+    if (scale !== 1) await enlargeText(page, scale)
+    expect((await crowding(page))[crowded]).toBeGreaterThan(1)
+    await drawLink(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+    await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+  })
+
+// Each of these leaves the check one single reason, in a row that otherwise skips the confirmation.
+for (const [name, selector, shift, only] of [
+  ["a fee over its name", ".draw-cost-fee", -24, "overName"],
+  ["a fee past the right end of its row", ".draw-cost-fee", 8, "pastRight"],
+  ["a price past the left end of its row", ".draw-cost-price", -8, "pastLeft"],
+  ["a fee with its lower part covered", ".draw-cost-fee", 0, null],
+] as const)
+  test(`a Market press beside ${name} keeps the confirmation`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.setViewportSize({ width: 390, height: 664 })
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await page.evaluate(() => document.fonts.ready)
+    await drawLink(page).scrollIntoViewIfNeeded()
+    await page.locator(`.pack-link ${selector}`).evaluate((amount, shift) => {
+      if (shift) {
+        ;(amount as HTMLElement).style.transform = `translateX(${shift}px)`
+        return
+      }
+      const range = document.createRange()
+      range.selectNodeContents(amount)
+      const { left, top, width, height } = range.getBoundingClientRect()
+      const cover = document.createElement("div")
+      cover.style.cssText = `position:fixed;z-index:1;background:#fff;left:${left}px;top:${top + height * 0.7}px;width:${width}px;height:${height * 0.3}px`
+      document.body.append(cover)
+    }, shift)
+    for (const [reason, by] of Object.entries(await crowding(page)))
+      if (reason === only) expect(by, reason).toBeGreaterThan(2)
+      else expect(by, reason).toBeLessThan(1)
+    await drawLink(page).click()
+    await expect.poll(() => calls.signatures).toHaveLength(1)
+    await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+  })
+
+test("a Market press beside a fee half under the header keeps the confirmation", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  const amount = fee(page, "/market")
+  await expect(amount).toHaveText(/^≈0\.\d+ SOL$/)
+  // The upper part of the digits goes under the header, and their middle stays in view.
+  const covered = await amount.evaluate((node) => {
+    const header = document.querySelector(".bar")!
+    const { top, height } = node.getBoundingClientRect()
+    scrollBy(0, top + height * 0.4 - header.getBoundingClientRect().bottom)
+    const now = node.getBoundingClientRect()
+    return (header.getBoundingClientRect().bottom - now.top) / now.height
+  })
+  expect(covered).toBeGreaterThan(0.3)
+  expect(covered).toBeLessThan(0.5)
+  await drawLink(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
+  await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
+for (const from of ["/market", "/profile", "/coins/10"])
+  test(`a press from ${from} beside a dash for its fee goes to Gacha and asks to confirm once`, async ({
+    page,
+  }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const rent = await holdFee(page)
+    rent.unreadable = true
+    try {
+      await page.goto(from + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, from)).toHaveText("—")
+      await expect(drawLink(page)).not.toHaveAttribute("aria-disabled")
+      // Reads from here on wait, so the dash is what the buyer sees at the press.
+      rent.unreadable = false
+      await drawLink(page).click()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      expect(calls.signatures).toHaveLength(0)
+      rent.release()
+      await expect.poll(() => calls.signatures).toHaveLength(1)
+      await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      rent.release()
+    }
+  })
+
+test("a Market press whose fee stays unreadable starts nothing and says so at Gacha", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const rent = await holdFee(page)
+  rent.release()
+  rent.unreadable = true
+  await page.goto("/market?lang=en")
+  await expect(account(page)).toBeVisible()
+  await expect(fee(page, "/market")).toHaveText("—")
+  await drawLink(page).click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(1)
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+  rent.unreadable = false
+  await panel(page).click()
+  await expect.poll(() => calls.signatures).toHaveLength(1)
 })
 
 for (const from of ["/market", "/profile", "/coins/10"]) {

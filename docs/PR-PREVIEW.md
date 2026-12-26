@@ -72,12 +72,25 @@ routes or cron.
 `/purchase-review` lists every state of the new purchase screens. They use the sample data in
 `scripts/pr-preview/purchase*.ts`, open by URL parameters and never reach a wallet or an RPC. The production build
 leaves them out, and `scripts/check-public-build.ts` fails when their markers appear in it.
-The wallet signature timeout is available at `/?purchase=signature-timeout`.
+The wallet signature timeout is available at `/?purchase=signature-timeout`. With `login=email` it shows what a buyer
+who signed in by email or Google reads instead: the notice opens at once, and after about 5 seconds it adds that they
+can draw again. `wait=7` keeps the first sentence for 7 seconds.
 
 The review list links to both rent policies. Use `?purchase=refunded&rent=returned` for the
 fee and refund notice, and `?check=matched&rent=returned` for the Proof note. Use
 `rent=before` or omit `rent` for the current policy. The preview chooses the policy
 before rendering the page. The production Worker uses its rollout settings.
+
+A buyer who signed in by email or Google is at `/?purchase=ready&login=email`. The simulated approval follows the
+page's own decision, so it stays away only while the price and the fee are on screen and have not gone up. Add
+`fee=late` to press before the fee is on screen, or `fee=raised` for a fee that goes up after the press. Without
+`login=email` the simulated approval always opens.
+
+`/?purchase=ready&review=draw-again` starts at the result of a delivered coin: the preview skips the first pack with the
+pack's own Skip button. Add `fee=pending` for a fee that stays loading, or `fee=unavailable` for one that stays "—". Draw
+again then works as in the live site. With `fee=pending` the press lets the fee answer, and the simulated approval opens.
+With `fee=unavailable` no purchase starts and a notice says that the page can't check now. Both also open with
+`login=email`.
 
 The list also opens the result's expanded Proof with `?draw-proof=checking`,
 `?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.

@@ -898,6 +898,73 @@ test("a delivered purchase opens to its result, and Draw again starts from the p
   expect(await signatures()).toBe("2")
 })
 
+test("a buyer who signed in by email goes from Draw now and Draw again straight to the pack", async ({
+  page,
+}) => {
+  await open(page, { purchase: "ready", login: "email", wait: "3" })
+  const { action, button, wallet, signatures } = panel(page)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  const result = page.getByRole("dialog", { name: "Theron Owl" })
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+  await button.click()
+  await expect(pack).toBeVisible()
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(result.locator("#result-draw-cost .draw-cost-fee")).toHaveText(expectedFee.en)
+  await result.getByRole("button", { name: "Draw again" }).click()
+  await expect(result).toHaveCount(0)
+  // A simulated approval would hold the second pack back.
+  await expect(pack).toBeVisible()
+  await expect(wallet).toHaveCount(0)
+  expect(await signatures()).toBe("2")
+})
+
+for (const fee of ["late", "raised"])
+  test(`a buyer who signed in by email approves a fee that is ${fee}`, async ({ page }) => {
+    await open(page, { purchase: "ready", login: "email", fee })
+    const { action, button, wallet } = panel(page)
+    if (fee === "late") await expect(action.locator(".network-cost .sk")).toBeVisible()
+    else await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+    await button.click()
+    await expect(wallet).toBeVisible()
+  })
+
+test("Draw again beside a dash for its fee asks a buyer who signed in by email to approve once", async ({
+  page,
+}) => {
+  let unreadable = false
+  await page.route("**/api/design-rpc?*", (route) =>
+    unreadable && route.request().postDataJSON().method === "getMinimumBalanceForRentExemption"
+      ? route.fulfill({ status: 503 })
+      : route.continue(),
+  )
+  // The page keeps the clock it loads with to age the answer it shares.
+  await page.clock.install()
+  await open(page, { purchase: "ready", login: "email", wait: "3" })
+  const { action, button, wallet, signatures } = panel(page)
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  const result = page.getByRole("dialog", { name: "Theron Owl" })
+  await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+  await button.click()
+  await expect(pack).toHaveAttribute("data-phase", "idle")
+  // The answer the pages share is now too old, so the result asks for its own.
+  // The clock keeps running, because the purchase may still be sending and measures its progress from then.
+  unreadable = true
+  await page.clock.setSystemTime(Date.now() + 61_000)
+  await pack.getByRole("button", { name: "Skip" }).click()
+  await expect(result.locator("#result-draw-cost .draw-cost-fee")).toHaveText("—")
+  const again = result.getByRole("button", { name: "Draw again" })
+  await expect(again).not.toHaveAttribute("aria-disabled")
+  unreadable = false
+  await again.click()
+  await expect(result).toHaveCount(0)
+  await expect(wallet).toBeVisible()
+  await expect(pack).toHaveCount(0)
+  await wallet.getByRole("button", { name: "Approve once" }).click()
+  await expect(pack).toBeVisible()
+  await expect(wallet).toHaveCount(0)
+  expect(await signatures()).toBe("2")
+})
+
 for (const { name, actual, expected, wait } of [
   { name: "fast settlement", actual: "won", expected: "won", wait: "1" },
   { name: "slow settlement", actual: "won", expected: "won", wait: "7" },
@@ -1275,6 +1342,7 @@ test.describe("the block check in the proof", () => {
       await expect(sheet.getByText("Draw calculation verified")).toHaveCount(1 - warnings)
       await expect(sheet.getByText("Provider value")).toHaveCount(warnings)
       await expect(sheet.getByRole("button", { name: "Draw again" })).toHaveCount(1 - warnings)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(1 - warnings)
       await expect(sheet.locator(".facts a")).toHaveCount(1)
       await expect(sheet.locator(".proof-limits")).toContainText("the proof can’t rule this out")
     }
@@ -1329,10 +1397,13 @@ test.describe("the block check in the proof", () => {
       await open(page, { check: "checking" })
       const sheet = resultSheet(page)
       await expect(sheet.locator(".draw-checks .sk")).toHaveCount(1)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(1)
       await expect(sheet.locator(".draw-checks")).not.toContainText("not checked")
       await sheet.getByRole("button", { name: focused }).focus()
       await send(page, { check: "mismatched" })
       await expect(sheet.getByRole("alert")).toHaveCount(1)
+      await expect(sheet.locator(".sheet-actions #result-draw-cost")).toHaveCount(0)
+      await expect(sheet.locator(".sheet-actions > a:only-child")).toBeVisible()
       await expect(
         focused === "Close"
           ? sheet.getByRole("button", { name: "Close" })

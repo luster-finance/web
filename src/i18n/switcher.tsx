@@ -153,10 +153,13 @@ export function SiteMenu({
     document.addEventListener("click", outside)
     document.addEventListener("keydown", escape)
     window.addEventListener("pagehide", leaveSiteMenu)
+    // Back and Forward. `luster-route` would also close a menu opened just as the page arrives.
+    window.addEventListener("popstate", leaveSiteMenu)
     return () => {
       document.removeEventListener("click", outside)
       document.removeEventListener("keydown", escape)
       window.removeEventListener("pagehide", leaveSiteMenu)
+      window.removeEventListener("popstate", leaveSiteMenu)
     }
   }, [open, opened])
   useEffect(() => {

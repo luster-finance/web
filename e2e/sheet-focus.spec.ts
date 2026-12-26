@@ -588,6 +588,21 @@ test("a direct legacy coin link leaves the page without an opener ring", async (
   await expect(page.getByRole("heading", { name: "Market", exact: true })).toBeVisible()
 })
 
+test("Back closes the open menu", async ({ page }) => {
+  await page.goto("/market?lang=en")
+  await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
+  await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
+  const trigger = page.locator(".menu-trigger")
+  await trigger.click()
+  await expect(page.getByRole("menuitem", { name: /^Docs/ })).toBeFocused()
+  await page.goBack()
+  await expect(page).toHaveURL("/market?lang=en")
+  await expect(page.locator("#content .market-catalog")).toBeVisible()
+  await expect(trigger).toHaveAttribute("aria-expanded", "false", { timeout: 5000 })
+  await expect(page.getByRole("menu", { name: "Menu", exact: true })).toBeHidden()
+  await expect(page.locator("#content")).toBeFocused()
+})
+
 test("a menu opened in the frame a page arrives keeps focus", async ({ page }) => {
   await page.goto("/market?lang=en")
   await expect(page.locator(".menu-trigger")).toBeEnabled()

@@ -106,6 +106,22 @@ function gateProgrammaticPrefetch(code: string) {
     '\t\t\t}), "low");\n\t\t\tprefetchRscResponse(rscUrl, reusable',
     '\t\t\t}), "low", isWanted);\n\t\t\tprefetchRscResponse(rscUrl, reusable',
   )
+  // Tells the caller when the prefetch is over, whether its payload arrived, failed or was not needed.
+  code = replaceOnce(
+    code,
+    "\t\tconst setup = beginPrefetchSetup(fullHref);\n",
+    "\t\tconst setup = beginPrefetchSetup(fullHref);\n\t\tlet payload;\n",
+  )
+  code = replaceOnce(
+    code,
+    '\t\t\t\tprefetchKind: "navigation"\n\t\t\t});\n\t\t})().catch(',
+    '\t\t\t\tprefetchKind: "navigation"\n\t\t\t});\n\t\t\tpayload = getPrefetchCache().get(cacheKey)?.pending;\n\t\t})().catch(',
+  )
+  code = replaceOnce(
+    code,
+    "\t\t\tpendingPrefetchSetups.delete(setup);\n\t\t});\n",
+    "\t\t\tpendingPrefetchSetups.delete(setup);\n\t\t}).then(() => payload).then(() => options?.lusterPrefetchSettled?.());\n",
+  )
   return code
 }
 

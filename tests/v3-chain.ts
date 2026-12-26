@@ -11,9 +11,9 @@ import type { AccountData, ChainTransaction, Instruction, Rpc } from "../worker/
 export const config = { programId: clusters.devnet.programId }
 export const addr = await addresses(config)
 // The same accounts in every run, so a page that shows them always looks the same.
-const account = (n: number) => Keypair.fromSeed(new Uint8Array(32).fill(n)).publicKey.toBase58()
-export const buyer = account(1)
-export const stranger = account(2)
+const fixedKey = (n: number) => Keypair.fromSeed(new Uint8Array(32).fill(n)).publicKey.toBase58()
+export const buyer = fixedKey(1)
+export const stranger = fixedKey(2)
 export const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64")
 export const str = (s: string) => {
   const b = Buffer.from(s)
@@ -69,9 +69,9 @@ export const ran = (program: string, lines: string[], depth = 1) => [
   `Program ${program} success`,
 ]
 const coreTransfer = ran(CORE_PROGRAM, ["Program log: Instruction: Transfer"], 2)
-const relayer = account(3)
-const receipt = account(4)
-const record = account(5)
+const relayer = fixedKey(3)
+const receipt = fixedKey(4)
+const record = fixedKey(5)
 
 // A chain the test controls: owners per serial, a pool, and transactions per address.
 export function fakeChain() {

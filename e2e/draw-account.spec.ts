@@ -659,6 +659,43 @@ for (const [from, width] of [
       }
     })
 
+for (const from of ["Profile before its scripts", "the opening screen over Gacha"] as const)
+  test(`a press on ${from} draws once and keeps the confirmation`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const scripts = Promise.withResolvers<void>()
+    const early = from === "Profile before its scripts"
+    // Profile stays on its way, also when Gacha asks for it ahead of the press.
+    if (!early)
+      await page.route(
+        (url) => url.searchParams.has("_rsc"),
+        () => {},
+      )
+    try {
+      // This visit leaves the hint and the account that a press before the shell needs.
+      await page.goto("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      if (early) {
+        await page.route("**/_next/static/chunks/*.js", async (route) => {
+          await scripts.promise
+          await route.fallback().catch(() => {})
+        })
+        await page.goto("/profile?lang=en", { waitUntil: "commit" })
+      } else await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+      const wallet = page.locator(`${early ? "" : "[data-route-skeleton] "}#p-wallet`)
+      await expect(wallet.locator(".draw-cost-fee .sk")).toHaveCount(1)
+      await wallet.locator("a[data-free-draw]").click({ noWaitAfter: true })
+      await expect(page).toHaveURL("/?lang=en")
+      scripts.resolve()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      scripts.resolve()
+    }
+  })
+
 /** How far the fee's text lies over the end of its own name, and the amounts past either end of their row, in CSS pixels. */
 const crowding = (page: Page) =>
   page.locator(".pack-link .draw-cost").evaluate((row) => {

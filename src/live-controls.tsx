@@ -124,16 +124,17 @@ export function ShellControls() {
         stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
+        if (drawsHere) {
+          // First, because the router can write this address at once, and a press meant for another page ends there.
+          const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
+          routeLinkedDraw(event, to.href, taken)
+        }
         // The pressed page may already be loading; this navigation supersedes it.
         if (started) router.replace(page, { scroll: false })
         if (from !== null) scrollTo(0, from)
         committed()
-        if (drawsHere) {
-          // Gacha never left. It takes the press now, or as it starts.
-          const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
-          routeLinkedDraw(event, to.href, taken)
-          document.dispatchEvent(new Event("luster-linked-draw"))
-        }
+        // Gacha never left. It takes the press now, or as it starts.
+        if (drawsHere) document.dispatchEvent(new Event("luster-linked-draw"))
         return
       }
       if (here) {

@@ -97,6 +97,9 @@ type DrawRequest = {
   handoff?: boolean
 }
 
+/** A press without a known buyer, or too old to draw, only tells the buyer why nothing starts. */
+const onlyNotice = (intent: LinkedDraw) => intent.noticeOnly === true || !pressIsCurrent(intent)
+
 export default function market(signal: AbortSignal) {
   const machine = slot("m-action"),
     machinePack = slot("m-stage"),
@@ -200,7 +203,9 @@ export default function market(signal: AbortSignal) {
     { once: true },
   )
   const linked = Number(new URLSearchParams(location.search).get("coin"))
-  if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
+  // A press that goes on to a draw comes first. The coin's sheet would cover it.
+  const drawsAtStart = !!linkedIntent && !onlyNotice(linkedIntent)
+  if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
   if (known) paint()
   const recent = latestPulls()
@@ -1020,7 +1025,6 @@ export default function market(signal: AbortSignal) {
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })
-  const onlyNotice = (intent: LinkedDraw) => intent.noticeOnly === true || !pressIsCurrent(intent)
   function continueLinkedDraw(intent: LinkedDraw) {
     const noticeOnly = onlyNotice(intent)
     const claim = noticeOnly ? Promise.resolve(false) : claimLinkedDraw(intent)
@@ -1048,7 +1052,7 @@ export default function market(signal: AbortSignal) {
       // The press made its speaker the one that plays, so a purchase already under way needs it too.
       drawAudio = takeLinkedDrawAudio() ?? drawAudio
       if (answeredByPurchase()) {
-        if (!state?.own) restDrawAudio()
+        if (!state?.own && !drawWhenReady?.handoff) restDrawAudio()
         return
       }
       manuallyPressed = false

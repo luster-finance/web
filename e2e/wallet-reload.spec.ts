@@ -235,7 +235,7 @@ for (const clickCount of [1, 2])
     await expect(page).toHaveURL("/?lang=en")
     start()
     await expect.poll(() => requests.signatures).toBe(1)
-    await expect(draw(page)).toHaveText("Confirm in your wallet…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
     expect(requests).toEqual({ connects: 2, signatures: 1 })
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
@@ -271,10 +271,13 @@ for (const [waiting, clickCount, address] of [
   ["nothing", 1, "/?lang=en#m-action"],
   ["nothing", 1, "/?lang=en&utm_source=x"],
   ["nothing", 1, "/?coin=12"],
+  ["nothing", 1, "/?lang=en&utm_source=x#m-action"],
+  ["nothing", 1, "/?coin=12#m-action"],
   ["nothing", 2, "/?lang=en"],
   ["its module", 1, "/?lang=en"],
   ["its module", 1, "/?lang=en#m-action"],
   ["its module", 1, "/?lang=en&utm_source=x"],
+  ["its module", 1, "/?coin=12#m-action"],
   ["its module", 2, "/?lang=en"],
   ["the session", 1, "/?lang=en"],
 ] as const)
@@ -297,7 +300,12 @@ for (const [waiting, clickCount, address] of [
     else await expect(account(page)).toBeVisible()
     if (waiting === "nothing")
       await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
-    if (address.includes("coin")) await page.keyboard.press("Escape")
+    const coin = page.locator("dialog[open]")
+    if (waiting === "nothing" && address.includes("coin")) {
+      await expect(coin).toHaveCount(1)
+      await page.keyboard.press("Escape")
+      await expect(coin).toHaveCount(0)
+    }
     await pressOverGacha(page, clickCount)
     await expect(profile(page)).toHaveCount(0)
     start()
@@ -307,7 +315,8 @@ for (const [waiting, clickCount, address] of [
         window.dispatchEvent(new Event("wallet-test-signers-changed"))
       })
     await expect.poll(() => requests.signatures).toBe(1)
-    await expect(draw(page)).toHaveText("Confirm in your wallet…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    await expect(coin).toHaveCount(0)
     expect(requests).toEqual({ connects: embedded ? 0 : 2, signatures: 1 })
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
@@ -327,7 +336,7 @@ for (const second of ["before the first one draws", "during the purchase"] as co
     await expect.poll(() => requests.signatures).toBe(1)
     await expect(profile(page)).toHaveCount(0)
     await page.waitForTimeout(500)
-    await expect(draw(page)).toHaveText("Confirm in your wallet…")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
     expect(requests).toEqual({ connects: 2, signatures: 1 })
     expect(control.asked.quote).toBe(1)
   })
@@ -372,7 +381,7 @@ for (const funded of [true, false])
     await page.waitForTimeout(500)
     await expect(sheet).toHaveCount(funded ? 0 : 1)
     await expect(page).toHaveURL("/?lang=en")
-    await expect(draw(page)).toHaveText(funded ? "Confirm in your wallet…" : "Draw now")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", funded ? "wallet" : "ready")
     expect(requests).toEqual(
       funded ? { connects: 2, signatures: 1 } : { connects: 1, signatures: 0 },
     )
@@ -400,6 +409,9 @@ for (const change of ["30 seconds pass", "the buyer signs out"] as const)
     await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
     await expect(draw(page)).toHaveText("Draw now")
     await page.waitForTimeout(500)
+    await expect(toast(page).filter({ hasText: "Can’t check now" })).toHaveCount(
+      change === "30 seconds pass" ? 1 : 0,
+    )
     expect(requests).toEqual({ connects: 1, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
   })
@@ -456,6 +468,9 @@ for (const press of ["an old", "a new-tab", "a signed-out"] as const)
     await expect(draw(page)).toBeEnabled()
     await expect(draw(page)).toHaveText("Draw now")
     await page.waitForTimeout(500)
+    await expect(toast(page).filter({ hasText: "Can’t check now" })).toHaveCount(
+      press === "an old" ? 1 : 0,
+    )
     expect(requests).toEqual({ connects, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
   })

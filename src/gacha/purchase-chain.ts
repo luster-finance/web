@@ -201,6 +201,8 @@ export type PurchaseChainOptions = {
   /** Whether this wallet is still the one on the page. Nothing is signed or sent for another. */
   active: () => boolean
   canSign: () => Promise<boolean>
+  /** Whether the buyer signs with the wallet Privy holds for them. */
+  embeddedWallet: () => boolean
   signal: AbortSignal
   quote: (request: {
     buyer: string
@@ -293,6 +295,7 @@ export function purchaseChain({
   record,
   active,
   canSign,
+  embeddedWallet,
   signal,
   quote,
   readPublished,
@@ -446,7 +449,10 @@ export function purchaseChain({
       const signature = validateWalletPurchase(transaction.compileMessage(), bytes)
       if (typeof signature === "string") {
         reportError(new Error(signature))
-        return "unprepared"
+        // Retry in Privy's confirmation signs with a newer blockhash. It is not sent, and the next press starts over.
+        return signature === "wallet_blockhash" && embeddedWallet()
+          ? "signatureExpired"
+          : "unprepared"
       }
       if (!active()) return "unprepared"
       const height =

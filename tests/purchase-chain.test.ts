@@ -125,6 +125,7 @@ async function visit(
     active: () => active,
     signal: page.signal,
     canSign: async () => true,
+    embeddedWallet: () => false,
     quote: (request) => chain.quote(request),
     signTransaction(bytes, _buyer, hideWalletUI) {
       wallet.asked++
@@ -1038,6 +1039,21 @@ describe("a wallet returns its own purchase instructions", () => {
       expect(reported).toHaveBeenCalledTimes(1)
       expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
     })
+
+  test("the buyer's own wallet still gets no offer to draw again after a changed amount", async () => {
+    const tab = await visit(testChain(), memoryStorage(), { embeddedWallet: () => true })
+    tab.wallet.answer = async (bytes) => {
+      const tx = Transaction.from(bytes)
+      const data = tx.instructions.at(-1)!.data
+      data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
+      tx.sign(tab.chain.wallet)
+      return tx.serialize()
+    }
+    await tab.press()
+    expect(tab.chain.calls.sent).toBe(0)
+    expect(tab.record.read().open).toBeUndefined()
+    expect(tab.view()).toMatchObject({ step: "unreadable", notice: { about: "unreadable" } })
+  })
 
   test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
     const tab = await visit()

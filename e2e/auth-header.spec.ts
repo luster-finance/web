@@ -804,6 +804,15 @@ test("notices stay below the open menu, and those without room wait for it to cl
   await page.clock.runFor(9_000)
   await expect(notices).toHaveCount(2)
   await expect(errors).toHaveCount(2)
+
+  // A press on a notice is not a press outside the menu.
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 })
+  await openMenu(page)
+  await expect(menu).toBeVisible()
+  await closes.first().click()
+  await expect(notices).toHaveCount(1)
+  await expect(page.locator(".menu-trigger")).toHaveAttribute("aria-expanded", "true")
+  await expect(menu).toBeVisible()
 })
 
 test("opening a header menu moves the stack down in 220ms and returns in 150ms", async ({

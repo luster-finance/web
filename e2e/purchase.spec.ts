@@ -1375,7 +1375,16 @@ async function confirmByEmail(page: Page) {
     return transaction.serialize().toString("base64")
   })
   await page.route("https://auth.privy.io/api/v1/wallets/*/rpc", (route) =>
-    service.fails && route.request().method() === "POST" ? route.abort() : route.fallback(),
+    service.fails && route.request().method() === "POST"
+      ? route.fulfill({
+          status: 500,
+          headers: {
+            "access-control-allow-origin": new URL(page.url()).origin,
+            "access-control-allow-credentials": "true",
+          },
+          json: { error: "Signing failed" },
+        })
+      : route.fallback(),
   )
   let rent = RENT_PER_BYTE
   await page.route(clusters.devnet.rpc + "**", (route) => {
@@ -1441,11 +1450,11 @@ test("closing the confirmation is not a failure, and the next press asks to conf
 test("a signature that failed in the confirmation still tells the buyer after it is closed", async ({
   page,
 }) => {
-  const { chain, service, approve, draw } = await confirmByEmail(page)
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
   service.fails = true
   await draw()
   await approve.click()
-  await expect(approve).toHaveCount(0)
+  await expect(modal.getByRole("button", { name: /retry/i })).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(toast(page)).toContainText("Can’t check now")
   await expect(toast(page)).toContainText("You weren’t charged for the draw.")

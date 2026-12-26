@@ -1,5 +1,6 @@
 import type { WalletConnection } from "../wallet-access"
 import { within } from "./deadline"
+import { mayHideDrawWalletUI, type ShownDrawAmounts } from "./draw-wallet-ui"
 import { beforeSigning, RpcRateLimit, type PurchaseRpcRead } from "./purchase-rpc"
 import {
   initialPurchase,
@@ -70,6 +71,8 @@ export interface PurchaseServices<Result> {
   readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
   canPay(cost: number): Promise<boolean | null>
+  /** Whether the buyer of this purchase is still the one signed in, without an external wallet. */
+  embeddedSession(): boolean
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
   connectWallet?(walletOpens: () => void): Promise<WalletConnection> | undefined
   /**
@@ -82,7 +85,9 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
-    canStart: () => boolean
+    /** Asked before the quote and right before the signature. It can wait for the buyer's next page. */
+    canStart: () => boolean | Promise<boolean>
+    hideWalletUI: boolean
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It may remember finality even if a result arrives too late to show.
@@ -107,8 +112,10 @@ export const READ_MS = 8_000
 /** The time for the quote and its chain reads after the buyer can draw. */
 export const PREPARE_MS = 15_000
 /**
- * The longest wait for one read of a sent purchase. A refund that was paid out takes the most requests: five, one
- * after another (accounts, purchase, history, payout, refund), at 3 seconds each.
+ * The longest wait for one read of a sent purchase. With its accounts still open, a refund that was paid out takes the
+ * most requests: five, one after another (accounts, purchase, history, payout, refund), at 3 seconds each. Restoring a
+ * closed one from its published copy takes more, with up to PAYOUT_READ_MS for the link alone. If that runs over, the
+ * read starts over, and from the third time on it has SLOW_PURCHASE_READ_MS.
  */
 export const PURCHASE_READ_MS = 15_000
 /**
@@ -270,7 +277,7 @@ export function purchaseFlow<Result>({
   const cannotStart = () =>
     !!state.own || state.checking || state.quoteIssue === "reload" || signal.aborted
 
-  async function draw(guard: DrawGuard = () => null) {
+  async function draw(guard: DrawGuard = () => null, shown?: ShownDrawAmounts) {
     if (cannotStart()) return
     const first = guard()
     if (first) {
@@ -348,6 +355,7 @@ export function purchaseFlow<Result>({
       outcome = await services.buy({
         deadline,
         canStart: () => guard() === null,
+        hideWalletUI: mayHideDrawWalletUI(shown, price, read.cost!),
         walletOpens,
         signed(value, id) {
           signature = value
@@ -369,7 +377,11 @@ export function purchaseFlow<Result>({
       return answer(read, { after: { kind: outcome } })
     if (outcome === "signatureTimeout" || outcome === "signatureExpired")
       return answer(read, {
-        after: { kind: "signatureTimeout", expired: outcome === "signatureExpired" },
+        after: {
+          kind: "signatureTimeout",
+          expired: outcome === "signatureExpired",
+          embedded: services.embeddedSession(),
+        },
       })
     if (outcome === "paused" || outcome === "reload") return answer(read, { quoteIssue: outcome })
     if (outcome === "limited") return rateLimited({ ...read, pool: "unreadable" })
@@ -481,7 +493,7 @@ export function purchaseFlow<Result>({
         ? {
             kind: "refunded" as const,
             paid: read.refunded.paid,
-            signature: read.refunded.signature ?? own.signature,
+            signature: read.refunded.signature,
           }
         : null
     await read.close(here)

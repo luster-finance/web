@@ -3,6 +3,7 @@ import type {
   Binding,
   ChainTransaction,
   IndexDb,
+  IndexRow,
   Rpc,
   RpcCall,
   Statement,
@@ -23,7 +24,14 @@ type IndexOptions = {
   mode?: UpdateMode
 }
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
-class RpcFailure extends Error {}
+class RpcFailure extends Error {
+  constructor(
+    message: string,
+    readonly code?: number,
+  ) {
+    super(message)
+  }
+}
 
 export const INDEX_RUN_FAILED = "The index could not update. Try again in a moment."
 export const INDEX_HISTORY_FAILED = "The index history could not update."
@@ -33,6 +41,12 @@ export function logIndexFailure(stage: string, error: unknown) {
   const detail = error instanceof RpcFailure ? error.message : "Unexpected error"
   console.error("Index update failed", stage, detail)
 }
+
+// Kinds of the events that stand for a transaction whose contents were not read.
+type Unread = "unavailable" | "unsupported-version"
+// JSON-RPC: the transaction's version is above the one the request allows.
+const UNSUPPORTED_VERSION = -32015
+
 // Edition V3 index: an event-backed, persistent index of the 100 pre-minted Core assets, kept in D1.
 //
 // Each run (cron every minute, or POST /api/v3/refresh):
@@ -42,12 +56,14 @@ export function logIndexFailure(stage: string, error: unknown) {
 //      of a collection asset) into a persisted queue. A scan capped by page limits saves where it stopped and
 //      continues next run, so no signature between the saved cursor and the chain head is ever skipped;
 //   3. once every scan is complete, processes the queue oldest first, at most TX_PER_RUN transactions per run, as
-//      events plus one transfer row per Core transfer, with the previous owner taken from the transfer history;
+//      events plus one transfer row per Core transfer, with the previous owner taken from the transfer history. A
+//      transaction the index cannot read becomes an event that says why (see requeue-unread.sql to read it again);
 //   4. loads off-chain metadata for a few assets per run; failures are retried later without blocking others.
 // Every write batch starts with a lease fence: a run that lost its lease cannot overwrite a newer run's state.
 // Readers get the index slot, its age, the history backlog and errors, so lag is visible instead of hidden.
 import { address, getProgramDerivedAddress } from "@solana/addresses"
 
+import { MAX_TRANSACTION_VERSION } from "../../src/clusters.ts"
 import {
   availableSerials,
   decodeAsset,
@@ -107,6 +123,8 @@ export async function addresses(config: { programId: string }) {
 const RATE_LIMIT_CODES = new Set([429, -32429, -32029])
 // JSON-RPC errors that mean "this node cannot answer now" (internal error, unhealthy or behind): try the next URL.
 const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
+// Providers can differ in the transaction versions they accept, so one answer like this does not decide.
+const VERSION_REPLIES = new Set([UNSUPPORTED_VERSION, -32602])
 
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
 // Several URLs fail over in order: some public endpoints refuse requests from Cloudflare Workers (HTTP 403).
@@ -172,13 +190,15 @@ export function rpcClient(
       throw new RpcFailure("Invalid RPC response")
     if (reply.error) {
       if (RATE_LIMIT_CODES.has(reply.error.code)) return null
-      if (RETRYABLE.has(reply.error.code)) throw new RpcFailure(`RPC ${reply.error.code}`)
+      const { code } = reply.error
+      if (RETRYABLE.has(code) || (body.method === "getTransaction" && VERSION_REPLIES.has(code)))
+        throw new RpcFailure(`RPC ${code}`, code)
     }
     return reply
   }
   const send = async (body: RpcRequest) => {
     let candidates = list.map((_, n) => (current + n) % list.length)
-    const errors = new Map<number, string>()
+    const errors = new Map<number, RpcFailure>()
     for (let attempt = 0; candidates.length && attempt < 3; attempt++) {
       if (attempt) await wait(2000 * 2 ** (attempt - 1))
       const limitedEndpoints = []
@@ -190,17 +210,22 @@ export function rpcClient(
             return reply
           }
           limitedEndpoints.push(i)
-          errors.set(i, "RPC rate limit (429)")
+          errors.set(i, new RpcFailure("RPC rate limit (429)"))
         } catch (error) {
-          errors.set(i, error instanceof RpcFailure ? error.message : "RPC request failed")
+          errors.set(i, error instanceof RpcFailure ? error : new RpcFailure("RPC request failed"))
         }
       }
       candidates = limitedEndpoints
     }
-    throw new RpcFailure([...errors].map(([i, error]) => `Endpoint ${i + 1}: ${error}`).join("; "))
+    // The code of the failure is one that every endpoint gave.
+    const [code, ...others] = new Set([...errors.values()].map((error) => error.code))
+    throw new RpcFailure(
+      [...errors].map(([i, { message }]) => `Endpoint ${i + 1}: ${message}`).join("; "),
+      others.length ? undefined : code,
+    )
   }
   const unwrap = (reply: Reply) => {
-    if (reply.error) throw new RpcFailure(`RPC ${reply.error.code}`)
+    if (reply.error) throw new RpcFailure(`RPC ${reply.error.code}`, reply.error.code)
     return reply.result
   }
   return {
@@ -348,6 +373,28 @@ async function discover(db: IndexDb, rpc: Rpc, name: string, address: string) {
   return { writes, complete }
 }
 
+// Sets the previous owner of every transfer from `slot` on to the receiver of the coin's transfer before it. A
+// transaction that was not read, or is still queued, can hold a transfer of any coin. When one lies in between,
+// the previous owner is unknown (null) rather than guessed. So is that of an asset without an earlier transfer. Only
+// a settlement sends a coin with the pool's authority, so the pool stays as its previous owner. On any other transfer
+// the pool can be an older guess and is set again.
+const linkOwners = (db: IndexDb, pool: string, slot: number) =>
+  db
+    .prepare(
+      `WITH unread AS MATERIALIZED (
+         SELECT slot FROM v3_events WHERE kind IN ('unavailable', 'unsupported-version') UNION SELECT slot FROM v3_queue
+       )
+       UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL WHEN from_owner = ? AND EXISTS (
+         SELECT 1 FROM v3_events e WHERE e.signature = t.signature AND e.kind = 'settle'
+       ) THEN from_owner ELSE (
+         SELECT p.to_owner FROM v3_transfers p
+         WHERE p.asset = t.asset AND (p.slot, p.signature) < (t.slot, t.signature)
+           AND NOT EXISTS (SELECT 1 FROM unread WHERE slot BETWEEN p.slot AND t.slot)
+         ORDER BY p.slot DESC, p.signature DESC LIMIT 1
+       ) END WHERE slot >= ?`,
+    )
+    .bind(pool, slot)
+
 export async function runIndex({
   db,
   rpc,
@@ -447,38 +494,57 @@ export async function runIndex({
         : ((
             await db
               .prepare(
-                `SELECT signature, slot, misses FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`,
+                `SELECT signature, slot, address, misses FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`,
               )
               .bind(TX_PER_RUN)
               .all()
           ).results ?? [])
-      // Previous owners come from the transfer history itself, so they stay right even when history lags state.
-      // An asset without any history row records an unknown (null) previous owner rather than a guessed one.
-      const owners = new Map(
-        (
-          (
-            await db
-              .prepare(
-                `SELECT asset, to_owner FROM v3_transfers t WHERE slot = (SELECT MAX(slot) FROM v3_transfers u WHERE u.asset = t.asset)`,
-              )
-              .all()
-          ).results ?? []
-        ).map((r) => [r.asset, r.to_owner]),
-      )
-      const writes = [],
-        skipped = []
+      const writes: Statement[] = []
+      const skipped: string[] = []
+      // Records a transaction without its contents. The pool's list holds every purchase, settlement and refund,
+      // so each one is logged with what is needed to look it up.
+      const skip = (s: IndexRow, kind: Unread) => {
+        console.error(
+          "Index transaction not read",
+          JSON.stringify({
+            signature: s.signature,
+            slot: s.slot,
+            reason: kind,
+            source: s.address,
+          }),
+        )
+        writes.push(
+          db
+            .prepare(
+              `INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, NULL, 0, ?, '[]', ?)`,
+            )
+            .bind(s.signature, s.slot, kind, at),
+        )
+        skipped.push(`${s.signature.slice(0, 8)}… recorded as ${kind}`)
+      }
       try {
         for (const [i, s] of queue.entries()) {
           if (i) await pause(TX_PAUSE_MS)
-          const [tx] = (await rpc.batch([
-            [
-              "getTransaction",
+          let tx: ChainTransaction | null
+          try {
+            ;[tx] = (await rpc.batch([
               [
-                s.signature,
-                { encoding: "json", commitment: "confirmed", maxSupportedTransactionVersion: 0 },
+                "getTransaction",
+                [
+                  s.signature,
+                  {
+                    encoding: "json",
+                    commitment: "confirmed",
+                    maxSupportedTransactionVersion: MAX_TRANSACTION_VERSION,
+                  },
+                ],
               ],
-            ],
-          ])) as [ChainTransaction | null]
+            ])) as [ChainTransaction | null]
+          } catch (error) {
+            if (!(error instanceof RpcFailure) || error.code !== UNSUPPORTED_VERSION) throw error
+            skip(s, "unsupported-version")
+            continue
+          }
           if (!tx) {
             if (s.misses + 1 < MAX_MISSES) {
               // Probably not visible yet: keep order and try this one again next run.
@@ -489,19 +555,11 @@ export async function runIndex({
               )
               break
             }
-            writes.push(
-              db
-                .prepare(
-                  `INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, NULL, 0, 'unavailable', '[]', ?)`,
-                )
-                .bind(s.signature, s.slot, at),
-              db.prepare("DELETE FROM v3_queue WHERE signature = ?").bind(s.signature),
-            )
-            skipped.push(s.signature)
+            skip(s, "unavailable")
             continue
           }
-          processed++
           const read = readTransaction(tx, config.programId)
+          processed++
           const touched = [...new Set(read.keys.filter((k) => addr.serialOf.has(k)))]
           writes.push(
             db
@@ -517,29 +575,29 @@ export async function runIndex({
                 JSON.stringify(touched.map((a) => addr.serialOf.get(a))),
                 at,
               ),
-            db.prepare("DELETE FROM v3_queue WHERE signature = ?").bind(s.signature),
           )
           if (!read.ok) continue
           for (const c of read.core) {
             if (!addr.serialOf.has(c.asset)) continue
-            const from = c.kind === "create" ? null : (owners.get(c.asset) ?? null)
+            // A coin that moves twice in one transaction keeps one row, from its first owner to its last.
             writes.push(
               db
                 .prepare(
-                  `INSERT OR IGNORE INTO v3_transfers (signature, asset, serial, from_owner, to_owner, kind, slot, block_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                  `INSERT INTO v3_transfers (signature, asset, serial, from_owner, to_owner, kind, slot, block_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                  ON CONFLICT(signature, asset) DO UPDATE SET to_owner = excluded.to_owner,
+                  kind = CASE WHEN kind = 'create' THEN kind ELSE excluded.kind END`,
                 )
                 .bind(
                   s.signature,
                   c.asset,
                   addr.serialOf.get(c.asset)!,
-                  from,
+                  c.kind === "transfer" && c.authority === addr.pool ? addr.pool : null,
                   c.owner,
                   c.kind,
                   read.slot,
                   read.blockTime,
                 ),
             )
-            owners.set(c.asset, c.owner)
           }
         }
       } catch (error) {
@@ -547,10 +605,11 @@ export async function runIndex({
         historyError = errorMessage(error)
       }
       if (skipped.length && !historyError)
-        historyError = `RPC returned no transaction for ${skipped.map((x) => x.slice(0, 8) + "…").join(", ")} after ${MAX_MISSES} runs; recorded as unavailable and skipped`
+        historyError = `Transactions skipped: ${skipped.join(", ")}`
       await fenced(db, lease, [
         ...writes,
         db.prepare("DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)"),
+        ...(queue.length ? [linkOwners(db, addr.pool, queue[0].slot)] : []),
         db.prepare(
           `UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`,
         ),

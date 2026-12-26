@@ -15,10 +15,10 @@ import { supported, type SigningWallet, type WalletAccount } from "./wallet-ui"
 type Identity = {
   ready: boolean
   authenticated: boolean
-  user: { id: string | null; email: string | null; method: string | null } | null
+  user: { id: string | null; email: string | null } | null
 }
 export type Session = Identity & { wallet: WalletAccess }
-type ProviderSession = Identity & { wallets: ConnectedWallet[] }
+type ProviderSession = Identity & { wallets: ConnectedWallet[]; onlyEmbeddedWallets?: boolean }
 export const CHAIN = "solana:devnet"
 
 const listeners = new Set<(s: Session) => void>()
@@ -33,6 +33,7 @@ let rpc = "https://api.devnet.solana.com"
 let loginRevision = 0
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
+let loginWallet: { user: string; address: string } | null = null
 const STARTUP_MS = 12_000
 // Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
 // without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
@@ -78,11 +79,18 @@ function publish(next: Partial<Session>) {
   const previous = state
   const updated = { ...state, ...next }
   if (
+    loginWallet &&
+    updated.user?.id !== loginWallet.user &&
+    (updated.authenticated || state.user?.id === loginWallet.user)
+  )
+    loginWallet = null
+  if (
     updated.authenticated !== state.authenticated ||
     updated.user?.id !== state.user?.id ||
     updated.wallet.account?.address !== state.wallet.account?.address
   )
     authRevision++
+  if (state.user?.id && updated.user?.id !== state.user.id) endLogin(state.user.id)
   state = updated
   if (state.authenticated !== previous.authenticated || state.user?.id !== previous.user?.id)
     loginRevision++
@@ -123,14 +131,69 @@ function forgetWallet(user: string | null) {
   } catch {}
 }
 
+// How the current sign-in was made: the buyer who used email or Google, or the buyer and the external wallet they used.
+// A reload cannot ask Privy, so each new sign-in, sign-out and change of buyer replaces or removes both. A value that
+// is missing, unreadable or another buyer's proves nothing.
+const walletlessLoginKey = "luster-walletless-login"
+const walletLoginKey = "luster-login-wallet"
+
+function save(key: string, value: string | null) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    // Without storage a reload shows the wallet's confirmation and starts from the embedded wallet.
+  }
+}
+
+function saved(key: string) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function saveLogin(user?: string, method?: string | null, wallet?: string | null) {
+  // Privy names the Google method "google", and its linked account "google_oauth".
+  const walletless = method === "email" || method === "google"
+  save(walletlessLoginKey, user && walletless ? user : null)
+  save(walletLoginKey, user && method === "siws" && wallet ? user + ":" + wallet : null)
+}
+
+const signedInWithoutWallet = (user: string) => saved(walletlessLoginKey) === user
+
+function endLogin(user: string) {
+  if (signedInWithoutWallet(user)) save(walletlessLoginKey, null)
+  if (saved(walletLoginKey)?.startsWith(user + ":")) save(walletLoginKey, null)
+}
+
+/** The external wallet this sign-in was made with. After a reload it counts only while the buyer still has it. */
+function loginAddress(user: string | null | undefined, linked: LinkedWallet[]) {
+  if (!user) return null
+  if (loginWallet?.user === user) return loginWallet.address
+  const login = saved(walletLoginKey)
+  const wallet = linked.find(
+    ({ client, address }) => !isEmbeddedClient(client) && login === user + ":" + address,
+  )
+  return wallet?.address ?? null
+}
+
 function publishWallet() {
   if (!snapshot) return
   const { identity, linked } = snapshot
-  const { wallets, ...session } = identity
+  const { wallets, onlyEmbeddedWallets: _, ...session } = identity
+  const user = identity.user?.id
   publish({
     ...session,
     wallet: identity.authenticated
-      ? walletAccess(linked, wallets, preferredWallet(identity.user?.id), !!connecting)
+      ? walletAccess(
+          linked,
+          wallets,
+          preferredWallet(user),
+          !!connecting,
+          loginAddress(user, linked),
+        )
       : noWallet,
   })
 }
@@ -161,17 +224,27 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
 const injected = new URLSearchParams(location.search).get("signer") === "injected"
 
 type LoginResult = "success" | "existing" | "cancelled" | "handled" | "error"
-export type LoginAccount = { user: string | null; address: string | null }
-type LoginOutcome = boolean | LoginAccount
-type LoginCompletion = { result: LoginResult; userId?: string; address: string | null }
+export type LoginAccount = { user: string | null; address: string | null | undefined }
+type LoginOutcome = boolean | LoginAccount | "retryable"
+type LoginCompletion = { result: LoginResult; userId?: string; address: LoginAccount["address"] }
 let loginPending: Promise<LoginOutcome> | undefined
 let loginAttempt: PromiseWithResolvers<LoginCompletion> | undefined
 export function finishLogin(
   result: LoginResult,
   userId?: string,
   wallet?: string | null,
-  reportedAddress?: string,
+  reportedAddress?: string | null,
+  loginMethod?: string | null,
 ) {
+  // "handled" with a buyer is a finished sign-in whose page reloads before anything else can use it.
+  if (result === "success" || (result === "handled" && userId)) {
+    saveLogin(userId, loginMethod, reportedAddress)
+    if (userId)
+      loginWallet =
+        loginMethod === "siws" && reportedAddress
+          ? { user: userId, address: reportedAddress }
+          : null
+  }
   if (userId && wallet !== undefined) {
     if (wallet) rememberWallet(userId, wallet)
     else forgetWallet(userId)
@@ -184,10 +257,12 @@ export function finishLogin(
   if (userId && userId === snapshot?.identity.user?.id) publishWallet()
   loginSnapshot = undefined
   const address =
-    reportedAddress ??
-    (wallet === undefined
-      ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
-      : wallet)
+    reportedAddress === null
+      ? undefined
+      : (reportedAddress ??
+        (wallet === undefined
+          ? ((userId === state.user?.id ? state.wallet.account?.address : null) ?? null)
+          : wallet))
   loginAttempt?.resolve({ result, userId, address })
 }
 function beginLogin() {
@@ -205,36 +280,48 @@ async function attemptSignIn(retry: () => void): Promise<LoginOutcome> {
     const sdk = await provider()
     if (state.authenticated) return true
     const attempt = (loginAttempt = Promise.withResolvers<LoginCompletion>())
+    // A sign-in cut off by a reload never reports its method, so an earlier one must not stand in for it.
+    saveLogin()
     sdk.login()
     const { result, userId, address } = await attempt.promise
     if (result === "success") {
       complete()
       return userId ? { user: userId, address } : true
     }
-    if (result === "error") showOperationFailure("login", retry)
+    if (result === "error") {
+      showOperationFailure("login", retry)
+      return "retryable"
+    }
     return result === "existing"
   } catch (error) {
-    if (!isWalletCancellation(error)) showOperationFailure("login", retry)
-    return false
+    if (isWalletCancellation(error)) return false
+    showOperationFailure("login", retry)
+    return "retryable"
   } finally {
     loginAttempt = undefined
     loginSnapshot = undefined
   }
 }
 
-export async function signIn(afterLogin?: (account: LoginAccount | undefined) => void) {
+export async function signIn(
+  afterLogin?: (account: LoginAccount | undefined) => void,
+  onFailure?: (retryable: boolean) => void,
+) {
   let outcome: LoginOutcome = true
   if (!state.authenticated) {
     if (!loginPending) {
       const revision = ++authRevision
       loginPending = attemptSignIn(() => {
-        if (revision === authRevision && !state.authenticated) void signIn()
+        if (revision === authRevision && !state.authenticated) void signIn(afterLogin, onFailure)
       }).finally(() => {
         loginPending = undefined
       })
     }
     outcome = await loginPending
-    if (!outcome) return false
+    if (outcome === false || outcome === "retryable") {
+      onFailure?.(outcome === "retryable")
+      return false
+    }
   }
   afterLogin?.(outcome === true ? undefined : outcome)
   return true
@@ -305,6 +392,8 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
     )
       return "unavailable"
     if (!account) {
+      loginWallet = null
+      save(walletLoginKey, null)
       rememberWallet(user.id, address)
       publishWallet()
     }
@@ -366,11 +455,24 @@ export const signOut = async () => {
   publish({ authenticated: false, wallet: noWallet, user: null })
 }
 
+export type SignTransactionUIOptions = { showWalletUIs: false }
+
+/** Whether this is the buyer's own embedded wallet in a session known to have started without an external wallet. */
+export function embeddedWalletSession(address: string) {
+  const user = state.user?.id
+  if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
+  const { identity, linked } = snapshot
+  if (!linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address))
+    return false
+  return identity.onlyEmbeddedWallets === true || signedInWithoutWallet(user)
+}
+
 // Asks the signed-in wallet to sign a serialized transaction.
 // `address` is the wallet the caller built the transaction for; signing fails if that is no longer the session's wallet.
 export async function signTransaction(
   bytes: Uint8Array,
   address: string,
+  uiOptions?: SignTransactionUIOptions,
 ): Promise<WalletSignature> {
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error(
@@ -392,10 +494,13 @@ export async function signTransaction(
   const sdk = await provider()
   if (logoutPending || state.wallet.signer?.address !== address)
     throw new Error("The signed-in wallet is no longer available.")
-  const external = snapshot?.linked.some(
-    (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
-  )
-  return sdk.sign(bytes, address, external ?? false)
+  const external =
+    snapshot?.linked.some(
+      (wallet) => wallet.address === address && !isEmbeddedClient(wallet.client),
+    ) ?? false
+  return uiOptions && embeddedWalletSession(address)
+    ? sdk.sign(bytes, address, external, uiOptions)
+    : sdk.sign(bytes, address, external)
 }
 
 export async function canSignTransaction(address: string) {
@@ -421,7 +526,7 @@ async function connectInjected() {
     ready: true,
     authenticated: true,
     wallet: { kind: "connected", account: signer, signer },
-    user: { id: null, email: null, method: "injected" },
+    user: { id: null, email: null },
   })
 }
 

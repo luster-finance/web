@@ -73,6 +73,7 @@ export type ResultCard = {
   title: HTMLHeadingElement
   content: HTMLElement
   actions?: HTMLElement
+  onOpen?: () => void
 }
 
 export function drawResultFrame(
@@ -176,7 +177,7 @@ export function pullRow({
 }
 
 export function openResultSheet(
-  { name, title, content, actions }: ResultCard,
+  { name, title, content, actions, onOpen }: ResultCard,
   options: {
     opener?: HTMLElement | null
     onClose?: () => void
@@ -184,5 +185,7 @@ export function openResultSheet(
     fullHeight?: boolean
   } = {},
 ) {
-  return openSheet(name, content, { ...options, title, actions })
+  const sheet = openSheet(name, content, { ...options, title, actions })
+  onOpen?.()
+  return sheet
 }

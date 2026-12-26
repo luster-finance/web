@@ -6,6 +6,7 @@
 | [src/site.tsx](../src/site.tsx)                                                                    | 全ページ共通のヘッダー・フッター・ナビゲーション                                                     |
 | [src/market-page.tsx](../src/market-page.tsx)・[src/profile-page.tsx](../src/profile-page.tsx)     | ガチャと Profile の本文。後から届く値の枠（`.sk`）と未ログインの案内を最終寸法で出す                 |
 | [src/draw-cost.tsx](../src/draw-cost.tsx)・[src/edition/draw-cost.ts](../src/edition/draw-cost.ts) | 抽選ボタンの近くに出す価格とネットワーク費用の行と、費用の読み取り・表示                             |
+| [src/by-rent-return.tsx](../src/by-rent-return.tsx)                                                | 保管料を返す版と返さない版の費用の名前を、同じ画面で同じ版にそろえる                                 |
 | [src/market-catalog.tsx](../src/market-catalog.tsx)                                                | Market（`/market`）の本文                                                                            |
 | [src/page-frame.tsx](../src/page-frame.tsx)・[src/menu-press.ts](../src/menu-press.ts)             | メニューで押した画面の選択表示と、本文が確定するまでの最初の画面                                     |
 | [src/route-motion.ts](../src/route-motion.ts)・[src/route-commit.ts](../src/route-commit.ts)       | 文書内の移動の動き（新しい本文のフェード）と、Vinext の確定更新との接続                              |
@@ -45,6 +46,8 @@
 [src/copy-button.ts](../src/copy-button.ts) は Profile、Account、Add SOL のアドレスの全文コピーと結果通知を扱う。Profile と Account はアイコン、Add SOL はアドレス全文を表示する塗りのボタンを使う。
 
 [src/leaving-imports.ts](../src/leaving-imports.ts) は、WebKit がページを離れるときに取り消した React の部品の読み込みを、画面が残るか分かるまで保留にする。画面が残るかは [src/document-resume.ts](../src/document-resume.ts) で確かめる。
+
+[src/menu-press-entry.ts](../src/menu-press-entry.ts) は `<head>` に埋め込むスクリプトで、画面の起動が終わる前に押したメニューの項目を、次のページまで選択中の見た目にする。
 
 `src/i18n/` は表示言語の選択、翻訳、金額書式とヘッダーの言語メニューを扱う。表示通貨は言語で決まり、`currencyFor`（`src/i18n/preferences.ts`）の1か所で決める。`worker/display-rates.ts` は表示用の ECB 参考レートを取得・検証する。
 

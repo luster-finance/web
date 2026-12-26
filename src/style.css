@@ -92,7 +92,8 @@ html[data-scrolled=at-once] .site-header::before { transition: none }
 html[data-scrolled=at-once] .bar nav { transition: none }
 .bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: inherit; padding: 10px 0; border-radius: var(--r-full) }
 .bar nav a:hover { color: var(--primary) }
-.bar nav a[aria-current] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
+/* data-opening: pressed before the page has started. The current page then gives up its look, and keeps aria-current. */
+.bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { flex: none; width: 96px; height: 40px }
 .account:has(.account-trigger), html[data-session-hint=in] .account[aria-busy=true] { width: 40px }
 .account > :is(.btn, .sk-pill) { width: 100%; height: 100% }
@@ -325,6 +326,7 @@ dialog.sheet :where(.sheet-close, .tile, .notice) { background: var(--surface) }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
+.sheet-actions:has(> #result-draw-cost) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px }
 .framed-sheet:has(.result-card) .sheet-heading h2 { grid-column: 1 / -1; grid-row: 1; margin-inline: 44px; text-align: center }
 .framed-sheet:has(.result-card) > .sheet-body { align-content: safe center }
 .account-sheet.framed-sheet .sheet-heading { border-bottom: 0 }
@@ -769,6 +771,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .back-link:has(+ #coin-page) {margin-bottom:8px}
   #coin-page .coin-view {gap:16px}
 }
+/* The Japanese page is a line taller above its pack card. A smaller photo keeps Draw now clear of the tab bar at 320 by
+   664px, where the card is in two lines. */
+@media (width <= 322px) {html:lang(ja)[data-rent-returns="1"] #coin-page .coin-photo img {width:224px}}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
@@ -807,15 +812,17 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .bar nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tab-bar);padding-bottom:env(safe-area-inset-bottom);gap:0;background:var(--neutral);border-top:1px solid var(--outline)}
   .bar nav a {display:grid;align-content:center;justify-items:center;width:100%;height:auto;grid-template:28px 11px / 1fr;gap:3px;padding:0;border-radius:0;font:500 11px/1 var(--sans)}
   .bar nav [data-copy]:lang(ja,zh,ko) {font-family:sans-serif}
-  .bar nav a[aria-current] {background:none;box-shadow:none}
+  .bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] {background:none;box-shadow:none}
   .tab-icon {display:grid;place-items:center;width:56px;height:28px;border-radius:var(--r-full)}
-  .bar nav a[aria-current] .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
+  .bar nav:not(:has([data-opening])) a[aria-current] .tab-icon, .bar nav a[data-opening] .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
   .bar nav a:focus-visible {outline-offset:-2px}
   .bar nav a::before,.bar nav a::after {display:none}
 }
 @media(prefers-reduced-motion:reduce){.stage > video {display:none}}
 .prize-name {font:500 14px/18px var(--sans)}
 .prize-row {flex-direction:row-reverse}
+/* "Drawn" arrives after the first frame. In 18px lines it hung .2px below the price and made its row of cards taller. */
+.pool .prize-left {line-height:16px}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
 .machine .action {position:relative}
@@ -840,9 +847,28 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
 .draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
 .draw-cost-stacked .draw-cost-price {width:100%}
+/* A narrow pack card stacks its cost the same way, once the price at its smallest size leaves less than 6px before the
+   name in Geist. The width of the card decides, so the web font keeps the height. */
+@media (width < 640px) {.pack-link {container:pack-card / inline-size}}
+@container pack-card (width < 276px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .draw-cost-price {width:100%}
+}
+@container pack-card (width < 265px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .draw-cost-price {width:100%}
+}
 @media (640px <= width <= 1023px) {
   .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
   .draw-bar .draw-cost-label {margin-left:10px}
+}
+@media (width >= 640px) {
+  #result-draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
+  #result-draw-cost .draw-cost-label {margin-left:10px}
 }
 .btn-primary[data-look=blocked] {background:var(--secondary);border-color:var(--secondary)}
 [data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
@@ -851,11 +877,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 [data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
 [data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
 .rent-return-detail {display:inline-block}
-/* English and Japanese break by the width of the row, not of the text, so the web font keeps the line count. Chinese and
-   Korean are set in a system font, which stays. */
+/* The name breaks by the width of the row, not of the text, so the web font keeps the line count. Chinese and Korean also
+   break by the text, because their system fonts differ in width. */
 [data-rent-returns="1"] .network-cost dt:is(:lang(en),:lang(ja)) {white-space:nowrap}
 @container (width < 374px) {.rent-return-detail:lang(en) {display:block}}
 @container (width < 347px) {.rent-return-detail:lang(ja) {display:block}}
+@container (width < 324px) {.rent-return-detail:lang(ko) {display:block}}
+@container (width < 293px) {.rent-return-detail:lang(zh) {display:block}}
 [data-rent-returns="1"] .network-cost dd {flex:none}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
@@ -924,8 +952,13 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
 /* Every card keeps the height of one status line and one line of odds. Without odds, a status that wraps uses both. */
 .market-catalog .prize-row {min-height:calc(18px + 3px + 12px*1.4)}
 .market-catalog [data-pool-odds]:empty {display:none}
+/* In Japanese, a status that wraps breaks at the \u200b mark in messages.ts, so no line holds a single character. */
+.market-catalog .prize-left:lang(ja) {word-break:keep-all;overflow-wrap:anywhere}
 /* One line of a failed read's message fits the gap above the list, which stays where it was. Taller text makes room. */
 .market-catalog #market-fresh {margin-block:-12px calc(12px - 12px*1.4)}
+/* Retry keeps its size as text and takes presses over 44px. 10px below it is as far as the filters' own 44px allows. */
+#market-fresh .link-button {position:relative}
+#market-fresh .link-button::after {content:"";position:absolute;inset:-18px auto -10px 0;width:max(100%,44px)}
 .market-catalog .coin-filters {margin-block:-1px}
 .market-catalog .coin-filters .chip[aria-disabled=true] {cursor:default}
 .market-catalog [hidden] {display:none}
@@ -974,8 +1007,8 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   #content[data-route-enter=menu-b] + .draw-bar-motion { animation: draw-bar-enter-b 400ms ease }
   @keyframes draw-bar-enter-a { from { opacity: .4 } }
   @keyframes draw-bar-enter-b { from { opacity: .4 } }
-  @keyframes route-enter-menu-a { from { opacity: .4; filter: blur(2px) } }
-  @keyframes route-enter-menu-b { from { opacity: .4; filter: blur(2px) } }
+  @keyframes route-enter-menu-a { from { opacity: .4 } }
+  @keyframes route-enter-menu-b { from { opacity: .4 } }
 }
 .draw-bar-motion { position: fixed; inset: auto 0 0; z-index: 30 }
 #content[data-pending]:not([data-pending="/"]) + .draw-bar-motion > .draw-bar { display: none }

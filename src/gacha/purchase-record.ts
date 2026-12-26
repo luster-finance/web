@@ -40,8 +40,8 @@ export type RefundedPurchase = {
   paid: number
   at: number
   purchaseSignature?: string
-  /** The transaction that paid it back. */
-  signature: string
+  /** The transaction that paid it back. Missing when the history could not tell which one did. */
+  signature?: string
 }
 
 export type PurchaseRecord = {
@@ -51,11 +51,18 @@ export type PurchaseRecord = {
 }
 
 const list = <T>(value: T[] | undefined) => (Array.isArray(value) ? value : [])
-/** Newest first, and once per ticket, however often its end is read. */
-const adding = <T extends { ticket: string }>(entry: T, saved: T[]) => [
-  entry,
-  ...saved.filter(({ ticket }) => ticket !== entry.ticket),
-]
+/**
+ * Newest first, and once per ticket, however often its end is read. A tab that could not read the transaction of an
+ * end keeps the one another tab saved.
+ */
+function adding<T extends { ticket: string; signature?: string }>(entry: T, saved: T[]) {
+  const signature =
+    entry.signature ?? saved.find(({ ticket }) => ticket === entry.ticket)?.signature
+  return [
+    { ...entry, ...(signature && { signature }) },
+    ...saved.filter(({ ticket }) => ticket !== entry.ticket),
+  ]
+}
 
 const address = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
 const isCount = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0

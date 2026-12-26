@@ -2,10 +2,13 @@ import { afterEach, beforeEach, expect, jest, mock, test } from "bun:test"
 
 import type { DrawAccount, LinkedDraw } from "../../src/edition/draw-intent"
 import type { PackExit, PackResult } from "../../src/edition/pack-reveal"
+import type { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { Sheet } from "../../src/edition/sheet"
+import type { ShownDrawAmounts } from "../../src/gacha/draw-wallet-ui"
 import type { BuyOutcome, PurchaseRead, PurchaseServices } from "../../src/gacha/purchase"
 import type { SavedPurchase } from "../../src/gacha/purchase-record"
 import type { OwnPurchase, Pool } from "../../src/gacha/purchase-view"
+import { pressMenu } from "../../src/menu-press"
 import type { LoginAccount, Session } from "../../src/privy"
 import {
   connectedWallet,
@@ -114,9 +117,19 @@ let outage: boolean
 let accepted: PromiseWithResolvers<boolean>
 let sending: Promise<BuyOutcome>
 let signatureFailure: "signatureTimeout" | "signatureExpired" | "cancelled" | undefined
+/** Holds the answer of the wallet that is asked to sign. */
+let answering: Promise<void> | undefined
 let unprepared = false
+let feeUnreadable = false
 let outdated = false
 let quotes = 0
+/** The price and fee on screen at the press. */
+let amounts: ShownDrawAmounts | undefined
+/** Whether each signature was asked for without the wallet's own confirmation. */
+let hidden: boolean[]
+let drawAgain: Element
+/** Ends the reads of the fee beside Draw again. Without it the result has no fee. */
+let resultFee: AbortSignal | undefined
 let balance: Promise<number> | undefined
 let funded: boolean | Promise<boolean>
 let deposits: number
@@ -159,7 +172,7 @@ function traverse(destination: string) {
   win.dispatchEvent(new Event("popstate"))
 }
 /** A press on Draw now in Profile, which the router brought here. */
-function linkDraw(account: DrawAccount | null, pointer?: boolean) {
+function linkDraw(account: DrawAccount | null, pointer?: boolean, shown?: ShownDrawAmounts) {
   const intent: LinkedDraw = {
     id: "linked-press",
     at: Date.now(),
@@ -168,6 +181,7 @@ function linkDraw(account: DrawAccount | null, pointer?: boolean) {
     target: location.href,
     route: "client",
     pointer,
+    shown,
   }
   doc.linkedDraw = intent
   sessionStorage.getItem = () => JSON.stringify(intent)
@@ -183,7 +197,7 @@ const headlines = () => notices.map(({ title }) => title)
 const session = (): Session => ({
   ready: true,
   authenticated,
-  user: authenticated ? { id: buyerId, email: null, method: "wallet" } : null,
+  user: authenticated ? { id: buyerId, email: null } : null,
   wallet: authenticated ? wallet : noWallet,
 })
 function publishSession() {
@@ -271,6 +285,11 @@ await mock.module("../../src/edition/deposit", () => ({
     return balance ?? 100_000_000
   },
 }))
+await mock.module("../../src/edition/draw-amounts", () => ({
+  // Closing the result takes its button off the screen, with the amounts beside it.
+  shownDrawAmounts: (pressed: unknown) =>
+    pressed && (pressed !== drawAgain || resultSheet?.isOpen) ? amounts : undefined,
+}))
 await mock.module("../../src/edition/draw-audio", () => ({ prepareDrawAudio() {} }))
 await mock.module("../../src/edition/free-draw-intent", () => ({ takeLinkedDrawAudio() {} }))
 await mock.module("../../src/edition/pack-opening/audio-context", () => ({
@@ -293,7 +312,11 @@ await mock.module("../../src/edition/machine", () => ({
 await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
 await mock.module("../../src/edition/recent-draws", () => ({ settlements: () => [] }))
 await mock.module("../../src/edition/purchase-result", () => ({
-  purchaseResultCard: () => ({ content: new Element(), title: new Element(), showCheck() {} }),
+  purchaseResultCard(...[, , again, feeSignal]: Parameters<typeof purchaseResultCard>) {
+    drawAgain.onclick = again
+    resultFee = feeSignal
+    return { content: new Element(), title: new Element(), showCheck() {} }
+  },
 }))
 await mock.module("../../src/edition/sheet", () => ({
   topSheet: () => null,
@@ -345,9 +368,14 @@ await mock.module("../../src/edition/purchase-source", () => ({
         return poolAnswer ?? pool
       },
       readIntake: async () => "open",
-      readCost: async () => 3_000_000,
+      async readCost() {
+        if (feeUnreadable) throw new Error("Fixture fee unreadable")
+        return 3_000_000
+      },
       canPay: async () => funded,
-      async buy({ walletOpens, signed, submitted }) {
+      embeddedSession: () => true,
+      async buy({ canStart, walletOpens, signed, submitted, hideWalletUI }) {
+        if (!(await canStart())) return "abandoned"
         quotes++
         if (outdated) return "reload"
         if (unprepared) {
@@ -356,6 +384,8 @@ await mock.module("../../src/edition/purchase-source", () => ({
         }
         walletOpens()
         signatures++
+        hidden.push(hideWalletUI)
+        if (answering) await answering
         if (signatureFailure) return signatureFailure
         signed(signature, ticket)
         submitted({ ticket, signature, signedAt: performance.now(), accepted: accepted.promise })
@@ -450,9 +480,13 @@ beforeEach(() => {
   restoredPurchase = undefined
   accepted = Promise.withResolvers()
   sending = Promise.resolve("sent")
-  signatureFailure = undefined
-  unprepared = outdated = false
+  signatureFailure = answering = undefined
+  unprepared = outdated = feeUnreadable = false
   quotes = 0
+  amounts = undefined
+  hidden = []
+  drawAgain = new Element()
+  resultFee = undefined
   outage = false
   mockOpening = undefined
   resultSheet = undefined
@@ -529,6 +563,7 @@ for (const stage of ["visible", "closing", "closed", "hidden", "fallback", "rest
       if (stage === "fallback") expect(lifted()).toBe(false)
       if (outcome === "refunded") {
         expect(headlines()).toEqual([returning])
+        expect(lifted()).toBe(false)
         await afterRead(() => ({ refunded: { paid: 120_000, signature }, ...receipt }))
         expect(headlines()).toEqual([returning, refunded])
       } else if (outcome === "unread") {
@@ -590,6 +625,78 @@ test("a same-page popstate releases the pack without losing the result", async (
   expect(headlines()).toEqual([ready])
   await draw()
   expect(seen).toBe(1)
+  expect(signatures).toBe(1)
+})
+
+/** A press whose purchase waits for the balance, the last read before its quote. */
+async function prepare() {
+  const read = Promise.withResolvers<boolean>()
+  funded = read.promise
+  await boot()
+  await draw()
+  expect(lifted()).toBe(true)
+  return async () => {
+    read.resolve(true)
+    await settle()
+  }
+}
+
+test.each([
+  ["Back to another page", 0, () => traverse("/profile")],
+  ["a link to another page", 0, () => doc.dispatchEvent(new Event("luster-leave"))],
+  ["Back within the page", 1, () => traverse("/?lang=en#content")],
+] as const)("%s during the preparation leads to %i signatures", async (_, expected, move) => {
+  const finish = await prepare()
+  move()
+  await finish()
+  expect(signatures).toBe(expected)
+  expect(lifted()).toBe(expected === 1)
+})
+
+test.each([
+  ["taken back", 1],
+  ["shown", 0],
+] as const)(
+  "a menu page pressed during the preparation holds the signature until it is %s",
+  async (end, expected) => {
+    const finish = await prepare()
+    pressMenu("/market")
+    await finish()
+    expect(signatures).toBe(0)
+    if (end === "shown") page.abort()
+    pressMenu(null)
+    await settle()
+    expect(signatures).toBe(expected)
+  },
+)
+
+test("Back to another page ends a purchase that a menu press holds, before the page hears of it", async () => {
+  const finish = await prepare()
+  pressMenu("/market")
+  await finish()
+  // The browser changes the address first, then the menu lets go of its press ahead of this page's own listener.
+  location.href = new URL("/profile", location.href).href
+  pressMenu(null)
+  await settle()
+  expect(quotes).toBe(0)
+  expect(signatures).toBe(0)
+  traverse("/profile")
+  await settle()
+  expect(signatures).toBe(0)
+  expect(lifted()).toBe(false)
+})
+
+test("a purchase the wallet was asked to sign goes on after Back to another page", async () => {
+  const answer = Promise.withResolvers<void>()
+  answering = answer.promise
+  await boot()
+  await draw()
+  expect(signatures).toBe(1)
+  traverse("/profile")
+  answer.resolve()
+  await time(700)
+  await afterRead(delivered)
+  expect(headlines()).toEqual([ready])
   expect(signatures).toBe(1)
 })
 
@@ -726,6 +833,90 @@ for (const origin of ["source retry", "sign-in", "linked draw"] as const) {
     })
   }
 }
+
+for (const seen of [true, false])
+  test(`a press ${seen ? "beside its price and fee goes from the button to the pack without a wallet screen" : "without its fee on screen keeps the wallet screen"}`, async () => {
+    amounts = { price: 120_000, cost: seen ? 3_000_000 : null }
+    await boot()
+    await draw()
+    expect(hidden).toEqual([seen])
+    expect(signatures).toBe(1)
+    // From the press to the pack the button, the lift and the silence stay as they are.
+    expect(button().textContent).toBe("Draw now")
+    expect(button().attributes.has("aria-disabled")).toBe(false)
+    expect(spoken()).toBe("")
+    expect(lifted()).toBe(true)
+    expect(opens).toBe(0)
+    accepted.resolve(true)
+    await settle()
+    expect(opens).toBe(1)
+    expect(headlines()).toEqual([])
+    await draw()
+    expect(signatures).toBe(1)
+  })
+
+test("Draw again goes by the price and fee beside it on the result", async () => {
+  await begin()
+  await afterRead(delivered)
+  expect(resultSheet?.isOpen).toBe(true)
+  expect(resultFee?.aborted).toBe(false)
+  amounts = { price: 120_000, cost: 3_000_000 }
+  read = () => ({ stage: "drawing" })
+  drawAgain.click()
+  drawAgain.click()
+  await settle()
+  expect(resultSheet?.isOpen).toBe(false)
+  expect(hidden).toEqual([false, true])
+  expect(signatures).toBe(2)
+})
+
+for (const [missing, atPress] of [
+  ["neither its price nor its fee", undefined],
+  ["no price", { price: null, cost: 3_000_000 }],
+  ["no fee", { price: 120_000, cost: null }],
+] as const)
+  test(`Draw again keeps the wallet screen with ${missing} on screen`, async () => {
+    amounts = { price: 120_000, cost: 3_000_000 }
+    await begin()
+    await afterRead(delivered)
+    amounts = atPress
+    drawAgain.click()
+    await settle()
+    // What the first press showed does not count for the second.
+    expect(hidden).toEqual([true, false])
+  })
+
+for (const from of ["another page", "the result"] as const)
+  for (const readable of [true, false])
+    test(`a press from ${from} beside a dash for its fee ${readable ? "reads it and keeps the wallet screen" : "signs nothing and says so when it stays unreadable"}`, async () => {
+      const dash = { price: 120_000, cost: null }
+      if (from === "another page") {
+        feeUnreadable = !readable
+        linkDraw(scope, true, dash)
+        await boot()
+      } else {
+        amounts = { price: 120_000, cost: 3_000_000 }
+        await begin()
+        await afterRead(delivered)
+        feeUnreadable = !readable
+        amounts = dash
+        drawAgain.click()
+        await settle()
+      }
+      const before = from === "the result" ? [true] : []
+      expect(hidden).toEqual(readable ? [...before, false] : before)
+      expect(quotes).toBe(hidden.length)
+      expect(headlines()).toEqual(readable ? [] : ["Can’t check now"])
+      expect(button().attributes.has("aria-disabled")).toBe(false)
+      if (readable) return
+      expect(lifted()).toBe(false)
+      feeUnreadable = false
+      await time(100_000)
+      // The old press does not come back when the fee does.
+      expect(quotes).toBe(before.length)
+      await draw()
+      expect(hidden).toEqual([...before, false])
+    })
 
 test("the unselected wallet keeps Draw now steady and continues one press after connecting", async () => {
   wallet = { ...noWallet, kind: "unselected" }
@@ -895,6 +1086,21 @@ test("a linked draw continues through sign-in and wallet selection on the same p
   reconnecting.resolve("connected")
   await settle()
   expect(signatures).toBe(1)
+})
+
+test("a signature that times out after another buyer signs in tells that buyer nothing", async () => {
+  const answer = Promise.withResolvers<void>()
+  answering = answer.promise
+  signatureFailure = "signatureTimeout"
+  await boot()
+  await draw()
+  expect(signatures).toBe(1)
+  buyerId = "another user"
+  publishSession()
+  await settle()
+  answer.resolve()
+  await settle()
+  expect(headlines()).toEqual([])
 })
 
 test("the pack comes down when another buyer replaces the selected wallet during loading", async () => {

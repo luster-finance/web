@@ -410,11 +410,16 @@ const messages = {
     "区块值与 2 个网络服务的值一致",
     "블록 값이 네트워크 제공처 2곳의 값과 일치했습니다",
   ],
-  "Block value not checked on this device. It can only be checked for about 2 minutes after purchase.":
+  "This device didn’t get the same block value from 2 network providers.": [
+    "この端末では、ブロックの値について2つの接続先の答えがそろいませんでした。",
+    "此设备未能从 2 个网络服务获得相同的区块值。",
+    "이 기기에서는 네트워크 제공처 2곳에서 같은 블록 값을 받지 못했습니다.",
+  ],
+  "This device didn’t get the same block value from 2 network providers. Your draw result and coin won’t change.":
     [
-      "この端末ではブロックの値を照合していません。照合できるのは購入から約2分間だけです。",
-      "此设备未核对区块值。仅可在购买后约 2 分钟内核对。",
-      "이 기기에서는 블록 값을 대조하지 않았습니다. 구매 후 약 2분 동안만 대조할 수 있습니다.",
+      "この端末では、ブロックの値について2つの接続先の答えがそろいませんでした。抽選結果とコインは変わりません。",
+      "此设备未能从 2 个网络服务获得相同的区块值。抽取结果和硬币不会改变。",
+      "이 기기에서는 네트워크 제공처 2곳에서 같은 블록 값을 받지 못했습니다. 추첨 결과와 코인은 바뀌지 않습니다.",
     ],
   "Block value doesn’t match": [
     "ブロックの値が一致しません",

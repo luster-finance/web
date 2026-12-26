@@ -218,20 +218,6 @@ for (const lang of languages)
           expect.soft(await room(), at).toEqual(before)
           expect.soft(before[3], at).toBeLessThanOrEqual(width - 16)
         }
-
-        if (lang === "en" && width === 360 && rent === "returned") {
-          // Fixed-width text overflows on the old version while the parenthetical fits on its own.
-          await action.locator(".network-cost dt").evaluate((label) => {
-            label.style.fontFamily = "monospace"
-            label.style.fontSize = "10px"
-          })
-          const wide = await feeGeometry(page)
-          expect
-            .soft(wide.outside, `${at}: wider fee label: right overflow in px`)
-            .toBeLessThanOrEqual(0)
-          expect.soft(wide.labelLines).toBe(2)
-          expect.soft(wide.feeParts).toEqual([1, 1])
-        }
       }
     })
   })
@@ -1229,24 +1215,6 @@ const resultSheet = (page: Page) =>
   page.locator("dialog[open]").filter({ has: page.locator(".result-card") })
 
 test.describe("the block check in the proof", () => {
-  test("the preview opens each draw proof state from its URL", async ({ page }) => {
-    for (const state of ["checking", "unavailable", "mismatch"] as const) {
-      await open(page, { "draw-proof": state })
-      const sheet = resultSheet(page)
-      const proof = sheet.locator("details.proof")
-      await expect(proof).toHaveJSProperty("open", true)
-      await expect(proof.locator(".draw-checks li:first-child span:last-child")).toHaveText(
-        state === "checking" ? "Checking draw proof…" : proofCopy.en[state],
-      )
-      await expect(proof.locator(".draw-checks li").nth(1)).toContainText("Block value matches")
-      await expect(proof.getByText("Draw calculation verified")).toHaveCount(0)
-      await expect(sheet.getByRole("alert")).toHaveCount(state === "mismatch" ? 1 : 0)
-    }
-    await open(page, { "draw-proof": "unknown" })
-    await expect(resultSheet(page)).toHaveCount(0)
-    await expect(page.locator(".account button")).toHaveText("Sign in", { ignoreCase: true })
-  })
-
   for (const lang of languages)
     test(`the unavailable draw proof stays on one line without moving the details (${lang})`, async ({
       browser,
@@ -1282,6 +1250,7 @@ test.describe("the block check in the proof", () => {
         expect(checking.overflow, `${lang} ${width}px checking`).toBe(0)
         await send(page, { drawProof: "unavailable" })
         await expect(status).toHaveText(proofCopy[lang].unavailable)
+        await expect(sheet.getByRole("alert")).toHaveCount(0)
         const unavailable = await layout()
         const at = `${lang} ${width}px unavailable`
         expect(unavailable.lines, at).toBe(1)

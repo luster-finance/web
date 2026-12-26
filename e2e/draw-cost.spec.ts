@@ -77,7 +77,7 @@ async function revealBar(page: Page) {
 
 for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
   for (const width of [1440, 390, 360])
-    test(`draw costs keep their place at ${width}px (${lang})`, async ({ browser }, info) => {
+    test(`draw costs keep their place at ${width}px (${lang})`, async ({ browser }) => {
       const mobile = width < 1024
       const localizedAmount = message(amount, lang)
       const context = await browser.newContext({
@@ -132,11 +132,6 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               expect(bounds!.y + bounds!.height).toBeLessThan(bar!.y)
               await button.click({ trial: true })
             }
-            if (process.env.DRAW_COST_SCREENSHOTS)
-              await info.attach(`${point.unit}-loading`, {
-                body: await box.screenshot({ animations: "disabled" }),
-                contentType: "image/png",
-              })
 
             reply.resolve()
             await expect(fee).toHaveText(localizedAmount)
@@ -154,21 +149,11 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
               const panelPrice = (await page.locator("#m-price b").textContent())! + " SOL"
               await expect(row.locator(".draw-cost-price")).toHaveText(panelPrice)
             }
-            if (process.env.DRAW_COST_SCREENSHOTS)
-              await info.attach(`${point.unit}-ready`, {
-                body: await box.screenshot({ animations: "disabled" }),
-                contentType: "image/png",
-              })
 
             await open(page, point.path, query + "&fee=unavailable")
             if (point.path === "/") await revealBar(page)
             await expect(fee).toHaveText("—")
             expect(await geometry(row)).toEqual(loading)
-            if (process.env.DRAW_COST_SCREENSHOTS)
-              await info.attach(`${point.unit}-unavailable`, {
-                body: await box.screenshot({ animations: "disabled" }),
-                contentType: "image/png",
-              })
           } finally {
             reply.resolve()
             await page.close()
@@ -207,7 +192,7 @@ for (const [lang, width, lines] of [
 ] as const)
   test(`pack cards show the cost in ${lines} lines at ${width}px and keep their height (${lang})`, async ({
     browser,
-  }, info) => {
+  }) => {
     // On a phone the scroll bar takes no width from the page.
     const context = await browser.newContext({
       viewport: { width, height: 664 },
@@ -255,11 +240,6 @@ for (const [lang, width, lines] of [
             const bounds = await page.locator(button).boundingBox()
             expect(bounds!.y + bounds!.height, state).toBeLessThan(bar!.y)
           }
-          if (process.env.DRAW_COST_SCREENSHOTS)
-            await info.attach(`${unit}-${path.slice(1, 5)}-${fee}`, {
-              body: await page.screenshot({ animations: "disabled" }),
-              contentType: "image/png",
-            })
         }
     } finally {
       fonts.resolve()

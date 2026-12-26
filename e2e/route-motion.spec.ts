@@ -1576,16 +1576,21 @@ test("every move stays in one document without Privy requests or layout shifts",
     )
 })
 
-// Answers the file with the shell's components when, and as, the test says. React waits for it to hydrate the menu,
-// so until then a press on the menu is the browser's own navigation.
-async function holdShell(page: Page) {
+// The file with the shell's components. React waits for it to hydrate the menu, so until then a press on the menu is
+// the browser's own navigation.
+function shellFile() {
   const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
   const shell = Object.entries(manifest).find(
     ([name, { dynamicImports }]) =>
       name.startsWith("virtual:vinext-client-reference-group") &&
       dynamicImports?.includes("src/edition/market.ts"),
   )
-  const file = "/" + shell![1].file
+  return "/" + shell![1].file
+}
+
+// Answers the shell's file when, and as, the test says.
+async function holdShell(page: Page) {
+  const file = shellFile()
   const holding = () => Promise.withResolvers<"load" | "fail">()
   let answer = holding()
   let cancelled = 0
@@ -1744,7 +1749,9 @@ test.describe("a menu press before the page has started", () => {
   const marketOnly = { selected: ["/market"], current: "/market" }
 
   // `nothing` holds every script. `hydrating` lets React start and holds the components it waits for.
-  async function openEarly(page: Page, start: "nothing" | "hydrating" = "hydrating") {
+  // `painted` holds only the run of those components: while their file is on its way, WebKit can keep the page
+  // unpainted, and then no press reaches it.
+  async function openEarly(page: Page, start: "nothing" | "hydrating" | "painted" = "hydrating") {
     const shell = await holdShell(page)
     const scripts = Promise.withResolvers<void>()
     if (start === "nothing")
@@ -1753,9 +1760,21 @@ test.describe("a menu press before the page has started", () => {
         await scripts.promise
         await route.fallback().catch(() => {})
       })
+    if (start === "painted") {
+      const file = shellFile()
+      await page.exposeFunction("shellMayRun", () => scripts.promise)
+      await page.route(
+        (url) => url.pathname === file,
+        async (route) => {
+          const response = await route.fetch()
+          const body = "await window.shellMayRun()\n" + (await response.text())
+          await route.fulfill({ response, body })
+        },
+      )
+    }
     await page.goto("/market?lang=en", { waitUntil: "commit" })
     await expect(page.locator('#main-navigation a[data-locale-path="/profile"]')).toBeVisible()
-    if (start === "hydrating")
+    if (start !== "nothing")
       await page.waitForFunction(() =>
         Object.keys(document).some((name) => name.startsWith("_reactListening")),
       )
@@ -1814,6 +1833,47 @@ test.describe("a menu press before the page has started", () => {
         profile.answer("page")
       }
     })
+
+  test("a press held while the page starts opens its page on release", async ({ page }) => {
+    const load = await openEarly(page, "painted")
+    try {
+      const menu = page.locator("#main-navigation")
+      // On the text itself: WebKit loses the click when the start-up replaces the text under the press.
+      const label = menu.locator('a[data-locale-path="/"] [data-copy]')
+      await label.evaluate((node) => {
+        const started = () =>
+          document.getElementById("main-navigation")!.hasAttribute("data-routed")
+        const presses: string[] = []
+        for (const type of ["mousedown", "mouseup"])
+          window.addEventListener(
+            type,
+            ({ target }) =>
+              presses.push(
+                `${type} on ${target === node ? "the text" : "another element"}, started ${started()}`,
+              ),
+            // React stops a press on a part it has not started yet.
+            { capture: true },
+          )
+        Object.assign(window, { presses })
+      })
+      const { x, y, width, height } = (await label.boundingBox())!
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      const presses = () =>
+        page.evaluate(() => (window as unknown as { presses: string[] }).presses)
+      expect(await presses()).toEqual(["mousedown on the text, started false"])
+      load()
+      await expect(menu).toHaveAttribute("data-routed", "")
+      await page.mouse.up()
+      expect(await presses()).toEqual([
+        "mousedown on the text, started false",
+        "mouseup on the text, started true",
+      ])
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      load()
+    }
+  })
 
   test("shows nothing for a new tab, a modified press or the page's own link", async ({
     page,

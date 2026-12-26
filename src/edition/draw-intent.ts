@@ -2,6 +2,8 @@ import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 
 export const drawIntentKey = "luster-open-free"
 export const drawAccountKey = "luster-draw-account"
+/** The account of this tab's last complete session, in sessionStorage. */
+export const tabAccountKey = "luster-tab-account"
 // Tabs of another version share this list and its lock, so its name and its shape must stay as they are.
 const usedIntentsKey = "luster-used-draw-intents"
 const intentsCheckedKey = "luster-draw-intents-checked-at"
@@ -10,7 +12,13 @@ export const drawIntentPageScript = `try{const press=sessionStorage.getItem(${JS
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
-export type DrawPress = { at: number; account: DrawAccount | null; shown?: ShownDrawAmounts }
+export type DrawPress = {
+  at: number
+  account: DrawAccount | null
+  /** The tab's last complete session. Null means signed out, and undefined that there was none. */
+  tabAccount?: DrawAccount | null
+  shown?: ShownDrawAmounts
+}
 export type LinkedDraw = DrawPress & {
   id: string
   source: string
@@ -24,6 +32,8 @@ type UsedPress = [id: string, deadline: number]
 type Tab = Document & {
   linkedDrawAccount?: () => DrawAccount | null | undefined
   linkedDrawAmounts?: (button: Element) => ShownDrawAmounts | undefined
+  /** The last complete session of this document. */
+  tabAccount?: DrawAccount | null
   linkedDraw?: LinkedDraw
   routedDrawClick?: MouseEvent
   stopFreeDraw?: () => void
@@ -42,6 +52,11 @@ export function sameDrawAccount(expected: DrawAccount, actual: DrawAccount | nul
   return actual !== null && expected.user === actual.user && expected.address === actual.address
 }
 
+/** `user` is undefined for a visitor. */
+export function sameTabUser({ tabAccount }: DrawPress, user: string | null | undefined) {
+  return tabAccount === undefined || tabAccount?.user === user
+}
+
 export function bindFirstDrawWallet(press: DrawPress | undefined, account: DrawAccount | null) {
   if (!account?.address || press?.account?.address !== null || press.account.user !== account.user)
     return false
@@ -54,6 +69,7 @@ export function accountAtDrawPress(
   live: DrawAccount | null | undefined,
   saved: string | null,
   guestBeforeShell: boolean,
+  tabAccount?: DrawAccount | null,
 ): DrawAccount | null | undefined {
   if (live !== undefined) return live
   try {
@@ -65,7 +81,7 @@ export function accountAtDrawPress(
         account.address &&
         (typeof account.user === "string" || account.user === null)
       )
-        return account
+        return tabAccount === undefined || tabAccount?.user === account.user ? account : tabAccount
     }
   } catch {}
   if (guestBeforeShell) return null
@@ -79,6 +95,15 @@ export function rememberDrawAccount(
     const target = storage ?? localStorage
     if (account) target.setItem(drawAccountKey, JSON.stringify(account))
     else target.removeItem(drawAccountKey)
+  } catch {}
+}
+
+/** A new document of a signed-out tab starts without an account, so only an account is stored. */
+export function rememberTabAccount(account: DrawAccount | null) {
+  drawTab().tabAccount = account
+  try {
+    if (account) sessionStorage.setItem(tabAccountKey, JSON.stringify(account))
+    else sessionStorage.removeItem(tabAccountKey)
   } catch {}
 }
 

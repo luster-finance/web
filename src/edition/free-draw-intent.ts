@@ -1,3 +1,4 @@
+import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 import {
   accountAtDrawPress,
   discardLinkedDraw,
@@ -46,17 +47,21 @@ export const drawIntentSettings = {
 export function installFreeDrawIntent(
   { key, accountKey, accountAtDrawPress }: typeof drawIntentSettings,
   readAccount?: () => DrawAccount | null | undefined,
+  readAmounts?: (button: Element) => ShownDrawAmounts | undefined,
 ) {
   const doc = document as ReturnType<typeof drawTab>
   if (readAccount) doc.linkedDrawAccount = readAccount
+  if (readAmounts) doc.linkedDrawAmounts = readAmounts
   if (doc.stopFreeDraw) return doc.stopFreeDraw
   const life = new AbortController()
-  const discard = (id = doc.linkedDraw?.id) => {
-    if (!id || doc.linkedDraw?.id !== id) return
+  const forget = () => {
     delete doc.linkedDraw
     try {
       sessionStorage.removeItem(key)
     } catch {}
+  }
+  const discard = (id = doc.linkedDraw?.id) => {
+    if (id && doc.linkedDraw?.id === id) forget()
   }
   const requestDraw = (event: MouseEvent) => {
     const link =
@@ -73,7 +78,8 @@ export function installFreeDrawIntent(
       event.altKey
     )
       return
-    discard()
+    // An earlier document of this tab can have left its press in storage. Only the last link pressed counts.
+    forget()
     if (!link.hasAttribute("data-free-draw")) return
     try {
       const destination = new URL(link.href)
@@ -89,11 +95,12 @@ export function installFreeDrawIntent(
         live === undefined ? localStorage.getItem(accountKey) : null,
         guestBeforeShell,
       )
-      if (account === undefined) return
       const intent: LinkedDraw = {
         id: crypto.randomUUID(),
         at: Date.now(),
-        account,
+        account: account ?? null,
+        ...(account === undefined && { noticeOnly: true }),
+        shown: doc.linkedDrawAmounts?.(link),
         source: location.href,
         target: destination.href,
         route: "document",
@@ -151,6 +158,7 @@ export function installFreeDrawIntent(
   doc.stopFreeDraw = () => {
     life.abort()
     delete doc.linkedDrawAccount
+    delete doc.linkedDrawAmounts
     delete doc.stopFreeDraw
   }
   return doc.stopFreeDraw

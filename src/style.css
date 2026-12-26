@@ -326,6 +326,7 @@ dialog.sheet :where(.sheet-close, .tile, .notice) { background: var(--surface) }
 dialog.sheet :is(.account-menu [role=menuitem], .copy-button:not(.btn)):hover { background: var(--surface) }
 .sheet-actions:empty { display: none }
 .sheet-actions > .btn-primary { flex: 1 }
+.sheet-actions:has(> #result-draw-cost) { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px }
 .framed-sheet:has(.result-card) .sheet-heading h2 { grid-column: 1 / -1; grid-row: 1; margin-inline: 44px; text-align: center }
 .framed-sheet:has(.result-card) > .sheet-body { align-content: safe center }
 .account-sheet.framed-sheet .sheet-heading { border-bottom: 0 }
@@ -770,6 +771,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .back-link:has(+ #coin-page) {margin-bottom:8px}
   #coin-page .coin-view {gap:16px}
 }
+/* The Japanese page is a line taller above its pack card. A smaller photo keeps Draw now clear of the tab bar at 320 by
+   664px, where the card is in two lines. */
+@media (width <= 322px) {html:lang(ja)[data-rent-returns="1"] #coin-page .coin-photo img {width:224px}}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
@@ -817,6 +821,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 @media(prefers-reduced-motion:reduce){.stage > video {display:none}}
 .prize-name {font:500 14px/18px var(--sans)}
 .prize-row {flex-direction:row-reverse}
+/* "Drawn" arrives after the first frame. In 18px lines it hung .2px below the price and made its row of cards taller. */
+.pool .prize-left {line-height:16px}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
 .machine .action {position:relative}
@@ -841,9 +847,28 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-cost-stacked {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
 .draw-cost-stacked :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
 .draw-cost-stacked .draw-cost-price {width:100%}
+/* A narrow pack card stacks its cost the same way, once the price at its smallest size leaves less than 6px before the
+   name in Geist. The width of the card decides, so the web font keeps the height. */
+@media (width < 640px) {.pack-link {container:pack-card / inline-size}}
+@container pack-card (width < 276px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(en) > .draw-cost-price {width:100%}
+}
+@container pack-card (width < 265px) {
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) {grid-template-columns:auto minmax(0,1fr);grid-template-rows:repeat(2,18px);height:36px;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .sr-only {position:static;width:auto;height:auto;clip:auto;color:var(--secondary);font-size:12px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > :is(.draw-cost-price,.draw-cost-fee) {justify-self:end;text-align:right;line-height:18px}
+  [data-rent-returns="1"] .pack-link .draw-cost:lang(ja) > .draw-cost-price {width:100%}
+}
 @media (640px <= width <= 1023px) {
   .draw-bar .draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
   .draw-bar .draw-cost-label {margin-left:10px}
+}
+@media (width >= 640px) {
+  #result-draw-cost {justify-self:start;grid-template-columns:calc(var(--characters) * 8.4px + 1px) auto auto}
+  #result-draw-cost .draw-cost-label {margin-left:10px}
 }
 .btn-primary[data-look=blocked] {background:var(--secondary);border-color:var(--secondary)}
 [data-rent-returns="1"] #m-action {grid-template-columns:minmax(0,1fr)}
@@ -852,11 +877,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 [data-rent-returns="1"] .network-cost dt {min-width:0;white-space:normal}
 [data-rent-returns="1"] .network-cost dt > span {white-space:nowrap}
 .rent-return-detail {display:inline-block}
-/* English and Japanese break by the width of the row, not of the text, so the web font keeps the line count. Chinese and
-   Korean are set in a system font, which stays. */
+/* The name breaks by the width of the row, not of the text, so the web font keeps the line count. Chinese and Korean also
+   break by the text, because their system fonts differ in width. */
 [data-rent-returns="1"] .network-cost dt:is(:lang(en),:lang(ja)) {white-space:nowrap}
 @container (width < 374px) {.rent-return-detail:lang(en) {display:block}}
 @container (width < 347px) {.rent-return-detail:lang(ja) {display:block}}
+@container (width < 324px) {.rent-return-detail:lang(ko) {display:block}}
+@container (width < 293px) {.rent-return-detail:lang(zh) {display:block}}
 [data-rent-returns="1"] .network-cost dd {flex:none}
 .draw-bar > .btn {min-width:0}
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}

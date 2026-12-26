@@ -1610,7 +1610,6 @@ test.describe("submitted pack opening", () => {
           const gap = empty.filter(({ at }) => at < coins[shown]!.at)
           expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
         } else if (action === "Open") {
-          expect(travel(".flap")).toBeGreaterThan(100)
           expect(flashes).toEqual([{ duration: 120, strongest: 0.85 }])
           const gaps = coins.slice(1).map(({ at }, i) => Math.round(at - coins[i]!.at))
           for (const light of [".orb", ".pillar", ".rays"])
@@ -1619,6 +1618,30 @@ test.describe("submitted pack opening", () => {
             )
         }
       })
+
+  test("the torn strip moves across the pack", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    // A slow runner may paint no frame of the 700 ms tear, so the clock stops at two moments of it.
+    await pauseClockBeforeNavigation(page)
+    await visit(page, "pack-rare")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const strip = () =>
+      opening(page)
+        .locator(".flap")
+        .evaluate((node) => {
+          let opacity = 1
+          for (let e: Element | null = node; e; e = e.parentElement)
+            opacity *= Number(getComputedStyle(e).opacity)
+          return { left: node.getBoundingClientRect().left, opacity }
+        })
+    await packButton(page).press("Enter")
+    await page.clock.runFor(200)
+    const early = await strip()
+    await page.clock.runFor(480)
+    const late = await strip()
+    expect([early.opacity, late.opacity]).toEqual([1, 1])
+    expect(late.left - early.left).toBeGreaterThan(100)
+  })
 
   test("with reduced motion, waiting for art keeps the pack without lighting the orb", async ({
     page,

@@ -1,19 +1,24 @@
-import { afterEach, expect, jest, mock, test } from "bun:test"
+import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test"
+
+import { loadPrivyProvider } from "./load-privy-provider"
 
 const starts: AbortSignal[] = []
+let restoreStart = () => {}
 // Privy that never becomes ready: only the site's own limit can end the startup.
-await mock.module("../src/privy-provider", () => ({
-  start: (_rpc: string, signal: AbortSignal) => {
+beforeEach(async () => {
+  const start = spyOn(await loadPrivyProvider(), "start").mockImplementation((_rpc, signal) => {
     starts.push(signal)
     return new Promise<void>((_, reject) =>
       signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
     )
-  },
-}))
+  })
+  restoreStart = () => start.mockRestore()
+})
 
 const globals = ["location", "localStorage"] as const
 const prior = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
 afterEach(() => {
+  restoreStart()
   jest.useRealTimers()
   globals.forEach((name, index) => {
     const descriptor = prior[index]

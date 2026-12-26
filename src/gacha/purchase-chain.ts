@@ -209,7 +209,11 @@ export type PurchaseChainOptions = {
     signal: AbortSignal
   }) => Promise<IssuedQuote>
   readPublished: ReadPublished
-  signTransaction: (bytes: Uint8Array, buyer: string) => Promise<WalletSignature>
+  signTransaction: (
+    bytes: Uint8Array,
+    buyer: string,
+    hideWalletUI: boolean,
+  ) => Promise<WalletSignature>
   isCancellation: (error: unknown) => boolean
   /** Runs one purchase at a time for this buyer across tabs. Null when another tab is running one. */
   lock: <T>(key: string, run: () => Promise<T>) => Promise<T | null>
@@ -305,7 +309,7 @@ export function purchaseChain({
   // Reported once per purchase, however often saving it fails.
   let unsavedConfirmation: string | undefined
 
-  function prepare(deadline: number, canStart: () => boolean) {
+  function prepare(deadline: number, canStart: () => boolean | Promise<boolean>) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
     return beforeSigning(
       ms,
@@ -322,7 +326,8 @@ export function purchaseChain({
         if (!(await canSign()) || !active()) return null
         check()
         // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!canStart()) return null
+        if (!(await canStart())) return null
+        check()
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
         const quotedAt = approvalClock()
@@ -373,6 +378,7 @@ export function purchaseChain({
     signed,
     canStart,
     submitted,
+    hideWalletUI,
   }) => {
     const follow = (saved: OpenPurchase) => {
       current = saved
@@ -402,8 +408,8 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return canStart() ? "walletUnavailable" : "abandoned"
-      if (!canStart()) return "abandoned"
+      if (!prepared) return (await canStart()) ? "walletUnavailable" : "abandoned"
+      if (!(await canStart())) return "abandoned"
       if (!active()) return "unprepared"
       const { transaction, quotedAt, quoteMs, check, ...purchase } = prepared
       let unsigned: Uint8Array
@@ -425,7 +431,7 @@ export function purchaseChain({
       let bytes: Uint8Array
       let approvedAt: ReturnType<typeof approvalClock>
       try {
-        const answer = await within(signMs, signTransaction(unsigned, address))
+        const answer = await within(signMs, signTransaction(unsigned, address, hideWalletUI))
         // A wallet that lost its connection connects again on the next press.
         if (answer === "walletDidNotSign")
           return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"

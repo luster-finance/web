@@ -854,6 +854,8 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
         refreshed ||= request.url().includes("/api/v3/refresh?")
         return refreshed
       })
+      // The wait for the next read starts when this one is back. The paused clock ends only a wait that has started.
+      await atStep(page, "drawing")
       await chain.settle()
       await page.clock.runFor(3_000)
       // A save keeps its lock for SHARE_MS of the paused clock, and the refresh waits for the saves before it.

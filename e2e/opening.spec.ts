@@ -891,11 +891,11 @@ test.describe("submitted pack opening", () => {
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(resultDialog(page)).toBeVisible()
     const switched = await resultDialog(page).evaluate((dialog) => {
-      const account = document.querySelector(".account-trigger")
+      const avatar = document.querySelector(".account-avatar")
       document.dispatchEvent(new Event("design-review:switch-wallet"))
-      return { accountReplaced: account?.isConnected === false, resultClosed: !dialog.isConnected }
+      return { avatarReplaced: avatar?.isConnected === false, resultClosed: !dialog.isConnected }
     })
-    expect(switched.accountReplaced, "The fixture wallet change reached the account header").toBe(
+    expect(switched.avatarReplaced, "The fixture wallet change reached the account header").toBe(
       true,
     )
     expect(switched.resultClosed, "The previous wallet's result closed during the switch").toBe(

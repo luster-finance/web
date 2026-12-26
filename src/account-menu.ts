@@ -164,7 +164,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     const restoreRow = accountRows.contains(focused) || signOutRow.contains(focused)
     state = next
     scope = nextScope
-    trigger = undefined
+    if (next !== "member") trigger = undefined
     balance = undefined
     account.setAttribute("aria-busy", String(next === "waiting"))
     accountRows.setAttribute("aria-busy", String(next === "waiting"))
@@ -187,18 +187,16 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       account.replaceChildren(button)
       if (restoreFocus) button.focus({ preventScroll: true })
     } else {
-      trigger = h(
-        "button",
-        {
-          type: "button",
-          className: "btn account-trigger",
-          ariaLabel: "Account",
-          ariaHaspopup: "menu",
-          ariaControls: "site-menu-panel",
-        },
-        avatar(scope, signal),
-      )
-      account.replaceChildren(trigger)
+      // The wallet can arrive after the sign-in. The button stays, so a press or the focus on it is not lost.
+      trigger ??= h("button", {
+        type: "button",
+        className: "btn account-trigger",
+        ariaLabel: "Account",
+        ariaHaspopup: "menu",
+        ariaControls: "site-menu-panel",
+      })
+      trigger.replaceChildren(avatar(scope, signal))
+      if (!trigger.isConnected) account.replaceChildren(trigger)
     }
     syncMenu()
     if (restoreRow && openedSiteMenu()) focusMenuRow(panel, menuRows(panel)[0])

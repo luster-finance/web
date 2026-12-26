@@ -38,9 +38,10 @@ function restoreResultsPosition(list: HTMLElement) {
   requestAnimationFrame(scroll)
 }
 
-export function bindCoinGrid(market = false, signal?: AbortSignal) {
+/** `onDetails` runs once, when no detail of the coins in view is still loading. */
+export function bindCoinGrid(market = false, signal?: AbortSignal, onDetails?: () => void) {
   const catalog = document.querySelector<HTMLElement>(market ? ".market-catalog" : ".pool")
-  if (catalog && signal) prefetchVisibleCoins(catalog, signal)
+  if (catalog && signal) prefetchVisibleCoins(catalog, signal, onDetails)
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
   const row = document.querySelector<HTMLElement>(".coin-filters")
@@ -162,16 +163,27 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   }
 }
 
-function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
+function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal, onDetails?: () => void) {
   const dropped = new Set<HTMLAnchorElement>()
+  let loading = 0
+  const settle = () => {
+    if (loading || signal.aborted) return
+    onDetails?.()
+    onDetails = undefined
+  }
   const observer = new IntersectionObserver(
     (entries) => {
       if (catalog.hasAttribute("data-departing")) return
       for (const entry of entries) {
         const link = entry.target
         if (entry.intersectionRatio < 0.5 || !(link instanceof HTMLAnchorElement)) continue
+        loading++
         appRouterInstance.prefetch(link.pathname + link.search, {
           kind: "full",
+          lusterPrefetchSettled: () => {
+            loading--
+            settle()
+          },
           lusterPrefetchWanted: () => {
             if (documentPrefetchMayStart()) return true
             if (!signal.aborted) dropped.add(link)
@@ -180,6 +192,7 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal) {
         } as Parameters<typeof appRouterInstance.prefetch>[1])
         observer.unobserve(link)
       }
+      settle()
     },
     // A phone opens Gacha with only the top of the first cards showing. On a 1440px Market, 200px would add a whole row.
     { rootMargin: "0px 0px 150px", threshold: 0.5 },

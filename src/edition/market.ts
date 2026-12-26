@@ -178,7 +178,13 @@ export default function market(signal: AbortSignal) {
   }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
-  const paintGrid = bindCoinGrid(false, signal)
+  const paintGrid = bindCoinGrid(false, signal, () => {
+    // The loop is larger than the rest of the page. Downloading beside the details, it holds them back.
+    const loop = machinePack.querySelector("video")
+    if (!loop) return
+    loop.autoplay = true
+    loop.load()
+  })
   const drawBar = slot("draw-bar")
   const observer = new IntersectionObserver((entries) => {
     const entry = entries.at(-1)! // A busy page can deliver several frames at once. The last one is current.

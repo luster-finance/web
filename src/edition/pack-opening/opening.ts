@@ -283,6 +283,7 @@ export function playOpening(
       if (document.activeElement === skip) dialog.focus({ preventScroll: true })
       skip.disabled = true
     }
+    light.resume()
   }
 
   function waitControls(show: boolean) {
@@ -996,6 +997,7 @@ export function playOpening(
     setPhase("skip")
     if (!landed) delete dialog.dataset.tier
     arrange = undefined
+    light.discard()
     sparks.clear()
     audio.end()
     light.stage.style.transform = "none"
@@ -1074,6 +1076,7 @@ export function playOpening(
       (control) => [control, Number(getComputedStyle(control).opacity)] as const,
     )
     const stage = restart()
+    light.discard()
     setPhase("error")
     releasePointer()
     audio.end()
@@ -1135,7 +1138,7 @@ export function playOpening(
     }
     const prize = ready
     void bounded.then(() => (prize.settled = true))
-    if (!reduceMotion()) {
+    if (!reduceMotion() && !advancing) {
       const tier = prize.tier ?? "common"
       light.prepare(tier)
       void prize.art().then((image) => {
@@ -1263,6 +1266,7 @@ export function playOpening(
         else if (["tear", "open", "core", "reveal"].includes(phase)) void advance()
       }
       if (["idle", "drag", "returning"].includes(phase)) paintTear()
+      light.resume()
     },
     { signal },
   )

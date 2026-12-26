@@ -9,7 +9,7 @@ import { openLanguageMenu } from "./site-menu"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
 const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)
-const accountMenu = (page: Page) => page.getByRole("menu", { name: "Account", exact: true })
+const accountMenu = (page: Page) => page.getByRole("menu", { name: "Menu", exact: true })
 
 async function navigate(page: Page, to: "/" | "/market" | "/profile") {
   await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()
@@ -279,7 +279,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
 })
 
-test("the mobile sheet shows an initial focus ring for keyboard users", async ({
+test("the menu on a phone shows an initial focus ring for keyboard users", async ({
   page,
   isMobile,
 }) => {
@@ -292,20 +292,20 @@ test("the mobile sheet shows an initial focus ring for keyboard users", async ({
   await page.goto("/market?lang=en&signer=injected")
   await page.locator(".account .sign-in").tap()
   const trigger = page.locator(".account-trigger")
-  const sheet = page.getByRole("dialog", { name: "Account" })
-  const copy = sheet.getByRole("menuitem", { name: "Copy address" })
+  const menu = accountMenu(page)
+  const copy = menu.getByRole("menuitem", { name: "Copy address" })
   await trigger.tap()
   await expect(copy).toBeFocused()
   await expect(copy).toHaveCSS("outline-style", "none")
-  await sheet.getByRole("button", { name: "Close" }).tap()
-  await expect(sheet).toBeHidden()
+  await trigger.tap()
+  await expect(menu).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await trigger.press("Enter")
   await expect(copy).toBeFocused()
   await expect(copy).toHaveCSS("outline-style", "solid")
   await page.keyboard.press("Escape")
-  await expect(sheet).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect(trigger).toBeFocused()
   await expect(trigger).toHaveCSS("outline-style", "solid")
 })
@@ -327,7 +327,7 @@ test.describe("Add SOL on a touch viewport", () => {
       const close = sheet.getByRole("button", { name: "Close" })
 
       await trigger.tap()
-      await expect(menu.getByRole("menuitem", { name: "Add SOL" })).toContainText("0.0000 SOL")
+      await expect(menu.locator("#account-balance")).toHaveText("0.0000 SOL")
       await add.tap()
       await expect(close).toBeFocused()
       await expect.soft(close).toHaveCSS("outline-style", "none", { timeout: 1_000 })

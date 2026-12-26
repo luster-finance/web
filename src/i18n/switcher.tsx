@@ -8,10 +8,18 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
-  type SVGProps,
 } from "react"
 
+import { MenuIcon } from "../menu-icon"
 import { asPagePath, metadataFor, type PagePath } from "../routes"
+import {
+  closeSiteMenu,
+  focusMenuRow,
+  leaveSiteMenu,
+  menuRows,
+  openSiteMenu,
+  useSiteMenu,
+} from "../site-menu"
 import { updateDisplay } from "./browser"
 import { message } from "./messages"
 import { currencyFor, locales, type Locale } from "./preferences"
@@ -59,36 +67,14 @@ function relabel(path: PagePath | null, locale: Locale) {
       )
 }
 
-function Globe(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      {...props}
-    >
-      <circle cx="12" cy="12" r="9" />
-      <ellipse cx="12" cy="12" rx="4" ry="9" />
-      <path d="M3 12h18" />
-    </svg>
-  )
+const icons = {
+  globe:
+    "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c2.2 0 4 4 4 9s-1.8 9-4 9-4-4-4-9 1.8-9 4-9",
+  down: "m6 9 6 6 6-6",
 }
-
-/** Focuses a row without moving the page. Only the panel scrolls, when a low screen cuts it short.
-    A closed panel keeps its scroll position, so opening it goes through here too. */
-function focusRow(panel: HTMLElement, row: HTMLElement | null | undefined) {
-  if (!row) return
-  row.focus({ preventScroll: true })
-  const start = panel.getBoundingClientRect().top
-  const end = start + panel.clientHeight
-  const { top, bottom } = row.getBoundingClientRect()
-  const by = top < start ? top - start : bottom > end ? bottom - end : 0
-  // While the panel slides in this comes out as 48.999996, which WebKit cuts to 48, hiding 1px of the row.
-  if (by) panel.scrollTop = Math.round(panel.scrollTop + by)
-}
+const triggers = ".menu-trigger, .account-trigger"
+const triggerOf = (target: EventTarget) =>
+  target instanceof Element ? target.closest<HTMLElement>(triggers) : null
 
 /** The controls at the right end of the header, and the panel that hangs from the header itself. */
 export function SiteMenu({
@@ -106,7 +92,14 @@ export function SiteMenu({
     () => document.documentElement.lang as Locale,
     () => initial.locale,
   )
-  const [open, setOpen] = useState(false)
+  const opened = useSiteMenu()
+  const open = !!opened
+  const [languages, setLanguages] = useState(false)
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setLanguages(false)
+  }
   const choices = locales.filter((choice) => choice !== locale)
   const interactive = useSyncExternalStore(
     subscribeToHydration,
@@ -114,53 +107,76 @@ export function SiteMenu({
     () => false,
   )
   const menu = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const firstChoice = useRef<HTMLButtonElement>(null)
+  const languageList = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     document.dispatchEvent(new Event("luster-header-menu"))
-  }, [open])
-  useLayoutEffect(() => {
-    if (open && menu.current) focusRow(menu.current, firstChoice.current)
-  }, [open])
+    const panel = menu.current
+    if (!opened || !panel) return
+    // A closed panel keeps its scroll position.
+    panel.scrollTop = 0
+    const focusFirst = () => focusMenuRow(panel, menuRows(panel)[0], opened.byKey)
+    focusFirst()
+    if (document.activeElement !== document.body) return
+    // WebKit can keep the page inert until it renders the removal of the sheet that opened this menu.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (document.activeElement === document.body) focusFirst()
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [opened])
   useEffect(() => {
     if (!open) return
-    const close = (e: MouseEvent) => {
-      if (!(e.target instanceof Element)) return
-      if (e.target.closest(".operation-toast, .account-trigger")) return
-      if (menu.current?.contains(e.target) || trigger.current?.contains(e.target)) return
+    // Focus that has moved on to something else stays there.
+    const close = (event: MouseEvent | KeyboardEvent) => {
       const focus = document.activeElement
-      if (focus === document.body || focus?.id === "content" || menu.current?.contains(focus))
-        trigger.current?.focus({ preventScroll: true })
-      setOpen(false)
+      if (
+        focus === document.body ||
+        focus === opened?.opener ||
+        focus?.id === "content" ||
+        menu.current?.contains(focus)
+      )
+        closeSiteMenu(event)
+      else leaveSiteMenu()
     }
-    const handOff = (event: Event) => {
-      if (event.target !== trigger.current) setOpen(false)
+    const outside = (event: MouseEvent) => {
+      if (!(event.target instanceof Element)) return
+      if (triggerOf(event.target) || event.target.closest(".operation-toast")) return
+      if (menu.current?.contains(event.target)) return
+      close(event)
     }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return
-      e.preventDefault()
-      setOpen(false)
-      trigger.current?.focus({ preventScroll: true })
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return
+      event.preventDefault()
+      close(event)
     }
-    document.addEventListener("click", close)
-    document.addEventListener("luster-header-menu-opening", handOff)
+    document.addEventListener("click", outside)
     document.addEventListener("keydown", escape)
+    window.addEventListener("pagehide", leaveSiteMenu)
+    // Back and Forward. `luster-route` would also close a menu opened just as the page arrives.
+    window.addEventListener("popstate", leaveSiteMenu)
     return () => {
-      document.removeEventListener("click", close)
-      document.removeEventListener("luster-header-menu-opening", handOff)
+      document.removeEventListener("click", outside)
       document.removeEventListener("keydown", escape)
+      window.removeEventListener("pagehide", leaveSiteMenu)
+      window.removeEventListener("popstate", leaveSiteMenu)
     }
-  }, [open])
-  function openMenu() {
-    trigger.current?.dispatchEvent(new Event("luster-header-menu-opening", { bubbles: true }))
-    setOpen(true)
-  }
-  function closeMenu() {
-    trigger.current?.focus({ preventScroll: true })
-    setOpen(false)
-  }
-  function choose(next: Locale) {
-    closeMenu()
+  }, [open, opened])
+  useEffect(() => {
+    const panel = menu.current
+    const list = languageList.current
+    if (!languages || !panel || !list) return
+    // On a low screen the panel scrolls along as the languages open, so all three end up in view.
+    const follow = new ResizeObserver(() => {
+      const end = panel.getBoundingClientRect().top + panel.clientHeight
+      const by = list.getBoundingClientRect().bottom - end
+      if (by > 0) panel.scrollTop += Math.ceil(by)
+    })
+    follow.observe(list)
+    return () => follow.disconnect()
+  }, [languages])
+  function choose(next: Locale, event: MouseEvent) {
+    closeSiteMenu(event)
     document.cookie =
       "luster_locale=" +
       next +
@@ -173,7 +189,7 @@ export function SiteMenu({
   }
   function onMenuKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Tab") {
-      closeMenu()
+      closeSiteMenu(event.nativeEvent)
       return
     }
     if (event.key === " " && event.target instanceof HTMLAnchorElement) {
@@ -181,7 +197,7 @@ export function SiteMenu({
       event.target.click()
       return
     }
-    const rows = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+    const rows = menuRows(event.currentTarget)
     const index = rows.findIndex((row) => row === event.target)
     const next = {
       ArrowDown: (index + 1) % rows.length,
@@ -191,14 +207,29 @@ export function SiteMenu({
     }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    focusRow(event.currentTarget, rows[next])
+    focusMenuRow(event.currentTarget, rows[next])
   }
   return (
     <>
-      <div className="header-controls">
+      {/* account-menu.ts puts the account's button in here, so both buttons are handled from their parent. */}
+      <div
+        className="header-controls"
+        onClick={(event) => {
+          const trigger = triggerOf(event.target)
+          if (!trigger) return
+          if (open) closeSiteMenu(event.nativeEvent, trigger)
+          else openSiteMenu(trigger, event.nativeEvent)
+        }}
+        onKeyDown={(event) => {
+          const trigger = triggerOf(event.target)
+          if (!trigger || event.key !== "ArrowDown") return
+          event.preventDefault()
+          if (open && menu.current) focusMenuRow(menu.current, menuRows(menu.current)[0])
+          else openSiteMenu(trigger, event.nativeEvent)
+        }}
+      >
         {account}
         <button
-          ref={trigger}
           type="button"
           className="menu-trigger"
           disabled={!interactive}
@@ -206,13 +237,6 @@ export function SiteMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           aria-controls="site-menu-panel"
-          onClick={() => (open ? closeMenu() : openMenu())}
-          onKeyDown={(event) => {
-            if (event.key !== "ArrowDown") return
-            event.preventDefault()
-            if (open && menu.current) focusRow(menu.current, firstChoice.current)
-            else openMenu()
-          }}
         >
           <span aria-hidden="true" />
           <span aria-hidden="true" />
@@ -229,33 +253,71 @@ export function SiteMenu({
         aria-label={message("Menu", locale)}
         onKeyDown={onMenuKeyDown}
         onClick={(event) => {
-          if (event.target instanceof Element && event.target.closest("a")) closeMenu()
+          if (event.target instanceof Element && event.target.closest("a"))
+            closeSiteMenu(event.nativeEvent)
         }}
       >
-        <div className="menu-languages" role="group" aria-labelledby="site-menu-language-label">
-          {/* The first row's globe also names the group. The other rows repeat it for the eye only. */}
-          <Globe
-            id="site-menu-language-label"
-            className="menu-globe"
-            role="img"
-            aria-label={message("Language", locale)}
-          />
-          {choices.map((choice, index) => (
-            <button
-              key={choice}
-              ref={index === 0 ? firstChoice : undefined}
-              type="button"
-              role="menuitem"
-              lang={choice}
-              tabIndex={-1}
-              onClick={() => choose(choice)}
-            >
-              {index > 0 && <Globe aria-hidden="true" />}
-              {names[choice]}
-            </button>
+        {/* account-menu.ts replaces these rows once it knows who is here. */}
+        <div
+          id="menu-account"
+          className="menu-group"
+          role="group"
+          aria-label={message("Account", locale)}
+          aria-busy="true"
+        >
+          {["address", "deposit", "coins"].map((row) => (
+            <div key={row} className="menu-row" aria-hidden="true">
+              <span className="sk" />
+              <span className="sk" />
+            </div>
           ))}
         </div>
-        {children}
+        <div className="menu-group" role="group">
+          {children}
+        </div>
+        <div className="menu-group" role="group">
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-row"
+            tabIndex={-1}
+            aria-expanded={languages}
+            aria-controls="site-menu-languages"
+            onClick={() => setLanguages(!languages)}
+          >
+            <MenuIcon d={icons.globe} />
+            <span>
+              {message("Language", locale)}
+              <span className="sr-only"> {names[locale]}</span>
+            </span>
+            <MenuIcon d={icons.down} className="menu-end" />
+          </button>
+          <div
+            ref={languageList}
+            id="site-menu-languages"
+            className="menu-languages"
+            role="group"
+            aria-label={message("Language", locale)}
+            inert={!languages}
+          >
+            <div>
+              {choices.map((choice) => (
+                <button
+                  key={choice}
+                  type="button"
+                  role="menuitem"
+                  className="menu-row"
+                  lang={choice}
+                  tabIndex={-1}
+                  onClick={(event) => choose(choice, event.nativeEvent)}
+                >
+                  {names[choice]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div id="menu-sign-out" className="menu-group" role="group" />
       </div>
     </>
   )

@@ -1070,7 +1070,7 @@ test("signing out after choosing a wallet discards the draw before another buyer
     await signInControl.click()
     await expect(account(page)).toBeVisible()
     await account(page).click()
-    await expect(page.locator(".account-identity")).toContainText(short(wrong.toBase58()))
+    await expect(page.locator("#menu-account")).toContainText(short(wrong.toBase58()))
     await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     await expect(draw(page)).toHaveText("Draw now")
     expect(await countLogins()).toBe("1")
@@ -1185,7 +1185,7 @@ test("changing buyers while Gacha loads discards a draw from Market", async ({ p
     await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
     await expect(account(page)).toBeVisible()
     await account(page).click()
-    await expect(page.locator(".account-identity")).toContainText(short(wrong.toBase58()))
+    await expect(page.locator("#menu-account")).toContainText(short(wrong.toBase58()))
     await expect(page.locator("#account-balance")).toHaveText("1.0000 SOL")
     await page.keyboard.press("Escape")
     const pendingDraw = await page.evaluate(() => sessionStorage.getItem("luster-open-free"))
@@ -1542,7 +1542,7 @@ test("a late modal approval is used only with a new press and a registered accou
   expect(control.asked.sendTransaction).toBeUndefined()
   await close(page).click()
   await account(page).click()
-  await expect(page.locator(".account-identity")).toContainText(short(address))
+  await expect(page.locator("#menu-account")).toContainText(short(address))
 })
 
 for (const path of ["/profile?lang=en", "/?lang=en"]) {

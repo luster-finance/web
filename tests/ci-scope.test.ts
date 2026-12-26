@@ -24,11 +24,9 @@ test("unit changes add unit tests, and display components add only their related
   const files = css + modified("tests/preferences.test.ts")
   expect(classify(files)).toMatchObject({ tier: 2, specs: [] })
   expect(classify(files + modified("tests/ci-scope.test.ts")).tier).toBe(4)
-  expect(
-    classify(files + modified("src/i18n/switcher.tsx") + modified("src/site-links.tsx")),
-  ).toMatchObject({
+  expect(classify(files + modified("src/site-links.tsx"))).toMatchObject({
     tier: 2,
-    specs: ["header.spec.ts", "preferences.spec.ts"],
+    specs: ["header.spec.ts"],
   })
   expect(classify(files + modified("src/contracts/idl/sdk/gacha.mts"))).toMatchObject({
     tier: 4,
@@ -62,6 +60,9 @@ test("purchase, signer and session changes keep the review notice even with a hi
     modified("worker/quote-signer.ts"),
     modified("src/privy.ts"),
     modified("src/edition/deposit.ts"),
+    // The menu holds the account's rows, and only the full suite signs in.
+    modified("src/i18n/switcher.tsx"),
+    modified("src/site-menu.ts"),
   ]) {
     expect(classify(demo + path)).toMatchObject({ tier: 3, review: true, specs: [] })
     expect(classify(path + modified("bun.lock"))).toMatchObject({

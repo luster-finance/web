@@ -170,15 +170,14 @@ test("reduced motion rests the Luster sweep lit over a hovered primary button", 
   await expect.poll(sweep).toEqual({ transform: "none", opacity: "0.5" })
 })
 
-test("a sheet keeps its panels, menu and full height on the neutral surface", async ({ page }) => {
+test("a sheet keeps its panels and full height on the neutral surface", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/?lang=en")
   const colours = await page.evaluate(() => {
     const dialog = document.createElement("dialog")
     dialog.className = "sheet framed-sheet"
     dialog.dataset.sheetFull = ""
-    dialog.innerHTML = `<div class="account-menu"></div>
-      <div class="tile"></div>
+    dialog.innerHTML = `<div class="tile"></div>
       <div class="chart-ref"><em>Gacha value</em></div>
       <p class="notice">Plain</p><p class="notice error">Failed</p>
       <p class="deposit-balance"><b>0 SOL</b></p>`
@@ -187,7 +186,6 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     const background = (selector: string) =>
       getComputedStyle(dialog.querySelector(selector)!).backgroundColor
     const result = {
-      menu: background(".account-menu"),
       tile: background(".tile"),
       chartLabel: background(".chart-ref em"),
       notice: background(".notice:not(.error)"),
@@ -199,7 +197,6 @@ test("a sheet keeps its panels, menu and full height on the neutral surface", as
     return result
   })
   expect(colours).toEqual({
-    menu: "rgba(0, 0, 0, 0)",
     tile: "rgb(255, 255, 255)",
     chartLabel: "rgb(246, 244, 238)",
     notice: "rgb(255, 255, 255)",

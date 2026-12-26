@@ -7,7 +7,7 @@ import {
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
-import { clusters } from "../clusters"
+import { clusters, MAX_TRANSACTION_VERSION } from "../clusters"
 import {
   digest,
   EcvrfReadError,
@@ -130,7 +130,7 @@ async function readRefundPayout(
     if (performance.now() >= deadline) return
     const tx = await connection.getTransaction(signature, {
       commitment: "finalized",
-      maxSupportedTransactionVersion: 0,
+      maxSupportedTransactionVersion: MAX_TRANSACTION_VERSION,
     })
     if (tx?.meta?.err !== null || tx.transaction.signatures[0] !== signature) continue
     const { message } = tx.transaction

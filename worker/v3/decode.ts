@@ -67,19 +67,27 @@ export function readTransaction(tx: ChainTransaction, program: string) {
     ...(tx.meta?.loadedAddresses?.writable ?? []),
     ...(tx.meta?.loadedAddresses?.readonly ?? []),
   ]
+  // In the order they ran: each outer instruction, then the calls it made.
   const all = [
-    ...message.instructions,
-    ...(tx.meta?.innerInstructions ?? []).flatMap((group) => group.instructions),
-  ]
+    ...message.instructions.map((ix, index) => ({ ix, index })),
+    ...(tx.meta?.innerInstructions ?? []).flatMap(({ index, instructions }) =>
+      instructions.map((ix) => ({ ix, index })),
+    ),
+  ].sort((a, b) => a.index - b.index)
   const core = []
-  for (const ix of all) {
+  for (const { ix } of all) {
     if (keys[ix.programIdIndex] !== CORE_PROGRAM) continue
     const data = bs58.decode(ix.data)
     const kind = CORE[data[0]]
     if (!kind) continue
     const accounts = ix.accounts.map((i) => keys[i])
     // TransferV1 accounts: asset, collection, payer, authority, new_owner. CreateV1/V2: asset, collection, authority, payer, owner.
-    core.push({ kind, asset: accounts[0], owner: kind === "burn" ? null : (accounts[4] ?? null) })
+    core.push({
+      kind,
+      asset: accounts[0],
+      authority: accounts[kind === "transfer" ? 3 : 2],
+      owner: kind === "burn" ? null : (accounts[4] ?? null),
+    })
   }
   const names: string[] = []
   const running: string[] = []

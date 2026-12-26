@@ -1390,7 +1390,7 @@ async function confirmByEmail(page: Page) {
   )
   let rent = RENT_PER_BYTE
   let blockhashes = 0
-  await page.route(clusters.devnet.rpc + "**", (route) => {
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     const answer = (result: unknown) => route.fulfill({ json: { jsonrpc: "2.0", id, result } })
     if (method === "getMinimumBalanceForRentExemption")
@@ -1400,8 +1400,8 @@ async function confirmByEmail(page: Page) {
       return answer({
         context: { slot: 1 },
         value: {
+          ...(await chain.rpc.getLatestBlockhash()),
           blockhash: bs58.encode(Buffer.alloc(32, ++blockhashes)),
-          lastValidBlockHeight: 1_050,
         },
       })
     // Privy's screen reads the network fee itself.

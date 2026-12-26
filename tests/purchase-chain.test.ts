@@ -1011,49 +1011,42 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
   ]
-  for (const [name, reason, change] of cases)
-    test(`refuses ${name} before saving or sending`, async () => {
-      const tab = await visit()
-      tab.wallet.answer = async (bytes) => {
-        const tx = Transaction.from(bytes)
-        const message = change(tx) ?? tx.compileMessage()
-        const needsOther = message.accountKeys
-          .slice(0, message.header.numRequiredSignatures)
-          .some((key) => key.equals(other.publicKey))
-        const signed = new VersionedTransaction(message)
-        signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
-        return signed.serialize()
-      }
-      await tab.press()
-      expect(tab.chain.calls.sent).toBe(0)
-      expect(tab.record.read().open).toBeUndefined()
-      expect(tab.view()).toMatchObject({
-        step: "unreadable",
-        notice: {
-          about: "unreadable",
-          kind: "error",
-          title: "Can’t check now",
-          detail: "You weren’t charged for the draw.",
-        },
+  const cannotCheck = {
+    step: "unreadable",
+    notice: {
+      about: "unreadable",
+      kind: "error",
+      title: "Can’t check now",
+      detail: "You weren’t charged for the draw.",
+    },
+  }
+  const drawAgain = {
+    step: "ready",
+    notice: { about: "signatureTimeout", title: "You weren’t charged for the draw" },
+  }
+  for (const embedded of [false, true])
+    for (const [name, reason, change] of cases)
+      test(`refuses ${name} from ${embedded ? "the wallet Privy holds" : "an external wallet"} before saving or sending`, async () => {
+        const tab = await visit(testChain(), memoryStorage(), { embeddedWallet: () => embedded })
+        tab.wallet.answer = async (bytes) => {
+          const tx = Transaction.from(bytes)
+          const message = change(tx) ?? tx.compileMessage()
+          const needsOther = message.accountKeys
+            .slice(0, message.header.numRequiredSignatures)
+            .some((key) => key.equals(other.publicKey))
+          const signed = new VersionedTransaction(message)
+          signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
+          return signed.serialize()
+        }
+        await tab.press()
+        expect(tab.chain.calls.sent).toBe(0)
+        expect(tab.record.read().open).toBeUndefined()
+        expect(tab.view()).toMatchObject(
+          embedded && reason === "wallet_blockhash" ? drawAgain : cannotCheck,
+        )
+        expect(reported).toHaveBeenCalledTimes(1)
+        expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
       })
-      expect(reported).toHaveBeenCalledTimes(1)
-      expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
-    })
-
-  test("the buyer's own wallet still gets no offer to draw again after a changed amount", async () => {
-    const tab = await visit(testChain(), memoryStorage(), { embeddedWallet: () => true })
-    tab.wallet.answer = async (bytes) => {
-      const tx = Transaction.from(bytes)
-      const data = tx.instructions.at(-1)!.data
-      data.writeBigUInt64LE(BigInt(PRICE + 1), data.length - 168 + 104)
-      tx.sign(tab.chain.wallet)
-      return tx.serialize()
-    }
-    await tab.press()
-    expect(tab.chain.calls.sent).toBe(0)
-    expect(tab.record.read().open).toBeUndefined()
-    expect(tab.view()).toMatchObject({ step: "unreadable", notice: { about: "unreadable" } })
-  })
 
   test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
     const tab = await visit()

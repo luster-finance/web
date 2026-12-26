@@ -2,6 +2,11 @@ import { defineConfig, devices } from "@playwright/test"
 
 // The route suite needs built Worker assets. Explicit BASE_URL runs use the supplied server.
 const live = !!process.env.BASE_URL
+// While a Mac's display sleeps, WebKit trace images hold GPU memory: https://github.com/microsoft/playwright/issues/43066
+const webkitTrace =
+  process.platform === "darwin" && !process.env.CI
+    ? ({ mode: "retain-on-failure", screenshots: false } as const)
+    : "retain-on-failure"
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -43,7 +48,11 @@ export default defineConfig({
         "sheet-focus.spec.ts",
         "wallet-reload.spec.ts",
       ],
-      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 1000 } },
+      use: {
+        ...devices["Desktop Safari"],
+        viewport: { width: 1440, height: 1000 },
+        trace: webkitTrace,
+      },
     },
     {
       name: "mobile-chromium",
@@ -59,6 +68,6 @@ export default defineConfig({
       ],
       use: { ...devices["iPhone 14"], defaultBrowserType: "chromium" },
     },
-    { name: "mobile-webkit", use: { ...devices["iPhone 14"] } },
+    { name: "mobile-webkit", use: { ...devices["iPhone 14"], trace: webkitTrace } },
   ],
 })

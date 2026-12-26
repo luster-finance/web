@@ -118,7 +118,10 @@ export function purchaseResultCard(
           verified,
           line(
             "pending",
-            "Block value not checked on this device. It can only be checked for about 2 minutes after purchase.",
+            // Nothing reassures under a proof that contradicts the purchase.
+            proofStatus === "mismatch"
+              ? "This device didn’t get the same block value from 2 network providers."
+              : "This device didn’t get the same block value from 2 network providers. Your draw result and coin won’t change.",
           ),
           received,
         ]

@@ -1810,6 +1810,47 @@ test.describe("a menu press before the page has started", () => {
       }
     })
 
+  test("a press held while the page starts opens its page on release", async ({ page }) => {
+    const load = await openEarly(page)
+    try {
+      const menu = page.locator("#main-navigation")
+      // On the text itself: WebKit loses the click when the start-up replaces the text under the press.
+      const label = menu.locator('a[data-locale-path="/"] [data-copy]')
+      await label.evaluate((node) => {
+        const started = () =>
+          document.getElementById("main-navigation")!.hasAttribute("data-routed")
+        const presses: string[] = []
+        for (const type of ["mousedown", "mouseup"])
+          window.addEventListener(
+            type,
+            ({ target }) =>
+              presses.push(
+                `${type} on ${target === node ? "the text" : "another element"}, started ${started()}`,
+              ),
+            // React stops a press on a part it has not started yet.
+            { capture: true },
+          )
+        Object.assign(window, { presses })
+      })
+      const { x, y, width, height } = (await label.boundingBox())!
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      const presses = () =>
+        page.evaluate(() => (window as unknown as { presses: string[] }).presses)
+      expect(await presses()).toEqual(["mousedown on the text, started false"])
+      load()
+      await expect(menu).toHaveAttribute("data-routed", "")
+      await page.mouse.up()
+      expect(await presses()).toEqual([
+        "mousedown on the text, started false",
+        "mouseup on the text, started true",
+      ])
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      load()
+    }
+  })
+
   test("shows nothing for a new tab, a modified press or the page's own link", async ({
     page,
     context,

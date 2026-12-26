@@ -39,6 +39,7 @@ import {
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
+import { backGuard } from "./pack-opening/back-guard"
 import {
   presentPackReveal,
   type PackDraw,
@@ -116,6 +117,7 @@ export default function market(signal: AbortSignal) {
   let buyerId: string | null | undefined
   let buyerLifetime = new AbortController()
   prepareDrawAudio(signal)
+  const back = backGuard(signal)
   const restDrawAudio = () => drawAudio.rest()
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
     "change",
@@ -961,6 +963,7 @@ export default function market(signal: AbortSignal) {
     drawAudio = packSpeaker()
     const opening = presentPackReveal(draw, {
       speaker,
+      back,
       isCurrent,
       focusControl,
       onFallback,

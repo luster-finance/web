@@ -428,6 +428,20 @@ beforeEach(() => {
     document: doc,
     window: win,
     location,
+    history: {
+      state: null as unknown,
+      pushState(state: unknown) {
+        this.state = state
+      },
+      replaceState(state: unknown) {
+        this.state = state
+      },
+      back() {
+        this.state = null
+        win.dispatchEvent(new Event("popstate"))
+      },
+    },
+    scrollY: 0,
     sessionStorage: { getItem: () => null, removeItem() {} },
     localStorage: { getItem: () => null, setItem() {} },
     Node: Element,
@@ -617,8 +631,10 @@ test("without a seen result a card dismissed during handoff can be reopened", as
   expect(signatures).toBe(1)
 })
 
-test("a same-page popstate releases the pack without losing the result", async () => {
+test("the first Back keeps the pack, and one more on the same page releases it without losing the result", async () => {
   await begin()
+  history.back()
+  await settle()
   location.hash = "#content"
   win.dispatchEvent(new Event("popstate"))
   await afterRead(delivered)

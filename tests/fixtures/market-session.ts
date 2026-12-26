@@ -156,6 +156,7 @@ function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<voi
   const page = new AbortController()
   const node = { isConnected: true, dataset: {} }
   Object.assign(globalThis, {
+    history: { state: null },
     document: Object.assign(new EventTarget(), {
       documentElement: { dataset: {} },
       getElementById: () => node,

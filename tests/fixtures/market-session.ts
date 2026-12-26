@@ -178,6 +178,20 @@ function boot(
   const page = new AbortController()
   const node = { isConnected: true, dataset: {} }
   Object.assign(globalThis, {
+    history: {
+      state: null as unknown,
+      pushState(state: unknown) {
+        this.state = state
+      },
+      replaceState(state: unknown) {
+        this.state = state
+      },
+      back() {
+        this.state = null
+        window.dispatchEvent(new Event("popstate"))
+      },
+    },
+    scrollY: 0,
     document: Object.assign(new EventTarget(), {
       documentElement: { dataset: {} },
       getElementById: () => node,

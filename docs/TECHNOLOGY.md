@@ -89,6 +89,8 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 
 抽選の状態はオンチェーンのチケットと証明の記録にある。ブラウザには、送信する前に署名と有効期限を保存し(`src/gacha/purchase-record.ts`)、再読み込みの後は同じ購入を読み直す。届いた結果が保存済みで未表示なら、その結果から開封を続ける。結果を表示したら、結果の保存と進行中の記録の解除を1回の書き込みで行う。記録の更新は、タブをまたいで1つずつ行う。更新用の短いWeb Lockは、署名が終わるまで持つ購入のロックとは別で、署名待ちの間も別のタブが結果と返金を保存できる。Safariでは書き込みがほかのタブへ遅れて届くため、書いた後も100ミリ秒だけロックを持つ。
 
+開封中は、同じURLの履歴を1つ足して「戻る」を受け止める(`src/edition/pack-opening/back-guard.ts`)。ブラウザーの「戻る」は、操作から離れてスクリプトが足した履歴を飛ばす。WebKitは最後の操作から10秒以内([Document.cpp](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/dom/Document.cpp)の`hasRecentUserInteractionForNavigationFromJS`)、Chromiumはページを開いた後か最後に「戻る」「進む」が動いた後に操作があれば飛ばさない([history_manipulation_intervention.md](https://chromium.googlesource.com/chromium/src/+/main/docs/history_manipulation_intervention.md))。ウォレットの承認は10秒を超えることがあり、ページへの操作にも数えないので、履歴は購入を始める押下の時に足す。パックが出るまでの「戻る」は、続けてもう1つ戻して今までどおり前のページへ移す。パックが出ないまま購入が終わった時は、履歴を取り除く。別のページへ移る途中なら、1つ戻すとその移動が取り消されるので取り除かない。残った履歴は、再読み込みや「進む」で着いてもそのままにし、そこからの「戻る」で一緒に戻す。足した履歴と、その手前のページ自身の履歴には同じ番号を付け、番号の合う移動だけを「戻る」と見なす。同じURLの履歴がその先にあっても取り違えない。スクリプトが動かすのは後ろへ1つだけで、1回の操作に2回は動かさない。`history.back()`とPlaywrightの`goBack()`は飛ばす判定を通らないので、試験で履歴が残っても、ブラウザーの「戻る」が止まる証拠にはならない。`touch-action: pinch-zoom`は、WebKitが画面の端以外から始まる戻るスワイプを許すかの判定([WebKit 287437](https://bugs.webkit.org/show_bug.cgi?id=287437))と、Chromiumの横のパンの両方に効く。
+
 取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。値がチェーンに残るのは約3分間なので、終わらなければ「照合していない」で確定する。
 
 ### 抽選の見積もり

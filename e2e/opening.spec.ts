@@ -2171,9 +2171,54 @@ test.describe("submitted pack opening", () => {
     await visit(page, "pack-grail")
     await modal(page).getByRole("button", { name: "Skip" }).click()
     await page.goBack()
+    // The first Back keeps the page while the pack is open.
+    if (new URL(page.url()).pathname === "/") await page.goBack()
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)
     await expect(result(page)).toHaveCount(0)
+  })
+
+  // If this breaks, a swipe beside the pack goes to the browser, which can take it as Back and leave the opening.
+  test("the browser takes no finger that is dragged across the page while the pack is open", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    // A browser that starts its own pan or swipe ends the page's pointer with this event.
+    await page.evaluate(() => {
+      const taken: number[] = []
+      Object.assign(window, { takenFingers: taken })
+      document.addEventListener("pointercancel", (event) => taken.push(event.clientX), true)
+    })
+    const scene = (await opening(page).locator(".scene").boundingBox())!
+    const url = page.url()
+    const client = await page.context().newCDPSession(page)
+    // Leftwards first: a drag that starts beside the pack leaves it closed.
+    for (const [from, to] of [
+      [388, 2],
+      [2, 388],
+    ] as const)
+      for (const y of [scene.y + scene.height * 0.1, scene.y - 30, scene.y + scene.height + 60]) {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: from, y }],
+        })
+        for (let i = 1; i <= 12; i++)
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: from + ((to - from) * i) / 12, y }],
+          })
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+    await client.detach()
+    expect(await page.evaluate(() => Reflect.get(window, "takenFingers"))).toEqual([])
+    expect(page.url()).toBe(url)
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.92, true)
+    await proof(page, id, "common")
   })
 
   test("measurement returns the seal from a full touch drag and records only releases", async ({

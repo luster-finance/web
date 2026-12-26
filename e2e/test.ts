@@ -90,9 +90,8 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
         const found = answer(request.method!, url, body)
         if (found)
           return response.writeHead(200, { ...headers, "content-type": found.type }).end(found.body)
-        // The request says more than its connection did.
-        const opened = reached.page.indexOf(connection(url.host))
-        if (opened >= 0) reached.page.splice(opened, 1)
+        // The request says more than its connections did.
+        reached.page = reached.page.filter((address) => address !== connection(url.host))
         refuse(`${request.method} ${url.origin}${url.pathname} ${body.slice(0, 200)}`.trim())
         response.writeHead(502, headers).end()
       })
@@ -138,7 +137,7 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
       if (deployed) return use()
       // An index update can outlive the test whose read started it.
       const { previous, reached } = outbound
-      const when = previous ? `after "${previous}"` : `before "${title}"`
+      const when = `${previous && `after "${previous}" and `}before "${title}"`
       await checkOutside(baseURL!, when, drain(reached))
       await use()
       outbound.previous = title

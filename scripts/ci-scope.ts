@@ -19,7 +19,6 @@ const presentation = new Set([
 
 const demo = ["trade-demo.spec.ts", "analytics.spec.ts"]
 const related = new Map<string, string[]>([
-  ["src/i18n/switcher.tsx", ["header.spec.ts", "preferences.spec.ts"]],
   ["src/site-links.tsx", ["header.spec.ts"]],
   ["src/app/trade-demo/page.tsx", demo],
   ["src/app/trade-demo/trade-demo.tsx", demo],
@@ -38,6 +37,8 @@ const reviewPaths = [
   "src/wallet-",
   "src/session-hint.",
   "src/account-menu.",
+  "src/site-menu.",
+  "src/i18n/switcher.",
   "src/live-controls.",
   "src/profile-page.",
   "src/market-page.",

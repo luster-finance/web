@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { useTestWallet } from "./read-only-wallet"
+import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
 
@@ -694,6 +695,7 @@ test("leaving Gacha adds no pulls to the row the visitor no longer sees", async 
 test("the visible Market coin opens even when new detail requests stop responding", async ({
   page,
 }) => {
+  await answerRent(page)
   const payloads: string[] = []
   const assets: string[] = []
   page.on("request", (request) => {

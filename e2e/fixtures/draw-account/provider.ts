@@ -1,4 +1,9 @@
-import { finishLogin, publishProviderSession, session } from "../../../src/privy"
+import {
+  finishLogin,
+  publishProviderSession,
+  session,
+  type SignTransactionUIOptions,
+} from "../../../src/privy"
 import { connectedWallet } from "../../../src/wallet-access"
 
 export type FixtureAccount = { id: string; address: string | null }
@@ -12,9 +17,8 @@ function update() {
     {
       ready: true,
       authenticated: !!account,
-      user: account
-        ? { id: account.id, email: `${account.id}@example.test`, method: "email" }
-        : null,
+      user: account ? { id: account.id, email: `${account.id}@example.test` } : null,
+      onlyEmbeddedWallets: !!account,
       wallets: wallet ? [wallet] : [],
     },
     wallet
@@ -26,7 +30,9 @@ export async function start() {
   window.addEventListener("draw-account-test-changed", update)
   window.addEventListener("draw-account-test-finish-login", completeLogin)
   window.addEventListener("draw-account-test-cancel-login", () => finishLogin("cancelled"))
-  update()
+  window.addEventListener("draw-account-test-fail-login", () => finishLogin("error"))
+  document.documentElement.dataset.drawAccountStarted = "true"
+  if (!sessionStorage.getItem("draw-account-delay-session")) update()
 }
 
 export function login() {
@@ -43,8 +49,9 @@ function completeLogin() {
   finishLogin(
     "success",
     next.id,
-    authenticatedAddress ? null : next.address,
-    authenticatedAddress ?? undefined,
+    authenticatedAddress === null ? next.address : null,
+    authenticatedAddress === "" ? null : (authenticatedAddress ?? undefined),
+    "email",
   )
   const replacement = sessionStorage.getItem("draw-account-replacement")
   if (replacement) {
@@ -56,7 +63,13 @@ export async function logout() {
   localStorage.removeItem(accountKey)
 }
 
-export async function sign(_bytes: Uint8Array, address: string) {
+export async function sign(
+  _bytes: Uint8Array,
+  address: string,
+  _external: boolean,
+  uiOptions?: SignTransactionUIOptions,
+) {
+  document.documentElement.dataset.drawConfirmation = uiOptions ? "hidden" : "shown"
   window.dispatchEvent(new CustomEvent("draw-account-test-sign", { detail: { address } }))
   throw new Error("User rejected the request.")
 }

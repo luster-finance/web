@@ -8,6 +8,7 @@ test("Profile reserves controls for the resolving wallet and keeps its localized
   const html = renderToStaticMarkup(
     ProfilePage({
       display: { locale: "ja", currency: "JPY", rates: null, rateDate: null, linkedLocale: true },
+      rentReturns: false,
     }),
   )
   let addSolDisabled: string | null | undefined

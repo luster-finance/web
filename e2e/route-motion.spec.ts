@@ -1557,47 +1557,377 @@ test("every move stays in one document without Privy requests or layout shifts",
     )
 })
 
+// Answers the file with the shell's components when, and as, the test says. React waits for it to hydrate the menu,
+// so until then a press on the menu is the browser's own navigation.
+async function holdShell(page: Page) {
+  const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
+  const shell = Object.entries(manifest).find(
+    ([name, { dynamicImports }]) =>
+      name.startsWith("virtual:vinext-client-reference-group") &&
+      dynamicImports?.includes("src/edition/market.ts"),
+  )
+  const file = "/" + shell![1].file
+  const holding = () => Promise.withResolvers<"load" | "fail">()
+  let answer = holding()
+  let cancelled = 0
+  page.on("requestfailed", (request) => {
+    if (new URL(request.url()).pathname === file) cancelled++
+  })
+  await page.route(
+    (url) => url.pathname === file,
+    async (route) => {
+      const outcome = await answer.promise
+      // A request the browser has cancelled by now takes no answer.
+      await (
+        outcome === "load" ? route.continue() : route.fulfill({ status: 503, body: "" })
+      ).catch(() => {})
+    },
+  )
+  return {
+    cancelled: () => cancelled,
+    answer: (outcome: "load" | "fail") => answer.resolve(outcome),
+    hold: () => {
+      answer = holding()
+    },
+  }
+}
+
+type MenuPress = {
+  press: number
+  // The links that look like the current page did before the press, and those that look like the others did.
+  selected: string[]
+  plain: string[]
+  // The link screen readers hear as the current page.
+  current: string | null
+  moved: boolean
+  // Whether React has started on the document, and whether it has reached the link and replaced the history entry.
+  hydrating: boolean
+  started: boolean
+  // Whether the click came back up to window. React keeps a click on a link it has not reached.
+  bubbled: boolean
+  acted: boolean
+  // Whether the browser was about to draw this, or a timer looked.
+  drawn: boolean
+}
+type OwnAction = { act: "stop" | "back"; after: "the press" | "the start-up" }
+const menuPress = "menu press "
+
+// Reports the look of the menu in every frame after a press on it. WebKit draws no frame while a page is pending, so a
+// timer reports too. `own` is what the page then does by itself.
+function reportMenuPress({ prefix, own }: { prefix: string; own?: OwnAction }) {
+  const has = (node: object, name: string) => Object.keys(node).some((key) => key.startsWith(name))
+  const links = () => [...document.querySelectorAll<HTMLAnchorElement>("#main-navigation a")]
+  const look = (link: Element) =>
+    [link, link.querySelector(".tab-icon")!]
+      .map((element) => getComputedStyle(element))
+      .map((style) => [style.color, style.backgroundColor, style.boxShadow].join())
+      .join()
+  const place = () => JSON.stringify(links().map((link) => link.getBoundingClientRect()))
+  let press = 0
+  let bubbled = false
+  let replaced = false
+  // Init scripts run before the page's own, so this sees the menu as it was before the press.
+  window.addEventListener(
+    "click",
+    (event) => {
+      const link = event.target instanceof Element && event.target.closest("#main-navigation a")
+      // In WebKit the page repeats the press by itself after a frame.
+      if (!link || !event.isTrusted) return
+      const mine = ++press
+      bubbled = false
+      replaced = false
+      let reports = 0
+      let acted = false
+      const chosen = look(links().find((each) => each.ariaCurrent)!)
+      const other = look(links().find((each) => !each.ariaCurrent && each !== link)!)
+      const placed = place()
+      const hydrating = has(document, "_reactListening")
+      const report = (drawn: boolean) => {
+        const paths = (wanted: string) =>
+          links()
+            .filter((each) => look(each) === wanted)
+            .map((each) => each.dataset.localePath)
+        const started = has(link, "__reactProps$") && replaced
+        console.debug(
+          prefix +
+            JSON.stringify({
+              press,
+              selected: paths(chosen),
+              plain: paths(other),
+              current: links().find((each) => each.ariaCurrent)?.dataset.localePath ?? null,
+              moved: place() !== placed,
+              hydrating,
+              started,
+              bubbled,
+              acted,
+              drawn,
+            }),
+        )
+        if (!own || acted || (own.after === "the start-up" && !started) || ++reports < 10) return
+        acted = true
+        if (own.act === "stop") window.stop()
+        else history.back()
+      }
+      const timer = setInterval(() => (mine === press ? report(false) : clearInterval(timer)), 20)
+      const frame = () => {
+        if (mine !== press) return
+        report(true)
+        requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    },
+    { capture: true },
+  )
+  window.addEventListener("click", () => {
+    bubbled = true
+  })
+  const replace = history.replaceState.bind(history)
+  history.replaceState = (...args) => {
+    replaced = true
+    replace(...args)
+  }
+}
+
+// Chromium answers no question about a page while the document it asked for is held, so the page reports by itself.
+async function watchMenuPress(page: Page, own?: OwnAction) {
+  const reports: MenuPress[] = []
+  page.on("console", (message) => {
+    const text = message.text()
+    if (text.startsWith(menuPress)) reports.push(JSON.parse(text.slice(menuPress.length)))
+  })
+  await page.addInitScript(reportMenuPress, { prefix: menuPress, own })
+  return reports
+}
+
+// Holds the document a menu press asks for until the test answers it.
+async function holdDocument(page: Page, path: MenuPath) {
+  const requested = Promise.withResolvers<void>()
+  const answer = Promise.withResolvers<"page" | "no content" | "failed">()
+  await page.route(
+    (url) => url.pathname === path && !url.searchParams.has("_rsc"),
+    async (route) => {
+      requested.resolve()
+      const outcome = await answer.promise
+      await (
+        outcome === "page"
+          ? route.continue()
+          : outcome === "failed"
+            ? route.abort("failed")
+            : route.fulfill({ status: 204 })
+      ).catch(() => {})
+    },
+  )
+  return { requested: requested.promise, answer: answer.resolve }
+}
+
+test.describe("a menu press before the page has started", () => {
+  const profileOnly = { selected: ["/profile"], plain: ["/", "/market"], current: "/market" }
+  const marketOnly = { selected: ["/market"], current: "/market" }
+
+  // `nothing` holds every script. `hydrating` lets React start and holds the components it waits for.
+  async function openEarly(page: Page, start: "nothing" | "hydrating" = "hydrating") {
+    const shell = await holdShell(page)
+    const scripts = Promise.withResolvers<void>()
+    if (start === "nothing")
+      await page.route("**/*", async (route) => {
+        if (route.request().resourceType() !== "script") return route.fallback()
+        await scripts.promise
+        await route.fallback().catch(() => {})
+      })
+    await page.goto("/market?lang=en", { waitUntil: "commit" })
+    await expect(page.locator('#main-navigation a[data-locale-path="/profile"]')).toBeVisible()
+    if (start === "hydrating")
+      await page.waitForFunction(() =>
+        Object.keys(document).some((name) => name.startsWith("_reactListening")),
+      )
+    return () => {
+      scripts.resolve()
+      shell.answer("load")
+    }
+  }
+
+  for (const [start, input] of [
+    ["nothing", "pointer"],
+    ["hydrating", "pointer"],
+    ["hydrating", "Enter"],
+  ] as const)
+    test(`shows at once and stays until the next page (${start}, ${input})`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      const reports = await watchMenuPress(page)
+      const profile = await holdDocument(page, "/profile")
+      const load = await openEarly(page, start)
+      try {
+        if (input === "Enter") {
+          await page.locator('#main-navigation a[data-locale-path="/profile"]').focus()
+          await page.keyboard.press("Enter")
+        } else await press(page, "/profile", isMobile)
+        await profile.requested
+        await expect.poll(() => reports.length).toBeGreaterThan(10)
+        expect(reports.at(-1)).toMatchObject({
+          hydrating: start === "hydrating",
+          started: false,
+          bubbled: start === "nothing",
+        })
+        // WebKit cancels the held scripts as it leaves, so its start-up ends here. In Chromium the page goes on, and
+        // replaces the history entry, which reports the pending page as aborted.
+        if (browserName === "chromium") {
+          load()
+          await expect.poll(() => reports.at(-1)!.started).toBe(true)
+          const sofar = reports.length
+          await expect.poll(() => reports.length).toBeGreaterThan(sofar + 10)
+        }
+        profile.answer("page")
+        await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+        expect(
+          reports.some(({ drawn }) => drawn),
+          "the browser draws the mark before the next page",
+        ).toBe(true)
+        for (const report of reports) expect(report).toMatchObject({ ...profileOnly, moved: false })
+        load()
+        await page.goBack()
+        await expect(page.locator(".account .sign-in")).toBeEnabled()
+        await expect(page.locator("#main-navigation [data-opening]")).toHaveCount(0)
+      } finally {
+        load()
+        profile.answer("page")
+      }
+    })
+
+  test("shows nothing for a new tab, a modified press or the page's own link", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    const reports = await watchMenuPress(page)
+    const load = await openEarly(page)
+    // The page's own link loads it again. Held, so that this document stays to be read.
+    const market = await holdDocument(page, "/market")
+    const link = page.locator('#main-navigation a[data-locale-path="/profile"]')
+    const unmarked = async (press: number) => {
+      const own = () => reports.filter((report) => report.press === press)
+      await expect.poll(() => own().length).toBeGreaterThan(10)
+      for (const report of own())
+        expect(report).toMatchObject({ ...marketOnly, hydrating: true, started: false })
+      // A page behind a new tab or window reports nothing.
+      for (const tab of context.pages()) if (tab !== page) await tab.close()
+      await page.bringToFront()
+    }
+    try {
+      await link.click({ modifiers: ["ControlOrMeta"] })
+      await unmarked(1)
+      await link.click({ modifiers: ["Shift"] })
+      await unmarked(2)
+      // A middle press is no click, so the page has nothing to report. Playwright's WebKit follows it in the same tab.
+      if (browserName === "chromium") {
+        await link.click({ button: "middle" })
+        await expect(page.locator("#main-navigation [data-opening]")).toHaveCount(0)
+        for (const tab of context.pages()) if (tab !== page) await tab.close()
+        await page.bringToFront()
+      }
+      await link.evaluate((node: HTMLAnchorElement) => (node.target = "_blank"))
+      await link.click()
+      await unmarked(3)
+      await page
+        .locator('#main-navigation a[data-locale-path="/market"]')
+        .click({ noWaitAfter: true })
+      await market.requested
+      await unmarked(4)
+    } finally {
+      load()
+      market.answer("page")
+    }
+  })
+
+  for (const outcome of ["stopped", "back", "no content", "failed", "stopped late"] as const)
+    test(`goes when the next page never comes (${outcome})`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      const webkit = browserName === "webkit"
+      test.skip(outcome === "failed" && !webkit, "Chromium shows its own error page")
+      test.skip(outcome === "stopped late" && webkit, "WebKit cancels the start-up as it leaves")
+      // Chromium does not report these two, so there the mark goes by time.
+      const silent = !webkit && (outcome === "no content" || outcome === "stopped late")
+      if (silent) await page.clock.install()
+      const reports = await watchMenuPress(
+        page,
+        outcome === "stopped"
+          ? { act: "stop", after: "the press" }
+          : outcome === "stopped late"
+            ? { act: "stop", after: "the start-up" }
+            : outcome === "back"
+              ? { act: "back", after: "the press" }
+              : undefined,
+      )
+      const profile = await holdDocument(page, "/profile")
+      // A stop also cancels the components React waits for, and Chromium then shows the error screen.
+      const load = await openEarly(page, outcome === "stopped" ? "nothing" : "hydrating")
+      const sameDocument = await markDocument(page)
+      if (outcome === "back") await page.evaluate(() => history.pushState(null, ""))
+      try {
+        await press(page, "/profile", isMobile)
+        await expect.poll(() => reports.length).toBeGreaterThan(5)
+        if (outcome === "stopped late") load()
+        if (outcome === "no content" || outcome === "failed") {
+          await profile.requested
+          expect(reports.at(-1)).toMatchObject(profileOnly)
+          profile.answer(outcome)
+        } else {
+          await expect.poll(() => reports.at(-1)!.acted).toBe(true)
+          for (const report of reports.filter(({ acted }) => !acted))
+            expect(report).toMatchObject(profileOnly)
+        }
+        if (silent) {
+          await page.clock.fastForward(20_000)
+          expect(reports.at(-1)).toMatchObject(profileOnly)
+          await page.clock.fastForward(10_000)
+        }
+        await expect.poll(() => reports.at(-1)).toMatchObject(marketOnly)
+        expect(await sameDocument()).toBe(true)
+        expect(await page.evaluate(() => location.pathname)).toBe("/market")
+      } finally {
+        load()
+        profile.answer("page")
+      }
+    })
+
+  test("leaves a press the router handles to the router", async ({ page, isMobile }) => {
+    await page.addInitScript(() =>
+      // A frame that shows the early mark would be a second one next to the router's.
+      requestAnimationFrame(function frame() {
+        if (document.querySelector("#main-navigation [data-opening]")) console.debug("early mark")
+        requestAnimationFrame(frame)
+      }),
+    )
+    const marks: string[] = []
+    page.on("console", (message) => {
+      if (message.text() === "early mark") marks.push(message.text())
+    })
+    await page.goto("/market?lang=en")
+    await expect(page.locator(".account .sign-in")).toBeEnabled()
+    const sameDocument = await markDocument(page)
+    await press(page, "/profile", isMobile)
+    await expect(page.locator('#main-navigation a[data-locale-path="/profile"]')).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+    expect(await sameDocument()).toBe(true)
+    expect(marks).toEqual([])
+    await expect(page.locator("#main-navigation [data-opening]")).toHaveCount(0)
+  })
+})
+
 test.describe("leaving Market before its components have loaded", () => {
   const isMarketDocument = (url: URL) => url.pathname === "/market" && !url.searchParams.has("_rsc")
   const isProfileDocument = (url: URL) =>
     url.pathname === "/profile" && !url.searchParams.has("_rsc")
   // What React puts in place of a page whose component failed to load.
   const errorScreen = (page: Page) => page.getByRole("heading", { name: "This page couldn’t load" })
-
-  // Answers the file with the shell's components when, and as, the test says. React waits for it to hydrate the menu,
-  // so until then a press on the menu is the browser's own navigation.
-  async function holdShell(page: Page) {
-    const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
-    const shell = Object.entries(manifest).find(
-      ([name, { dynamicImports }]) =>
-        name.startsWith("virtual:vinext-client-reference-group") &&
-        dynamicImports?.includes("src/edition/market.ts"),
-    )
-    const file = "/" + shell![1].file
-    const holding = () => Promise.withResolvers<"load" | "fail">()
-    let answer = holding()
-    let cancelled = 0
-    page.on("requestfailed", (request) => {
-      if (new URL(request.url()).pathname === file) cancelled++
-    })
-    await page.route(
-      (url) => url.pathname === file,
-      async (route) => {
-        const outcome = await answer.promise
-        // A request the browser has cancelled by now takes no answer.
-        await (
-          outcome === "load" ? route.continue() : route.fulfill({ status: 503, body: "" })
-        ).catch(() => {})
-      },
-    )
-    return {
-      cancelled: () => cancelled,
-      answer: (outcome: "load" | "fail") => answer.resolve(outcome),
-      hold: () => {
-        answer = holding()
-      },
-    }
-  }
 
   // React has started on this document. `visit` tells it from the one a reload replaces.
   const hydrating = (page: Page, visit: number) =>

@@ -1974,6 +1974,68 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "grail")
   })
 
+  test("closing the wait while the reveal is being drawn gives up the rest of it", async ({
+    page,
+  }) => {
+    // An opening that ends without a result has nothing to set up. Close is the one way to end it with some left: the
+    // coin arrives in a long wait, and its picture is still on the way.
+    await page.addInitScript(() => localStorage.setItem("luster-pack-audio", "off"))
+    await page.clock.install()
+    const { deliver, releaseArt } = await visitBeforeResult(page)
+    const drawn = opening(page).locator("canvas:is(.ray, .colours)[width]")
+    const timers = () =>
+      page.evaluate(() => (window as unknown as { short: number[] }).short.length)
+    try {
+      await packButton(page).press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await page.clock.fastForward(10_000)
+      const close = opening(page).getByRole("button", { name: "Close", exact: true })
+      await expect(close).toBeVisible()
+      // From here time moves only when the test says so, and stops between two pieces of the setup.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
+      await opening(page).evaluate((dialog) => {
+        const short: number[] = []
+        Object.assign(window, { short })
+        const set = window.setTimeout
+        window.setTimeout = ((handler: TimerHandler, delay = 0, ...args: unknown[]) => {
+          if (delay <= 16) short.push(delay)
+          return set(handler, delay, ...args)
+        }) as typeof window.setTimeout
+        // Holds the fade, or its end would stop the setup by itself.
+        new MutationObserver(() => {
+          if (dialog.dataset.phase === "error")
+            for (const fade of dialog.getAnimations()) fade.pause()
+        }).observe(dialog, { attributeFilter: ["data-phase"] })
+      })
+      const delivered = deliver()
+      // The page reads the purchase every 2.5 seconds.
+      await page.clock.fastForward(2_500)
+      await delivered
+      await expect(drawn).toHaveCount(0)
+      await expect.poll(timers).toBeGreaterThanOrEqual(1)
+      await page.clock.runFor(1)
+      // One piece is drawn, and the timer of the next one is set.
+      await expect(drawn).toHaveCount(1)
+      expect(await timers()).toBeGreaterThanOrEqual(2)
+
+      await close.click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      const before = await timers()
+      await page.clock.runFor(1_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await expect(drawn).toHaveCount(1)
+      expect(await timers()).toBe(before)
+
+      await opening(page).evaluate((dialog) => {
+        for (const fade of dialog.getAnimations()) fade.finish()
+      })
+      await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "See it" })).toBeVisible()
+    } finally {
+      releaseArt()
+    }
+  })
+
   test("a result that arrives while a failed opening fades sets nothing up", async ({ page }) => {
     await page.clock.install()
     const { deliver, releaseArt } = await visitBeforeResult(page, "result-unknown")

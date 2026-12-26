@@ -91,7 +91,7 @@ export default function profile(signal: AbortSignal) {
   if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
   const placeholders = coinsBox.querySelector(".session-other .prizes")
-  // The row stays in use after the wallet card replaces the server's markup.
+  // The row stays where the server put it for the first wallet, and moves into every card built after that.
   const drawCost = drawCostRow
   let historySheet: Sheet | null = null,
     address: string | null = null,
@@ -177,57 +177,74 @@ export default function profile(signal: AbortSignal) {
     reconnectStatus?.replaceChildren()
   }
 
+  /** The server's card, for the first wallet and only as a whole. Another wallet gets a new card, so a press that
+   * began on the card of one wallet never ends on that of another. */
+  function servedCard() {
+    if (walletCard) return null
+    const card = walletBox!.querySelector(".session-other")
+    const summary = card?.querySelector(".wallet-summary"),
+      add = card?.querySelector<HTMLButtonElement>(".wallet-actions button"),
+      draw = card?.querySelector<HTMLAnchorElement>(".wallet-actions a[data-free-draw]")
+    return summary && add && draw ? { summary, add, draw } : null
+  }
+
   function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
+    // The served controls never leave the document: taking out one that is being pressed, even to put it back,
+    // loses the click.
+    const served = servedCard()
     const balance = h("span")
-    const add = h(
-      "button",
-      {
-        type: "button",
-        className: "btn btn-secondary",
-        onclick: (event: MouseEvent) => openDeposit(event),
-      },
-      "Add SOL",
-    )
-    const draw = h(
-      "a",
-      {
-        className: "btn btn-secondary",
-        href: "/",
-        dataset: { freeDraw: "" },
-        ariaDescribedBy: drawCost.id,
-      },
-      "Draw now",
-    )
+    const add =
+      served?.add ?? h("button", { type: "button", className: "btn btn-secondary" }, "Add SOL")
+    add.removeAttribute("aria-disabled")
+    add.onclick = (event) => openDeposit(event)
+    const draw =
+      served?.draw ??
+      h(
+        "a",
+        {
+          className: "btn btn-secondary",
+          href: "/",
+          dataset: { freeDraw: "" },
+          ariaDescribedBy: drawCost.id,
+        },
+        "Draw now",
+      )
     walletCard = { balance, add, draw }
     needed = undefined
     paintBalance()
     // The first-render row may have been detached during sign-in or a language change.
     for (const label of drawCost.querySelectorAll<HTMLElement>("[data-copy]"))
       label.textContent = message(label.dataset.copy!, display().locale)
-    walletBox!.replaceChildren(
+    const summary = h(
+      "div",
+      { className: "wallet-summary" },
+      h("p", { className: "wallet-label" }, "Balance"),
+      h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
       h(
-        "div",
-        { className: "wallet-summary" },
-        h("p", { className: "wallet-label" }, "Balance"),
-        h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
-        h(
-          "p",
-          { className: "wallet-id" },
-          addressLink(current.address),
-          copyButton({
-            value: current.address,
-            isCurrent: () => !signal.aborted && walletScope() === current,
-          }),
-          h("span", { className: "wallet-network" }, "Devnet"),
-        ),
-      ),
-      h(
-        "div",
-        { className: "wallet-purchase" },
-        drawCost,
-        h("div", { className: "wallet-actions" }, add, draw),
+        "p",
+        { className: "wallet-id" },
+        addressLink(current.address),
+        copyButton({
+          value: current.address,
+          isCurrent: () => !signal.aborted && walletScope() === current,
+        }),
+        h("span", { className: "wallet-network" }, "Devnet"),
       ),
     )
+    if (served) {
+      served.summary.replaceWith(summary)
+      // Hidden, but its text and its Sign in button would stay in the card.
+      walletBox!.querySelector(".session-out")?.remove()
+    } else
+      walletBox!.replaceChildren(
+        summary,
+        h(
+          "div",
+          { className: "wallet-purchase" },
+          drawCost,
+          h("div", { className: "wallet-actions" }, add, draw),
+        ),
+      )
     void mountDrawCost(drawCost, walletSignal).then((cost) => {
       const price = drawPrice()
       if (!cost || price === null || walletSignal.aborted || walletScope() !== current) return

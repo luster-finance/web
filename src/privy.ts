@@ -31,6 +31,7 @@ let state: Session = {
 let rpc = "https://api.devnet.solana.com"
 // Counts sign-ins and sign-outs only. `authRevision` below also counts wallet changes and attempts.
 let loginRevision = 0
+let closeLogoutFailure: (() => void) | undefined
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
 let loginWallet: { user: string; address: string } | null = null
@@ -92,8 +93,12 @@ function publish(next: Partial<Session>) {
     authRevision++
   if (state.user?.id && updated.user?.id !== state.user.id) endLogin(state.user.id)
   state = updated
-  if (state.authenticated !== previous.authenticated || state.user?.id !== previous.user?.id)
+  if (state.authenticated !== previous.authenticated || state.user?.id !== previous.user?.id) {
     loginRevision++
+    // Its Retry belongs to the login that just ended.
+    closeLogoutFailure?.()
+    closeLogoutFailure = undefined
+  }
   for (const listener of listeners) listener(state)
 }
 
@@ -441,9 +446,12 @@ export const signOut = async () => {
         }
       })
       .catch((error) => {
-        showOperationFailure("logout", () => {
-          if (login === loginRevision && state.authenticated) void signOut().catch(() => {})
-        })
+        closeLogoutFailure?.()
+        closeLogoutFailure = undefined
+        if (login === loginRevision)
+          closeLogoutFailure = showOperationFailure("logout", () => {
+            if (login === loginRevision && state.authenticated) void signOut().catch(() => {})
+          })
         throw error
       })
       .finally(() => {
@@ -457,13 +465,16 @@ export const signOut = async () => {
 
 export type SignTransactionUIOptions = { showWalletUIs: false }
 
+/** Whether this is the wallet Privy holds for the buyer, however they signed in. */
+export const isEmbeddedWallet = (address: string) =>
+  !!snapshot?.linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address)
+
 /** Whether this is the buyer's own embedded wallet in a session known to have started without an external wallet. */
 export function embeddedWalletSession(address: string) {
   const user = state.user?.id
   if (!user || !snapshot || snapshot.identity.user?.id !== user) return false
-  const { identity, linked } = snapshot
-  if (!linked.some((wallet) => isEmbeddedClient(wallet.client) && wallet.address === address))
-    return false
+  const { identity } = snapshot
+  if (!isEmbeddedWallet(address)) return false
   return identity.onlyEmbeddedWallets === true || signedInWithoutWallet(user)
 }
 

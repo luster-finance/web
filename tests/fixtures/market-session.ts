@@ -52,6 +52,7 @@ let outcome: "cancelled" | "reload"
 /** Whether each purchase went without the wallet's own confirmation. */
 let unconfirmed: boolean[]
 let openedCoins: number[]
+let beforeSignature: (() => void) | undefined
 
 await mock.module("../../src/privy", () => ({
   session: () => session,
@@ -126,7 +127,13 @@ await mock.module("../../src/edition/purchase-source", () => ({
         readIntake: async () => "open",
         readCost: async () => 3_000_000,
         canPay: async () => true,
-        async buy(request: { walletOpens: () => void; hideWalletUI: boolean }) {
+        async buy(request: {
+          walletOpens: () => void
+          hideWalletUI: boolean
+          canStart: () => Promise<boolean>
+        }) {
+          beforeSignature?.()
+          if (!(await request.canStart())) return "abandoned"
           request.walletOpens()
           unconfirmed.push(request.hideWalletUI)
           signatures.push(session.wallet.signer?.address)
@@ -166,6 +173,7 @@ function boot(
   outcome = "cancelled"
   unconfirmed = []
   openedCoins = []
+  beforeSignature = undefined
   notice = undefined
   const page = new AbortController()
   const node = { isConnected: true, dataset: {} }
@@ -595,6 +603,52 @@ test("a press over Gacha loads a purchase that could not be loaded, and draws on
     page.abort()
     claims.restore()
     failure.mockRestore()
+  }
+})
+
+const accountOf = (id: string) => ({ user: id, address: `wallet-${id}` })
+for (const [name, change, expected] of [
+  ["1", { account: accountOf("B"), tabAccount: accountOf("B") }, ["wallet-B"]],
+  ["2", { account: accountOf("B"), tabAccount: accountOf("A") }, []],
+  ["3", { account: accountOf("B"), tabAccount: null }, []],
+  ["4", { account: null, noticeOnly: true, tabAccount: accountOf("A") }, []],
+] as const)
+  test(`a linked press and the sign-in session (${name})`, async () => {
+    const claims = holdClaims()
+    claims.release()
+    const page = boot(signedOut)
+    try {
+      pressOver(pressed("press", change))
+      await settle()
+      publish(selected("B"))
+      await settle()
+      await settle()
+      expect({ signatures, answers }).toEqual({ signatures: [...expected], answers: 0 })
+      expect(view.step).toBe("ready")
+      if (!expected.length) expect(rests).toBeGreaterThan(0)
+      draw(new Event("click") as MouseEvent)
+      await settle()
+      expect(signatures).toEqual([...expected, "wallet-B"])
+    } finally {
+      page.abort()
+      claims.restore()
+    }
+  })
+
+test("a draw and the sign-in session", async () => {
+  const claims = holdClaims()
+  claims.release()
+  const page = boot(selected("A"))
+  try {
+    await settle()
+    beforeSignature = () => (session = selected("B", "wallet-A"))
+    pressOver(pressed("press", { tabAccount: accountOf("A") }))
+    await settle()
+    expect(signatures).toEqual([])
+    expect(view.step).toBe("ready")
+  } finally {
+    page.abort()
+    claims.restore()
   }
 })
 

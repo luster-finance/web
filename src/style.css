@@ -91,7 +91,8 @@ html[data-scrolled=at-once] .site-header::before { transition: none }
 @media (min-width: 640px) { html[data-scrolled] .bar nav { color: var(--primary) } }
 html[data-scrolled=at-once] .bar nav { transition: none }
 .bar nav a { width: 76px; height: 35px; text-align: center; font: 500 15px/1 var(--sans); color: inherit; padding: 10px 0; border-radius: var(--r-full) }
-.bar nav a:hover { color: var(--primary) }
+/* On a phone the last link pressed stays hovered, and the colour there means the current page. */
+@media (min-width: 640px) { .bar nav a:hover { color: var(--primary) } }
 /* data-opening: pressed before the page has started. The current page then gives up its look, and keeps aria-current. */
 .bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] { color: var(--primary); background: var(--surface); box-shadow: inset 0 0 0 1px var(--outline) }
 .account { flex: none; width: 96px; height: 40px }
@@ -810,11 +811,13 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
   .bar .brand .lockup {display:none}
   .bar .brand .mark {display:block}
   .bar nav {position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tab-bar);padding-bottom:env(safe-area-inset-bottom);gap:0;background:var(--neutral);border-top:1px solid var(--outline)}
-  .bar nav a {display:grid;align-content:center;justify-items:center;width:100%;height:auto;grid-template:28px 11px / 1fr;gap:3px;padding:0;border-radius:0;font:500 11px/1 var(--sans)}
-  .bar nav [data-copy]:lang(ja,zh,ko) {font-family:sans-serif}
+  .bar nav a {display:grid;grid-template:none;place-items:center;width:100%;height:auto;padding:0;border-radius:0}
+  /* Only the icon shows. Screen readers still read the label. */
+  .bar nav [data-copy] {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .bar nav:not(:has([data-opening])) a[aria-current], .bar nav a[data-opening] {background:none;box-shadow:none}
-  .tab-icon {display:grid;place-items:center;width:56px;height:28px;border-radius:var(--r-full)}
-  .bar nav:not(:has([data-opening])) a[aria-current] .tab-icon, .bar nav a[data-opening] .tab-icon {background:var(--surface);box-shadow:inset 0 0 0 1px var(--outline)}
+  .tab-icon {display:grid;place-items:center;width:56px;height:28px}
+  /* 2.25px on screen: the 24-unit viewBox is drawn at 28px. */
+  .bar nav:not(:has([data-opening])) a[aria-current] .tab-icon svg, .bar nav a[data-opening] .tab-icon svg {stroke-width:1.929}
   .bar nav a:focus-visible {outline-offset:-2px}
   .bar nav a::before,.bar nav a::after {display:none}
 }

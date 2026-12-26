@@ -366,6 +366,15 @@ function expectCleanFrames(frames: Frame[], destination: string) {
   expect(frames.at(-1)!.heads).toEqual([destination])
 }
 
+// Chromium's compositor sets a fade's start, and the page's rounded clock can read under 0.1 ms before it for one frame.
+// That frame computes the unfaded opacity 1, but the screen never shows it (#210). WebKit gets no such allowance.
+const beforeStart = ({ opacity, fadeClock }: Frame) =>
+  test.info().project.use.defaultBrowserType === "chromium" &&
+  opacity === 1 &&
+  fadeClock !== null &&
+  fadeClock < 0 &&
+  fadeClock > -0.1
+
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
 function expectFade(
   { frames, fades, paint }: { frames: Frame[]; fades: number[]; paint?: Paint },
@@ -377,9 +386,11 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  const judged = arrived.filter((frame) => !beforeStart(frame))
+  expect(arrived.length - judged.length, "frames before the start").toBeLessThanOrEqual(1)
   // WebKit can round computed opacity to 1 before the animation finishes.
   // Check translucency on every early sample, including the first if it arrives in time.
-  for (const frame of arrived)
+  for (const frame of judged)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
   expect(first.animation).toMatch(
@@ -390,24 +401,27 @@ function expectFade(
         : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
-  for (const frame of arrived) expect(frame.filter).toBe("none")
+  for (const frame of arrived) {
+    expect(frame.filter).toBe("none")
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+  }
   expect(
-    arrived.find((frame) => frame.opacity === 1),
+    judged.find((frame) => frame.opacity === 1),
     "reaches full opacity",
   ).toBeDefined()
   const samples = JSON.stringify(
-    arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+    arrived.map(({ t, opacity, filter, fadeTime, fadeClock, opening }) => ({
       t,
       opacity,
       filter,
       fadeTime,
+      fadeClock,
       opening,
     })),
   )
   const said = paint ? `${paint.verdict} (${paint.detail}) ` : ""
-  for (const [index, frame] of arrived.entries()) {
-    expect(frame.transform).toBe("none")
-    expect(frame.snapshot).toBeNull()
+  for (const [index, frame] of judged.entries()) {
     // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
     // to 0.00024 near the end, while a second fade drops back toward 0.4. One value may fall as the fade ends, but only
     // when the pictures show that the page did not.
@@ -416,7 +430,7 @@ function expectFade(
       !(frame === paint?.frame && (paint.verdict === "not fainter" || unanswered(paint)))
     )
       expect(frame.opacity, said + samples).toBeGreaterThanOrEqual(
-        Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
+        Math.max(...judged.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
       )
   }
   // Last, so that a recording that is wrong in another way fails for that.
@@ -1571,16 +1585,21 @@ test("every move stays in one document without Privy requests or layout shifts",
     )
 })
 
-// Answers the file with the shell's components when, and as, the test says. React waits for it to hydrate the menu,
-// so until then a press on the menu is the browser's own navigation.
-async function holdShell(page: Page) {
+// The file with the shell's components. React waits for it to hydrate the menu, so until then a press on the menu is
+// the browser's own navigation.
+function shellFile() {
   const manifest: Manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8"))
   const shell = Object.entries(manifest).find(
     ([name, { dynamicImports }]) =>
       name.startsWith("virtual:vinext-client-reference-group") &&
       dynamicImports?.includes("src/edition/market.ts"),
   )
-  const file = "/" + shell![1].file
+  return "/" + shell![1].file
+}
+
+// Answers the shell's file when, and as, the test says.
+async function holdShell(page: Page) {
+  const file = shellFile()
   const holding = () => Promise.withResolvers<"load" | "fail">()
   let answer = holding()
   let cancelled = 0
@@ -1739,7 +1758,9 @@ test.describe("a menu press before the page has started", () => {
   const marketOnly = { selected: ["/market"], current: "/market" }
 
   // `nothing` holds every script. `hydrating` lets React start and holds the components it waits for.
-  async function openEarly(page: Page, start: "nothing" | "hydrating" = "hydrating") {
+  // `painted` holds only the run of those components: while their file is on its way, WebKit can keep the page
+  // unpainted, and then no press reaches it.
+  async function openEarly(page: Page, start: "nothing" | "hydrating" | "painted" = "hydrating") {
     const shell = await holdShell(page)
     const scripts = Promise.withResolvers<void>()
     if (start === "nothing")
@@ -1748,9 +1769,21 @@ test.describe("a menu press before the page has started", () => {
         await scripts.promise
         await route.fallback().catch(() => {})
       })
+    if (start === "painted") {
+      const file = shellFile()
+      await page.exposeFunction("shellMayRun", () => scripts.promise)
+      await page.route(
+        (url) => url.pathname === file,
+        async (route) => {
+          const response = await route.fetch()
+          const body = "await window.shellMayRun()\n" + (await response.text())
+          await route.fulfill({ response, body })
+        },
+      )
+    }
     await page.goto("/market?lang=en", { waitUntil: "commit" })
     await expect(page.locator('#main-navigation a[data-locale-path="/profile"]')).toBeVisible()
-    if (start === "hydrating")
+    if (start !== "nothing")
       await page.waitForFunction(() =>
         Object.keys(document).some((name) => name.startsWith("_reactListening")),
       )
@@ -1809,6 +1842,54 @@ test.describe("a menu press before the page has started", () => {
         profile.answer("page")
       }
     })
+
+  test("a press held while the page starts opens its page on release", async ({
+    page,
+    isMobile,
+  }) => {
+    const load = await openEarly(page, "painted")
+    try {
+      const menu = page.locator("#main-navigation")
+      // On what the link shows: WebKit loses the click when the start-up replaces the part under the press. The phone's
+      // menu shows only icons, the header only text.
+      const part = isMobile ? "the icon" : "the text"
+      const pressed = menu
+        .locator('a[data-locale-path="/"]')
+        .locator(isMobile ? "svg" : "[data-copy]")
+      await pressed.evaluate((node, part) => {
+        const started = () =>
+          document.getElementById("main-navigation")!.hasAttribute("data-routed")
+        const presses: string[] = []
+        for (const type of ["mousedown", "mouseup"])
+          window.addEventListener(
+            type,
+            ({ target }) =>
+              presses.push(
+                `${type} on ${target === node ? part : "another element"}, started ${started()}`,
+              ),
+            // React stops a press on a part it has not started yet.
+            { capture: true },
+          )
+        Object.assign(window, { presses })
+      }, part)
+      const { x, y, width, height } = (await pressed.boundingBox())!
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      const presses = () =>
+        page.evaluate(() => (window as unknown as { presses: string[] }).presses)
+      expect(await presses()).toEqual([`mousedown on ${part}, started false`])
+      load()
+      await expect(menu).toHaveAttribute("data-routed", "")
+      await page.mouse.up()
+      expect(await presses()).toEqual([
+        `mousedown on ${part}, started false`,
+        `mouseup on ${part}, started true`,
+      ])
+      await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
+    } finally {
+      load()
+    }
+  })
 
   test("shows nothing for a new tab, a modified press or the page's own link", async ({
     page,

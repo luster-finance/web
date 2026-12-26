@@ -1611,11 +1611,21 @@ async function confirmByEmail(page: Page) {
       : route.fallback(),
   )
   let rent = RENT_PER_BYTE
-  await page.route(clusters.devnet.rpc + "**", (route) => {
+  let blockhashes = 0
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
     const { id, method, params } = route.request().postDataJSON()
     const answer = (result: unknown) => route.fulfill({ json: { jsonrpc: "2.0", id, result } })
     if (method === "getMinimumBalanceForRentExemption")
       return answer((Number(params[0]) + 128) * rent)
+    // A real chain has moved on by the next read. Privy's Retry reads it again too.
+    if (method === "getLatestBlockhash")
+      return answer({
+        context: { slot: 1 },
+        value: {
+          ...(await chain.rpc.getLatestBlockhash()),
+          blockhash: bs58.encode(Buffer.alloc(32, ++blockhashes)),
+        },
+      })
     // Privy's screen reads the network fee itself.
     if (method === "getFeeForMessage") return answer({ context: { slot: 1 }, value: 5_000 })
     return route.fallback()
@@ -1683,6 +1693,37 @@ test("a signature that failed in the confirmation still tells the buyer after it
   await expect(toast(page)).toContainText("Can’t check now")
   await expect(toast(page)).toContainText("You weren’t charged for the draw.")
   expect(chain.calls.sent).toBe(0)
+})
+
+test("a Retry that signs in the confirmation tells the buyer to draw again, and the next press buys once", async ({
+  page,
+}) => {
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  const signedAndClosed = async () => {
+    await approve.click()
+    await expect(modal).toContainText("Transaction signed!")
+    await modal.getByRole("button", { name: "close modal" }).click()
+    await expect(modal).toHaveCount(0)
+  }
+  service.fails = true
+  await draw()
+  await approve.click()
+  const retry = modal.getByRole("button", { name: "Retry transaction" })
+  await expect(retry).toBeVisible()
+  service.fails = false
+  await retry.click()
+  await signedAndClosed()
+  await expect(toast(page)).toContainText("You weren’t charged for the draw")
+  await expect(toast(page)).toContainText("The purchase didn’t go through. You can draw again.")
+  await expect(button(page)).toHaveText("Draw now")
+  await expect(button(page)).toBeEnabled()
+  expect([service.signatures, chain.calls.sent]).toEqual([1, 0])
+
+  await draw()
+  await expect(toast(page)).toHaveCount(0)
+  await signedAndClosed()
+  await atStep(page, "drawing")
+  expect([service.signatures, chain.calls.sent]).toEqual([2, 1])
 })
 
 test("another wallet never sees or continues this wallet's purchase", async ({ page }) => {

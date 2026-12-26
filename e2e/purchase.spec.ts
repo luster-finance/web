@@ -6,6 +6,7 @@ import {
   Keypair,
   PublicKey,
   SYSVAR_SLOT_HASHES_PUBKEY,
+  Transaction,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
@@ -16,6 +17,7 @@ import { purchaseRecord, SHARE_MS } from "../src/gacha/purchase-record"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
+import { servePrivy } from "./phantom"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const action = (page: Page) => page.locator("#m-action")
@@ -1362,6 +1364,103 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
   await expect.poll(audio).toEqual({ states: ["suspended"], suspends: 2 })
   await page.waitForTimeout(1_000)
   expect(signed).toHaveLength(1)
+})
+
+/** Signs in by email with the wallet Privy made. The fee then goes up at each press, so Privy asks to confirm. */
+async function confirmByEmail(page: Page) {
+  const { chain } = await serve(page)
+  const service = { signatures: 0, fails: false }
+  await servePrivy(page, chain.wallet.publicKey, (unsigned) => {
+    service.signatures++
+    const transaction = Transaction.from(Buffer.from(unsigned, "base64"))
+    transaction.partialSign(chain.wallet)
+    return transaction.serialize().toString("base64")
+  })
+  await page.route("https://auth.privy.io/api/v1/wallets/*/rpc", (route) =>
+    service.fails && route.request().method() === "POST"
+      ? route.fulfill({
+          status: 500,
+          headers: {
+            "access-control-allow-origin": new URL(page.url()).origin,
+            "access-control-allow-credentials": "true",
+          },
+          json: { error: "Signing failed" },
+        })
+      : route.fallback(),
+  )
+  let rent = RENT_PER_BYTE
+  await page.route(clusters.devnet.rpc + "**", (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    const answer = (result: unknown) => route.fulfill({ json: { jsonrpc: "2.0", id, result } })
+    if (method === "getMinimumBalanceForRentExemption")
+      return answer((Number(params[0]) + 128) * rent)
+    // Privy's screen reads the network fee itself.
+    if (method === "getFeeForMessage") return answer({ context: { slot: 1 }, value: 5_000 })
+    return route.fallback()
+  })
+  const modal = page.locator("#privy-modal-content")
+  await page.goto("/?lang=en")
+  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await modal.locator("input[type=email]").fill("buyer@example.com")
+  await page.keyboard.press("Enter")
+  await modal.locator("input[name=code-0]").click()
+  await page.keyboard.type("123456")
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(modal).toHaveCount(0)
+  await expect(action(page).locator(".network-cost dd")).toHaveText(/^≈0\.\d+ SOL$/)
+  const approve = modal.getByRole("button", { name: "Approve" })
+  return {
+    chain,
+    service,
+    modal,
+    approve,
+    draw: async () => {
+      rent *= 2
+      await button(page).click()
+      await expect(approve).toBeEnabled()
+    },
+  }
+}
+
+test("closing the confirmation is not a failure, and a press after the fee rises again asks to confirm again", async ({
+  page,
+}) => {
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  const close = modal.getByRole("button", { name: "close modal" })
+  for (const leave of [
+    () => close.click(),
+    () => page.keyboard.press("Escape"),
+    () => page.mouse.click(5, 5),
+  ]) {
+    await draw()
+    await leave()
+    await expect(spoken(page)).toHaveText("Signature cancelled. Nothing was sent.")
+    await expect(modal).toHaveCount(0)
+    await expect(toast(page)).toHaveCount(0)
+    await expect(button(page)).toHaveText("Draw now")
+    await expect(button(page)).toBeEnabled()
+    expect([service.signatures, chain.calls.sent]).toEqual([0, 0])
+  }
+  await draw()
+  expect(service.signatures).toBe(0)
+  await approve.click()
+  await expect(modal).toContainText("Transaction signed!")
+  await close.click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+})
+
+test("a signature that failed in the confirmation still tells the buyer after it is closed", async ({
+  page,
+}) => {
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  service.fails = true
+  await draw()
+  await approve.click()
+  await expect(modal.getByRole("button", { name: /retry/i })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(toast(page)).toContainText("Can’t check now")
+  await expect(toast(page)).toContainText("You weren’t charged for the draw.")
+  expect(chain.calls.sent).toBe(0)
 })
 
 test("another wallet never sees or continues this wallet's purchase", async ({ page }) => {

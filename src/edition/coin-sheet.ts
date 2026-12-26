@@ -14,7 +14,7 @@ import { session } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import { assetBySerial, IndexError } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
+import { addressLink, errorBox, holder, tierLabel, wasDrawn } from "../v3/view.ts"
 import { coinActivity, type ActivityFilters } from "./coin-activity"
 import { coinDetails, coinTabs } from "./coin-details.ts"
 import { coinPhotoProps, revealCoinPhoto } from "./coin-photo"
@@ -84,10 +84,6 @@ export function openCoin(
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
 
-    const wasDrawn = ({ pool, asset, history }: Detail) =>
-      asset.minted &&
-      !asset.inEscrow &&
-      history.some(({ kind, from }) => kind === "transfer" && from === pool)
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
@@ -128,7 +124,7 @@ export function openCoin(
                 ? hasOwnership(detail)
                   ? a.owner
                     ? addressLink(a.owner)
-                    : holder(a).text
+                    : holder(detail).text
                   : "Ownership unavailable"
                 : sk("0000…0000"),
             ),
@@ -189,9 +185,7 @@ export function openCoin(
         detail = data
         const me = session().wallet.account?.address
         const known = hasOwnership(data)
-        const state = known
-          ? holder(data.asset, me)
-          : { text: "Ownership unavailable", tone: "warn" }
+        const state = known ? holder(data, me) : { text: "Ownership unavailable", tone: "warn" }
         status.className = "chip-status " + state.tone
         setText(status, state.text)
         if (!root && known && data.asset.inEscrow)

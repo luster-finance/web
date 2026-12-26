@@ -22,6 +22,7 @@ export function showOperationFailure(failure: keyof typeof messages, retry?: () 
       },
     },
   })
+  return remove
 }
 
 export function showWalletConnectionFailure(

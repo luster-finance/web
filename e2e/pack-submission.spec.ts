@@ -683,16 +683,15 @@ for (const end of ["the result", "Close"] as const)
     }
     await expect(pack(page)).toHaveCount(0)
     await onOwnEntry(page)
-    // The entry of the pack is still ahead. Going there steps back by itself.
+    // The entry of the pack is still ahead. One Back leaves from there too.
     await page.evaluate(
       () =>
         new Promise<void>((resolve) => {
-          let moves = 0
-          window.addEventListener("popstate", () => ++moves === 2 && resolve())
+          window.addEventListener("popstate", () => resolve(), { once: true })
           history.forward()
         }),
     )
-    await onOwnEntry(page)
+    await onGacha(page)
     await expect(pack(page)).toHaveCount(0)
     await page.goBack()
     await expect(page).toHaveURL((url) => url.pathname === "/market")

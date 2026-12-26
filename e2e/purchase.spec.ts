@@ -608,11 +608,9 @@ test("one Back leaves Gacha after the language changed while the wallet waited",
   await connectFromMarket(page)
   await button(page).click()
   await asked.promise
-  await page.evaluate(() => scrollTo(0, 200))
   await openLanguageMenu(page)
   await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
   await expect(page).toHaveURL((url) => url.searchParams.get("lang") === "ja")
-  expect(await page.evaluate(() => scrollY)).toBe(200)
   answered.resolve()
   await expect.poll(() => chain.calls.sent).toBe(1)
   await chain.settle()

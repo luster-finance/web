@@ -1,7 +1,9 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { serve } from "./draw-chain"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 // Phones use overlay scrollbars. Without mobile emulation, desktop Chromium on Linux keeps a 15px classic scrollbar
@@ -271,6 +273,8 @@ for (const width of [360, 390])
           throw new Error("Signing is outside this test")
         },
       })
+      // A connected wallet makes Gacha read its balance and the draw settings from the chain.
+      await serve(page, undefined, { injectSigner: false })
       await page.setViewportSize({ width, height: 800 })
       await page.goto(`/?lang=${locale}&signer=injected`)
       await page.evaluate(() => document.fonts.ready)

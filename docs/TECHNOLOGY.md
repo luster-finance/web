@@ -154,9 +154,29 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 `e2e`の各行は、自分のrunnerでWorkerをビルドして起動し、`tests`のコマンドを上から順に実行する。`server`は、公開ビルドの`public`(5179)、確認用ビルドの`design-review`(5180)、PRプレビューの`pr-preview`(5181)、別のページから始める購入の試験用の`draw-account`(5180)、ウォレット復元試験用の`wallet-reload`(5179)から選ぶ。E2Eのファイルを増やすときは、同じ`server`で所要時間の短い行に追記する。別のビルドが要るときは、起動stepの`case`に1つ、行を1つ足す。`check`の`needs`は変えなくてよい。
 
+必須CIのE2Eは、公開中のデータを読まない。見張る道は3つある。
+
+- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。索引のデータベースは、配信と同じ`scripts/prepare-index.ts`で準備し、失敗したら起動しない。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。この入口は写したWorkerにだけ足すので、配布物には入らない。
+- 画面: [e2e/test.ts](../e2e/test.ts)の`test`が、手元以外への通信をすべて試験用のproxyに通す。アプリが自分で読む保管料、Privyの公開設定、ウォレットの一覧には[e2e/outside.ts](../e2e/outside.ts)の固定の返事を返す。返事を1つも持たない宛先は、つないだ時点で記録する。試験ごとの返事は、今までどおり`page.route`で書く。
+- 試験のコード: `e2e/test.ts`が、Nodeの`fetch`のうち手元以外へのものを断り、記録する。
+
+記録が残った試験は、試験の名前と宛先を出して落ちる。外への通信を許す宛先はない。ブラウザーが自分でつなぐ宛先(Chromiumの`accounts.google.com`と、製品版のChromeの`content-autofill.googleapis.com`)は、つないだだけでは落とさず、要求が届いたら落とす。実際に見えた宛先だけを、理由と一緒に`e2e/test.ts`の`ownConnections`に書く。
+
+次の通信は見張れない。どれも今のアプリと試験にはない。使う変更では、見張りも足す。
+
+- 試験のコードの`node:http`、`node:https`、`node:net`
+- Workerの`cloudflare:sockets`と`node:net`の接続。`new WebSocket`は失敗するが、記録されない
+- 固定の返事を持つ宛先と、`ownConnections`に書いた宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
+- 最後の試験が終わった後に届いた通信。画面と試験のコードの通信は止まり、Workerの`fetch`も失敗するが、報告する試験がない
+- 固定の返事を持つ宛先への要求のうち、試験が終わってから次の試験が始まるまでに届いたもの。返事がなくても数えない。Playwrightは、`page.route`が答えている途中の要求を、ページを閉じる時に外へ流すため
+
+同じ漏れは、通信中のページを試験の途中で閉じた時や読み込み直した時にも起きる。その場合は試験が落ちる。
+
+新しい宛先を読むアプリの変更では、`e2e/outside.ts`か`files.ts`に返事を足す。`e2e/`のファイルは`test`を`./test`(固定のデータを変える時は`./display-worker`)から読む。Playwrightから直接読むと`bun run lint`が落ちる(動的な`import()`と`require`は見つけられない)。手で動かす`purchase.devnet`と`deployment-stages`は対象外。`BASE_URL`などに配信済みのURLを渡した時は、そのサイトのデータを読む確認なので見張らない。
+
 `browsers`には、その行のprojectが使うブラウザーだけを書く。`design-review`の`desktop-chromium`はrunnerに入っているChrome(`chrome`)で動き、`mobile-chromium`はPlaywrightのChromium(`chromium`)で動く。導入は[専用のaction](../.github/actions/playwright/action.yml)が行い、ブラウザーとUbuntuのパッケージをrunnerのイメージ、Playwrightの版、ブラウザーの組ごとにキャッシュする。[導入スクリプト](../scripts/install-playwright.ts)は1回3分で打ち切り、取得済みのパッケージを残したまま合計3回まで試す。1回目に失敗し、取得元の一覧の2行目以降に`archive.ubuntu.com`があれば、1行目を外して切り替える。やり直すのは導入だけで、テストはやり直さない。
 
-Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivyに接続するので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
+Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-preview`、`draw-account`、`wallet-reload`）のE2Eが失敗したら、traceと画面の画像をActionsの成果物として5日間残す。公開用ビルド（`server: public`の行と`related`）は実際のPrivy SDKを動かすので、ログだけを残す。新しい種類のserverは、サインインが模擬の実装だと確かめてからworkflowの一覧に加える。リポジトリは公開なので、テストには実行時に作る鍵と模擬データだけを使い、E2Eのjobにsecretを渡さない。
 
 ### 開封のレビュー用 Worker
 

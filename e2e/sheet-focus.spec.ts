@@ -1,6 +1,5 @@
 import {
   expect,
-  test,
   type Locator,
   type Page,
   type PlaywrightWorkerOptions,
@@ -8,6 +7,7 @@ import {
 } from "@playwright/test"
 
 import { markDocument } from "./same-document"
+import { test } from "./test"
 
 test.use({ hasTouch: true })
 

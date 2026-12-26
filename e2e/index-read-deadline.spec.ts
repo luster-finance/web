@@ -1,10 +1,11 @@
-import { expect, test, type Locator, type Page, type Request, type Route } from "@playwright/test"
+import { expect, type Locator, type Page, type Request, type Route } from "@playwright/test"
 
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
 import { metadata } from "../src/inventory/v3"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
+import { test } from "./test"
 
 const inventoryPath = /\/api\/v3\/inventory\?/
 const ownedPath = /\/api\/v3\/inventory\?.*\bowner=/

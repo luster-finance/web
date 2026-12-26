@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
+
+import { test } from "./test"
 
 const guidance = "This page could not load. Reload it; the site may be updating."
 

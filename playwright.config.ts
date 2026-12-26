@@ -22,8 +22,8 @@ export default defineConfig({
   webServer: live
     ? undefined
     : {
-        command: "bun run build && bun run start --host 127.0.0.1 --port 5179 --strictPort",
-        url: "http://127.0.0.1:5179",
+        command: "bun run build && node e2e/serve.ts --port 5179",
+        url: "http://127.0.0.1:5179/api/e2e/outbound",
       },
   projects: [
     {

@@ -1,9 +1,10 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test"
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test"
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")

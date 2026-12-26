@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 const missingPath = "/localized-error-example/missing"
 const copy = {

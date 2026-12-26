@@ -38,6 +38,7 @@
 | [worker/v3](../worker/v3)                                                                          | D1 インデックス、読み取り API、Solana アカウントのデコード                                           |
 | [migrations](../migrations)                                                                        | インデックス用 D1 のテーブル定義。配信前とローカル起動時に適用する                                   |
 | [tests](../tests)・[e2e](../e2e)                                                                   | Bun の単体・契約テスト、Playwright のルート・転送・レイアウトシフト検査、Devnet 実取引テスト         |
+| [e2e/serve.ts](../e2e/serve.ts)・[e2e/test.ts](../e2e/test.ts)                                     | 固定のデータで開く試験用のWorkerと、外へ通信すると落ちる`test`                                       |
 | [e2e/fade-paint.ts](../e2e/fade-paint.ts)・[e2e/fade-pixels.ts](../e2e/fade-pixels.ts)             | フェードの終わりに濃さの値だけが下がったコマの判定と、番号付きの画像の撮影                           |
 | [.agents/skills/verify-luster-web](../.agents/skills/verify-luster-web)                            | エージェント用の画面確認手順と主要機能の確認表。`.claude`・`.codex` の skills から同じ場所を参照する |
 

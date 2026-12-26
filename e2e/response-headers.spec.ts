@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { metadataFor } from "../src/routes"
 import { capture, fakeId, frameOrigin } from "./analytics-capture"
+import { test } from "./test"
 
 const pages = ["/", "/market", "/profile", "/coins/10", "/trade-demo", "/not-a-page"]
 

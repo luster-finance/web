@@ -81,7 +81,11 @@ export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
   const { address } = scope
   let timer: ReturnType<typeof setTimeout> | undefined
   let unsubscribe: (() => void) | undefined
-  const closeOnRoute = () => sheet.dispose()
+  const page = location.pathname
+  // The same page can arrive again while the sheet is open.
+  const closeOnRoute = () => {
+    if (location.pathname !== page) sheet.dispose()
+  }
   let initial = walletBalance()
   const amount = h("b")
   const showAmount = (lamports: number | null) => {

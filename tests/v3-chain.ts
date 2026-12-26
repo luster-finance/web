@@ -76,8 +76,8 @@ export function fakeChain() {
   const owners = Array.from({ length: 100 }, () => addr.pool)
   const chain = {
     owners,
-    /** Accounts that replace the asset of a serial. */
-    accounts: new Map<number, AccountData>(),
+    /** Accounts that replace the asset of a serial. Null leaves its address without an account. */
+    accounts: new Map<number, AccountData | null>(),
     available: ALL,
     settled: 0,
     slot: 1000,
@@ -279,9 +279,10 @@ export function fakeChain() {
     getTransaction: ([sig]: unknown[]) => chain.txs.find((t) => t.signature === sig)?.json ?? null,
     getMultipleAccounts: () => ({
       context: { slot: chain.slot },
-      value: owners.map(
-        (o, i) => chain.accounts.get(i + 1) ?? account(assetBytes(o, i + 1), CORE_PROGRAM),
-      ),
+      value: owners.map((o, i) => {
+        const replaced = chain.accounts.get(i + 1)
+        return replaced === undefined ? account(assetBytes(o, i + 1), CORE_PROGRAM) : replaced
+      }),
     }),
     getAccountInfo: () => ({
       context: { slot: chain.slot },

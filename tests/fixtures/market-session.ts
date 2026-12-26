@@ -1,6 +1,6 @@
 import { expect, mock, spyOn, test } from "bun:test"
 
-import { drawIntentKey, type LinkedDraw } from "../../src/edition/draw-intent"
+import { drawDeadline, drawIntentKey, type LinkedDraw } from "../../src/edition/draw-intent"
 import { purchaseView, type PurchaseState } from "../../src/gacha/purchase-view"
 import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
@@ -48,6 +48,10 @@ let notice: { buyer: string | null | undefined; retry: () => void } | undefined
 let rests: number
 let restsBeforeSigning: number | undefined
 let sourceFails: boolean
+let outcome: "cancelled" | "reload"
+/** Whether each purchase went without the wallet's own confirmation. */
+let unconfirmed: boolean[]
+let openedCoins: number[]
 
 await mock.module("../../src/privy", () => ({
   session: () => session,
@@ -94,7 +98,9 @@ await mock.module("../../src/v3/api", () => ({
   latestPulls: () => null,
 }))
 await mock.module("../../src/edition/coin-grid", () => ({ bindCoinGrid: () => () => {} }))
-await mock.module("../../src/edition/coin-sheet", () => ({ openCoin() {} }))
+await mock.module("../../src/edition/coin-sheet", () => ({
+  openCoin: (serial: number) => void openedCoins.push(serial),
+}))
 await mock.module("../../src/edition/machine", () => ({ pullItem() {}, openResultSheet() {} }))
 await mock.module("../../src/edition/purchase-result", () => ({ purchaseResultCard() {} }))
 await mock.module("../../src/edition/sheet", () => ({ topSheet: () => null, openSheet() {} }))
@@ -120,11 +126,12 @@ await mock.module("../../src/edition/purchase-source", () => ({
         readIntake: async () => "open",
         readCost: async () => 3_000_000,
         canPay: async () => true,
-        async buy({ walletOpens }: { walletOpens: () => void }) {
-          walletOpens()
+        async buy(request: { walletOpens: () => void; hideWalletUI: boolean }) {
+          request.walletOpens()
+          unconfirmed.push(request.hideWalletUI)
           signatures.push(session.wallet.signer?.address)
           restsBeforeSigning ??= rests
-          return "cancelled" as const
+          return outcome
         },
       },
     }
@@ -142,7 +149,11 @@ function storage(entries?: [string, string][]) {
   }
 }
 
-function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<void> }) {
+function boot(
+  first: Session,
+  handoff?: { intent: LinkedDraw; claim: Promise<void> },
+  address = "/?lang=en",
+) {
   publish(first)
   login = signInWithoutWallet
   loads = []
@@ -152,6 +163,9 @@ function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<voi
   restsBeforeSigning = undefined
   answers = 0
   sourceFails = false
+  outcome = "cancelled"
+  unconfirmed = []
+  openedCoins = []
   notice = undefined
   const page = new AbortController()
   const node = { isConnected: true, dataset: {} }
@@ -162,7 +176,7 @@ function boot(first: Session, handoff?: { intent: LinkedDraw; claim: Promise<voi
       referrer: handoff?.intent.source ?? "",
     }),
     window: new EventTarget(),
-    location: new URL("https://example.test/?lang=en"),
+    location: new URL(address, "https://example.test"),
     sessionStorage: storage(handoff ? [[drawIntentKey, JSON.stringify(handoff.intent)]] : []),
     localStorage: storage(),
     matchMedia: () => new EventTarget(),
@@ -444,3 +458,165 @@ for (const [name, beforeClaim, expected] of [
     }
   })
 }
+
+const pressed = (id: string, change: Partial<LinkedDraw> = {}): LinkedDraw => ({
+  id,
+  at: Date.now(),
+  source: "https://example.test/profile",
+  target: "https://example.test/?lang=en",
+  route: "client",
+  account: { user: "A", address: "wallet-A" },
+  ...change,
+})
+/** Draw now on the opening screen of Profile, while this page is still under it. */
+function pressOver(intent: LinkedDraw) {
+  Object.assign(document, { linkedDraw: intent })
+  sessionStorage.setItem(drawIntentKey, JSON.stringify(intent))
+  document.dispatchEvent(new Event("luster-linked-draw"))
+}
+/** Holds every claim until the test lets them go, in the order of the presses. */
+function holdClaims() {
+  const lock = Object.getOwnPropertyDescriptor(navigator, "locks")
+  const held = Promise.withResolvers<void>()
+  Object.defineProperty(navigator, "locks", {
+    configurable: true,
+    value: {
+      async request(_key: string, claim: () => boolean) {
+        await held.promise
+        return claim()
+      },
+    },
+  })
+  return {
+    release: held.resolve,
+    restore() {
+      if (lock) Object.defineProperty(navigator, "locks", lock)
+      else Reflect.deleteProperty(navigator, "locks")
+    },
+  }
+}
+
+for (const [used, expected] of [
+  ["first", ["wallet-A"]],
+  ["second", []],
+] as const)
+  test(`of two presses waiting for their claims only the second draws (${used} one already used)`, async () => {
+    const claims = holdClaims()
+    const page = boot(selected("A"))
+    try {
+      await settle()
+      const presses = { first: pressed("first"), second: pressed("second") }
+      localStorage.setItem(
+        "luster-used-draw-intents",
+        JSON.stringify([[used, drawDeadline(presses[used])]]),
+      )
+      pressOver(presses.first)
+      pressOver(presses.second)
+      claims.release()
+      await settle()
+      await settle()
+      expect(signatures).toEqual([...expected])
+    } finally {
+      page.abort()
+      claims.restore()
+    }
+  })
+
+for (const [name, change] of [
+  ["whose buyer was unknown", { account: null, noticeOnly: true }],
+  ["that is 30 seconds old", { at: Date.now() - 30_000 }],
+] as const)
+  test(`a press over Gacha ${name} only tells the buyer`, async () => {
+    const page = boot(selected("A"))
+    let logins = 0
+    login = async () => ++logins > 0
+    try {
+      await settle()
+      pressOver(pressed("press", change))
+      await settle()
+      expect({ answers, signatures, logins }).toEqual({ answers: 1, signatures: [], logins: 0 })
+    } finally {
+      page.abort()
+    }
+  })
+
+test("a press over Gacha is told to reload when only a reload can start a purchase", async () => {
+  const claims = holdClaims()
+  claims.release()
+  const page = boot(selected("A"))
+  try {
+    await settle()
+    outcome = "reload"
+    draw(new Event("click") as MouseEvent)
+    await settle()
+    expect(shown.quoteIssue).toBe("reload")
+    expect(answers).toBe(0)
+    pressOver(pressed("press"))
+    await settle()
+    expect(answers).toBe(1)
+    expect(signatures).toEqual(["wallet-A"])
+  } finally {
+    page.abort()
+    claims.restore()
+  }
+})
+
+test("a press over Gacha loads a purchase that could not be loaded, and draws once", async () => {
+  const claims = holdClaims()
+  claims.release()
+  const failure = spyOn(console, "error").mockImplementation(() => {})
+  const page = boot(signedOut)
+  try {
+    sourceFails = true
+    publish(selected("A"))
+    await settle()
+    expect(shown.pool).toBe("unreadable")
+    sourceFails = false
+    pressOver(pressed("press"))
+    await settle()
+    await settle()
+    expect(loads).toEqual(["A", "A"])
+    expect(signatures).toEqual(["wallet-A"])
+  } finally {
+    page.abort()
+    claims.restore()
+    failure.mockRestore()
+  }
+})
+
+for (const [name, amounts, hidden] of [
+  ["beside its amounts skips", { price: 10 ** 12, cost: 10 ** 12 }, true],
+  ["before its fee keeps", { price: 10 ** 12, cost: null }, false],
+  ["without amounts keeps", undefined, false],
+] as const)
+  test(`a press over Gacha ${name} the wallet's confirmation`, async () => {
+    const claims = holdClaims()
+    claims.release()
+    const page = boot(selected("A"))
+    try {
+      await settle()
+      pressOver(pressed("press", { shown: amounts }))
+      await settle()
+      expect(unconfirmed).toEqual([hidden])
+    } finally {
+      page.abort()
+      claims.restore()
+    }
+  })
+
+for (const [name, change, opened] of [
+  ["a press that can draw", {}, []],
+  ["a press that only tells the buyer", { account: null, noticeOnly: true }, [12]],
+  ["a press that is 30 seconds old", { at: Date.now() - 30_000 }, [12]],
+  ["no press", undefined, [12]],
+] as const)
+  test(`Gacha at the address of a coin starts with ${opened.length ? "its" : "no"} sheet after ${name}`, () => {
+    const address = "https://example.test/?coin=12"
+    const intent = change && pressed("press", { target: address, route: "document", ...change })
+    const page = boot(selected("A"), intent && { intent, claim: Promise.resolve() }, "/?coin=12")
+    try {
+      expect(openedCoins).toEqual([...opened])
+    } finally {
+      page.abort()
+    }
+  })

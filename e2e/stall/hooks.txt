@@ -1,0 +1,30 @@
+
+import { watch as watchPage } from "./stall/record"
+const watching = new WeakMap<Page, ReturnType<typeof watchPage>>()
+test.beforeEach(async ({ page, browserName }, info) => {
+  if (browserName === "webkit") watching.set(page, watchPage(page, `${info.title} #${process.env.ROUND}`))
+  if (!process.env.NOTE) return
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const log = ((window as any).pressLog = [] as string[])
+    const note = (text: string) => log.push(`${Math.round(performance.now())} ${text}`)
+    for (const type of ["pointerdown", "click"])
+      window.addEventListener(
+        type,
+        (event) => {
+          const link = event.target instanceof Element && event.target.closest("a")
+          note(`${type} ${link ? link.getAttribute("href") : (event.target as Element)?.tagName} ${location.href}`)
+        },
+        true,
+      )
+    for (const type of ["luster-draw-intent", "luster-route"])
+      document.addEventListener(type, () => note(`${type} ${location.href}`), true)
+  })
+})
+test.afterEach(async ({ page }, info) => {
+  if (info.status !== info.expectedStatus) {
+    const state = page.evaluate(() => ({ url: location.href, log: (window as any).pressLog }))
+    console.log("STATE " + JSON.stringify(await Promise.race([state.catch(String), new Promise((r) => setTimeout(() => r("no answer"), 5000))])))
+  }
+  await watching.get(page)?.stop()
+})

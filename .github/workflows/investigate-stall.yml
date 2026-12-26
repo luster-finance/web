@@ -1,0 +1,71 @@
+name: Investigate WebKit stall
+on:
+  push:
+    branches: ["investigate/webkit-stall"]
+permissions:
+  contents: read
+  # The job that records a stall ends the others.
+  actions: write
+jobs:
+  e2e:
+    name: "round ${{ matrix.job }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    env:
+      STALL_DIR: /tmp/stall
+      WALLET_RELOAD_E2E: "1"
+      BASE_URL: http://127.0.0.1:5179
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium webkit
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gdb > /dev/null && gdb --version | head -1
+      - name: Build and serve
+        run: |
+          mkdir -p $STALL_DIR
+          bun run build --mode wallet-reload > $RUNNER_TEMP/build.log 2>&1 || { tail -50 $RUNNER_TEMP/build.log; exit 1; }
+          nohup node node_modules/vite/bin/vite.js preview --mode wallet-reload --host 127.0.0.1 --port 5179 --strictPort > $RUNNER_TEMP/server.log 2>&1 &
+          for _ in {1..60}; do curl -fs $BASE_URL/profile > /dev/null && exit 0; sleep 1; done
+          cat $RUNNER_TEMP/server.log; exit 1
+      - name: The record tells a loop from a wait
+        env:
+          STALL_DIR: /tmp/stall-self-test
+          OUT: /tmp/self-test
+        run: bunx playwright test -c e2e/stall/playwright.config.ts --reporter=list
+      - name: Run
+        id: run
+        run: |
+          cat e2e/stall/hooks.txt >> e2e/wallet-reload.spec.ts
+          for i in 1 2 3 4; do
+            echo "::group::round $i"
+            ROUND=$i NOTE=$([[ $((i % 2)) = 0 ]] && echo 1 || true) bunx playwright test --reporter=list wallet-reload.spec.ts --project="desktop-*" --output=$RUNNER_TEMP/results/$i || FAILED=1
+            echo "::endgroup::"
+            echo "ROUND $i done, failed so far: ${FAILED:-0}"
+            # The scripts that the record names, as they were built.
+            [[ ! -s $STALL_DIR/caught ]] || { echo "caught=1" >> $GITHUB_OUTPUT; cp -r dist/client/_next/static $STALL_DIR/scripts; break; }
+          done
+          exit ${FAILED:-0}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: round ${{ matrix.job }} records
+          path: |
+            /tmp/stall
+            /tmp/stall-self-test
+            ${{ runner.temp }}/results
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: End the other jobs
+        if: always() && steps.run.outputs.caught == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel ${{ github.run_id }} --repo ${{ github.repository }}

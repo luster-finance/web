@@ -268,7 +268,7 @@ Solana Devnet のコインガチャのアプリで、主な画面は Gacha、Mar
 - **Rows**：一覧の 1 行（`token-row`）は左にコインのサムネイル（40px の正円）を置く。`height` は最小の高さ、`padding` は左右の余白で、長いラベルは折り返し、行を伸ばして収める。
 - **Price**：価格・騰落は `data-md` の等幅数字で、上昇は `price-positive`、下降は `price-negative` の色と `▲` `▼` の記号を付ける。記号は読み上げず、上昇・下落と読ませる。
 - **Placeholders**：後から届く値の枠（`placeholder`）は最終の寸法と形で描き、文字は出さずに `sk` の面を静かに明滅させる。
-- **Header**：Sign in は塗りの主要なボタン（`button-small` の高さ）にする。ページ上部では透明の背景にし、スクロール後は `neutral` を 60% の不透明度にした背景に `backdrop-filter: blur(16px) saturate(140%)` をかけ、下罫線を `outline` にする。今いるページのナビゲーションは `surface` の面と `outline` の枠で示す。
+- **Header**：Sign in は塗りの主要なボタン（`button-small` の高さ）にする。ページ上部では透明の背景にし、スクロール後は `neutral` を 60% の不透明度にした背景に `backdrop-filter: blur(16px) saturate(140%)` をかけ、下罫線を `outline` にする。今いるページのナビゲーションは、PC（640px 以上）では `surface` の面と `outline` の枠で示す。スマホの下のメニュー（639px 以下）はアイコンだけで、文字は出さない。選択中は線 2.25px と `primary`、ほかは 1.5px と `secondary` で示し、面と枠は付けない。読み上げ用の名前は残す。
 - **Charts**：線は `primary` の 1 本、1.5px にし、下の塗りは付けないかごく薄くする。軸と罫線は `outline`、基準の価格は `tertiary` の破線で示し、値の目盛りは右に置く。
 
 ## Motion

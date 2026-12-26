@@ -588,6 +588,42 @@ test("only a coin that a draw delivered says how it was selected", async ({ page
   }
 })
 
+test("a burned coin says so in its status and in Proof, and keeps how it was selected", async ({
+  page,
+}) => {
+  const [pool, holder] = [Keypair.generate(), Keypair.generate()].map((key) =>
+    key.publicKey.toBase58(),
+  )
+  const minted = { kind: "create", from: null, to: pool, signature: "mint", slot: 1, blockTime: 1 }
+  const drawn = { ...minted, kind: "transfer", from: pool, to: holder, signature: "draw", slot: 2 }
+  const burned = { ...drawn, kind: "burn", from: holder, to: null, signature: "burn", slot: 3 }
+  const cases = [
+    { history: [burned, drawn, minted], text: "Burned", tone: "", selection: 1 },
+    // One transaction can deliver a coin and burn it. The index keeps one row for it.
+    { history: [{ ...burned, from: pool }, minted], text: "Burned", tone: "", selection: 1 },
+    { history: [burned, minted], text: "Burned", tone: "", selection: 0 },
+    { history: [drawn, minted], text: "Not minted", tone: "warn", selection: 0 },
+    { history: [], text: "Not minted", tone: "warn", selection: 0 },
+  ]
+  for (const { history, text, tone, selection } of cases) {
+    const asset = { serial: 12, id: pool, minted: false, inEscrow: false, owner: null }
+    const json = { pool, index: { indexedAt: Date.now() }, asset, history }
+    await page.route("**/api/v3/assets/12", (route) => route.fulfill({ json }))
+    await page.goto("/coins/12?lang=en")
+    const name = history.map(({ kind }) => kind).join(", ") || "no history"
+    const status = page.locator(".chip-status")
+    await expect(status, name).toHaveText(text)
+    await expect(status, name).toHaveAttribute("class", `chip-status ${tone}`)
+    await page.getByRole("tab", { name: "Proof" }).click()
+    const proof = page.getByRole("tabpanel")
+    const owner = proof.locator(".tile").filter({ hasText: "Holder" })
+    await expect(owner.getByRole("definition"), name).toHaveText(text)
+    await expect(proof, name).not.toContainText(holder.slice(0, 4))
+    await expect(proof.getByText("Luster VRF, verifiable"), name).toHaveCount(selection)
+    await page.unrouteAll({ behavior: "wait" })
+  }
+})
+
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
   page,
 }) => {

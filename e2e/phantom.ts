@@ -287,8 +287,21 @@ export const app = {
   data_classification: "public",
 }
 
-/** Answers Privy's service for one buyer who signs in with `key`. A request it does not know fails the test. */
-export async function servePrivy(page: Page, key: PublicKey) {
+/** Answers every call to the wallet frame, as Privy's own frame does once it is ready. */
+const walletFrame = `<!doctype html><title>Wallet fixture</title><script>
+  addEventListener("message", ({ data: { id, event }, origin }) =>
+    parent.postMessage({ id, event, data: { signature: "fixture" } }, origin))
+</script>`
+
+/**
+ * Answers Privy's service for one buyer who signs in with `key`. A request it does not know fails the test.
+ * With `embedded`, `key` is the wallet Privy made for a buyer who uses email, and `embedded` signs for it in base64.
+ */
+export async function servePrivy(
+  page: Page,
+  key: PublicKey,
+  embedded?: (transaction: string) => string,
+) {
   const asked: string[] = []
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
   const email = "buyer@example.com"
@@ -337,9 +350,20 @@ export async function servePrivy(page: Page, key: PublicKey) {
             type: "wallet",
             address: key.toBase58(),
             chain_type: "solana",
-            wallet_client: "unknown",
-            wallet_client_type: "Phantom",
-            connector_type: "solana_adapter",
+            ...(embedded
+              ? {
+                  id: "embedded-test",
+                  wallet_client: "privy",
+                  wallet_client_type: "privy",
+                  connector_type: "embedded",
+                  recovery_method: "privy-v2",
+                  wallet_index: 0,
+                }
+              : {
+                  wallet_client: "unknown",
+                  wallet_client_type: "Phantom",
+                  connector_type: "solana_adapter",
+                }),
             verified_at: at,
             first_verified_at: at,
             latest_verified_at: at,
@@ -366,6 +390,13 @@ export async function servePrivy(page: Page, key: PublicKey) {
     "POST /api/v1/sessions": () => last(),
     "POST /api/v1/sessions/logout": () => ({}),
     "POST /api/v1/analytics_events": () => ({}),
+    "POST /api/v1/wallets/embedded-test/rpc": ({ params }: { params: { transaction: string } }) =>
+      embedded
+        ? {
+            method: "signTransaction",
+            data: { signed_transaction: embedded(params.transaction), encoding: "base64" },
+          }
+        : null,
   }
   await page.route("https://auth.privy.io/**", async (route) => {
     const request = route.request()
@@ -380,7 +411,7 @@ export async function servePrivy(page: Page, key: PublicKey) {
     if (pathname.endsWith("/embedded-wallets"))
       return route.fulfill({
         contentType: "text/html",
-        body: "<!doctype html><title>Wallet fixture</title>",
+        body: embedded ? walletFrame : "<!doctype html><title>Wallet fixture</title>",
       })
     const name = `${request.method()} ${pathname}`
     if (!name.endsWith("analytics_events")) asked.push(name)

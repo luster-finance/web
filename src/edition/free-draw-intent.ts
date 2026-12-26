@@ -63,7 +63,10 @@ export function installFreeDrawIntent(
   const discard = (id = doc.linkedDraw?.id) => {
     if (id && doc.linkedDraw?.id === id) forget()
   }
+  let handled: MouseEvent | undefined
   const requestDraw = (event: MouseEvent) => {
+    if (event === handled) return
+    handled = event
     const link =
       event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
     if (
@@ -109,7 +112,8 @@ export function installFreeDrawIntent(
       sessionStorage.setItem(key, JSON.stringify(intent))
       doc.linkedDraw = intent
       document.dispatchEvent(new Event("luster-draw-intent"))
-      queueMicrotask(() => {
+      // After every other listener, also when one of them stopped the click on its way.
+      setTimeout(() => {
         if (event.defaultPrevented && doc.routedDrawClick !== event) discard(intent.id)
         if (doc.routedDrawClick === event) delete doc.routedDrawClick
       })
@@ -117,6 +121,9 @@ export function installFreeDrawIntent(
   }
   const { signal } = life
   let navigation: { id: string; stateReplaced: boolean } | undefined
+  // React stops a click at document while it is still hydrating the link, so this has to come before React.
+  window.addEventListener("click", requestDraw, { capture: true, signal })
+  // React can also finish hydrating inside a click and install this only after the click has passed window.
   doc.addEventListener("click", requestDraw, { signal })
   doc.addEventListener(
     "luster-route",

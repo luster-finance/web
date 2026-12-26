@@ -824,11 +824,13 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
-  for (const way of [
-    "after the reveal",
-    "after Skip during the reveal",
-    "with reduced motion",
-    "with reduced motion chosen during the reveal",
+  for (const [way, tier, handoff] of [
+    ["after the reveal", "common", "move"],
+    ["after Skip during the reveal", "common", "move"],
+    ["with reduced motion", "common", "fade"],
+    ["with reduced motion chosen during the wait", "common", "fade"],
+    // Its reveal is the longest, so the change comes in time on a slow runner.
+    ["with reduced motion chosen during the reveal", "grail", "fade"],
   ] as const)
     test(`the coin stays painted until the result ${way}`, async ({ page }) => {
       // Elements and styles say that a picture shows while it is still blank, so the test looks at what was painted. The
@@ -843,7 +845,7 @@ test.describe("submitted pack opening", () => {
         return canvas.toDataURL("image/png").split(",")[1]!
       })
       let pressed = false
-      await page.route("**/inventory/images/pillars.webp", async (route) => {
+      await page.route(`**/inventory/images/${winners[tier].image}.webp`, async (route) => {
         // With reduced motion the coin shows for a moment only. Late, it would show in the result alone.
         if (pressed && way !== "with reduced motion")
           await new Promise((resolve) => setTimeout(resolve, 600))
@@ -854,10 +856,51 @@ test.describe("submitted pack opening", () => {
         })
       })
       if (way === "with reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
-      const id = await visit(page, "pack-common")
+      const held = way === "with reduced motion chosen during the wait"
+      const id = await visit(page, `pack-${tier}${held ? "&result=held" : ""}`)
       await expect(opening(page)).toHaveAttribute("data-phase", "idle")
       await page.waitForLoadState("networkidle")
       const from = (await opening(page).locator(".coin-pos").boundingBox())!
+      await opening(page).evaluate((dialog, skips) => {
+        // A mark in the corner of each painted frame: blue during the opening, green on the way to the result.
+        const mark = (parent: Element, color: string) => {
+          const node = document.createElement("i")
+          node.style.cssText = `position:fixed;top:0;left:0;width:24px;height:24px;z-index:99;background:${color}`
+          parent.append(node)
+          return node
+        }
+        mark(dialog, "#00f")
+        const handoffs: (string | undefined)[] = []
+        Object.assign(window, { handoffs })
+        let moving: HTMLElement | undefined
+        new MutationObserver(() => {
+          const sheet = document.querySelector<HTMLElement>("dialog[data-pack-handoff]")
+          if (sheet && !moving) {
+            handoffs.push(sheet.dataset.packHandoff)
+            moving = mark(sheet, "#0f0")
+          } else if (!sheet) moving?.remove()
+          if (skips && dialog.dataset.phase === "reveal")
+            dialog.querySelector<HTMLElement>(".pack-skip")!.click()
+        }).observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributeFilter: ["data-phase", "data-pack-handoff"],
+        })
+        // A slow runner may paint no frame of a short move, so these take four times as long.
+        const animate = Reflect.get(Element.prototype, "animate") as Element["animate"]
+        Element.prototype.animate = function (frames, options) {
+          const slow =
+            typeof options === "object" &&
+            this.matches(".coin-pos, .pack-result-handoff, .pack-result-handoff *, .sheet-body")
+          if (!slow) return animate.call(this, frames, options)
+          const { delay = 0, duration } = options
+          return animate.call(this, frames, {
+            ...options,
+            delay: delay * 4,
+            duration: Number(duration) * 4,
+          })
+        }
+      }, way === "after Skip during the reveal")
       const jpegs: string[] = []
       await page.screencast.start({
         size: page.viewportSize()!,
@@ -867,11 +910,17 @@ test.describe("submitted pack opening", () => {
       })
       pressed = true
       await packButton(page).press("Enter")
-      if (way !== "with reduced motion" && way !== "after the reveal") {
+      if (held) {
+        await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await page.evaluate(() =>
+          document.dispatchEvent(
+            new CustomEvent("purchase-preview", { detail: { deliver: true } }),
+          ),
+        )
+      } else if (way === "with reduced motion chosen during the reveal") {
         await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
-        if (way === "after Skip during the reveal")
-          await modal(page).getByRole("button", { name: "Skip", exact: true }).click()
-        else await page.emulateMedia({ reducedMotion: "reduce" })
+        await page.emulateMedia({ reducedMotion: "reduce" })
       }
       await expect(resultDialog(page).getByRole("heading")).toBeFocused()
       await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(0)
@@ -889,45 +938,49 @@ test.describe("submitted pack opening", () => {
         height: Math.min(from.y + from.height, to.y + to.height) - top,
       }
       expect(Math.min(box.width, box.height), "the two places overlap").toBeGreaterThan(40)
-      const shares = await page.evaluate(
+      const frames = await page.evaluate(
         async ({ jpegs, box, viewport }) => {
           const canvas = document.createElement("canvas")
           canvas.width = canvas.height = 24
           const context = canvas.getContext("2d", { willReadFrequently: true })!
-          const shares: number[] = []
+          const frames: { at: "opening" | "handoff" | "result"; share: number }[] = []
           for (const jpeg of jpegs) {
             const image = new Image()
             image.src = "data:image/jpeg;base64," + jpeg
             await image.decode()
             const scale = image.width / viewport.width
-            context.drawImage(
-              image,
-              (box.x + box.width / 4) * scale,
-              (box.y + box.height / 4) * scale,
-              (box.width / 2) * scale,
-              (box.height / 2) * scale,
-              0,
-              0,
-              24,
-              24,
-            )
-            const { data } = context.getImageData(0, 0, 24, 24)
+            const read = (x: number, y: number, width: number, height: number) => {
+              const area = [x, y, width, height].map((value) => value * scale)
+              context.drawImage(image, area[0]!, area[1]!, area[2]!, area[3]!, 0, 0, 24, 24)
+              return context.getImageData(0, 0, 24, 24).data
+            }
+            const [red, green, blue] = read(8, 8, 8, 8)
+            const at =
+              blue! > red! + 100 && blue! > green! + 100
+                ? "opening"
+                : green! > red! + 100 && green! > blue! + 100
+                  ? "handoff"
+                  : "result"
+            const { x, y, width, height } = box
+            const data = read(x + width / 4, y + height / 4, width / 2, height / 2)
             let coloured = 0
             for (let i = 0; i < data.length; i += 4)
               if (Math.min(data[i]!, data[i + 2]!) > data[i + 1]! + 60) coloured++
-            shares.push(coloured / (data.length / 4))
+            frames.push({ at, share: coloured / (data.length / 4) })
           }
-          return shares
+          return frames
         },
         { jpegs, box, viewport: page.viewportSize()! },
       )
-      const first = shares.findIndex((share) => share > 0.9)
-      expect(first, "the coin was painted").toBeGreaterThanOrEqual(0)
-      const blank = shares.flatMap((share, i) => (i > first && share < 0.5 ? [i] : []))
-      expect(blank, `painted frames without the coin, of ${first} to ${shares.length - 1}`).toEqual(
-        [],
-      )
-      await proof(page, id, "common")
+      const first = frames.findIndex(({ share }) => share > 0.9)
+      expect(frames[first]?.at, "where the coin was painted first").toBe("opening")
+      expect(frames.filter(({ at }) => at === "handoff").length).toBeGreaterThan(0)
+      const blank = frames.slice(first).filter(({ share }) => share < 0.5)
+      expect(blank, `without the coin, of ${frames.length - first} painted frames`).toEqual([])
+      expect(await page.evaluate(() => Reflect.get(window, "handoffs") as string[])).toEqual([
+        handoff,
+      ])
+      await proof(page, id, tier)
     })
 
   test("Escape during the coin handoff keeps the same result open", async ({
@@ -1889,6 +1942,35 @@ test.describe("submitted pack opening", () => {
     expect(after.timers - timers).toBeLessThan(5)
     expect(after.moves).toBe(moves)
     await proof(page, id, "grail")
+  })
+
+  test("a result that arrives while a failed opening fades sets nothing up", async ({ page }) => {
+    await page.clock.install()
+    const { deliver, releaseArt } = await visitBeforeResult(page)
+    try {
+      await packButton(page).press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      // Holds the fade, so that the result arrives in the middle of it on any machine.
+      await opening(page).evaluate((dialog) => {
+        new MutationObserver(() => {
+          if (dialog.dataset.phase === "error")
+            for (const fade of dialog.getAnimations()) fade.pause()
+        }).observe(dialog, { attributeFilter: ["data-phase"] })
+      })
+      // This sample cannot read its purchase, so the wait ends after ten seconds.
+      await page.clock.fastForward(10_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await deliver()
+      await page.waitForTimeout(300)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await expect(opening(page).locator("canvas:is(.ray, .colours)[width]")).toHaveCount(0)
+      await opening(page).evaluate((dialog) => {
+        for (const fade of dialog.getAnimations()) fade.finish()
+      })
+      await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    } finally {
+      releaseArt()
+    }
   })
 
   test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({

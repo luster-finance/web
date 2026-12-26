@@ -774,7 +774,9 @@ export function playOpening(
     }
     const prize = ready
     if (!prize || stage.aborted) return
-    if (!image || reduceMotion()) return handoff(prize, null, stage)
+    if (!image) return handoff(prize, null, stage)
+    // Reduced motion was chosen during the wait: no show, but the coin still comes before its result.
+    if (reduceMotion()) return advance()
 
     // Nothing after this waits for anything: the picture and the sound follow the same table from the same moment. With
     // the coin at hand that moment is the tear itself.
@@ -1142,11 +1144,11 @@ export function playOpening(
     }
     const prize = ready
     void bounded.then(() => (prize.settled = true))
-    if (!reduceMotion() && !advancing) {
+    if (!reduceMotion() && !advancing && phase !== "error") {
       const tier = prize.tier ?? "common"
       light.prepare(tier)
       void prize.art().then((image) => {
-        if (!image || torn || advancing || signal.aborted) return
+        if (!image || torn || advancing || phase === "error" || signal.aborted) return
         arrange = () => light.arrange(tier, lightPath(orbRestScale), () => void dress(prize, image))
         arrange()
       })

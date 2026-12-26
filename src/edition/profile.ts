@@ -178,56 +178,62 @@ export default function profile(signal: AbortSignal) {
   }
 
   function showWallet(current: NonNullable<typeof scope>, walletSignal: AbortSignal) {
+    // The first wallet fills the server's card around its controls: removing one that is being pressed, even to
+    // put it back, loses the click. Another wallet gets new ones, so a press never moves to it.
+    const served = walletCard ? null : walletBox!.querySelector(".session-other")
     const balance = h("span")
-    const add = h(
-      "button",
-      {
-        type: "button",
-        className: "btn btn-secondary",
-        onclick: (event: MouseEvent) => openDeposit(event),
-      },
-      "Add SOL",
-    )
-    const draw = h(
-      "a",
-      {
-        className: "btn btn-secondary",
-        href: "/",
-        dataset: { freeDraw: "" },
-        ariaDescribedBy: drawCost.id,
-      },
-      "Draw now",
-    )
+    const add =
+      served?.querySelector<HTMLButtonElement>(".wallet-actions button") ??
+      h("button", { type: "button", className: "btn btn-secondary" }, "Add SOL")
+    add.removeAttribute("aria-disabled")
+    add.onclick = (event) => openDeposit(event)
+    const draw =
+      served?.querySelector<HTMLAnchorElement>("a[data-free-draw]") ??
+      h(
+        "a",
+        {
+          className: "btn btn-secondary",
+          href: "/",
+          dataset: { freeDraw: "" },
+          ariaDescribedBy: drawCost.id,
+        },
+        "Draw now",
+      )
     walletCard = { balance, add, draw }
     needed = undefined
     paintBalance()
     // The first-render row may have been detached during sign-in or a language change.
     for (const label of drawCost.querySelectorAll<HTMLElement>("[data-copy]"))
       label.textContent = message(label.dataset.copy!, display().locale)
-    walletBox!.replaceChildren(
+    const summary = h(
+      "div",
+      { className: "wallet-summary" },
+      h("p", { className: "wallet-label" }, "Balance"),
+      h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
       h(
-        "div",
-        { className: "wallet-summary" },
-        h("p", { className: "wallet-label" }, "Balance"),
-        h("p", { className: "wallet-balance", ariaLive: "polite" }, balance),
-        h(
-          "p",
-          { className: "wallet-id" },
-          addressLink(current.address),
-          copyButton({
-            value: current.address,
-            isCurrent: () => !signal.aborted && walletScope() === current,
-          }),
-          h("span", { className: "wallet-network" }, "Devnet"),
-        ),
-      ),
-      h(
-        "div",
-        { className: "wallet-purchase" },
-        drawCost,
-        h("div", { className: "wallet-actions" }, add, draw),
+        "p",
+        { className: "wallet-id" },
+        addressLink(current.address),
+        copyButton({
+          value: current.address,
+          isCurrent: () => !signal.aborted && walletScope() === current,
+        }),
+        h("span", { className: "wallet-network" }, "Devnet"),
       ),
     )
+    if (served) {
+      served.querySelector(".wallet-summary")!.replaceWith(summary)
+      walletBox!.querySelector(".session-out")?.remove()
+    } else
+      walletBox!.replaceChildren(
+        summary,
+        h(
+          "div",
+          { className: "wallet-purchase" },
+          drawCost,
+          h("div", { className: "wallet-actions" }, add, draw),
+        ),
+      )
     void mountDrawCost(drawCost, walletSignal).then((cost) => {
       const price = drawPrice()
       if (!cost || price === null || walletSignal.aborted || walletScope() !== current) return

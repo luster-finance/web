@@ -155,6 +155,73 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
   }
 }
 
+async function setLoading(page: Page, loading: boolean) {
+  await page.evaluate((loading) => {
+    if (loading) sessionStorage.setItem("draw-account-loading", "1")
+    else sessionStorage.removeItem("draw-account-loading")
+    window.dispatchEvent(new Event("draw-account-test-changed"))
+  }, loading)
+}
+
+for (const from of ["/market", "/profile", "/coins/10"])
+  for (const [number, { next, signOut, reload }] of [
+    { next: bob },
+    { next: bob, signOut: true },
+    { next: bob, reload: true },
+    { next: alice, reload: true },
+  ].entries()) {
+    // A signed-out Profile has no draw link.
+    if (from === "/profile" && signOut) continue
+    test(`the sign-in session at ${from} (${number + 1})`, async ({ context, page }) => {
+      const { chain, control } = await serve(page, testChain({ buyer: next === bob ? b : a }))
+      const calls = await installSession(page, alice, null)
+      await page.goto(from + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      if (signOut) {
+        await page.evaluate(() => {
+          localStorage.setItem("privy:draw-account-fixture", "null")
+          window.dispatchEvent(new Event("draw-account-test-changed"))
+        })
+        await expect(signIn(page)).toBeVisible()
+      }
+      const tab = await context.newPage()
+      await serve(tab, testChain({ buyer: next === bob ? b : a }))
+      await installSession(tab, next, null)
+      await tab.goto("/market?lang=en")
+      await expect(account(tab)).toBeVisible()
+      await page.bringToFront()
+      if (reload) {
+        await page.evaluate(() => sessionStorage.setItem("draw-account-loading", "1"))
+        await page.reload()
+        await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+      } else await setLoading(page, true)
+      await expect(page.locator("html")).toHaveAttribute("data-session", "unknown")
+      await drawLink(page).click()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      // Gacha has started.
+      await expect
+        .poll(() => page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey))
+        .toBeNull()
+      await setLoading(page, false)
+      await expect(account(page)).toBeVisible()
+      if (next === bob) {
+        await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+        await expect(panel(page)).toBeEnabled()
+        await expect(page.getByRole("alert").filter({ hasText: "Can’t check now" })).toHaveCount(0)
+        expect(control.quoted).toHaveLength(0)
+        expect(calls.signatures).toHaveLength(0)
+        await panel(page).click()
+      }
+      await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+      if (next === bob)
+        await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "hidden")
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(calls.logins).toBe(0)
+      expect(chain.calls.sent).toBe(0)
+    })
+  }
+
 for (const from of ["/", "/market", "/coins/10"]) {
   for (const sameUser of [true, false])
     test(`a press from ${from} waits for its first wallet (${sameUser ? "same user" : "new user"})`, async ({
@@ -224,6 +291,31 @@ test("an expired Market press shows a notice after arriving at Gacha", async ({ 
   } finally {
     resume()
   }
+})
+
+test("Profile keeps the server's controls for the first wallet and none of them for the next", async ({
+  page,
+}) => {
+  await serve(page, testChain({ buyer: a }))
+  await installSession(page, alice, null)
+  await page.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+  await page.goto("/profile?lang=en")
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  const wallet = page.locator("#p-wallet")
+  const controls = wallet.locator(".wallet-actions .btn")
+  const shown = (address: string) => wallet.locator(`.wallet-id a[href*="${address}"]`)
+  await expect(controls).toHaveCount(2)
+  const served = await controls.elementHandles()
+  const connected = () => Promise.all(served.map((node) => node.evaluate((el) => el.isConnected)))
+  await changeWallet(page, alice)
+  await expect(shown(alice.address)).toBeVisible()
+  expect(await connected()).toEqual([true, true])
+  await changeWallet(page, changedWallet)
+  await expect(shown(changedWallet.address)).toBeVisible()
+  await expect(shown(alice.address)).toHaveCount(0)
+  expect(await connected()).toEqual([false, false])
+  await expect(controls).toHaveText(["Add SOL", "Draw now"])
+  await expect(controls.first()).toBeEnabled()
 })
 
 test("a Market press before the buyer is ready only shows a notice at Gacha", async ({ page }) => {

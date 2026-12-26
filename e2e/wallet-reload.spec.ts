@@ -10,6 +10,7 @@ import { short } from "../src/ui"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureWallet } from "./fixtures/wallet-reload/auth"
+import { openLanguageMenu } from "./site-menu"
 
 test.skip(!process.env.WALLET_RELOAD_E2E, "Needs the Worker built with --mode wallet-reload")
 
@@ -164,6 +165,8 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
   return { chain, control, requests }
 }
 
+type Site = Awaited<ReturnType<typeof setup>>
+
 async function signIn(page: Page) {
   await page.goto("/profile?lang=en", { waitUntil: "domcontentloaded" })
   await profile(page).getByRole("button", { name: "Sign in", exact: true }).click()
@@ -298,6 +301,197 @@ for (const path of ["/profile", "/coins/10"])
     expect(control.asked.sendTransaction).toBeUndefined()
     await returning.close()
   })
+
+for (const width of [1440, 390]) {
+  /** Opens Profile, which stays unfinished until `finish`, and moves the pointer onto its Draw now. */
+  async function aimBeforeReady(page: Page, prepare?: (site: Site) => void) {
+    await page.setViewportSize({ width, height: 844 })
+    const site = await setup(page, [linked(buyer, 20, "privy")], "buyer@example.test")
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    prepare?.(site)
+    await page.evaluate(() => sessionStorage.setItem("wallet-test-signer-ready", "false"))
+    await page.reload()
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
+    await expect(balance(page).locator(".sk")).toHaveCount(1)
+    const link = profile(page).getByRole("link", { name: "Draw now", exact: true })
+    await link.hover()
+    const finish = async () => {
+      await page.evaluate(() => {
+        sessionStorage.removeItem("wallet-test-signer-ready")
+        window.dispatchEvent(new Event("wallet-test-signers-changed"))
+      })
+      await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+      await expect(balance(page).locator(".sk")).toHaveCount(0)
+    }
+    return { ...site, link, finish }
+  }
+
+  test(`Draw now held while Profile becomes ready asks for one signature at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, finish } = await aimBeforeReady(page)
+    await page.mouse.down()
+    await finish()
+    await page.mouse.up()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 0, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+  test(`a second Draw now on the Profile that the held press is leaving asks for no second signature at ${width}px`, async ({
+    page,
+  }) => {
+    // Gacha stays on its way, also when Profile asks for it ahead of the press, so both presses land on Profile.
+    const gacha = Promise.withResolvers<void>()
+    await page.route(
+      (url) => url.pathname === "/" && url.searchParams.has("_rsc"),
+      async (route) => {
+        await gacha.promise
+        await route.fallback().catch(() => {})
+      },
+    )
+    const { control, requests, finish } = await aimBeforeReady(page)
+    const pressId = () =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null")?.id)
+    await page.mouse.down()
+    await finish()
+    await page.mouse.up()
+    await expect.poll(pressId).toBeTruthy()
+    const held = await pressId()
+    await expect(page).toHaveURL("/profile?lang=en")
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect.poll(async () => ![undefined, held].includes(await pressId())).toBe(true)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(requests.signatures).toBe(0)
+    gacha.resolve()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    expect(requests).toEqual({ connects: 0, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+
+  for (const reason of ["closed", "short of SOL"] as const)
+    test(`Draw now held while Profile becomes ready opens no wallet when the draw is ${reason} at ${width}px`, async ({
+      page,
+    }) => {
+      const { control, requests, finish } = await aimBeforeReady(page, ({ control }) => {
+        if (reason === "closed") control.intake = "stopped"
+        else control.balance = 0
+      })
+      await page.mouse.down()
+      await finish()
+      await page.mouse.up()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toHaveCount(
+        reason === "short of SOL" ? 1 : 0,
+      )
+      await expect(draw(page)).toHaveText(reason === "closed" ? "Not open now" : "Draw now")
+      await page.waitForTimeout(500)
+      expect(requests).toEqual({ connects: 0, signatures: 0 })
+      expect(control.asked.quote).toBeUndefined()
+    })
+
+  test(`Draw now released outside after Profile becomes ready does nothing at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, finish } = await aimBeforeReady(page)
+    await page.mouse.down()
+    await finish()
+    await page.getByRole("heading", { name: "Profile", exact: true }).hover()
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    expect(requests).toEqual({ connects: 0, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+  })
+
+  test(`Profile becomes ready around the focused Draw now at ${width}px`, async ({ page }) => {
+    const { link, finish } = await aimBeforeReady(page)
+    const add = profile(page).getByRole("button", { name: "Add SOL", exact: true })
+    await expect(add).toBeDisabled()
+    await link.focus()
+    await finish()
+    await expect(link).toBeFocused()
+    await expect(link).toHaveClass(/btn-primary/)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await expect(profile(page).getByText("Not signed in")).toHaveCount(0)
+    const kept = await link.elementHandle()
+    await openLanguageMenu(page)
+    await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
+    const translated = profile(page).getByRole("link", { name: "今すぐ引く", exact: true })
+    await expect(translated).toHaveAttribute("href", "/?lang=ja")
+    await expect(profile(page).getByRole("button", { name: "SOL を入れる" })).toBeVisible()
+    expect(await translated.evaluate((node, kept) => node === kept, kept)).toBe(true)
+    await openLanguageMenu(page)
+    await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
+    await expect(link).toHaveAttribute("href", "/?lang=en")
+    await add.click()
+    await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(add).toBeFocused()
+    await account(page).click()
+    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    await expect(profile(page)).toContainText("Not signed in")
+    await expect(link).toHaveCount(0)
+    await profile(page).getByRole("button", { name: "Sign in", exact: true }).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await expect(link).toHaveCount(1)
+    await expect(add).toHaveCount(1)
+  })
+}
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test("Draw now touched while Profile becomes ready asks for one signature", async ({
+    browserName,
+    page,
+  }) => {
+    test.skip(browserName !== "chromium", "Only Chromium can hold a touch from a test")
+    const { control, requests } = await setup(
+      page,
+      [linked(buyer, 20, "privy")],
+      "buyer@example.test",
+    )
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await page.evaluate(() => sessionStorage.setItem("wallet-test-signer-ready", "false"))
+    await page.reload()
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
+    const link = profile(page).getByRole("link", { name: "Draw now", exact: true })
+    const { x, y, width, height } = (await link.boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+    // At once: a touch held for half a second is a long press, which opens no link.
+    await page.evaluate(() => {
+      sessionStorage.removeItem("wallet-test-signer-ready")
+      window.dispatchEvent(new Event("wallet-test-signers-changed"))
+    })
+    expect(
+      await profile(page)
+        .getByRole("link", { name: short(address) })
+        .count(),
+    ).toBe(1)
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 0, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+})
 
 // A press on the screen that the Profile menu opens over Gacha, before Profile itself arrives.
 async function pressOverGacha(page: Page, clickCount = 1) {

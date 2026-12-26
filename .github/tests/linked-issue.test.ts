@@ -16,6 +16,22 @@ const linearUrl = "https://linear.app/luster-finance/issue/LUS-114"
 const body = template.replace("\n## Visual Proof", `\nCloses ${url}\n\n## Visual Proof`)
 const task = "- [ ] I tested the change locally."
 const nextTask = "- [ ] I added or updated automated tests, or explained why none were needed."
+const summaryStart = "<!-- This is an auto-generated comment: release notes by coderabbit.ai -->"
+const summaryEnd = "<!-- end of auto-generated comment: release notes by coderabbit.ai -->"
+const summaryHeading = "## Summary by CodeRabbit"
+const summary = `
+${summaryStart}
+
+<!-- coderabbit-ai-generated:v1 -->
+
+${summaryHeading}
+
+* **Style**
+  * Updated navigation icons.
+
+${summaryEnd}
+`
+const inSummary = (markdown: string) => `${summaryStart}\n\n${markdown}\n\n${summaryEnd}`
 
 function validate(markdown: string) {
   const dir = mkdtempSync(join(tmpdir(), "linked-issue-"))
@@ -50,6 +66,8 @@ describe("PR body validation", () => {
     ],
     ["an HTML link", body.replace(url, `<a href="${url}">issue</a>`)],
     ["a cross-section reference link", body.replace(url, "[issue][ref]") + `\n[ref]: ${url}\n`],
+    ["a CodeRabbit summary at the end", body + summary],
+    ["a CodeRabbit summary with CRLF line endings", (body + summary).replaceAll("\n", "\r\n")],
   ])("accepts %s", (_name, markdown) => {
     const result = validate(markdown)
     expect(result.status, result.stderr + result.stdout).toBe(0)
@@ -90,6 +108,22 @@ describe("PR body validation", () => {
     [
       "an HTML issue link only in image alt text",
       body.replace(url, `![<a href="${url}">issue</a>](/icon.png)`),
+    ],
+    ["a CodeRabbit heading without markers", `${body}\n${summaryHeading}\n`],
+    ["a CodeRabbit summary without its end marker", body + summary.replace(summaryEnd, "")],
+    ["a CodeRabbit summary without its start marker", body + summary.replace(summaryStart, "")],
+    [
+      "a CodeRabbit marker with other text on its line",
+      body + summary.replace(summaryStart, `${summaryStart} note`),
+    ],
+    ["an extra heading after a CodeRabbit summary", `${body}${summary}\n## Extra\n`],
+    [
+      "a template heading only in a CodeRabbit summary",
+      body.replace("## ELI5", inSummary("## ELI5")),
+    ],
+    [
+      "an issue URL only in a CodeRabbit summary",
+      body.replace(`Closes ${url}`, inSummary(`Closes ${url}`)),
     ],
   ])("rejects %s", (_name, markdown) => {
     const result = validate(markdown)

@@ -11,6 +11,7 @@ import type { Pool, PurchaseState } from "../gacha/purchase-view"
 import {
   canSignTransaction,
   embeddedWalletSession,
+  isEmbeddedWallet,
   isWalletCancellation,
   signTransaction,
 } from "../privy"
@@ -136,6 +137,7 @@ export async function purchaseSource({
         record,
         active,
         canSign: () => canSignTransaction(wallet),
+        embeddedWallet: () => isEmbeddedWallet(wallet),
         signal,
         quote: requestDrawQuote,
         readPublished: evidence.fetchPublishedProof,

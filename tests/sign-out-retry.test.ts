@@ -1,29 +1,29 @@
-import { afterAll, beforeEach, expect, mock, test } from "bun:test"
+import { afterAll, beforeEach, expect, spyOn, test } from "bun:test"
 
+import * as notice from "../src/operation-notice"
 import { connectedWallet } from "../src/wallet-access"
+import { loadPrivyProvider } from "./load-privy-provider"
 
 let retry: (() => void) | undefined
 let logouts = 0
 let failures = 0
-void mock.module("../src/operation-notice", () => ({
-  showOperationFailure: (_: string, run: () => void) => {
-    retry = run
-  },
-}))
-void mock.module("../src/privy-provider", () => ({
-  start: async () => {},
-  logout: async () => {
-    logouts++
-    if (failures-- > 0) throw new Error("offline")
-  },
-}))
-
 const priorLocation = Object.getOwnPropertyDescriptor(globalThis, "location")
 Object.defineProperty(globalThis, "location", {
   configurable: true,
   value: new URL("http://localhost/"),
 })
 const { finishLogin, publishProviderSession, session, signOut } = await import("../src/privy")
+const provider = await loadPrivyProvider()
+const spies = [
+  spyOn(notice, "showOperationFailure").mockImplementation((_, run) => {
+    retry = run
+  }),
+  spyOn(provider, "start").mockResolvedValue(undefined),
+  spyOn(provider, "logout").mockImplementation(async () => {
+    logouts++
+    if (failures-- > 0) throw new Error("offline")
+  }),
+]
 
 let visitor = 0
 const signedInWith = (address: string) =>
@@ -31,7 +31,7 @@ const signedInWith = (address: string) =>
     {
       ready: true,
       authenticated: true,
-      user: { id: `visitor-${visitor}`, email: null, method: "wallet" },
+      user: { id: `visitor-${visitor}`, email: null },
       wallets: [connectedWallet(address, "Synthetic")],
     },
     [{ address, label: "Synthetic", client: "phantom", verifiedAt: undefined }],
@@ -50,6 +50,7 @@ beforeEach(async () => {
 // Test files share one session module.
 afterAll(() => {
   publishProviderSession({ ready: true, authenticated: false, user: null, wallets: [] }, [])
+  for (const spy of spies) spy.mockRestore()
   if (priorLocation) Object.defineProperty(globalThis, "location", priorLocation)
   else Reflect.deleteProperty(globalThis, "location")
 })

@@ -1,5 +1,6 @@
-// The `test` of every browser test that CI requires. It fails a test whose page or Worker reaches an outside address,
-// so a result never depends on Devnet, a live API or another service. A request answered by `page.route` stays inside.
+// The `test` of every browser test that CI requires. It fails a test whose page, Worker or own code reaches an outside
+// address, so a result never depends on Devnet, a live API or another service. A request answered by `page.route`
+// stays inside. docs/TECHNOLOGY.md lists what this does not see.
 import { execFileSync } from "node:child_process"
 import { createServer } from "node:http"
 import { createServer as createSecureServer } from "node:https"
@@ -9,7 +10,7 @@ import { text } from "node:stream/consumers"
 import { test as base } from "@playwright/test"
 
 import { outboundPath } from "./fixtures/worker/files.ts"
-import { answer } from "./outside"
+import { answer, answers } from "./outside"
 
 const loopback = ["127.0.0.1", "localhost", "[::1]"]
 /** A run against a deployed site reads that site's data on purpose. Such a run is never part of the required checks. */
@@ -17,14 +18,33 @@ const deployed = ["BASE_URL", "DESIGN_REVIEW_URL", "PR_PREVIEW_URL", "DEMO_PREVI
   (name) => process.env[name] && !loopback.includes(new URL(process.env[name]).hostname),
 )
 
-type Outbound = { proxy: string; reached: string[]; previous: string }
+/**
+ * Connections that a browser opens for itself, with no page asking. They stay closed like any other, but only a request
+ * through them fails a test. Add one only after a run showed it.
+ */
+const ownConnections: Record<string, Record<string, string>> = {
+  chromium: {
+    "accounts.google.com": "A full Chromium profile looks for a signed-in Google account.",
+  },
+}
 
-/** Fails when the page, or the test Worker at `origin`, asked for an outside address since the last check. */
-export async function checkOutside(origin: string, when: string, page: string[] = []) {
+type Reached = { page: string[]; code: string[] }
+type Outbound = { proxy: string; reached: Reached; previous: string }
+
+/** Fails when the page, the test's code or the test Worker at `origin` asked for an outside address since the last check. */
+export async function checkOutside(
+  origin: string,
+  when: string,
+  { page, code }: Reached = { page: [], code: [] },
+) {
   const response = await fetch(origin + outboundPath)
   // A server started with `bun run start` has no such list. The required checks start e2e/serve.ts.
   const worker = response.ok ? ((await response.json()) as string[]) : []
-  const reached = Object.entries({ "The page": page, "The Worker": worker })
+  const reached = Object.entries({
+    "The page": page,
+    "The Worker": worker,
+    "The test's code": code,
+  })
     .filter(([, addresses]) => addresses.length)
     .map(
       ([source, addresses]) =>
@@ -49,12 +69,14 @@ function certificate() {
   return { key: pem, cert: pem }
 }
 
+const drain = ({ page, code }: Reached): Reached => ({ page: page.splice(0), code: code.splice(0) })
+
 export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
   outbound: [
-    // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright reads the fixtures from this pattern.
-    async ({}, use) => {
-      const reached: string[] = []
-      const refuse = (address: string) => void reached.push(address)
+    async ({ browserName }, use) => {
+      const reached: Reached = { page: [], code: [] }
+      const refuse = (address: string) => void reached.page.push(address)
+      const connection = (host: string) => `a connection to ${host}`
       const outside = createSecureServer(certificate(), async (request, response) => {
         const url = new URL(`https://${request.headers.host}${request.url}`)
         const body = await text(request)
@@ -68,6 +90,9 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
         const found = answer(request.method!, url, body)
         if (found)
           return response.writeHead(200, { ...headers, "content-type": found.type }).end(found.body)
+        // The request says more than its connection did.
+        const opened = reached.page.indexOf(connection(url.host))
+        if (opened >= 0) reached.page.splice(opened, 1)
         refuse(`${request.method} ${url.origin}${url.pathname} ${body.slice(0, 200)}`.trim())
         response.writeHead(502, headers).end()
       })
@@ -75,19 +100,35 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
       const proxy = createServer((request, response) => {
         refuse(`${request.method} ${request.url}`)
         response.writeHead(502).end()
-      }).on("connect", (_request, client: Socket) => {
+      }).on("connect", ({ url: target }, client: Socket) => {
+        // Recorded here because a page that refuses the certificate below, or speaks no TLS, sends no request.
+        const { host } = new URL(`https://${target}`)
+        if (!Object.hasOwn(answers, host) && !ownConnections[browserName]?.[host])
+          refuse(connection(host))
         client.on("error", () => {})
         client.write("HTTP/1.1 200 Connection Established\r\n\r\n")
         outside.emit("connection", client)
       })
       await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve))
       const { port } = proxy.address() as AddressInfo
+      // The proxy does not carry what the test itself fetches.
+      const { fetch } = globalThis
+      if (!deployed)
+        globalThis.fetch = (async (input, init) => {
+          const url = new URL(input instanceof Request ? input.url : input)
+          if (!url.protocol.startsWith("http") || loopback.includes(url.hostname))
+            return fetch(input, init)
+          reached.code.push(url.origin + url.pathname)
+          throw new TypeError(`A test cannot reach ${url.origin}`)
+        }) as typeof fetch
       await use({ proxy: `http://127.0.0.1:${port}`, reached, previous: "" })
+      globalThis.fetch = fetch
       outside.closeAllConnections()
       proxy.closeAllConnections()
       proxy.close()
     },
-    { scope: "worker" },
+    // Before any hook of a file, so a fetch there is refused too.
+    { scope: "worker", auto: true },
   ],
   proxy: async ({ outbound, proxy }, use) =>
     use(deployed ? proxy : { server: outbound.proxy, bypass: loopback.join() }),
@@ -96,11 +137,12 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
     async ({ outbound, baseURL }, use, { title }) => {
       if (deployed) return use()
       // An index update can outlive the test whose read started it.
-      const { previous } = outbound
-      await checkOutside(baseURL!, previous ? `after "${previous}"` : `before "${title}"`)
+      const { previous, reached } = outbound
+      const when = previous ? `after "${previous}"` : `before "${title}"`
+      await checkOutside(baseURL!, when, drain(reached))
       await use()
       outbound.previous = title
-      await checkOutside(baseURL!, `during "${title}"`, outbound.reached.splice(0))
+      await checkOutside(baseURL!, `during "${title}"`, drain(reached))
     },
     { auto: true },
   ],

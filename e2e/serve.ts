@@ -29,9 +29,10 @@ await writeFile(
 const database = (JSON.parse(await readFile(configPath, "utf8")) as { d1_databases?: unknown[] })
   .d1_databases
 if (database?.length)
+  // The step of a deploy, as `bun run start` takes it. A failure prints its reason and no server starts.
   execFileSync(
-    "node_modules/.bin/wrangler",
-    ["d1", "migrations", "apply", "INDEX_DB", "--local", "--config", configPath].concat(
+    "bun",
+    ["scripts/prepare-index.ts", "--local", "--config", configPath].concat(
       "--persist-to",
       join(root, ".wrangler/state"),
     ),

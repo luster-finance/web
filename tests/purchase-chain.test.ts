@@ -11,6 +11,7 @@ import {
   PACKET_DATA_SIZE,
   PublicKey,
   SendTransactionError,
+  SolanaJSONRPCError,
   SystemProgram,
   Transaction,
   TransactionInstruction,
@@ -1663,6 +1664,22 @@ describe("when nobody can tell whether it arrived", () => {
       expect(next.wallet.asked).toBe(0)
     },
   )
+
+  test("a refund restored from its copy links a version 1 transaction that paid it back", async () => {
+    const { rpc, open, payout, comeBack } = await refundWithoutClosure()
+    const read = rpc.getTransaction.bind(rpc)
+    rpc.getTransaction = async (
+      signature: string,
+      options?: { maxSupportedTransactionVersion?: number },
+    ) => {
+      if (signature === payout && !options?.maxSupportedTransactionVersion)
+        throw new SolanaJSONRPCError({ code: -32015, message: "Transaction version (1)" })
+      return read(signature)
+    }
+    const next = await comeBack()
+    expect(next.view().notice).toMatchObject({ about: "refunded", signature: payout })
+    expect(next.record.read().refunds).toEqual([savedRefund(open, payout)])
+  })
 
   type Refund = Awaited<ReturnType<typeof refundWithoutClosure>>
   const unreadablePayouts: Record<string, (refund: Refund) => void> = {

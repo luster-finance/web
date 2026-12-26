@@ -3,12 +3,14 @@ import { describe, expect, jest, spyOn, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
 import { PublicKey } from "@solana/web3.js"
+import bs58 from "bs58"
 
 import { settlements } from "../src/edition/recent-draws"
 import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
 import { handleV3 } from "../worker/v3/api.ts"
 import {
   availableSerials,
+  CORE_PROGRAM,
   decodeAsset,
   decodePool,
   eventKind,
@@ -16,7 +18,7 @@ import {
 } from "../worker/v3/decode.ts"
 import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
-import type { IndexDb, IndexEnv, Statement } from "../worker/v3/types"
+import type { ChainTransaction, IndexDb, IndexEnv, Statement } from "../worker/v3/types"
 import { testChain } from "./purchase-fixture"
 import {
   ALL,
@@ -76,6 +78,43 @@ const api = async <const P extends string>(env: IndexEnv, path: P, at = 2_000_00
 }
 const log = (name: string) => `Program log: Instruction: ${name}`
 
+const endpoint = "https://rpc.example/private-key"
+const second = "https://second.example/private-key"
+/**
+ * The chain behind the index's own JSON-RPC client. As a validator does, it refuses a transaction whose version is
+ * above the one the request allows. An entry of `answers` replaces the first endpoint's reply for its signature.
+ */
+const served = (chain: ReturnType<typeof fakeChain>, urls = [endpoint]) => {
+  const answers = new Map<string, () => Response>()
+  const direct = chain.rpc
+  const rpc = rpcClient(
+    urls,
+    async (url, init) => {
+      const { method, params } = JSON.parse(init.body as string) as {
+        method: string
+        params: [string, { maxSupportedTransactionVersion?: number }?]
+      }
+      const body = (reply: object) => Response.json({ jsonrpc: "2.0", id: 1, ...reply })
+      if (method === "getTransaction") {
+        const [signature, { maxSupportedTransactionVersion: highest = -1 } = {}] = params
+        const answer = url === endpoint && answers.get(signature)
+        if (answer) return answer()
+        const { version } = chain.txs.find((tx) => tx.signature === signature)?.json ?? {}
+        if (typeof version === "number" && version > highest)
+          return body({
+            error: {
+              code: -32015,
+              message: `Transaction version (${version}) is not supported by the requesting client. ${endpoint}`,
+            },
+          })
+      }
+      return body({ result: await direct.call(method, params) })
+    },
+    async () => {},
+  )
+  return { rpc, answers }
+}
+
 describe("decoders", () => {
   test("the index follows the same PDAs as the drawing wallet", async () => {
     const { poolAddress, collectionAddress, assetAddress } =
@@ -121,7 +160,9 @@ describe("decoders", () => {
     const chain = fakeChain()
     chain.settle(10)
     const read = readTransaction(chain.txs[0].json, config.programId)
-    expect(read.core).toEqual([{ kind: "transfer", asset: addr.assets[9], owner: buyer }])
+    expect(read.core).toEqual([
+      { kind: "transfer", asset: addr.assets[9], authority: addr.pool, owner: buyer },
+    ])
     expect(eventKind(read)).toBe("settle")
   })
   for (const [name, core, kind] of [
@@ -142,7 +183,7 @@ describe("decoders", () => {
         eventKind({
           ...readTransaction(fakeChain().transfer(10, buyer).json, config.programId),
           names: name ? [name] : [],
-          core: core ? [{ kind: core, asset: addr.assets[9], owner: buyer }] : [],
+          core: core ? [{ kind: core, asset: addr.assets[9], authority: buyer, owner: buyer }] : [],
         }),
       ).toBe(kind)
     })
@@ -169,6 +210,325 @@ describe("decoders", () => {
     ).toBe("request")
     expect(kind(settled, ran(stranger, [log("SettleEcvrf")]))).toBe("transfer")
   })
+})
+
+describe("version 1 transactions", () => {
+  test("a recorded transaction reads into its accounts, calls and instruction names", async () => {
+    const tx = (await Bun.file("tests/fixtures/transaction-v1.json").json()) as ChainTransaction
+    expect(tx.version).toBe(1)
+    const program = "DwnaUnQcmQGnxgvSnXvWcWpSC6NQvtVpfHfcSEsTbcm5"
+    const read = readTransaction(tx, program)
+    expect(read).toEqual({
+      keys: tx.transaction.message.accountKeys,
+      core: [],
+      names: ["CloseOrderProgress"],
+      ok: true,
+      slot: 537036156,
+      blockTime: tx.blockTime!,
+    })
+    expect(eventKind(read)).toBe("other")
+    expect(eventKind(readTransaction(tx, config.programId))).toBe("other")
+  })
+
+  const start = async (urls?: string[]) => {
+    const { db, chain, env } = setup()
+    const { rpc, answers } = served(chain, urls)
+    chain.rpc = rpc
+    let at = 1_000_000
+    const run = () =>
+      runIndex({
+        db,
+        rpc,
+        config,
+        fetchMetadata,
+        clock: () => (at += 1000),
+        pause: async () => {},
+      })
+    chain.seed()
+    await run()
+    const rows = async () => [
+      (
+        await db
+          .prepare(
+            "SELECT signature, slot, block_time, ok, kind, assets FROM v3_events ORDER BY signature",
+          )
+          .all()
+      ).results,
+      (await db.prepare("SELECT * FROM v3_transfers ORDER BY signature, asset").all()).results,
+      (await db.prepare("SELECT * FROM v3_queue").all()).results,
+    ]
+    const owners = async (serial: number) =>
+      (await api(env, `/assets/${serial}`)).history.map(({ from, to }) => [from, to])
+    /** What an operator runs once the Worker reads the version. See docs/TECHNOLOGY.md. */
+    const requeue = async () => {
+      for (const sql of readFileSync("worker/v3/requeue-unread.sql", "utf8").split(/;\s*$/m))
+        if (sql.trim()) await db.prepare(sql).run()
+    }
+    return { chain, db, env, answers, run, rows, owners, requeue }
+  }
+
+  test("a version 1 settlement is read, and so is the transaction after it", async () => {
+    const { chain, env, run, owners } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 1
+    const next = chain.transfer(10, stranger)
+    expect(await run()).toMatchObject({ events: 2, backlog: 0, historyError: null })
+    const list = await api(env, "/events?limit=50")
+    expect(settlements(list).map(({ signature, serial }) => [signature, serial])).toEqual([
+      [settled.signature, 10],
+    ])
+    expect(list.items[0]).toMatchObject({ signature: next.signature, kind: "transfer" })
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+  })
+
+  test("an unread version is recorded with its reason and logged, and later history continues", async () => {
+    const { chain, env, run, owners } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    const next = chain.transfer(10, stranger)
+    const later = chain.transfer(10, buyer)
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({ events: 2, backlog: 0 })
+      expect(logged.mock.calls).toEqual([
+        [
+          "Index transaction not read",
+          JSON.stringify({
+            signature: settled.signature,
+            slot: settled.slot,
+            reason: "unsupported-version",
+            source: "pool",
+          }),
+        ],
+      ])
+    } finally {
+      logged.mockRestore()
+    }
+    expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+      slot: settled.slot,
+      ok: false,
+      kind: "unsupported-version",
+    })
+    expect((await api(env, `/tx/${next.signature}`)).indexed).toBe(true)
+    // The coin's owner before `next` is in the unread transaction, so it is unknown and never the pool.
+    expect(await owners(10)).toEqual([
+      [stranger, buyer],
+      [null, stranger],
+      [null, addr.pool],
+    ])
+    expect(later.slot).toBeGreaterThan(next.slot)
+    expect(await run()).toMatchObject({ events: 0, backlog: 0, historyError: null })
+  })
+
+  test("reading recorded transactions again fills them in, and a second time adds nothing", async () => {
+    const { chain, run, rows, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    chain.transfer(10, stranger)
+    chain.ecvrf.settle(11)
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      await run()
+      const skipped = await rows()
+      // Still unread: the same record again.
+      await requeue()
+      await run()
+      expect(await rows()).toEqual(skipped)
+      settled.json.version = 1
+      await requeue()
+      await requeue()
+      await run()
+    } finally {
+      logged.mockRestore()
+    }
+    const filled = await rows()
+    expect(filled.map((table) => table.length)).toEqual([4, 103, 0])
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+    await requeue()
+    await run()
+    expect(await rows()).toEqual(filled)
+  })
+
+  const rpcError = (code: number) => () =>
+    Response.json({ jsonrpc: "2.0", id: 1, error: { code, message: "Refused" } })
+  for (const code of [-32015, -32602])
+    test(`an RPC that answers ${code} leaves the transaction to the next one`, async () => {
+      const { chain, answers, env, run } = await start([endpoint, second])
+      const settled = chain.ecvrf.settle(10)
+      answers.set(settled.signature, rpcError(code))
+      expect(await run()).toMatchObject({ events: 1, backlog: 0, historyError: null })
+      expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({ kind: "settle" })
+    })
+
+  for (const [reply, answer] of [
+    ["is offline", () => Promise.reject(new TypeError("offline")) as never],
+    ["is rate-limited", () => new Response("", { status: 429 })],
+    ["refuses the request", rpcError(-32602)],
+  ] as [string, () => Response][])
+    test(`a version is unread only when every RPC says so, not while one ${reply}`, async () => {
+      const { chain, answers, env, run } = await start([endpoint, second])
+      const settled = chain.ecvrf.settle(10)
+      settled.json.version = 2
+      answers.set(settled.signature, answer)
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        expect(await run()).toMatchObject({ events: 0, backlog: 1 })
+        expect((await api(env, `/tx/${settled.signature}`)).indexed).toBe(false)
+        answers.clear()
+        expect(await run()).toMatchObject({ events: 0, backlog: 0 })
+      } finally {
+        logged.mockRestore()
+      }
+      expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+        kind: "unsupported-version",
+      })
+    })
+
+  test("a settlement comes from the pool, also after an unrelated unread transaction", async () => {
+    const { chain, run, owners, requeue } = await start()
+    chain.noise(1)
+    chain.txs.at(-1)!.json.version = 2
+    chain.ecvrf.settle(10)
+    chain.ecvrf.settle(11)
+    const next = chain.transfer(11, stranger)
+    const expected = [
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ]
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({ events: 3, backlog: 0 })
+      expect(await owners(10)).toEqual(expected)
+      expect(await owners(11)).toEqual([[buyer, stranger], ...expected])
+      expect(next.slot).toBe(chain.slot)
+      await requeue()
+      await run()
+      expect(await owners(10)).toEqual(expected)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test("a coin that moves twice in one transaction ends with its last receiver", async () => {
+    const { chain, run, owners } = await start()
+    // The pool sends coin 10 to the buyer in a call of the first instruction. The second one sends it on.
+    const { json } = chain.ecvrf.settle(10)
+    const { accountKeys, instructions } = json.transaction.message
+    accountKeys.push(stranger)
+    const at = (key: string) => accountKeys.indexOf(key)
+    instructions.push({
+      programIdIndex: at(CORE_PROGRAM),
+      accounts: [addr.assets[9], addr.collection, buyer, buyer, stranger].map(at),
+      data: bs58.encode(Buffer.from([14, 0])),
+    })
+    chain.owners[9] = stranger
+    await run()
+    expect((await owners(10))[0]).toEqual([addr.pool, stranger])
+    // Two instructions of the holder: back to the buyer, then to the pool.
+    const twice = chain.transfer(10, buyer).json.transaction.message
+    twice.accountKeys.push(addr.pool)
+    twice.instructions.push({
+      ...twice.instructions[0]!,
+      accounts: [3, 1, 4, 4, twice.accountKeys.length - 1],
+    })
+    chain.owners[9] = addr.pool
+    await run()
+    expect((await owners(10))[0]).toEqual([stranger, addr.pool])
+    chain.settle(10)
+    await run()
+    expect((await owners(10))[0]).toEqual([addr.pool, buyer])
+  })
+
+  test("a transaction the RPC did not return can be read again", async () => {
+    const { chain, answers, env, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    answers.set(settled.signature, () => Response.json({ jsonrpc: "2.0", id: 1, result: null }))
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 5; i++) await run()
+    } finally {
+      logged.mockRestore()
+    }
+    expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+      kind: "unavailable",
+    })
+    answers.clear()
+    await requeue()
+    expect(await run()).toMatchObject({ events: 1, backlog: 0 })
+    expect((await owners(10))[0]).toEqual([addr.pool, buyer])
+  })
+
+  test("reading a settlement again corrects a later transfer recorded as from the pool", async () => {
+    const { chain, db, answers, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    const next = chain.transfer(10, stranger)
+    answers.set(settled.signature, () => Response.json({ jsonrpc: "2.0", id: 1, result: null }))
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 5; i++) await run()
+    } finally {
+      logged.mockRestore()
+    }
+    // An earlier Worker took the previous owner from the transfer before the settlement.
+    await db
+      .prepare("UPDATE v3_transfers SET from_owner = ? WHERE signature = ?")
+      .bind(addr.pool, next.signature)
+      .run()
+    answers.clear()
+    await requeue()
+    expect(await run()).toMatchObject({ events: 1, backlog: 0 })
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+  })
+
+  for (const [failure, answer] of [
+    ["a network failure", () => Promise.reject(new TypeError("offline")) as never],
+    ["an HTTP error", () => new Response("", { status: 503 })],
+    ["a reply that is not JSON", () => new Response("<html>")],
+    ["a reply without a transaction", () => Response.json({ jsonrpc: "2.0", id: 1, result: {} })],
+    [
+      "another RPC error",
+      () =>
+        Response.json({
+          jsonrpc: "2.0",
+          id: 1,
+          error: { code: -32602, message: "Invalid params" },
+        }),
+    ],
+    [
+      "an error without a message",
+      () => Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32015 } }),
+    ],
+  ] as [string, () => Response][])
+    test(`${failure} keeps the transaction and everything after it queued`, async () => {
+      const { chain, answers, env, run } = await start()
+      const settled = chain.ecvrf.settle(10)
+      const next = chain.transfer(10, stranger)
+      answers.set(settled.signature, answer)
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        for (let i = 0; i < 6; i++) expect(await run()).toMatchObject({ events: 0, backlog: 2 })
+      } finally {
+        logged.mockRestore()
+      }
+      expect((await api(env, `/tx/${settled.signature}`)).indexed).toBe(false)
+      answers.clear()
+      expect(await run()).toMatchObject({ events: 2, backlog: 0, historyError: null })
+      expect((await api(env, `/tx/${next.signature}`)).transfers).toMatchObject([
+        { from: buyer, to: stranger },
+      ])
+    })
 })
 
 describe("index schema", () => {
@@ -603,6 +963,7 @@ describe("index runs", () => {
     await run()
     const lost = chain.settle(4)
     const later = chain.settle(5)
+    chain.transfer(4, stranger)
     const batch = chain.rpc.batch
     chain.rpc.batch = async (calls) =>
       calls[0][0] === "getTransaction" && calls[0][1][0] === lost ? [null] : batch(calls)
@@ -611,6 +972,7 @@ describe("index runs", () => {
     expect(r.historyError).toContain("recorded as unavailable")
     expect((await api(env, `/tx/${later}`)).indexed).toBe(true)
     expect((await api(env, `/tx/${lost}`)).event).toMatchObject({ kind: "unavailable", ok: false })
+    expect((await api(env, "/assets/4")).history[0]).toMatchObject({ from: null, to: stranger })
     expect(r.backlog).toBe(0)
   })
   test("a run that lost its lease cannot overwrite the newer run", async () => {

@@ -168,6 +168,9 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 - Workerの`cloudflare:sockets`と`node:net`の接続。`new WebSocket`は失敗するが、記録されない
 - 固定の返事を持つ宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
 - 最後の試験が終わった後に届いた通信。画面と試験のコードの通信は止まり、Workerの`fetch`も失敗するが、報告する試験がない
+- 固定の返事を持つ宛先への要求のうち、試験が終わってから次の試験が始まるまでに届いたもの。返事がなくても数えない。Playwrightは、`page.route`が答えている途中の要求を、ページを閉じる時に外へ流すため
+
+同じ漏れは、通信中のページを試験の途中で閉じた時や読み込み直した時にも起きる。その場合は試験が落ちる。
 
 新しい宛先を読むアプリの変更では、`e2e/outside.ts`か`files.ts`に返事を足す。`e2e/`のファイルは`test`を`./test`(固定のデータを変える時は`./display-worker`)から読む。Playwrightから直接読むと`bun run lint`が落ちる(動的な`import()`と`require`は見つけられない)。手で動かす`purchase.devnet`と`deployment-stages`は対象外。`BASE_URL`などに配信済みのURLを渡した時は、そのサイトのデータを読む確認なので見張らない。
 

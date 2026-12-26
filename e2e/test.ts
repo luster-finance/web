@@ -30,7 +30,7 @@ const ownConnections: Record<string, Record<string, string>> = {
 }
 
 type Reached = { page: string[]; code: string[] }
-type Outbound = { proxy: string; reached: Reached; previous: string }
+type Outbound = { proxy: string; reached: Reached; previous: string; ended: boolean }
 
 /** Fails when the page, the test's code or the test Worker at `origin` asked for an outside address since the last check. */
 export async function checkOutside(
@@ -76,6 +76,7 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
   outbound: [
     async ({ browserName }, use) => {
       const reached: Reached = { page: [], code: [] }
+      const outbound: Outbound = { proxy: "", reached, previous: "", ended: false }
       const refuse = (address: string) => void reached.page.push(address)
       const connection = (host: string) => `a connection to ${host}`
       const outside = createSecureServer(certificate(), async (request, response) => {
@@ -91,6 +92,9 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
         const found = answer(request.method!, url, body)
         if (found)
           return response.writeHead(200, { ...headers, "content-type": found.type }).end(found.body)
+        // Closing a page lets go of the requests that `page.route` was still answering, so they arrive here.
+        if (outbound.ended && Object.hasOwn(answers, url.host))
+          return response.writeHead(502, headers).end()
         // The request says more than its connections did.
         reached.page = reached.page.filter((address) => address !== connection(url.host))
         refuse(`${request.method} ${url.origin}${url.pathname} ${body.slice(0, 200)}`.trim())
@@ -110,7 +114,7 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
         outside.emit("connection", client)
       })
       await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve))
-      const { port } = proxy.address() as AddressInfo
+      outbound.proxy = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
       // The proxy does not carry what the test itself fetches.
       const { fetch } = globalThis
       if (!deployed)
@@ -121,7 +125,7 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
           reached.code.push(url.origin + url.pathname)
           throw new TypeError(`A test cannot reach ${url.origin}`)
         }) as typeof fetch
-      await use({ proxy: `http://127.0.0.1:${port}`, reached, previous: "" })
+      await use(outbound)
       globalThis.fetch = fetch
       outside.closeAllConnections()
       proxy.closeAllConnections()
@@ -134,13 +138,16 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
     use(deployed ? proxy : { server: outbound.proxy, bypass: loopback.join() }),
   ignoreHTTPSErrors: async ({ ignoreHTTPSErrors }, use) => use(ignoreHTTPSErrors || !deployed),
   insideOnly: [
-    async ({ outbound, baseURL }, use, { title }) => {
+    async ({ outbound, baseURL, context }, use, { title }) => {
+      void context // Named so that its pages close after `ended` is set.
       if (deployed) return use()
       // An index update can outlive the test whose read started it.
       const { previous, reached } = outbound
       const when = `${previous && `after "${previous}" and `}before "${title}"`
       await checkOutside(baseURL!, when, drain(reached))
+      outbound.ended = false
       await use()
+      outbound.ended = true
       outbound.previous = title
       await checkOutside(baseURL!, `during "${title}"`, drain(reached))
     },

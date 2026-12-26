@@ -904,7 +904,7 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
+    await expect(page.getByRole("menu", { name: "Menu" })).toContainText("cGf")
   })
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {

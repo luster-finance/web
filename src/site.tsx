@@ -9,7 +9,7 @@ import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
 import { pages, pageFor, type PagePath } from "./routes"
-import { publicSiteLinks, SiteLinks } from "./site-links"
+import { guideLinks, publicSiteLinks, SiteLinks } from "./site-links"
 
 const navIcons = {
   "/": "M12 22v-7m7-3v6.5a1 1 0 0 1-.5.9l-6 3a1 1 0 0 1-1 0l-6-3a1 1 0 0 1-.5-.9V12m7-9L4 7.5l8 4.5 8-4.5L12 3ZM4 7.5l-3 4 8 4.5 3-4 3 4 8-4.5-3-4",
@@ -80,7 +80,7 @@ export async function Site({ children }: { children: ReactNode }) {
               </div>
             }
           >
-            <SiteLinks display={d} links={publicSiteLinks} placement="menu" />
+            <SiteLinks display={d} links={[...guideLinks, ...publicSiteLinks]} placement="menu" />
           </SiteMenu>
         </div>
       </header>

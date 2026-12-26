@@ -3,7 +3,7 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
 import { markDocument } from "./same-document"
-import { openLanguageMenu } from "./site-menu"
+import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
@@ -27,7 +27,7 @@ const trigger = (page: Page) => page.locator(".account-trigger")
 const depositSheet = (page: Page, lang: Locale) =>
   page.getByRole("dialog", { name: message("Add SOL", lang), exact: true })
 
-/** Opens the deposit sheet from the address menu, the header's only route to it. */
+/** Opens the deposit sheet from the menu, the header's only route to it. */
 async function openDeposit(page: Page, lang: Locale, input: "pointer" | "keyboard", touch = false) {
   const add = page.getByRole("menuitem", { name: message("Add SOL", lang), exact: true })
   if (input === "keyboard") {
@@ -44,14 +44,8 @@ async function openDeposit(page: Page, lang: Locale, input: "pointer" | "keyboar
     else await trigger(page).click()
     // Playwright scrolls the page when it clicks a row that is still moving.
     await page
-      .locator("#account-menu")
-      .evaluate((menu) =>
-        Promise.all(
-          [menu, menu.closest("dialog")].flatMap(
-            (element) => element?.getAnimations().map((motion) => motion.finished) ?? [],
-          ),
-        ),
-      )
+      .locator("#site-menu-panel")
+      .evaluate((menu) => Promise.all(menu.getAnimations().map((motion) => motion.finished)))
     if (touch) await add.tap()
     else await add.click()
   }
@@ -337,7 +331,7 @@ for (const lang of ["en", "ja"] as const) {
           "page",
         )
         await openLanguageMenu(page)
-        await expect(page.locator("#site-menu-panel").getByRole("menuitem")).toHaveCount(3)
+        await expect(page.locator(".menu-languages").getByRole("menuitem")).toHaveCount(3)
       }
     }
   })
@@ -377,26 +371,54 @@ for (const lang of ["en", "ja"] as const) {
   })
 }
 
-for (const [action, held] of [
-  ["Retry", undefined],
-  ["Close", undefined],
-  ["Retry", "mouse"],
-  ["Close", "mouse"],
-  ["Retry", "finger"],
-  ["Close", "finger"],
-] as const) {
+for (const action of ["Retry", "Close"] as const)
+  test(`${action} on a failed sign-out works while the menu is still closing`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await visit(page, "logout-error", "en")
+    await openMenu(page)
+    const panel = page.locator("#site-menu-panel")
+    await expect(panel).toHaveCSS("transform", "none")
+    // Hold the exit where it starts, so the press lands inside it at any machine speed.
+    await page.evaluate(() => {
+      const panel = document.getElementById("site-menu-panel")!
+      const hold = () => {
+        if (panel.hasAttribute("data-open")) return requestAnimationFrame(hold)
+        for (const motion of panel.getAnimations()) motion.pause()
+      }
+      requestAnimationFrame(hold)
+    })
+    await panel.getByRole("menuitem", { name: "Sign out" }).click()
+    const toast = page.locator(".operation-toast")
+    await expect(toast.getByRole("alert")).toHaveText("Couldn’t sign out.")
+    await toast.getByRole("button", { name: action }).click()
+    await expect(toast).toHaveCount(0)
+    if (action === "Retry") {
+      await expect(page.locator(".account .sign-in")).toBeVisible()
+      await expect(panel.locator("#menu-account, #menu-sign-out")).toHaveText(["", ""])
+    } else await expect(trigger(page)).toBeVisible()
+    await panel.evaluate((element) => {
+      for (const motion of element.getAnimations()) motion.play()
+    })
+    await expect(panel).toBeHidden()
+  })
+
+for (const held of [undefined, "mouse", "finger"] as const) {
   // LUS-169: the browser sends no click when the notice changes its place in the page between the press and the release.
   // A finger's click comes a moment after the release, and lands beside the button when the notice has moved by then.
   const when = held
-    ? `when the account sheet's exit ends during the press of a ${held}`
-    : "while the account sheet is still closing"
-  test(`${action} on a notice works ${when}`, async ({ context, browserName }) => {
+    ? `when Add SOL's exit ends during the press of a ${held}`
+    : "while Add SOL is still closing"
+  test(`Close on a notice works ${when}`, async ({ context, browserName }) => {
     test.skip(held === "finger" && browserName !== "chromium", "Only Chromium can hold a touch")
     const page = await fixturePages(context)()
-    // The account opens as a sheet at phone widths only.
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }),
+    )
     await page.setViewportSize({ width: 390, height: 844 })
-    await visit(page, "logout-error", "en")
-    await trigger(page).click()
+    await visit(page, "signed-in", "en")
+    await openDeposit(page, "en", "pointer")
+    await depositSheet(page, "en").getByRole("button", { name: "Copy address" }).click()
+    await expect(page.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
     // Hold the exit where it starts, so the tap lands inside it at any machine speed.
     await page.evaluate(() => {
       const hold = () => {
@@ -407,9 +429,9 @@ for (const [action, held] of [
       }
       requestAnimationFrame(hold)
     })
-    await page.getByRole("menuitem", { name: "Sign out" }).click()
+    await page.keyboard.press("Escape")
     const closing = page.locator("dialog.sheet[data-closing]")
-    const button = closing.locator(".operation-toast").getByRole("button", { name: action })
+    const button = closing.locator(".operation-toast").getByRole("button", { name: "Close" })
     const presses = await button.evaluateHandle((element) => {
       const count = { value: 0 }
       element.addEventListener("click", () => count.value++)
@@ -436,19 +458,15 @@ for (const [action, held] of [
     } else await button.click()
     await expect.poll(() => presses.evaluate((count) => count.value)).toBe(1)
     await expect(page.locator(".operation-toast")).toHaveCount(0)
-    if (action === "Retry") {
-      await expect(page.locator(".account .sign-in")).toBeVisible()
-    } else if (held) {
-      await expect(trigger(page)).toBeVisible()
-    } else {
-      // Dismissing the notice neither retries the sign-out nor cuts the exit short.
+    if (!held) {
+      // Dismissing the notice does not cut the exit short.
       await expect(closing).toBeVisible()
       await closing.evaluate((sheet) => {
         for (const motion of sheet.getAnimations({ subtree: true })) motion.play()
       })
-      await expect(trigger(page)).toBeVisible()
     }
     await expect(page.locator("dialog.sheet")).toHaveCount(0)
+    await expect(trigger(page)).toBeVisible()
   })
 }
 
@@ -555,12 +573,6 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
     })
   await expect.poll(renderedGraphic).toEqual(expect.any(String))
   const graphic = await renderedGraphic()
-  await trigger(page).click()
-  const identity = page.locator("#account-menu .account-avatar")
-  await expect(identity).toHaveCSS("width", "32px")
-  await expect(identity.locator(":scope > div")).toHaveCSS("width", "28px")
-  await page.keyboard.press("Escape")
-  await expect(identity).toBeHidden()
   await page.locator('#main-navigation a[data-locale-path="/market"]').click()
   await expect(page).toHaveURL(/\/market\?lang=en$/)
   await expect.poll(renderedGraphic).toBe(graphic)
@@ -582,7 +594,7 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   expect(await renderedGraphic()).toBeNull()
 })
 
-test("the header menus hand off focus and close without moving the page", async ({
+test("the menu takes focus from both of its buttons and closes without moving the page", async ({
   page,
   isMobile,
 }) => {
@@ -591,19 +603,11 @@ test("the header menus hand off focus and close without moving the page", async 
     await visit(page, "signed-in", "en", "/market")
     const account = trigger(page)
     const menu = page.getByRole("button", { name: "Menu", exact: true })
-    const language = page.locator("#site-menu-panel").getByRole("menuitem", {
-      name: "日本語",
-      exact: true,
-    })
+    const panel = page.getByRole("menu", { name: "Menu", exact: true })
     const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
-    const openWithKey = async (opener: Locator) => {
-      await opener.evaluate((button) => button.focus({ preventScroll: true }))
-      await page.keyboard.press("ArrowDown")
-    }
-    const openWithPointer = async (opener: Locator) => {
-      const box = await opener.boundingBox()
-      expect(box).not.toBeNull()
-      const [x, y] = [box!.x + box!.width / 2, box!.y + box!.height / 2]
+    const press = async (opener: Locator) => {
+      const box = (await opener.boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
       if (isMobile) await page.touchscreen.tap(x, y)
       else await page.mouse.click(x, y)
     }
@@ -613,40 +617,27 @@ test("the header menus hand off focus and close without moving the page", async 
     await page.evaluate(() => window.scrollTo(0, 320))
     expect(await page.evaluate(() => window.scrollY)).toBe(320)
 
-    await openWithKey(menu)
-    await expect(language).toBeFocused()
-    await openWithPointer(account)
-    await expect(menu).toHaveAttribute("aria-expanded", "false")
-    await expect(copy).toBeFocused()
-
-    if (isMobile) {
-      const sheet = page.getByRole("dialog", { name: "Account", exact: true })
-      await expect(sheet).toBeVisible()
-      await page.touchscreen.tap(8, 8)
-      await expect(sheet).toBeHidden()
-      await openWithKey(account)
+    for (const opener of [menu, account]) {
+      await opener.evaluate((button) => button.focus({ preventScroll: true }))
+      await page.keyboard.press("ArrowDown")
+      await expect(copy).toBeFocused()
       await page.keyboard.press("Escape")
-      await expect(sheet).toBeHidden()
-      await expect(account).toBeFocused()
-      await openWithPointer(menu)
-    } else {
-      const [panel, bar] = await Promise.all([
-        page.getByRole("menu", { name: "Account", exact: true }).boundingBox(),
+      await expect(panel).toBeHidden()
+      await expect(opener).toBeFocused()
+
+      await press(opener)
+      await expect(copy).toBeFocused()
+      const [box, bar] = await Promise.all([
+        panel.boundingBox(),
         page.locator(".bar").boundingBox(),
       ])
-      expect(panel!.x + panel!.width).toBeCloseTo(bar!.x + bar!.width, 0)
-      expect(panel!.x).toBeGreaterThanOrEqual(0)
+      if (isMobile) expect(box).toMatchObject({ x: 0, width })
+      else expect(box!.x + box!.width).toBeCloseTo(bar!.x + bar!.width, 0)
       await page.mouse.click(4, 24)
-      await expect(account).toHaveAttribute("aria-expanded", "false")
-      await expect(account).toBeFocused()
-      await openWithKey(account)
-      await expect(copy).toBeFocused()
-      await openWithPointer(menu)
-      await expect(account).toHaveAttribute("aria-expanded", "false")
+      await expect(panel).toBeHidden()
+      await expect(opener).toHaveAttribute("aria-expanded", "false")
+      await expect(opener).toBeFocused()
     }
-    await expect(language).toBeFocused()
-    await page.keyboard.press("Escape")
-    await expect(menu).toBeFocused()
     expect(await page.evaluate(() => window.scrollY)).toBe(320)
   }
 })
@@ -656,10 +647,10 @@ for (const name of ["Menu", "Account"] as const) {
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, "Mobile Account is a modal sheet")
+    test.skip(isMobile, "On a phone the open menu covers Sort & filter")
     await visit(page, "signed-in", "en", "/market")
     const opener = name === "Menu" ? page.getByRole("button", { name, exact: true }) : trigger(page)
-    const panel = page.getByRole("menu", { name, exact: true })
+    const panel = page.getByRole("menu", { name: "Menu", exact: true })
     const sort = page.getByRole("button", { name: "Sort & filter", exact: true })
     await expect(opener).toBeEnabled()
     await expect(sort).toBeEnabled()
@@ -689,7 +680,7 @@ test("new notifications stack above earlier errors and reveal them when space op
   await expect(notices.last().getByRole("alert")).toHaveText("Couldn’t sign in.")
 })
 
-test("persistent errors leave the account and language menus operable by pointer", async ({
+test("persistent errors leave the menu operable by pointer from both of its buttons", async ({
   page,
 }) => {
   await page.clock.install()
@@ -728,7 +719,8 @@ test("a queued error uses the current language when brought back by keyboard", a
   await expect(notices).toHaveCount(3)
   await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
   const japanese = page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" })
-  await expect(japanese).toBeFocused()
+  await languageRow(page).press("Enter")
+  await japanese.focus()
   await page.keyboard.press("Enter")
   await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   await notices
@@ -763,62 +755,55 @@ async function expectHitTargets(targets: Locator) {
   }
 }
 
-test("three notices preserve menu and toast hit targets and respect reduced motion", async ({
+test("notices stay below the open menu, and those without room wait for it to close", async ({
   page,
   isMobile,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.clock.install()
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1440, height: 1000 })
   await visit(page, "notices", "en")
   await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
   const notices = page.locator(".operation-toast")
   const closes = notices.getByRole("button", { name: "Close" })
-  const account = isMobile
-    ? page.getByRole("dialog", { name: "Account" })
-    : page.getByRole("menu", { name: "Account" })
+  const menu = page.getByRole("menu", { name: "Menu", exact: true })
   await expect(notices).toHaveCount(3)
   const closed = (await notices.first().boundingBox())!
-  async function expectPlacement(menu: Locator, rowCount: number) {
+  const errors = notices.getByRole("alert")
+
+  for (const opener of [trigger(page), page.getByRole("button", { name: "Menu", exact: true })]) {
+    await opener.click()
+    await expect(menu).toBeVisible()
     const panel = (await menu.boundingBox())!
-    const toast = (await notices.first().boundingBox())!
-    expect(toast.x).toBeCloseTo(closed.x, 0)
-    expect(toast.width).toBeCloseTo(closed.width, 0)
-    if (menu === account && isMobile) {
-      expect(toast.y).toBeCloseTo(closed.y, 0)
-      const last = (await notices.last().boundingBox())!
-      expect(last.y + last.height).toBeLessThanOrEqual(panel.y)
-    } else expect(toast.y - (panel.y + panel.height)).toBeCloseTo(isMobile ? 8 : 12, 0)
-    await expect(notices).toHaveCount(3)
-    const rows = menu.getByRole("menuitem")
-    await expect(rows).toHaveCount(rowCount)
-    await expectHitTargets(rows)
+    const end = isMobile
+      ? (await page.locator("#main-navigation").boundingBox())!.y
+      : page.viewportSize()!.height
+    const first = (await notices.first().boundingBox())!
+    expect(first.x).toBeCloseTo(closed.x, 0)
+    expect(first.width).toBeCloseTo(closed.width, 0)
+    expect(first.y - (panel.y + panel.height)).toBeCloseTo(isMobile ? 8 : 12, 0)
+    const last = (await notices.last().boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual(end)
+    await expectHitTargets(menu.getByRole("menuitem"))
     await expectHitTargets(closes)
+    await page.keyboard.press("Escape")
+    await expect(menu).toBeHidden()
+    await expect(notices).toHaveCount(3)
+    expect((await notices.first().boundingBox())!.y).toBeCloseTo(closed.y, 0)
   }
 
-  await trigger(page).click()
-  await expect(account).toBeVisible()
-  await expectPlacement(account, 4)
-  await closes.first().click()
-  await page.clock.runFor(180)
-  await expect(account).toBeVisible()
-  await expect(notices.last().getByRole("alert")).toHaveText("Couldn’t sign in.")
-  await account.getByRole("menuitem", { name: "Add SOL" }).focus()
+  // Too low for any notice under the menu: they all wait, and their time stands still.
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 664 })
+  await openMenu(page)
+  await expect(menu).toBeVisible()
+  await expect(notices).toHaveCount(0)
+  await page.clock.runFor(20_000)
   await page.keyboard.press("Escape")
-  await expect(account).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect(notices).toHaveCount(3)
-
-  await openLanguageMenu(page)
-  const language = page.getByRole("menu", { name: "Menu", exact: true })
-  await expect(language).toBeVisible()
-  await expectPlacement(language, 3)
-  await closes.first().click()
-  await page.clock.runFor(180)
-  await expect(language).toBeVisible()
-  await language.getByRole("menuitem", { name: "日本語", exact: true }).focus()
-  await page.keyboard.press("Escape")
-  await expect(language).toBeHidden()
+  await page.clock.runFor(9_000)
   await expect(notices).toHaveCount(2)
-  expect((await notices.first().boundingBox())!.y).toBeCloseTo(closed.y, 0)
+  await expect(errors).toHaveCount(2)
 })
 
 test("opening a header menu moves the stack down in 220ms and returns in 150ms", async ({

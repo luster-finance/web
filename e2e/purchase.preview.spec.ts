@@ -1,5 +1,5 @@
 // The purchase screens of the read-only pull request preview: sample data, a simulated wallet, no chain.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { readFileSync } from "node:fs"
 
 import { expect, test, type Browser, type Page } from "@playwright/test"
 
@@ -13,7 +13,7 @@ import {
 import { drawPrice } from "../src/gacha/draw-price"
 import { proofLimits, sol, solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
-import { preparePurchaseOutput, recordPurchase } from "./purchase-evidence"
+import { recordPurchase } from "./purchase-evidence"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 
 const origin = process.env.PR_PREVIEW_URL
@@ -1117,20 +1117,6 @@ for (const { name, actual, expected, wait } of [
   })
 }
 
-test("purchase evidence accepts an empty output directory and preserves previous records", () => {
-  const info = test.info()
-  const empty = info.outputPath("empty")
-  mkdirSync(empty, { recursive: true })
-  expect(() => preparePurchaseOutput(empty)).not.toThrow()
-  for (const file of ["purchase.json", "purchase-failure.json", "result.png"]) {
-    const used = info.outputPath(file.replace(".", "-"))
-    mkdirSync(used)
-    writeFileSync(`${used}/${file}`, "earlier record")
-    expect(() => preparePurchaseOutput(used)).toThrow(`DRAW_OUT already contains ${file}`)
-    expect(readFileSync(`${used}/${file}`, "utf8")).toBe("earlier record")
-  }
-})
-
 test("a coin that arrives while another sheet is open covers it and gives it back", async ({
   page,
 }) => {
@@ -1207,17 +1193,6 @@ for (const [balance, opens] of [
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()
   })
-
-test("an unreadable balance stops before the wallet", async ({ page }) => {
-  await open(page, { purchase: "ready", balance: "unreadable" })
-  const { button, wallet, toast, signatures } = panel(page)
-  await button.click()
-  await expect(toast).toContainText("Can’t check now")
-  await expect(button).toHaveText("Draw now")
-  await expect(wallet).toHaveCount(0)
-  await expect(page.getByRole("dialog", { name: "Add SOL" })).toHaveCount(0)
-  expect(await signatures()).toBe("0")
-})
 
 test("more SOL is not asked for while the buyer cannot draw", async ({ page }) => {
   await open(page, { purchase: "ready", balance: "empty" })

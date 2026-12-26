@@ -892,7 +892,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
 for (const earlier of ["available", "unavailable"] as const) {
   test(`a delivered coin updates the pool and recent pulls with an earlier ${earlier} read`, async ({
     page,
-  }, info) => {
+  }) => {
     const { chain } = await serve(page)
     let draw: Awaited<ReturnType<typeof chain.settle>> | undefined
     let requests = 0,
@@ -961,22 +961,18 @@ for (const earlier of ["available", "unavailable"] as const) {
     )
     await connect(page)
     await expect(page.locator("#m-left")).toHaveText("100/100")
-    await page.screenshot({ path: info.outputPath("pool-before.png") })
     await button(page).click()
     await atStep(page, "drawing")
     draw = await chain.settle()
-    const settledAt = Date.now()
     const pack = page.getByRole("dialog", { name: "Open your pack" })
     await expect(pack).toBeVisible()
     await expect.poll(() => requests).toBe(1)
-    const revealedAfterMs = performance.now() - sentAt[0]
     await expect.poll(() => !!earlierRequest).toBe(true)
     await pack.getByRole("button", { name: "Skip" }).click()
     await expect(page.locator(".result-card")).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.locator("#m-left")).toHaveText("99/100", { timeout: 20_000 })
     await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(1)
-    const listsAfterMs = Date.now() - settledAt
     expect(sentAt).toHaveLength(2)
     const followUpMs = sentAt[1] - initialReplyAt
     expect(followUpMs).toBeGreaterThanOrEqual(retryAfterMs)
@@ -996,17 +992,6 @@ for (const earlier of ["available", "unavailable"] as const) {
     await expect(page.locator("#m-left")).toHaveText("99/100")
     await expect(page.locator("#m-fresh")).toBeEmpty()
     expect(sentAt).toHaveLength(2)
-    await page.screenshot({ path: info.outputPath("pool-after.png") })
-    await info.attach("delivery timing", {
-      body: JSON.stringify({
-        retryAfterMs,
-        followUpMs,
-        revealedAfterMs,
-        listsAfterMs,
-        requests,
-      }),
-      contentType: "application/json",
-    })
   })
 }
 

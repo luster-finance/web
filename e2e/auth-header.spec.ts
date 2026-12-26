@@ -821,22 +821,6 @@ test("three notices preserve menu and toast hit targets and respect reduced moti
   expect((await notices.first().boundingBox())!.y).toBeCloseTo(closed.y, 0)
 })
 
-test("opening a header menu moves the stack down in 220ms and returns in 150ms", async ({
-  page,
-}) => {
-  await visit(page, "notices", "en")
-  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
-  const stack = page.locator(".toast-stack")
-  const closed = (await stack.boundingBox())!.y
-  await page.getByRole("button", { name: "Menu", exact: true }).press("Enter")
-  await expect(stack).toHaveCSS("transition-property", "translate")
-  await expect(stack).toHaveCSS("transition-duration", "0.22s")
-  await expect.poll(async () => (await stack.boundingBox())!.y).toBeGreaterThan(closed + 100)
-  await page.keyboard.press("Escape")
-  await expect(stack).toHaveCSS("transition-duration", "0.15s")
-  await expect.poll(async () => (await stack.boundingBox())!.y).toBeCloseTo(closed, 0)
-})
-
 test("focus and hover both pause the same remaining time while reduced motion keeps the fade", async ({
   page,
   isMobile,

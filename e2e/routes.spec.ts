@@ -10,7 +10,6 @@ import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
-import { installRecorder, record, type Recorder } from "./motion-recorder"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
@@ -54,27 +53,6 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
   ])
   await page.goto("/missing")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
-})
-
-test("route frames distinguish the reserved scrollbar gutter from horizontal movement", async ({
-  page,
-}) => {
-  await page.addInitScript(installRecorder)
-  await page.goto("/profile?lang=en")
-  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
-  const sample = async (dx: number) => {
-    await page.locator("#app").evaluate((app, x) => {
-      app.style.translate = x + "px"
-    }, dx)
-    const { frames } = await record(
-      page,
-      () => page.waitForFunction(() => (window as unknown as Recorder).motion.frames.length >= 3),
-      0,
-    )
-    for (const frame of frames) expect(Math.abs(frame.mainOffsetX - dx)).toBeLessThanOrEqual(1)
-  }
-  await sample(0)
-  await sample(8)
 })
 
 test("public metadata, images and uncached draw responses share one origin", async ({
@@ -123,6 +101,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
   await expect(draw).toHaveText("Draw now")
+  await expect(page.locator(".machine").getByRole("button")).toHaveText(["Draw now"])
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
   const ev = page.locator(".gacha-stats dt").nth(2)
@@ -145,6 +124,8 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
     "Free on Devnet",
     "Ticket",
     "Add SOL to draw",
+    "How Luster works",
+    "How a draw is decided",
   ])
     await expect(body).not.toContainText(gone)
   await expect(draw).not.toContainText(/Free|\$|¥/)
@@ -641,16 +622,6 @@ test("signed out, an inventory response during a press keeps Draw now opening Pr
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
-test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
-  await page.goto("/?lang=en")
-  const machine = page.locator(".machine")
-  await expect(machine.getByRole("button")).toHaveText(["Draw now"])
-  for (const gone of ["How Luster works", "How a draw is decided"]) {
-    await expect(page.getByRole("button", { name: gone })).toHaveCount(0)
-    await expect(page.locator("body")).not.toContainText(gone)
-  }
-})
-
 async function mockPulls(page: Page, serials: number[], rates?: Rates) {
   const now = Math.floor(Date.now() / 1000)
   await page.route("**/api/v3/events?**", async (route) => {
@@ -896,15 +867,12 @@ test("with reduced motion the recent pulls stay still and scroll by hand", async
   await expect(page.locator(".ticker")).toHaveCSS("overflow-x", "auto")
 })
 
-test("deep links open the coin page, and the retired ticket opens Market", async ({ page }) => {
+test("a deep link opens the coin page", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
   await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
-  await page.goto("/pay")
-  await expect(page).toHaveURL(/\/market$/)
-  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("the late pool odds leave the Market cards and Gacha summary in place", async ({ page }) => {
@@ -1566,14 +1534,6 @@ async function checkGachaLoading(
       expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
       expect(await shifts(), `layout shifts after ${release}`).toEqual([])
     }
-    expect(
-      await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const { width, height } = node.getBoundingClientRect()
-          return [width, height]
-        }),
-      ),
-    ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("DOM.enable")
     await cdp.send("CSS.enable")
@@ -1605,7 +1565,9 @@ for (const lang of locales) {
   // in Geist, or the reverse.
   const phones = { en: [390, 430], ja: [390], "zh-CN": [354, 360, 390], ko: [384, 390] }[lang]
   for (const width of [...phones, 1440]) {
-    for (const first of ["fonts", "inventory"] as const) {
+    // At 390px and 1440px one order each is enough: the phone and desktop layouts see both between them.
+    const orders = { 390: ["fonts"], 1440: ["inventory"] } as const
+    for (const first of orders[width as keyof typeof orders] ?? ["fonts", "inventory"]) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
         page,

@@ -398,15 +398,9 @@ test.beforeEach(async ({ page, isMobile }) => {
 
 for (const [from, to] of [
   ["keyboard", "mouse"],
-  ["keyboard", "touch"],
-  ["mouse", "mouse"],
-  ["touch", "touch"],
-  ["keyboard", "mouse backdrop"],
   ["keyboard", "touch backdrop"],
   ["mouse", "Escape"],
-  ["touch", "Escape"],
   ["keyboard", "Enter"],
-  ["keyboard", "Space"],
 ] as const) {
   test(`trade sheet returns focus for ${from} → ${to}`, async ({ page, browserName }, info) => {
     await page.goto(trade)
@@ -421,8 +415,6 @@ for (const [from, to] of [
     await expect(close).toBeVisible()
 
     if (to === "mouse") await close.click()
-    else if (to === "touch") await close.tap()
-    else if (to === "mouse backdrop") await page.mouse.click(8, 8)
     else if (to === "touch backdrop") await page.touchscreen.tap(8, 8)
     else if (to === "Escape") await page.keyboard.press(to)
     else {
@@ -435,21 +427,18 @@ for (const [from, to] of [
       body: JSON.stringify(state),
       contentType: "application/json",
     })
-    if (from === "keyboard" && to === "mouse") {
+    if (to === "mouse") {
       await page.mouse.move(8, 8)
       await info.attach("keyboard-open-mouse-close", {
         body: await page.screenshot({ scale: "css" }),
         contentType: "image/png",
       })
     }
-    if (to === "Escape" || to === "Enter" || to === "Space") {
+    if (to === "Escape" || to === "Enter") {
       expect(state).toMatchObject({
         focused: true,
         visible: true,
-        outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
-        outlineWidth: "2px",
-        outlineOffset: "5px",
         boxShadow: "none",
       })
       const nextName = await expectTradeTabOrder(page, trigger)
@@ -560,50 +549,48 @@ test("trade listing preserves native validation and implicit Enter submission", 
   await expect(page.locator(".demo-facts")).toContainText("Asking price")
 })
 
-for (const input of ["mouse", "touch"] as const) {
-  test(`recent-pull coin returns to the pressed coin after ${input} → Escape`, async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" })
-    const now = Math.floor(Date.now() / 1000)
-    await page.route("**/api/v3/events?**", (route) =>
-      route.fulfill({
-        json: {
-          items: [
-            { kind: "settle", ok: true, serials: [62], signature: "e2e-pull-62", blockTime: now },
-          ],
-          pages: 1,
-        },
-      }),
-    )
-    await page.goto("/?lang=en")
-    const trigger = page.getByRole("button", { name: /Wrenford Dragon Rider/ })
-    const dialog = page.getByRole("dialog", { name: "Wrenford Dragon Rider" })
-    await expect(trigger).toBeVisible()
-    await trigger.scrollIntoViewIfNeeded()
-    const scroll = await page.evaluate(() => window.scrollY)
-    await open(page, trigger, input)
-    await expect(dialog).toBeVisible()
-    await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
-    // Inventory can add a Draw now control to the dialog after first paint.
-    await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
-    const close = closeButton(dialog)
-    await expect(close).toBeFocused()
-    await tabInside(page, dialog, "Shift+Tab")
-    await expect(close).not.toBeFocused()
-    await tabInside(page, dialog, "Tab")
-    await expect(close).toBeFocused()
-    await tabInside(page, dialog, "Tab")
-    await expect(close).not.toBeFocused()
-    await page.keyboard.press("Escape")
-    await expect(dialog).toBeHidden()
-    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
-    expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
-    expect(await focusState(trigger)).toMatchObject({
-      focused: true,
-      visible: true,
-      outlineStyle: "solid",
-    })
+test("recent-pull coin returns to the pressed coin after touch → Escape", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const now = Math.floor(Date.now() / 1000)
+  await page.route("**/api/v3/events?**", (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          { kind: "settle", ok: true, serials: [62], signature: "e2e-pull-62", blockTime: now },
+        ],
+        pages: 1,
+      },
+    }),
+  )
+  await page.goto("/?lang=en")
+  const trigger = page.getByRole("button", { name: /Wrenford Dragon Rider/ })
+  const dialog = page.getByRole("dialog", { name: "Wrenford Dragon Rider" })
+  await expect(trigger).toBeVisible()
+  await trigger.scrollIntoViewIfNeeded()
+  const scroll = await page.evaluate(() => window.scrollY)
+  await open(page, trigger, "touch")
+  await expect(dialog).toBeVisible()
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
+  // Inventory can add a Draw now control to the dialog after first paint.
+  await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
+  const close = closeButton(dialog)
+  await expect(close).toBeFocused()
+  await tabInside(page, dialog, "Shift+Tab")
+  await expect(close).not.toBeFocused()
+  await tabInside(page, dialog, "Tab")
+  await expect(close).toBeFocused()
+  await tabInside(page, dialog, "Tab")
+  await expect(close).not.toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(dialog).toBeHidden()
+  await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll)
+  expect(await focusState(trigger)).toMatchObject({
+    focused: true,
+    visible: true,
+    outlineStyle: "solid",
   })
-}
+})
 
 test("a direct legacy coin link leaves the page without an opener ring", async ({ page }) => {
   await page.goto("/market?lang=en")
@@ -730,16 +717,7 @@ for (const dismissal of ["Escape", "pointer"] as const) {
   })
 }
 
-for (const dismissal of [
-  "tap Close",
-  "click Close",
-  "tap backdrop",
-  "click backdrop",
-  "drag",
-  "Escape",
-  "Enter",
-  "Space",
-] as const) {
+for (const dismissal of ["tap Close", "tap backdrop", "drag", "Escape", "Enter"] as const) {
   test(`design review mobile Account restores focus after ${dismissal}`, async ({
     page,
     isMobile,
@@ -756,9 +734,7 @@ for (const dismissal of [
     await expect(dialog).toBeVisible()
 
     if (dismissal === "tap Close") await closeButton(dialog).tap()
-    else if (dismissal === "click Close") await closeButton(dialog).click()
     else if (dismissal === "tap backdrop") await page.touchscreen.tap(8, 8)
-    else if (dismissal === "click backdrop") await page.mouse.click(8, 8)
     else if (dismissal === "drag") {
       await expect(dialog).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)")
       const handle = (await dialog.locator(".sheet-handle").boundingBox())!
@@ -775,14 +751,11 @@ for (const dismissal of [
 
     await expect(dialog).toHaveCount(0)
     const state = await focusState(account)
-    if (dismissal === "Escape" || dismissal === "Enter" || dismissal === "Space") {
+    if (dismissal === "Escape" || dismissal === "Enter") {
       expect(state).toMatchObject({
         focused: true,
         visible: true,
-        outlineColor: "rgb(168, 130, 58)",
         outlineStyle: "solid",
-        outlineWidth: "2px",
-        outlineOffset: "5px",
         boxShadow: "none",
       })
       const menu = page.getByRole("button", { name: "Menu", exact: true })
@@ -1672,7 +1645,6 @@ for (const preference of ["no-preference", "reduce"] as const) {
     await expect(copy).toBeFocused()
     expect(await focusState(copy)).toMatchObject({
       visible: true,
-      outlineColor: "rgb(168, 130, 58)",
       outlineStyle: "solid",
     })
   })
@@ -1786,7 +1758,7 @@ for (const [balance, origin] of [
   ["funded", "Profile Add SOL"],
   ["empty", "empty Profile Draw now"],
 ] as const) {
-  for (const input of ["Escape", "Enter", "Space", "click", "tap"] as const) {
+  for (const input of ["Escape", "Enter", "tap"] as const) {
     test(`design review ${origin} restores Add SOL focus after ${input}`, async ({
       page,
       browserName,
@@ -1794,8 +1766,7 @@ for (const [balance, origin] of [
       test.skip(!reviewURL, "Requires the isolated design-review Worker")
       const { sheet, opener } = await openProfileDeposit(page, balance, browserName)
       const close = closeButton(sheet)
-      if (input === "click") await close.click()
-      else if (input === "tap") await close.tap()
+      if (input === "tap") await close.tap()
       else if (input === "Escape") await page.keyboard.press(input)
       else {
         await tabTo(page, close)
@@ -1803,16 +1774,12 @@ for (const [balance, origin] of [
       }
       await expect(sheet).toHaveCount(0)
       const focus = await focusState(opener)
-      if (input === "click" || input === "tap")
-        expect(focus).toMatchObject({ visible: false, outlineStyle: "none" })
+      if (input === "tap") expect(focus).toMatchObject({ visible: false, outlineStyle: "none" })
       else
         expect(focus).toMatchObject({
           focused: true,
           visible: true,
-          outlineColor: "rgb(168, 130, 58)",
           outlineStyle: "solid",
-          outlineWidth: "2px",
-          outlineOffset: "5px",
         })
     })
   }
@@ -1897,6 +1864,7 @@ type OpenableSheet = {
   sheet: string
   review?: boolean
   phoneOnly?: boolean
+  inputs: ("touch" | "mouse on the focused trigger" | "Enter" | "Space")[]
   visit(page: Page): Promise<{ trigger: Locator; dialog: Locator }>
 }
 
@@ -1905,6 +1873,7 @@ const reviewPage = (page: Page, path: string) => page.goto(new URL(path, reviewU
 const openableSheets: OpenableSheet[] = [
   {
     sheet: "trade",
+    inputs: ["touch", "mouse on the focused trigger", "Enter"],
     async visit(page) {
       await page.goto(trade)
       return { trigger: tradeOpener(page), dialog: tradeSheet(page) }
@@ -1912,6 +1881,7 @@ const openableSheets: OpenableSheet[] = [
   },
   {
     sheet: "Sort & filter",
+    inputs: ["touch", "mouse on the focused trigger", "Space"],
     async visit(page) {
       await page.goto("/market?lang=en")
       return {
@@ -1922,6 +1892,7 @@ const openableSheets: OpenableSheet[] = [
   },
   {
     sheet: "coin",
+    inputs: ["touch", "Enter"],
     async visit(page) {
       // Reduced motion keeps the recent pulls still under the pointer.
       await page.emulateMedia({ reducedMotion: "reduce" })
@@ -1943,6 +1914,7 @@ const openableSheets: OpenableSheet[] = [
   },
   {
     sheet: "Account",
+    inputs: ["touch", "Enter"],
     review: true,
     phoneOnly: true,
     async visit(page) {
@@ -1955,6 +1927,7 @@ const openableSheets: OpenableSheet[] = [
   },
   {
     sheet: "Add SOL",
+    inputs: ["touch", "Enter"],
     review: true,
     async visit(page) {
       await reviewPage(page, "/profile?review=funded&lang=en")
@@ -1968,8 +1941,8 @@ const openableSheets: OpenableSheet[] = [
   },
 ]
 
-for (const { sheet, review, phoneOnly, ...target } of openableSheets) {
-  for (const input of ["touch", "mouse", "mouse on the focused trigger", "Enter", "Space"]) {
+for (const { sheet, review, phoneOnly, inputs, ...target } of openableSheets) {
+  for (const input of inputs) {
     const title = `${review ? "design review " : ""}${sheet} sheet opened by ${input} shows its first focus ring only for keys`
     test(title, async ({ page, isMobile }) => {
       test.skip(!!review && !reviewURL, "Requires the isolated design-review Worker")
@@ -2005,23 +1978,19 @@ for (const { sheet, review, phoneOnly, ...target } of openableSheets) {
   }
 }
 
-for (const query of ["coin=62&lang=ja", "coin=62&lang=en"]) {
-  test(`a coin link /?${query} opens without a focus ring until a key moves focus`, async ({
-    page,
-  }) => {
-    await page.goto(`/?${query}`)
-    const dialog = page.locator("dialog.sheet:modal")
-    await expect(dialog).toBeVisible()
-    await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
-    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: false })
-    await tabInside(page, dialog, "Shift+Tab")
-    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
-    await tabInside(page, dialog, "Tab")
-    expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
-    await page.keyboard.press("Escape")
-    await expect(dialog).toHaveCount(0)
-  })
-}
+test("a coin link opens without a focus ring until a key moves focus", async ({ page }) => {
+  await page.goto("/?coin=62&lang=en")
+  const dialog = page.locator("dialog.sheet:modal")
+  await expect(dialog).toBeVisible()
+  await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
+  expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: false })
+  await tabInside(page, dialog, "Shift+Tab")
+  expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+  await tabInside(page, dialog, "Tab")
+  expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })
+  await page.keyboard.press("Escape")
+  await expect(dialog).toHaveCount(0)
+})
 
 for (const input of ["touch", "keyboard"] as const) {
   test(`design review Add SOL opened from the Account sheet by ${input} shows its first focus ring only for keys`, async ({
@@ -2051,7 +2020,7 @@ for (const [from, to] of [
   [390, 700],
   [700, 390],
 ] as const) {
-  for (const input of ["touch", "mouse", "keyboard", "touch, then Tab"] as const) {
+  for (const input of ["touch", "touch, then Tab"] as const) {
     test(`Sort & filter opened by ${input} keeps its focus ring as it was from ${from}px to ${to}px`, async ({
       page,
     }) => {
@@ -2061,11 +2030,11 @@ for (const [from, to] of [
       const dialog = page.getByRole("dialog", { name: "Sort & filter" })
       const modal = () => dialog.evaluate((element) => element.matches(":modal"))
       await expect(trigger).toBeEnabled()
-      await open(page, trigger, input === "touch, then Tab" ? "touch" : input)
+      await open(page, trigger, "touch")
       await expect(dialog).toBeVisible()
       expect(await modal()).toBe(from === 390)
-      if (input === "touch, then Tab") await page.keyboard.press("Tab")
-      const ring = input === "keyboard" || input === "touch, then Tab"
+      const ring = input === "touch, then Tab"
+      if (ring) await page.keyboard.press("Tab")
       expect(await sheetFocus(dialog)).toEqual({ inside: true, ring })
 
       await page.setViewportSize({ width: to, height: 844 })

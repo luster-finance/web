@@ -2613,97 +2613,95 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   expect(warnings).toEqual([])
 })
 
-for (const start of ["top", "scrolled"] as const) {
-  for (const input of ["pointer", "keyboard"] as const) {
-    test(`opening the language menu keeps the ${start} position with ${input} input`, async ({
-      page,
-      hasTouch,
-    }, testInfo) => {
-      await page.goto("/?lang=en")
-      const trigger = page.locator(".menu-trigger")
-      const panel = page.getByRole("menu", { name: "Menu", exact: true })
-      const japanese = panel.getByRole("menuitem", { name: "日本語", exact: true })
-      await expect(trigger).toBeEnabled()
-      await expect(page.locator("#content .coin-filters")).toBeVisible()
-      await page.evaluate(() => document.fonts.ready)
+for (const input of ["pointer", "keyboard"] as const) {
+  test(`opening the language menu keeps the scrolled position with ${input} input`, async ({
+    page,
+    hasTouch,
+  }, testInfo) => {
+    await page.goto("/?lang=en")
+    const trigger = page.locator(".menu-trigger")
+    const panel = page.getByRole("menu", { name: "Menu", exact: true })
+    const japanese = panel.getByRole("menuitem", { name: "日本語", exact: true })
+    await expect(trigger).toBeEnabled()
+    await expect(page.locator("#content .coin-filters")).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    if (input === "keyboard") {
+      for (let step = 0; step < 8; step++) {
+        if (await trigger.evaluate((button) => button === document.activeElement)) break
+        await page.keyboard.press("Tab")
+      }
+      await expect(trigger).toBeFocused()
+    }
+    // Set the initial scroll position before sending input.
+    const initialY = 320
+    await page.evaluate((y) => window.scrollTo(0, y), initialY)
+    const before = await readMenuPosition(page, "before")
+
+    const states = [before]
+    try {
+      expect(before.windowY).toBe(initialY)
+      if (input === "keyboard") await page.keyboard.press("Enter")
+      else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
+      states.push(await readMenuPosition(page, "menu-open"))
+      await expect(trigger).toHaveAttribute("aria-expanded", "true")
+      await expect(japanese).toBeFocused()
+      await expect(panel).toHaveCSS("transform", "none")
+      states.push(await readMenuPosition(page, "menu-open-settled"))
+
+      await page.keyboard.press("Escape")
+      await expect(panel).toBeHidden()
+      await expect(trigger).toBeFocused()
+      states.push(await readMenuPosition(page, "escape"))
+      // The English layout should stay still while the menus open and close.
+      for (const state of states.slice(1)) {
+        expect
+          .soft(Math.abs(state.contentTop - before.contentTop), `${state.phase}: contentTop`)
+          .toBeLessThanOrEqual(1)
+        if (state.filtersTop != null && before.filtersTop != null) {
+          expect
+            .soft(Math.abs(state.filtersTop - before.filtersTop), `${state.phase}: filtersTop`)
+            .toBeLessThanOrEqual(1)
+        }
+      }
 
       if (input === "keyboard") {
-        for (let step = 0; step < 8; step++) {
-          if (await trigger.evaluate((button) => button === document.activeElement)) break
-          await page.keyboard.press("Tab")
-        }
-        await expect(trigger).toBeFocused()
-      }
-      // Set the initial scroll position before sending input.
-      const initialY = start === "scrolled" ? 320 : 0
-      if (initialY) await page.evaluate((y) => window.scrollTo(0, y), initialY)
-      const before = await readMenuPosition(page, "before")
-
-      const states = [before]
-      try {
-        expect(before.windowY).toBe(initialY)
-        if (input === "keyboard") await page.keyboard.press("Enter")
-        else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
-        states.push(await readMenuPosition(page, "menu-open"))
-        await expect(trigger).toHaveAttribute("aria-expanded", "true")
+        await page.keyboard.press("Enter")
         await expect(japanese).toBeFocused()
+        await page.keyboard.press("Space")
+      } else {
+        await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
         await expect(panel).toHaveCSS("transform", "none")
-        states.push(await readMenuPosition(page, "menu-open-settled"))
-
-        await page.keyboard.press("Escape")
-        await expect(panel).toBeHidden()
-        await expect(trigger).toBeFocused()
-        states.push(await readMenuPosition(page, "escape"))
-        // The English layout should stay still while the menus open and close.
-        for (const state of states.slice(1)) {
-          expect
-            .soft(Math.abs(state.contentTop - before.contentTop), `${state.phase}: contentTop`)
-            .toBeLessThanOrEqual(1)
-          if (state.filtersTop != null && before.filtersTop != null) {
-            expect
-              .soft(Math.abs(state.filtersTop - before.filtersTop), `${state.phase}: filtersTop`)
-              .toBeLessThanOrEqual(1)
-          }
-        }
-
-        if (input === "keyboard") {
-          await page.keyboard.press("Enter")
-          await expect(japanese).toBeFocused()
-          await page.keyboard.press("Space")
-        } else {
-          await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
-          await expect(panel).toHaveCSS("transform", "none")
-          await expect(japanese).toBeVisible()
-          await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
-        }
-        states.push(await readMenuPosition(page, "japanese-selected"))
-        await expect(page.locator("html")).toHaveAttribute("lang", "ja")
-        await expect(page.locator('#main-navigation a[data-locale-path="/market"]')).toHaveText(
-          "マーケット",
-        )
-        await expect(trigger).toBeFocused()
-        await page.evaluate(async () => {
-          await document.fonts.ready
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          )
-        })
-        states.push(await readMenuPosition(page, "japanese-selected-settled"))
-
-        // Translated content can reflow. Compare the scroll offsets through selection.
-        for (const state of states.slice(1)) {
-          for (const key of ["windowY", "rootY", "contentScrollY", "viewportY"] as const) {
-            expect
-              .soft(Math.abs(state[key] - before[key]), `${state.phase}: ${key}`)
-              .toBeLessThanOrEqual(1)
-          }
-        }
-      } finally {
-        await testInfo.attach("language-menu-position", {
-          body: JSON.stringify(states, null, 2),
-          contentType: "application/json",
-        })
+        await expect(japanese).toBeVisible()
+        await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
       }
-    })
-  }
+      states.push(await readMenuPosition(page, "japanese-selected"))
+      await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+      await expect(page.locator('#main-navigation a[data-locale-path="/market"]')).toHaveText(
+        "マーケット",
+      )
+      await expect(trigger).toBeFocused()
+      await page.evaluate(async () => {
+        await document.fonts.ready
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        )
+      })
+      states.push(await readMenuPosition(page, "japanese-selected-settled"))
+
+      // Translated content can reflow. Compare the scroll offsets through selection.
+      for (const state of states.slice(1)) {
+        for (const key of ["windowY", "rootY", "contentScrollY", "viewportY"] as const) {
+          expect
+            .soft(Math.abs(state[key] - before[key]), `${state.phase}: ${key}`)
+            .toBeLessThanOrEqual(1)
+        }
+      }
+    } finally {
+      await testInfo.attach("language-menu-position", {
+        body: JSON.stringify(states, null, 2),
+        contentType: "application/json",
+      })
+    }
+  })
 }

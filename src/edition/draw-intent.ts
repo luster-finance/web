@@ -106,11 +106,17 @@ export function rememberLinkedDrawWallet(account: DrawAccount) {
   }
 }
 
-export function routeLinkedDraw(event: MouseEvent, target: string) {
+/** `taken` names both pages when the press stays on the page that is still open under the pressed one. */
+export function routeLinkedDraw(
+  event: MouseEvent,
+  target: string,
+  taken?: Pick<LinkedDraw, "source" | "target">,
+) {
   const tab = drawTab()
   const pending = tab.linkedDraw
   if (!pending || pending.target !== target) return
   pending.route = "client"
+  Object.assign(pending, taken)
   try {
     sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
     tab.routedDrawClick = event

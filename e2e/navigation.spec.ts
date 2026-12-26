@@ -801,6 +801,33 @@ test("Gacha asks for its pack loop only after the first coins' details arrive", 
   expect(asked.indexOf("loop")).toBeGreaterThan(asked.lastIndexOf("detail released"))
 })
 
+test("Gacha still plays its pack loop when a coin's detail never answers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const held = Promise.withResolvers<void>()
+  let answered = false
+  await page.route(
+    (url) => url.pathname.startsWith("/coins/") && isPayload(url),
+    async (route) => {
+      await held.promise
+      answered = true
+      await route.abort().catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/?lang=en")
+    await expect
+      .poll(() =>
+        page
+          .locator("#m-stage video")
+          .evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
+      )
+      .toBe(true)
+    expect(answered).toBe(false)
+  } finally {
+    held.resolve()
+  }
+})
+
 test("a confirmed Market card press is visible until detail arrives and clears on Back", async ({
   page,
 }) => {

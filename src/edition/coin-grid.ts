@@ -38,7 +38,7 @@ function restoreResultsPosition(list: HTMLElement) {
   requestAnimationFrame(scroll)
 }
 
-/** `onDetails` runs once, when no detail of the coins in view is still loading. */
+/** `onDetails` runs once: when no detail of the coins in view is still loading, or after `DETAILS_WAIT_MS`. */
 export function bindCoinGrid(market = false, signal?: AbortSignal, onDetails?: () => void) {
   const catalog = document.querySelector<HTMLElement>(market ? ".market-catalog" : ".pool")
   if (catalog && signal) prefetchVisibleCoins(catalog, signal, onDetails)
@@ -163,13 +163,21 @@ export function bindCoinGrid(market = false, signal?: AbortSignal, onDetails?: (
   }
 }
 
+// Details took 0.3s on a slow line (1,000 KB/s) and 1.2s at worst on the live site. After 3s the loop stops waiting.
+const DETAILS_WAIT_MS = 3_000
+
 function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal, onDetails?: () => void) {
   const dropped = new Set<HTMLAnchorElement>()
   let loading = 0
-  const settle = () => {
-    if (loading || signal.aborted) return
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const finish = () => {
+    clearTimeout(limit)
+    if (signal.aborted) return
     onDetails?.()
     onDetails = undefined
+  }
+  const settle = () => {
+    if (!loading) finish()
   }
   const observer = new IntersectionObserver(
     (entries) => {
@@ -192,6 +200,7 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal, onDetai
         } as Parameters<typeof appRouterInstance.prefetch>[1])
         observer.unobserve(link)
       }
+      if (onDetails) limit ??= setTimeout(finish, DETAILS_WAIT_MS)
       settle()
     },
     // A phone opens Gacha with only the top of the first cards showing. On a 1440px Market, 200px would add a whole row.
@@ -246,6 +255,7 @@ function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal, onDetai
   signal.addEventListener(
     "abort",
     () => {
+      clearTimeout(limit)
       cancel()
       observer.disconnect()
     },

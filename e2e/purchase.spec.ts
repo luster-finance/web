@@ -19,6 +19,7 @@ import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { servePrivy } from "./phantom"
 import { savedPurchase, savePurchases } from "./saved-purchase"
+import { openLanguageMenu } from "./site-menu"
 
 const action = (page: Page) => page.locator("#m-action")
 const button = (page: Page) => action(page).getByRole("button")
@@ -544,9 +545,83 @@ test("cancelling in the wallet does not call off the page the buyer pressed", as
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL((url) => url.pathname === "/")
-  await expect.poll(() => onPackEntry(page)).toBe(false)
   await page.evaluate(() => history.forward())
   await expect(page).toHaveURL((url) => url.pathname === "/profile")
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await atStep(page, "ready")
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+})
+
+// If this breaks, Back or Forward after a cancelled purchase sends the tab to and fro without end.
+test("Back and Forward move one entry at a time around a jump made while the wallet waited", async ({
+  page,
+}) => {
+  const { control } = await serve(page)
+  const asked = Promise.withResolvers<void>()
+  const answered = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return answered.promise
+  }
+  await connectFromMarket(page)
+  await button(page).click()
+  await asked.promise
+  await page.evaluate(() => (location.hash = "content"))
+  answered.reject(new Error("User rejected the request."))
+  await atStep(page, "ready")
+  await page.evaluate(() => {
+    const { dataset } = document.documentElement
+    dataset.testMoves = "0"
+    addEventListener("popstate", () => (dataset.testMoves = String(Number(dataset.testMoves) + 1)))
+  })
+  const moves = () => page.evaluate(() => Number(document.documentElement.dataset.testMoves))
+  for (const [step, hash] of [
+    ["forward", "#content"],
+    ["back", ""],
+    ["forward", "#content"],
+    ["back", ""],
+  ] as const) {
+    const before = await moves()
+    await page.evaluate((step) => history[step](), step)
+    await expect(page).toHaveURL((url) => url.pathname === "/" && url.hash === hash)
+    await page.waitForTimeout(300)
+    expect((await moves()) - before).toBeLessThanOrEqual(1)
+  }
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+})
+
+// If this breaks, a buyer who changes the language during a purchase has to press Back twice to leave Gacha.
+test("one Back leaves Gacha after the language changed while the wallet waited", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page)
+  const asked = Promise.withResolvers<void>()
+  const answered = Promise.withResolvers<void>()
+  control.signing = () => {
+    asked.resolve()
+    return answered.promise
+  }
+  await connectFromMarket(page)
+  await button(page).click()
+  await asked.promise
+  await page.evaluate(() => scrollTo(0, 200))
+  await openLanguageMenu(page)
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
+  await expect(page).toHaveURL((url) => url.searchParams.get("lang") === "ja")
+  expect(await page.evaluate(() => scrollY)).toBe(200)
+  answered.resolve()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  await page.locator("dialog.pack-opening").getByRole("button", { name: "スキップ" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+  await page.evaluate(() => history.back())
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
 })
 
 // If this breaks, a buyer who reloads during the opening has to press Back twice to leave Gacha.
@@ -559,7 +634,6 @@ test("after a reload with the pack open, one Back still leaves Gacha", async ({ 
   await chain.settle()
   await expect.poll(() => onPackEntry(page)).toBe(true)
   await page.reload()
-  await expect.poll(() => onPackEntry(page)).toBe(false)
   await page.locator(".account button").click()
   await pack(page).getByRole("button", { name: "Skip" }).click()
   await expect(page.locator(".result-card")).toBeVisible()

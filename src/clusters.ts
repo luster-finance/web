@@ -4,5 +4,9 @@ import config from "./contracts/clusters.json" with { type: "json" }
 export const clusters = config
 export type Cluster = keyof typeof config
 
-/** The newest transaction version the site reads. A read of a newer one gets an RPC error, not the transaction. */
+/**
+ * The newest transaction version the index reads. A read of a newer one gets an RPC error, not the transaction.
+ * The purchase screens use `maxTransactionVersion` of the SDK. A test compares the two, because importing the SDK here
+ * would load it wherever this file is used.
+ */
 export const MAX_TRANSACTION_VERSION = 1

@@ -341,6 +341,45 @@ for (const second of ["before the first one draws", "during the purchase"] as co
     expect(control.asked.quote).toBe(1)
   })
 
+for (const address of ["/?lang=en", "/?lang=en#m-action"])
+  test(`Profile arriving after Draw now over Gacha at ${address} does not take its place`, async ({
+    page,
+  }) => {
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    const arrival = Promise.withResolvers<void>()
+    const asked = Promise.withResolvers<void>()
+    const answered = Promise.withResolvers<void>()
+    await page.route(
+      (url) => url.pathname === "/profile" && url.searchParams.has("_rsc"),
+      async (route) => {
+        asked.resolve()
+        await arrival.promise
+        await route.fallback().catch(() => {})
+        answered.resolve()
+      },
+    )
+    await page.goto(address)
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    // The router starts after the frame that shows the opening screen.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 100))),
+    )
+    await asked.promise
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).click()
+    arrival.resolve()
+    await answered.promise
+    await page.waitForTimeout(1000)
+    await expect(page).toHaveURL(address)
+    await expect(profile(page)).toHaveCount(0)
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+
 for (const funded of [true, false])
   test(`Gacha arriving again after Draw now over it keeps ${funded ? "the purchase" : "the Add SOL sheet"}`, async ({
     page,

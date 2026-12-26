@@ -125,8 +125,6 @@ export function routeLinkedDraw(
   }
 }
 
-const withoutHash = (href: string) => href.split("#")[0]
-
 /** A document load needs the source that actually sent it. A router commit has the press in this document. */
 export function takeLinkedDraw(): LinkedDraw | undefined {
   const tab = drawTab()
@@ -143,7 +141,7 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
       !intent.id ||
       !Number.isSafeInteger(intent.at) ||
       intent.at > Date.now() ||
-      withoutHash(intent.target) !== withoutHash(location.href) ||
+      intent.target !== location.href ||
       (intent.route !== "client" && intent.route !== "document") ||
       (intent.account !== null &&
         (!intent.account ||

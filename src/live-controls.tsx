@@ -120,13 +120,14 @@ export function ShellControls() {
         link.hasAttribute("data-free-draw")
       if (opening && (here || drawsHere)) {
         // The visitor takes back a press whose page has not arrived.
-        const page = location.pathname + location.search
+        // With its hash: the router takes another hash for a scroll, which would not stop the pressed page.
+        const page = location.pathname + location.search + location.hash
         event.preventDefault()
         stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
         if (drawsHere) {
-          // First, because the router can write this address at once, and a press meant for another page ends there.
+          // First, because a press meant for another address ends when the router writes this one.
           const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
           routeLinkedDraw(event, to.href, taken)
         }

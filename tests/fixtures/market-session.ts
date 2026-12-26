@@ -463,7 +463,7 @@ const pressed = (id: string, change: Partial<LinkedDraw> = {}): LinkedDraw => ({
   id,
   at: Date.now(),
   source: "https://example.test/profile",
-  target: location.href,
+  target: "https://example.test/?lang=en",
   route: "client",
   account: { user: "A", address: "wallet-A" },
   ...change,

@@ -466,7 +466,7 @@ describe("the page that takes a linked press", () => {
     for (const address of ["/", "/#m-action", "/?lang=en#m-action", "/?coin=12"]) {
       href = origin + address
       const link = origin + "/?lang=en"
-      const taken = { source: origin + "/profile", target: href.split("#")[0]! }
+      const taken = { source: origin + "/profile", target: href }
       press(link)
       routeLinkedDraw(click, link, taken)
       expect(takeLinkedDraw()).toMatchObject({ ...taken, id: "one-press", account })
@@ -519,8 +519,7 @@ describe("the page that takes a linked press", () => {
       return takeLinkedDraw()
     }
     expect(arrive("/?lang=en")?.source).toBe(profile)
-    expect(arrive("/?lang=en#m-action")?.source).toBe(profile)
-    for (const address of ["/", "/?lang=ja", "/market?lang=en"])
+    for (const address of ["/", "/?lang=ja", "/?lang=en#m-action", "/market?lang=en"])
       expect(arrive(address)).toBeUndefined()
     for (const referrer of [origin + "/market", ""])
       expect(arrive("/?lang=en", { referrer })).toBeUndefined()

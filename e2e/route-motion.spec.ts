@@ -1829,13 +1829,20 @@ test.describe("a menu press before the page has started", () => {
       }
     })
 
-  test("a press held while the page starts opens its page on release", async ({ page }) => {
+  test("a press held while the page starts opens its page on release", async ({
+    page,
+    isMobile,
+  }) => {
     const load = await openEarly(page, "painted")
     try {
       const menu = page.locator("#main-navigation")
-      // On the text itself: WebKit loses the click when the start-up replaces the text under the press.
-      const label = menu.locator('a[data-locale-path="/"] [data-copy]')
-      await label.evaluate((node) => {
+      // On what the link shows: WebKit loses the click when the start-up replaces the part under the press. The phone's
+      // menu shows only icons, the header only text.
+      const part = isMobile ? "the icon" : "the text"
+      const pressed = menu
+        .locator('a[data-locale-path="/"]')
+        .locator(isMobile ? "svg" : "[data-copy]")
+      await pressed.evaluate((node, part) => {
         const started = () =>
           document.getElementById("main-navigation")!.hasAttribute("data-routed")
         const presses: string[] = []
@@ -1844,25 +1851,25 @@ test.describe("a menu press before the page has started", () => {
             type,
             ({ target }) =>
               presses.push(
-                `${type} on ${target === node ? "the text" : "another element"}, started ${started()}`,
+                `${type} on ${target === node ? part : "another element"}, started ${started()}`,
               ),
             // React stops a press on a part it has not started yet.
             { capture: true },
           )
         Object.assign(window, { presses })
-      })
-      const { x, y, width, height } = (await label.boundingBox())!
+      }, part)
+      const { x, y, width, height } = (await pressed.boundingBox())!
       await page.mouse.move(x + width / 2, y + height / 2)
       await page.mouse.down()
       const presses = () =>
         page.evaluate(() => (window as unknown as { presses: string[] }).presses)
-      expect(await presses()).toEqual(["mousedown on the text, started false"])
+      expect(await presses()).toEqual([`mousedown on ${part}, started false`])
       load()
       await expect(menu).toHaveAttribute("data-routed", "")
       await page.mouse.up()
       expect(await presses()).toEqual([
-        "mousedown on the text, started false",
-        "mouseup on the text, started true",
+        `mousedown on ${part}, started false`,
+        `mouseup on ${part}, started true`,
       ])
       await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
     } finally {

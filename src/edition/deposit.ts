@@ -1,16 +1,16 @@
 import { isAddress } from "@solana/addresses"
 
-import { clusters, SOLANA_DEVNET } from "../clusters"
+import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
 import type { DrawShortfall } from "../gacha/purchase"
 import { fetchRpc } from "../gacha/purchase-rpc"
 import { setText } from "../i18n/browser"
-import { onSession, reconnectWallet, refreshWalletNetwork, session } from "../privy"
+import { onSession, session } from "../privy"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { ext, h, short } from "../ui"
 import { isEmbeddedClient } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
-import { openSheet, topSheet, type Sheet, type SheetHandoff } from "./sheet"
+import { openSheet, type SheetHandoff } from "./sheet"
 
 const balances = new WeakMap<
   NonNullable<ReturnType<typeof walletScope>>,
@@ -100,28 +100,21 @@ export function solAmount(lamports: number | null) {
 export const solBalance = (lamports: number | null) =>
   lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
-function recipientKind(scope: ReturnType<typeof walletScope>) {
+function depositWallet(scope: ReturnType<typeof walletScope>) {
   const { ready, authenticated, wallet } = session()
+  if (!authenticated || !scope || wallet.account?.address !== scope.address) return null
+  if (!isEmbeddedClient(wallet.account.client)) return "external"
   if (
     !ready ||
-    !authenticated ||
-    !scope ||
-    wallet.account?.address !== scope.address ||
     !isAddress(scope.address) ||
     wallet.kind === "connecting" ||
     (wallet.signer && wallet.signer.address !== scope.address)
   )
     return null
-  if (isEmbeddedClient(wallet.account.client)) return "Luster wallet"
-  return wallet.signer?.chains?.includes(SOLANA_DEVNET) ? "External wallet" : null
+  return "embedded"
 }
 
-function fundingMethods(
-  address: string,
-  kind: NonNullable<ReturnType<typeof recipientKind>>,
-  signal: AbortSignal,
-  isCurrent: () => boolean,
-) {
+function fundingMethods(address: string, signal: AbortSignal, isCurrent: () => boolean) {
   const full = h("code", {}, address)
   const addressDetails = h(
     "details",
@@ -134,7 +127,7 @@ function fundingMethods(
     { className: "deposit-recipient" },
     h("p", { className: "fine" }, "Recipient"),
     h("p", { className: "deposit-chain" }, "Solana Devnet", h("br"), "Native SOL"),
-    h("b", {}, kind),
+    h("b", {}, "Luster wallet"),
     h("code", { className: "deposit-short" }, short(address)),
     addressDetails,
   )
@@ -230,10 +223,7 @@ export function openDeposit(
   draw?: { shortfall?: DrawShortfall },
 ) {
   const scope = walletScope()
-  let kind: ReturnType<typeof recipientKind> = recipientKind(scope)
-  let reconnecting = false
-  let checkingNetwork = false
-  let mayConfirmNetwork = hasSelectedExternalSigner()
+  const kind = depositWallet(scope)
   const { authenticated, user } = session()
   const page = location.pathname
   const rpc = clusters.devnet.rpc
@@ -248,9 +238,9 @@ export function openDeposit(
     clusters.devnet.genesisHash === genesis &&
     location.pathname === page
   const isOpenHere = () => !signal.aborted && sheet.isOpen && sameContext()
-  const isCurrent = () => isOpenHere() && recipientKind(scope) === kind
+  const isCurrent = () => isOpenHere() && depositWallet(scope) === "embedded"
   const shortfall = draw?.shortfall
-  let initial = kind ? (shortfall?.balance ?? null) : null
+  let initial = kind === "embedded" ? (shortfall?.balance ?? null) : null
   let pending: AbortController | undefined
   let leftTab = false
   let lastReturn = -Infinity
@@ -297,64 +287,17 @@ export function openDeposit(
       "Go to Profile",
     )
   const content = h("div", { className: "deposit-body" })
+  if (kind === "external")
+    content.append(h("p", {}, "You can’t add SOL from this screen with an external wallet."))
+  else if (!kind)
+    content.append(
+      h("p", {}, "Confirm your trading wallet for Solana Devnet in Profile."),
+      profileLink(),
+    )
   const buttons = h("div", { className: "deposit-footer-buttons" }, back)
   const actions = h("div", { className: "deposit-footer" }, buttons)
-  const guide = h("p")
-  const connectionStatus = h("p", { role: "status", className: "fine" })
-  const restore = h(
-    "button",
-    { type: "button", className: "btn btn-secondary", onclick: () => void reconnect() },
-    "Reconnect wallet",
-  )
-  const network = h(
-    "button",
-    { type: "button", className: "btn btn-secondary", onclick: () => void checkNetwork() },
-    "Check wallet network",
-  )
-  const canReconnect = () =>
-    !!scope &&
-    session().wallet.kind === "disconnected" &&
-    !isEmbeddedClient(session().wallet.account?.client)
-  let displayedGuide: "reconnect" | "network" | "profile" | undefined
 
-  function hasSelectedExternalSigner() {
-    const { wallet } = session()
-    return (
-      !!scope &&
-      wallet.kind === "connected" &&
-      wallet.account.address === scope.address &&
-      wallet.signer.address === scope.address &&
-      !isEmbeddedClient(wallet.account.client)
-    )
-  }
-
-  function showGuide() {
-    const mode =
-      reconnecting || canReconnect()
-        ? "reconnect"
-        : hasSelectedExternalSigner()
-          ? "network"
-          : "profile"
-    if (displayedGuide !== mode) {
-      displayedGuide = mode
-      setText(
-        guide,
-        mode === "reconnect"
-          ? "Reconnect your trading wallet to add SOL."
-          : scope && !isEmbeddedClient(session().wallet.account?.client)
-            ? "Switch to the selected account and Solana Devnet in your wallet."
-            : "Confirm your trading wallet for Solana Devnet in Profile.",
-      )
-      content.replaceChildren(guide)
-      if (mode === "network") content.append(network)
-      content.append(mode === "reconnect" ? restore : profileLink(), connectionStatus)
-    }
-    restore.setAttribute("aria-disabled", String(reconnecting))
-    setText(restore, reconnecting ? "Reconnecting…" : "Reconnect wallet")
-  }
-  if (!kind) showGuide()
-
-  const sheet: Sheet = openSheet("Add SOL", content, {
+  const sheet = openSheet("Add SOL", content, {
     title: "Add SOL",
     actions,
     onClose: () => lifetime.abort(),
@@ -364,14 +307,7 @@ export function openDeposit(
     handoff,
   })
   const update = () => {
-    const current = recipientKind(scope)
-    if (!sameContext() || (kind && current !== kind)) return sheet.dispose()
-    if (kind || !sheet.isOpen) return
-    if (scope && current && mayConfirmNetwork && !reconnecting) {
-      kind = current
-      showRecipient(scope.address, kind, true)
-      content.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true })
-    } else showGuide()
+    if (!sameContext() || depositWallet(scope) !== kind) sheet.dispose()
   }
   const off = onSession(update)
   if (signal.aborted) off()
@@ -379,45 +315,6 @@ export function openDeposit(
   document.addEventListener("luster-route", update, { signal })
   document.addEventListener("luster-leave", () => sheet.dispose(), { signal })
   window.addEventListener("popstate", update, { signal })
-
-  async function checkNetwork() {
-    if (!scope || !isOpenHere() || !hasSelectedExternalSigner() || checkingNetwork) return
-    checkingNetwork = true
-    mayConfirmNetwork = true
-    network.setAttribute("aria-disabled", "true")
-    try {
-      await refreshWalletNetwork(scope.address, signal)
-    } catch {
-      // A wallet that cannot report its network leaves the recipient unconfirmed.
-    } finally {
-      checkingNetwork = false
-      network.removeAttribute("aria-disabled")
-      if (isOpenHere() && !kind) setText(connectionStatus, "Solana Devnet is not confirmed yet.")
-    }
-  }
-
-  async function reconnect() {
-    if (!isOpenHere() || reconnecting || !canReconnect()) return
-    reconnecting = true
-    mayConfirmNetwork = false
-    setText(connectionStatus, "")
-    showGuide()
-    // Privy's wallet picker can render outside this dialog and needs to receive the buyer's press.
-    sheet.setModal(false)
-    const result = await reconnectWallet(signal)
-    if (!isOpenHere()) return
-    if (topSheet()) return sheet.dispose()
-    reconnecting = false
-    mayConfirmNetwork = result === "connected"
-    sheet.setModal(true)
-    update()
-    if (kind || !sheet.isOpen) return
-    content.querySelector<HTMLElement>("button, a")?.focus()
-    if (result === "cancelled") setText(connectionStatus, "Wallet not connected")
-    else if (result === "unavailable") setText(connectionStatus, "Couldn’t connect your wallet.")
-    else if (result === "mismatch")
-      setText(connectionStatus, "Switch to the selected account and Solana Devnet in your wallet.")
-  }
 
   function showBalance(value: number | null) {
     setText(amount, solAmount(value))
@@ -431,7 +328,7 @@ export function openDeposit(
   }
   async function confirm(opening = false, returning = false) {
     update()
-    if (!scope || !kind || (pending && !returning) || !isCurrent()) return
+    if (!scope || (pending && !returning) || !isCurrent()) return
     pending?.abort()
     const request = (pending = new AbortController())
     check.setAttribute("aria-disabled", "true")
@@ -453,12 +350,13 @@ export function openDeposit(
       balances.set(scope, { cache, rpc, value })
       document.dispatchEvent(new Event("luster-balance"))
       showBalance(value)
+      const baseline = initial
+      initial ??= value
       if (opening) {
-        initial = value
         setText(status, "")
         return
       }
-      const increased = initial !== null && value > initial
+      const increased = baseline !== null && value > baseline
       if (shortfall && value < shortfall.required)
         setText(
           status,
@@ -473,11 +371,11 @@ export function openDeposit(
             ? "Balance increased. You can return to the draw."
             : "Balance meets the previous draw requirement.",
         )
-      else if (increased) setText(status, `Balance increased by ${solAmount(value - initial!)}.`)
+      else if (increased) setText(status, `Balance increased by ${solAmount(value - baseline)}.`)
       else
         setText(
           status,
-          initial === null
+          baseline === null
             ? "Balance updated."
             : "No balance increase yet. Check your sending wallet.",
         )
@@ -511,23 +409,17 @@ export function openDeposit(
     void confirm(false, returning)
   }
 
-  function showRecipient(
-    address: string,
-    confirmed: NonNullable<ReturnType<typeof recipientKind>>,
-    refresh: boolean,
-  ) {
-    content.replaceChildren(...fundingMethods(address, confirmed, signal, isCurrent))
-    if (requirement) content.prepend(requirement)
-    actions.prepend(
-      h("p", { className: "deposit-balance" }, h("span", { className: "fine" }, "Balance"), amount),
-      status,
-    )
-    buttons.prepend(check)
-    document.addEventListener("visibilitychange", onReturn, { signal })
-    window.addEventListener("blur", () => (leftTab = true), { signal })
-    window.addEventListener("focus", onReturn, { signal })
-    showBalance(initial)
-    if (refresh) void confirm(true)
-  }
-  if (kind && scope) showRecipient(scope.address, kind, !shortfall)
+  if (kind !== "embedded" || !scope) return
+  content.replaceChildren(...fundingMethods(scope.address, signal, isCurrent))
+  if (requirement) content.prepend(requirement)
+  actions.prepend(
+    h("p", { className: "deposit-balance" }, h("span", { className: "fine" }, "Balance"), amount),
+    status,
+  )
+  buttons.prepend(check)
+  document.addEventListener("visibilitychange", onReturn, { signal })
+  window.addEventListener("blur", () => (leftTab = true), { signal })
+  window.addEventListener("focus", onReturn, { signal })
+  showBalance(initial)
+  if (!shortfall) void confirm(true)
 }

@@ -13,7 +13,7 @@ const check = (page: Page) => sheet(page).getByRole("button", { name: "Check bal
 
 async function visit(page: Page, params: Record<string, string> = {}) {
   await page.goto(
-    `${origin}/?${new URLSearchParams({ purchase: "ready", balance: "empty", lang: "en", ...params })}`,
+    `${origin}/?${new URLSearchParams({ purchase: "ready", balance: "empty", login: "email", lang: "en", ...params })}`,
   )
 }
 
@@ -101,22 +101,24 @@ test("a Draw balance check can fail, time out, stay short, and return without ap
     await expect(sheet(page)).toHaveCount(0)
     await expect(account(page)).toBeFocused()
     await draw(page).click()
-    await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+    await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "1")
     expect(writes).toBe(0)
   } finally {
     stopped.resolve()
   }
 })
 
-test("without an opening balance the menu can refresh but cannot claim an increase", async ({
+test("the first successful check after an unreadable opening balance sets the comparison", async ({
   page,
 }) => {
   let failed = true
+  let lamports = 5_000_000
   await page.route("**/api/design-rpc?*", (route) => {
     const { id, method } = route.request().postDataJSON()
     if (method !== "getBalance") return route.fallback()
     if (failed) return route.fulfill({ status: 503 })
-    return route.fulfill({ json: { jsonrpc: "2.0", id, result: { value: 5_000_000 } } })
+    return route.fulfill({ json: { jsonrpc: "2.0", id, result: { value: lamports } } })
   })
   await visit(page)
   await openMenuDeposit(page)
@@ -127,6 +129,11 @@ test("without an opening balance the menu can refresh but cannot claim an increa
   await expect(status).toHaveText("Balance updated.")
   await expect(sheet(page)).toContainText("0.005 SOL")
   await expect(sheet(page)).not.toContainText(/increase|arrived|success/i)
+  await check(page).click()
+  await expect(status).toHaveText("No balance increase yet. Check your sending wallet.")
+  lamports = 6_000_000
+  await check(page).click()
+  await expect(status).toHaveText("Balance increased by 0.001 SOL.")
 })
 
 for (const [lang, labels] of Object.entries({
@@ -241,3 +248,23 @@ for (const [lang, labels] of Object.entries({
     await tab.close()
   })
 }
+
+for (const [lang, title, notice, back] of [
+  ["en", "Add SOL", "You can’t add SOL from this screen with an external wallet.", "Back to page"],
+  ["ja", "SOL を入れる", "外部ウォレットでは、この画面からSOLを入れられません。", "元の画面に戻る"],
+  ["zh-CN", "存入 SOL", "外部钱包无法从此页面存入 SOL。", "返回原页面"],
+  ["ko", "SOL 입금", "외부 지갑은 이 화면에서 SOL을 입금할 수 없습니다.", "이전 화면으로 돌아가기"],
+] as const)
+  test(`the localized ${lang} external SOL notice leaves only a way back`, async ({ page }) => {
+    await visit(page, { lang, login: "wallet", wallet: "external" })
+    const opener = page.locator(".account-trigger")
+    await opener.click()
+    await page.getByRole("menuitem", { name: title, exact: true }).click()
+    const dialog = page.getByRole("dialog", { name: title, exact: true })
+    await expect(dialog.locator(".deposit-body")).toHaveText(notice)
+    await expect(dialog.getByRole("link")).toHaveCount(0)
+    await expect(dialog.getByRole("button")).toHaveText(["×", back])
+    await dialog.getByRole("button", { name: back, exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  })

@@ -225,24 +225,6 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
   publishWallet()
 }
 
-/** Resample the existing wallet accounts without connecting or requesting a signature. */
-export async function refreshWalletNetwork(address: string, signal: AbortSignal) {
-  const user = state.user
-  const sdk = await loading
-  if (
-    !sdk ||
-    !snapshot ||
-    signal.aborted ||
-    logoutPending ||
-    state.user !== user ||
-    state.wallet.signer?.address !== address
-  )
-    return
-  const wallets = sdk.readWalletState()
-  if (!wallets) return
-  publishProviderSession({ ...snapshot.identity, wallets }, snapshot.linked)
-}
-
 // ?signer=injected bypasses Privy and signs with the browser's Wallet Standard wallet. It exists for
 // automated Devnet runs with a dedicated test key and is labelled as such everywhere it shows.
 const injected = new URLSearchParams(location.search).get("signer") === "injected"

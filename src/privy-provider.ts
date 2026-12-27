@@ -94,10 +94,6 @@ function readConnectedWallets(wallets: Actions["wallets"]) {
     )
 }
 
-export function readWalletState() {
-  return actions && readConnectedWallets(actions.wallets)
-}
-
 const walletClientName = (name: string) => name.toLowerCase().replaceAll(" ", "_")
 
 function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[] {

@@ -21,6 +21,7 @@ let current: Session = {
 let failLogin = false
 let failLogout = false
 let lateLogin = false
+let reviewBalance = 0
 export const session = () => current
 function connected(active: boolean, account: typeof wallet | null = wallet) {
   current = {
@@ -66,19 +67,6 @@ export async function signOut() {
   }
   connected(false)
 }
-export async function refreshWalletNetwork(address: string, signal: AbortSignal) {
-  const state = current
-  const { account, signer } = state.wallet
-  if (
-    !signal.aborted &&
-    state.ready &&
-    state.authenticated &&
-    account?.address === address &&
-    signer?.address === address &&
-    signer.chains?.includes(SOLANA_DEVNET)
-  )
-    for (const fn of listeners) fn(state)
-}
 export async function reconnectWallet(): Promise<"unavailable"> {
   return "unavailable"
 }
@@ -86,9 +74,17 @@ export async function signTransaction(): Promise<never> {
   throw new Error("Simulated wallet cannot sign transactions.")
 }
 export function setReviewBalance(value: number) {
-  clusters.devnet.rpc = location.origin + "/api/design-rpc?lamports=" + value
+  reviewBalance = value
 }
 export function mountPrivy() {
+  // Keep the sheet's RPC context fixed while changing only the fixture worker's reply.
+  const rpc = (clusters.devnet.rpc = location.origin + "/api/design-rpc")
+  const { fetch } = globalThis
+  globalThis.fetch = Object.assign(
+    (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      fetch(input === rpc ? `${rpc}?lamports=${reviewBalance}` : input, init),
+    fetch,
+  )
   const state = new URLSearchParams(location.search).get("review")
   failLogin = state === "auth-error"
   failLogout = state === "logout-error"

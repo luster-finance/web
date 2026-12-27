@@ -13,7 +13,6 @@ export interface Sheet {
   dialog: HTMLDialogElement
   body: HTMLElement
   readonly isOpen: boolean
-  setModal(modal: boolean): void
   close: CloseSheet
   dispose(): void
 }
@@ -409,13 +408,6 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
     body,
     get isOpen() {
       return motion.isOpen
-    },
-    setModal(modal) {
-      if (!motion.isOpen || dialog.matches(":modal") === modal) return
-      // Native show() moves an absolutely positioned dialog into view when it focuses it.
-      if (!modal) dialog.dataset.sheetSuspended = ""
-      motion.open(modal)
-      if (modal) delete dialog.dataset.sheetSuspended
     },
     close: motion.close,
     dispose: () => motion.dispose(),

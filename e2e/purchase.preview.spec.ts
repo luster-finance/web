@@ -1202,7 +1202,7 @@ for (const [balance, opens] of [
   test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
     page,
   }) => {
-    await open(page, { purchase: "ready", balance })
+    await open(page, { purchase: "ready", balance, ...(opens && { login: "email" }) })
     const { button, wallet, signatures } = panel(page)
     const sheet = page.getByRole("dialog", { name: "Add SOL" })
     await button.click()

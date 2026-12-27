@@ -1,4 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
+
+import { test } from "./test"
 
 // DESIGN.md: 操作要素はピル型。The built CSS must draw every select as a pill with our chevron:
 // The trade demo uses the same markup. It is added to Gacha here, away from that page's own styles.

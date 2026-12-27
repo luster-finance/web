@@ -1,4 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
+
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the isolated design-review Worker")

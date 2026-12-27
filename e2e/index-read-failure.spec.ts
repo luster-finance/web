@@ -1,8 +1,9 @@
-import { expect, test, type Locator, type Page, type Route } from "@playwright/test"
+import { expect, type Locator, type Page, type Route } from "@playwright/test"
 
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
+import { test } from "./test"
 
 const copy = [
   ["en", "Couldn't load this data. Check your connection and try again.", "Coin not found"],

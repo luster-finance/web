@@ -72,6 +72,19 @@ export async function signIn() {
   throw new Error("Sign-in is disabled in PR previews.")
 }
 export async function signOut() {}
+export async function refreshWalletNetwork(address: string, signal: AbortSignal) {
+  const state = current()
+  const { account, signer } = state.wallet
+  if (
+    !signal.aborted &&
+    state.ready &&
+    state.authenticated &&
+    account?.address === address &&
+    signer?.address === address &&
+    signer.chains?.includes(SOLANA_DEVNET)
+  )
+    for (const listener of listeners) listener(state)
+}
 export async function reconnectWallet(signal: AbortSignal): Promise<WalletConnection> {
   if (signal.aborted) return "cancelled"
   const before = fixture

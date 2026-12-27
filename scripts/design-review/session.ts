@@ -66,6 +66,19 @@ export async function signOut() {
   }
   connected(false)
 }
+export async function refreshWalletNetwork(address: string, signal: AbortSignal) {
+  const state = current
+  const { account, signer } = state.wallet
+  if (
+    !signal.aborted &&
+    state.ready &&
+    state.authenticated &&
+    account?.address === address &&
+    signer?.address === address &&
+    signer.chains?.includes(SOLANA_DEVNET)
+  )
+    for (const fn of listeners) fn(state)
+}
 export async function reconnectWallet(): Promise<"unavailable"> {
   return "unavailable"
 }

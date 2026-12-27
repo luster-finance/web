@@ -86,6 +86,7 @@ export function installFreeDrawIntent(
   type Press = { control: Element; account?: DrawAccount }
   let pointerPress: Press | undefined
   let spacePress: Press | undefined
+  let enterPress: Press | undefined
   const drawActivation: NonNullable<typeof doc.drawActivation> = (event, account) => {
     const control = controlOf(event)
     let before: DrawAccount | undefined
@@ -93,7 +94,14 @@ export function installFreeDrawIntent(
       if (pointerPress?.control === control) before = pointerPress.account
       pointerPress = undefined
     } else {
-      before = spacePress?.control === control ? spacePress.account : pressAccount()
+      const pressed =
+        enterPress?.control === control
+          ? enterPress
+          : spacePress?.control === control
+            ? spacePress
+            : undefined
+      if (enterPress?.control === control) enterPress = undefined
+      before = pressed ? pressed.account : pressAccount()
     }
     if (!before || account === undefined) return "confirm"
     if (
@@ -108,7 +116,6 @@ export function installFreeDrawIntent(
   let handled: MouseEvent | undefined
   const requestDraw = (event: MouseEvent) => {
     if (event === handled) return
-    handled = event
     const link =
       event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
     if (
@@ -123,19 +130,18 @@ export function installFreeDrawIntent(
       event.altKey
     )
       return
+    const draws = link.hasAttribute("data-free-draw")
+    if (draws && !doc.linkedDrawAccount && /^\/market\/?$/.test(location.pathname)) return
+    handled = event
     // An earlier document of this tab can have left its press in storage. Only the last link pressed counts.
     forget()
-    if (!link.hasAttribute("data-free-draw")) return
+    if (!draws) return
     try {
       const destination = new URL(link.href)
       if (destination.origin !== location.origin || destination.pathname !== "/") return
       const live = doc.linkedDrawAccount?.()
       const hint = document.documentElement.dataset.sessionHint
-      if (
-        !doc.linkedDrawAccount &&
-        (/^\/market\/?$/.test(location.pathname) ||
-          (hint !== "in" && /^\/profile\/?$/.test(location.pathname)))
-      )
+      if (!doc.linkedDrawAccount && hint !== "in" && /^\/profile\/?$/.test(location.pathname))
         return
       const guestBeforeShell =
         !doc.linkedDrawAccount &&
@@ -196,9 +202,18 @@ export function installFreeDrawIntent(
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== " ") return
+      if (event.key !== " " && event.key !== "Enter") return
       const control = controlOf(event)
       if (!(control instanceof HTMLButtonElement)) return
+      if (event.key === "Enter") {
+        if (spacePress?.control !== control) return
+        const entered = { control, account: pressAccount() }
+        enterPress = entered
+        setTimeout(() => {
+          if (enterPress === entered) enterPress = undefined
+        })
+        return
+      }
       if (!event.repeat) spacePress = { control, account: pressAccount() }
       else if (spacePress?.control !== control) spacePress = { control }
     },
@@ -227,6 +242,7 @@ export function installFreeDrawIntent(
     () => {
       pointerPress = undefined
       spacePress = undefined
+      enterPress = undefined
     },
     { signal },
   )

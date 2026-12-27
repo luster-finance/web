@@ -374,6 +374,40 @@ for (const [index, input] of [
         expect(click(button, input === "pointer with key" ? 1 : 0)).toBe(expected)
       }))
 
+test("handles sign-in updates (20)", () =>
+  withTab(async ({ load, down, press, saved }) => {
+    load(origin + "/market")
+    const link = new Link(true)
+    rememberTabAccount(account)
+    down(link)
+    await press(link, {}, () => {
+      expect(saved()).toBeNull()
+      installFreeDrawIntent(drawIntentSettings, () => account)
+    })
+    expect(saved()).toMatchObject({ account, source: origin + "/market" })
+  }))
+
+test("handles sign-in updates (21)", () =>
+  withTab(({ load }) => {
+    load(origin)
+    let current = account
+    installFreeDrawIntent(drawIntentSettings, () => current)
+    const button = new Button()
+    const key = (type: "keydown" | "keyup", key: string) =>
+      window.dispatchEvent(targetEvent(Object.assign(new Event(type), { key }), button))
+    const click = () =>
+      drawTab().drawActivation!(
+        targetEvent(Object.assign(new Event("click"), { detail: 0 }), button) as MouseEvent,
+        current,
+      )
+    key("keydown", " ")
+    current = { ...account, user: "next" }
+    key("keydown", "Enter")
+    expect(click()).toBe("draw")
+    key("keyup", " ")
+    expect(click()).toBe("cancel")
+  }))
+
 test("Gacha draws only when the last link pressed in the tab was a draw link", () =>
   withTab(async ({ load, press }) => {
     load(coin)

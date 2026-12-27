@@ -2,148 +2,117 @@ import { beforeEach, expect, test } from "bun:test"
 
 import { backGuard } from "../src/edition/pack-opening/back-guard"
 
-type Entry = { path: string; state: Record<string, unknown> | null }
+type Entry = { url: string; state: Record<string, unknown> | null }
 let entries: Entry[]
 let at: number
-let answers: boolean
 let page: AbortController
-/** Steps that the page's own script has taken. */
 let steps: number
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 const here = () => entries[at]!
-const onPack = () => !!here().state?.lusterPack
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
 
-function go(by: number) {
-  setTimeout(() => {
-    if (!answers || !entries[at + by]) return
-    at += by
-    window.dispatchEvent(Object.assign(new Event("popstate"), { state: here().state }))
-  })
-}
-/** The browser's own button. However the entries lie, the page may add at most one step to it. */
-const press = async (by: number) => {
-  steps = 0
-  go(by)
-  await settle()
-  expect(steps).toBeLessThanOrEqual(1)
-}
-/** The buyer follows a link from here. */
-function open(path: string) {
-  entries = [...entries.slice(0, at + 1), { path, state: null }]
-  at++
-}
-function script(by: number) {
-  steps++
-  go(by)
+function traverse(by: number) {
+  at += by
+  window.dispatchEvent(new Event("popstate"))
 }
 
-/** Loads the page at the entry the tab is on. */
-function load() {
+function load(lastPress = Date.now()) {
   page?.abort()
   page = new AbortController()
-  Object.assign(globalThis, { window: new EventTarget() })
-  return backGuard(page.signal)
+  return backGuard(page.signal, lastPress)
 }
 
 beforeEach(() => {
   entries = [
-    { path: "/market", state: null },
-    { path: "/", state: {} },
+    { url: "/market", state: null },
+    { url: "/?lang=en#content", state: {} },
   ]
   at = 1
-  answers = true
   steps = 0
   Object.assign(globalThis, {
-    scrollY: 0,
+    window: new EventTarget(),
+    document: new EventTarget(),
+    scrollX: 0,
+    scrollY: 380,
     location: {
-      get pathname() {
-        return here().path
+      get href() {
+        return here().url
       },
     },
     history: {
+      scrollRestoration: "auto",
       get state() {
         return here().state
       },
-      replaceState: (state: Entry["state"]) => (here().state = state),
+      replaceState(state: Entry["state"]) {
+        here().state = state
+      },
       pushState(state: Entry["state"]) {
-        entries = [...entries.slice(0, at + 1), { path: here().path, state }]
+        entries = [...entries.slice(0, at + 1), { url: here().url, state }]
         at++
       },
-      back: () => script(-1),
-      forward: () => script(1),
+      back() {
+        steps++
+        setTimeout(() => traverse(-1))
+      },
     },
   })
 })
 
-// If this breaks, a buyer whose page came back from the browser's cache loses every later pack to one Back.
-test("a step back that never ended does not stop the next purchase", async () => {
+test("only the Back between the matched entries keeps the pack", () => {
   const back = load()
-  back.expect()
   back.hold()
-  answers = false
-  back.release()
-  await settle()
-  answers = true
-  window.dispatchEvent(new Event("pagehide"))
-  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
-  back.expect()
-  back.hold()
-  await press(-1)
-  expect([at, onPack()]).toEqual([1, false])
-  back.release()
-  await press(-1)
-  expect(here().path).toBe("/market")
+  traverse(-1)
+  expect(back.moved()).toBe(true)
+  traverse(-1)
+  expect([here().url, back.moved(), steps]).toEqual(["/market", false, 0])
 })
 
-// If this breaks, a pack that ends as the page goes away moves the buyer to a page they did not ask for.
-test("a page that is going away takes no step, and one Back leaves it after it returns", async () => {
+test("after closing a pack, another Back leaves without visiting the pack entry", async () => {
   const back = load()
-  back.expect()
+  back.hold()
+  back.release()
+  await settle()
+  expect([here().url, back.moved(), steps]).toEqual(["/?lang=en#content", true, 1])
+  traverse(-1)
+  expect(here().url).toBe("/market")
+})
+
+test("closing the pack while the browser is leaving does not replace that navigation", async () => {
+  const back = load()
   back.hold()
   window.dispatchEvent(new Event("pagehide"))
   back.release()
   await settle()
-  expect([at, steps]).toEqual([2, 0])
-  window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
-  await press(-1)
-  expect(here().path).toBe("/market")
+  expect(steps).toBe(0)
 })
 
-// If this breaks, a buyer whose page finishes loading just as a pack ends lands on the page before Gacha.
-test("the page's first pageshow does not double a step back", async () => {
+test("a reopened pack can use the same entry after a reload", async () => {
   const back = load()
-  back.expect()
+  back.hold()
+  const restored = load(-Infinity)
+  restored.hold()
+  restored.release()
+  await settle()
+  expect([at, steps]).toEqual([1, 1])
+  traverse(-1)
+  expect(here().url).toBe("/market")
+})
+
+test("Forward to a closed pack's entry keeps the browser's own Back behavior", async () => {
+  const back = load()
   back.hold()
   back.release()
-  window.dispatchEvent(new Event("pageshow"))
   await settle()
-  expect([at, onPack()]).toEqual([1, false])
+  traverse(1)
+  traverse(-1)
+  await settle()
+  expect([here().url, steps]).toEqual(["/?lang=en#content", 1])
 })
 
-// If this breaks, a buyer who reloads during a purchase has to press Back twice to leave Gacha.
-test("one Back leaves the page after a reload on the pack's entry", async () => {
-  load().expect()
-  expect([at, onPack()]).toEqual([2, true])
-  load()
-  await settle()
-  await press(-1)
-  expect(here().path).toBe("/market")
+test("after a long wait, Back leaves unless the buyer presses the pack", () => {
+  const back = load(Date.now() - 9_500)
+  back.hold()
+  traverse(-1)
+  expect([here().url, back.moved(), steps]).toEqual(["/market", false, 0])
 })
-
-// If this breaks, Back or Forward sends the tab to and fro without end, or no longer reaches a page the buyer opened.
-for (const path of ["/", "/profile"])
-  for (const restarted of [false, true])
-    test(`Back and Forward pass the entry of an ended purchase to and from ${path}${restarted ? " after a restart" : ""}`, async () => {
-      const back = load()
-      back.expect()
-      open(path)
-      back.release(false)
-      if (restarted) load()
-      const visited = []
-      for (const by of [-1, 1, -1, -1, 1, 1, 1]) {
-        await press(by)
-        visited.push(at)
-      }
-      expect(visited).toEqual([2, 3, 2, 0, 1, 2, 3])
-    })

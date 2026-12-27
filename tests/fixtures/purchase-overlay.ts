@@ -238,6 +238,9 @@ function opening(
   })
   const instance = {
     done: finished.promise,
+    get visible() {
+      return !signal.aborted
+    },
     unread(_unread: boolean) {},
     startClose(reason: PackExit) {
       closing = reason
@@ -424,6 +427,7 @@ beforeEach(() => {
   doc = new Document()
   win = new EventTarget()
   location = new URL("https://example.test/?lang=en")
+  let priorState: unknown = null
   Object.assign(globalThis, {
     document: doc,
     window: win,
@@ -431,16 +435,18 @@ beforeEach(() => {
     history: {
       state: null as unknown,
       pushState(state: unknown) {
+        priorState = this.state
         this.state = state
       },
       replaceState(state: unknown) {
         this.state = state
       },
       back() {
-        this.state = null
+        this.state = priorState
         win.dispatchEvent(new Event("popstate"))
       },
     },
+    scrollX: 0,
     scrollY: 0,
     sessionStorage: { getItem: () => null, removeItem() {} },
     localStorage: { getItem: () => null, setItem() {} },
@@ -512,8 +518,9 @@ afterEach(async () => {
   jest.useRealTimers()
 })
 
-async function begin() {
+async function begin(beforeDraw?: () => void) {
   await boot()
+  beforeDraw?.()
   await draw()
   accepted.resolve(true)
   await settle()
@@ -632,9 +639,15 @@ test("without a seen result a card dismissed during handoff can be reopened", as
 })
 
 test("the first Back keeps the pack, and one more on the same page releases it without losing the result", async () => {
-  await begin()
+  await begin(() => {
+    history.replaceState({ lusterPage: 1 }, "")
+    history.pushState({ lusterPack: 1 }, "")
+  })
+  const opening = mockOpening!
   history.back()
   await settle()
+  expect(mockOpening).toBe(opening)
+  expect(opening.visible).toBe(true)
   location.hash = "#content"
   win.dispatchEvent(new Event("popstate"))
   await afterRead(delivered)

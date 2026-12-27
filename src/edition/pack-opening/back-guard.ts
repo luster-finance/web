@@ -1,124 +1,126 @@
-// The pack's entry and the page's own entry before it carry the same number. Only a Back leads from the one to the
-// other, however many more entries at this address lie beyond them.
-const packKey = "lusterPack"
-const ownKey = "lusterPage"
-const read = (key: string) => (history.state as Record<string, unknown> | null)?.[key]
+import { pressedMenu } from "../../menu-press"
 
-// A traversal ends in a later task. A second one in between would leave the page.
-let leaving: AbortController | undefined
-function arrived() {
-  leaving?.abort()
-  leaving = undefined
+const packKey = "lusterPack"
+const pageKey = "lusterPage"
+function read(key: string) {
+  const value = history.state?.[key]
+  return typeof value === "number" ? value : undefined
 }
-function leave() {
-  if (leaving || !read(packKey)) return
-  leaving = new AbortController()
-  window.addEventListener("popstate", () => setTimeout(arrived), {
-    once: true,
-    signal: leaving.signal,
-  })
-  history.back()
+const pressWindowMs = 9_000
+
+type Pair = {
+  id: number
+  href: string
+  onPack: boolean
+  restoration: ScrollRestoration
 }
 
 export type BackGuard = {
-  /** Adds the entry at the press that starts a purchase. Until `hold`, one Back still leaves the page. */
-  expect(): void
-  /** Keeps the page at the first Back, until `release`. */
   hold(): void
-  /**
-   * Ends both and takes the entry away, so that the next Back leaves the page as before. Without `step` the entry
-   * stays, because a step back would call off a page that is on its way. A Back from it still leaves the page.
-   */
-  release(step?: boolean): void
-  /** Whether the latest Back or Forward only moved between that entry and the page's own. */
+  release(): void
+  /** Whether the latest Back or Forward stayed between the two entries of the opening. */
   moved(): boolean
 }
 
-/**
- * Keeps one Back on the page while a pack is open. No page can stop the swipe from the edge of an iPhone or the back
- * gesture of Android, and in a wallet's browser either comes easily while the pack is torn.
- *
- * Every step of its own goes back, and at most one follows a press. So no order of entries can send the tab to and fro.
- */
-export function backGuard(signal: AbortSignal): BackGuard {
-  let expected = false
-  let scope: AbortController | undefined
-  let hidden = false
-  let pack = read(packKey)
+/** Tracks activation for the pack only. History stays untouched until the pack is shown. */
+export function backGuard(signal: AbortSignal, linkedPressAt?: number): BackGuard {
+  let lastPress =
+    linkedPressAt === undefined ? -Infinity : performance.now() - (Date.now() - linkedPressAt)
+  let opening: { href: string; pair?: Pair } | undefined
+  let cleanup: Pair | undefined
   let moved = false
 
-  // The browser's own Back skips an entry that a script added too long after a press: WebKit counts 10 seconds, Chromium
-  // any press since the page loaded or last went Back or Forward. Approving in the wallet can take longer and is no
-  // press on the page, so the press that starts the purchase adds the entry. This check is stricter than both.
   function take() {
-    if (leaving || read(packKey) || navigator.userActivation?.isActive === false) return
-    // Coming back to the page's own entry must not scroll: the buyer may have moved since. The router scrolls to a
-    // position in the state, or without one to the address's hash. The browser scrolls unless it is told not to.
-    pack = Date.now()
-    const own = { ...history.state, [ownKey]: pack }
-    delete own.__vinext_scrollX
-    delete own.__vinext_scrollY
-    if (location.hash) own.__vinext_scrollY = scrollY
-    history.replaceState(own, "")
+    if (!opening || opening.href !== location.href || opening.pair?.onPack || cleanup) return
+    const elapsed = performance.now() - lastPress
+    // WebKit skips script-added entries more than 10 seconds after the last page interaction.
+    if (elapsed < 0 || elapsed > pressWindowMs) return
+    const id = Date.now()
+    const restoration = history.scrollRestoration
+    // Vinext restores these coordinates on traversal, including URLs with a hash.
+    history.replaceState(
+      { ...history.state, [pageKey]: id, __vinext_scrollX: scrollX, __vinext_scrollY: scrollY },
+      "",
+    )
     history.scrollRestoration = "manual"
-    history.pushState({ [packKey]: pack }, "")
-    history.scrollRestoration = "auto"
+    history.pushState({ [packKey]: id }, "")
+    history.scrollRestoration = restoration
+    opening.pair = { id, href: opening.href, onPack: true, restoration }
   }
+
+  function pressed(event: Event) {
+    if (!event.isTrusted) return
+    if (event.type === "keydown") {
+      const { key, repeat } = event as KeyboardEvent
+      if (repeat || (key !== "Enter" && key !== " ")) return
+    } else {
+      const { button, isPrimary } = event as PointerEvent
+      if (button !== 0 || !isPrimary) return
+    }
+    lastPress = performance.now()
+    if (
+      opening &&
+      event.target instanceof Element &&
+      event.target.closest(".pack-opening[open] :is(.pack-control, .hit)")
+    )
+      take()
+  }
+  for (const type of ["pointerdown", "pointerup", "keydown"])
+    window.addEventListener(type, pressed, { capture: true, signal })
 
   window.addEventListener(
     "popstate",
     () => {
-      const from = pack
-      pack = read(packKey)
-      moved = !!(from || pack)
-      if (!from || read(ownKey) !== from) return
-      if (!leaving && !scope) {
-        // No pack is open, so this Back was meant for the page.
-        history.scrollRestoration = "auto"
-        return history.back()
-      }
-      const stepped = !!leaving
-      setTimeout(() => {
-        if (read(ownKey) !== from) return
-        history.scrollRestoration = "auto"
-        // A purchase can start while the entry of the last one goes away.
-        if (stepped && !signal.aborted && (expected || scope)) take()
-      })
+      moved = false
+      const pair = cleanup ?? opening?.pair
+      const onPack = pair && read(packKey) === pair.id
+      const onPage = pair && read(pageKey) === pair.id && !onPack
+      if (pair && location.href === pair.href && (pair.onPack ? onPage : onPack)) {
+        moved = true
+        pair.onPack = !pair.onPack
+        if (onPage)
+          setTimeout(() => {
+            if (location.href === pair.href && read(pageKey) === pair.id)
+              history.scrollRestoration = pair.restoration
+          })
+      } else opening = undefined
+      cleanup = undefined
     },
     { signal },
   )
-  window.addEventListener("pagehide", () => (hidden = true), { signal })
   window.addEventListener(
-    "pageshow",
-    (event) => {
-      if (!event.persisted) return
-      // The page comes back from the browser's cache, maybe before a step back has ended.
-      hidden = false
-      arrived()
+    "pagehide",
+    () => {
+      opening = undefined
+      cleanup = undefined
     },
     { signal },
   )
+  document.addEventListener("luster-leave", () => (opening = undefined), { signal })
 
   return {
-    expect() {
-      expected = true
-      take()
-    },
     hold() {
-      expected = false
-      scope?.abort()
-      scope = new AbortController()
-      take()
-      for (const type of ["pointerup", "click", "keydown"])
-        window.addEventListener(type, take, { capture: true, signal: scope.signal })
+      const href = location.href
+      opening = { href }
+      const id = read(packKey)
+      if (id !== undefined && !cleanup)
+        opening.pair = { id, href, onPack: true, restoration: history.scrollRestoration }
+      else take()
     },
-    release(step = true) {
-      if (!expected && !scope) return
-      expected = false
-      scope?.abort()
-      scope = undefined
-      // While the page is going away, the step back would start from the page that replaces it.
-      if (step && !hidden) leave()
+    release() {
+      const pair = opening?.pair
+      opening = undefined
+      if (
+        !pair?.onPack ||
+        cleanup ||
+        signal.aborted ||
+        location.href !== pair.href ||
+        read(packKey) !== pair.id ||
+        pressedMenu()
+      )
+        return
+      cleanup = pair
+      history.back()
     },
     moved: () => moved,
   }

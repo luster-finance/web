@@ -123,7 +123,6 @@ export function presentPackReveal(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
         openingStarted = true
-        back?.hold()
         const opening = playOpening(draw.id, confirmed, show, signal, isCurrent, speaker, {
           origin: draw.origin,
           focusControl,
@@ -134,6 +133,7 @@ export function presentPackReveal(
             if (exit === "closed") waiting = wait
           },
         })
+        back?.hold()
         updateUnread = opening.unread
         updateUnread(unread)
         await opening.done

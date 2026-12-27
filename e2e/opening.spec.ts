@@ -1648,12 +1648,21 @@ test.describe("submitted pack opening", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await visit(page, "pack-rare")
     await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    const selectors = [".flash", ".pillar", ".orb", ".rays"] as const
-    type Light = (typeof selectors)[number]
-    type Motion = { duration: number; opacity: number[]; started: boolean; finished: boolean }
+    const rare = fanfares.rare
+    const durations = { ".pillar": 240, ".orb": 320, ".rays": rare.end - rare.hits[0] }
+    type Light = ".flash" | keyof typeof durations
+    type Appearance = { opacity: number; visible: boolean; displayed: boolean }
+    type Motion = {
+      duration: number
+      opacity: number[]
+      started: boolean
+      finished: boolean
+      appearance?: Appearance
+    }
 
     // A slow runner can miss the entire flash or pillar. Watch each effect when it starts.
-    await opening(page).evaluate((dialog, selectors) => {
+    await opening(page).evaluate((dialog, durations) => {
+      const selectors: Light[] = [".flash", ".pillar", ".orb", ".rays"]
       const targets = new Map(
         selectors.map((selector) => [dialog.querySelector(selector)!, selector]),
       )
@@ -1664,17 +1673,46 @@ test.describe("submitted pack opening", () => {
         ".rays": [],
       }
       Object.assign(window, { openingLightMotions: motions })
+      const startTime = Object.getOwnPropertyDescriptor(Animation.prototype, "startTime")!
+      function readAppearance(animation: Animation, target: Element, time: number): Appearance {
+        const startedAt = animation.startTime!
+        // Sample the real effect and its CSS in the same turn, then restore its place on the timeline.
+        try {
+          animation.currentTime = time
+          let opacity = 1
+          let displayed = dialog.contains(target)
+          for (
+            let node: Element | null = target;
+            node && dialog.contains(node);
+            node = node.parentElement
+          ) {
+            const style = getComputedStyle(node)
+            opacity *= Number(style.opacity)
+            displayed = displayed && style.display !== "none"
+          }
+          return {
+            opacity,
+            displayed,
+            visible: getComputedStyle(target).visibility === "visible",
+          }
+        } finally {
+          startTime.set!.call(animation, startedAt)
+        }
+      }
+
       const record = (animation: Animation) => {
         const effect = animation.effect as KeyframeEffect | null
-        const light = effect?.target && targets.get(effect.target)
+        const target = effect?.target
+        const light = target && targets.get(target)
         if (!light) return
-        const opacity = effect
-          .getKeyframes()
-          .flatMap((frame) => (frame.opacity === undefined ? [] : [Number(frame.opacity)]))
+        const frames = effect.getKeyframes().filter((frame) => frame.opacity !== undefined)
+        const opacity = frames.map((frame) => Number(frame.opacity))
         if (opacity.length === 0) return // The rays have a separate scale animation.
 
-        const motion = {
-          duration: Number(effect.getTiming().duration),
+        const timing = effect.getTiming()
+        const duration = Number(timing.duration)
+        const motion: Motion = {
+          duration,
           opacity,
           started: false,
           finished: false,
@@ -1683,6 +1721,24 @@ test.describe("submitted pack opening", () => {
         void animation.ready.then(
           () => {
             motion.started = animation.startTime !== null
+            if (!motion.started || light === ".flash" || duration !== durations[light]) return
+
+            const peak = frames[opacity.indexOf(Math.max(...opacity))]!
+            // Stay inside the active interval so a seek cannot finish the animation.
+            const time =
+              (timing.delay ?? 0) + Math.min(duration * peak.computedOffset, duration - 0.001)
+            const sample = () => {
+              motion.appearance = readAppearance(animation, target, time)
+            }
+            // The rays are scheduled ahead of the reveal, whose phase can affect their CSS.
+            if (light === ".rays" && dialog.getAttribute("data-phase") !== "reveal") {
+              const observer = new MutationObserver(() => {
+                if (dialog.getAttribute("data-phase") !== "reveal") return
+                observer.disconnect()
+                sample()
+              })
+              observer.observe(dialog, { attributeFilter: ["data-phase"] })
+            } else sample()
           },
           () => {}, // A cancelled effect stays unfinished.
         )
@@ -1703,7 +1759,6 @@ test.describe("submitted pack opening", () => {
         }
       }
       // The reveal prepares its effects in advance and launches them by setting startTime.
-      const startTime = Object.getOwnPropertyDescriptor(Animation.prototype, "startTime")!
       Object.defineProperty(Animation.prototype, "startTime", {
         ...startTime,
         set(this: Animation, time: number | null) {
@@ -1711,7 +1766,7 @@ test.describe("submitted pack opening", () => {
           if (time !== null) record(this)
         },
       })
-    }, selectors)
+    }, durations)
 
     await packButton(page).evaluate((button: HTMLElement) => button.click())
     await expect(result(page)).toBeVisible()
@@ -1723,19 +1778,17 @@ test.describe("submitted pack opening", () => {
     expect(motions[".flash"]).toEqual([
       { duration: 120, opacity: [0, 0.85, 0], started: true, finished: true },
     ])
-    const rare = fanfares.rare
-    for (const [light, duration] of [
-      [".pillar", 240],
-      [".orb", 320],
-      [".rays", rare.end - rare.hits[0]],
-    ] as const) {
+    for (const light of [".pillar", ".orb", ".rays"] as const) {
+      const duration = durations[light]
       const motion = motions[light].find((motion) => motion.duration === duration)
-      expect(motion, `${light} starts and finishes its ${duration} ms effect`).toMatchObject({
-        started: true,
-        finished: true,
-      })
+      expect(motion, `${light} starts and finishes its ${duration} ms effect`).toEqual(
+        expect.objectContaining({ started: true, finished: true }),
+      )
       expect(Math.max(...motion!.opacity), `${light} peak opacity`).toBeGreaterThan(0.2)
       expect(Math.min(...motion!.opacity), `${light} fades in or out`).toBeLessThan(0.2)
+      expect(motion!.appearance?.opacity, `${light} computed peak opacity`).toBeGreaterThan(0.2)
+      expect(motion!.appearance?.visible, `${light} has visible visibility`).toBe(true)
+      expect(motion!.appearance?.displayed, `${light} and its parents are displayed`).toBe(true)
     }
   })
 

@@ -612,3 +612,129 @@ test("a backdrop tap during the handoff cannot dismiss the unseen result card", 
   await expect(action(page)).toHaveAttribute("data-review-seen", "")
   await expect(action(page)).toHaveAttribute("data-signatures", "1")
 })
+
+/** A purchase on a Gacha that the buyer reached from Market, so Back has a page to go to. */
+async function beginFromMarket(page: Page, params: Record<string, string>) {
+  await page.goto(new URL("/market?lang=en", review).href)
+  await begin(page, { purchase: "ready", sendMs: "20", ...params })
+}
+/** One Back that must stay on the page. If it leaves, the page is gone and this fails. */
+const backOnPage = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener("popstate", () => resolve(), { once: true })
+        history.back()
+      }),
+  )
+const onOwnEntry = (page: Page) =>
+  expect.poll(() => page.evaluate(() => history.state?.lusterPack ?? null)).toBeNull()
+const onGacha = (page: Page) => expect(page).toHaveURL((url) => url.pathname === "/")
+
+// If this breaks, one stray Back while a pack is open drops the buyer on another page without the coin they paid for.
+for (const stage of ["sealed", "half torn", "waiting", "revealing"] as const)
+  test(`Back with the pack ${stage} keeps it open up to its coin`, async ({ page }) => {
+    await beginFromMarket(page, { wait: stage === "revealing" ? "2" : "5" })
+    const id = await pack(page).getAttribute("data-opening-id")
+    if (stage === "half torn") {
+      const scene = (await pack(page).locator(".scene").boundingBox())!
+      const y = scene.y + scene.height * 0.1
+      await page.mouse.move(scene.x + 8, y)
+      await page.mouse.down()
+      await page.mouse.move(scene.x + scene.width * 0.5, y, { steps: 8 })
+      await expect(pack(page)).toHaveAttribute("data-phase", "drag")
+    } else if (stage === "waiting") await tear(page)
+    else if (stage === "revealing") {
+      await expect(action(page)).toHaveAttribute("data-review-delivered", "")
+      await packButton(page).press("Enter")
+      await expect(pack(page)).toHaveAttribute("data-phase", "reveal")
+    }
+
+    await backOnPage(page)
+    await onOwnEntry(page)
+    await onGacha(page)
+    if (stage === "half torn") {
+      await expect(pack(page)).toBeVisible()
+      await page.mouse.up()
+    }
+    if (stage === "sealed" || stage === "half torn") {
+      await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+      await packButton(page).press("Enter")
+    }
+    await expect(result(page)).toBeVisible()
+    await expect(action(page)).toHaveAttribute("data-review-seen", "")
+    await expect(action(page)).toHaveAttribute("data-signatures", "1")
+  })
+
+// If this breaks, a fresh press on the pack cannot protect the rest of the opening from a stray Back.
+for (const input of ["pointer", "keyboard"] as const)
+  test(`Back keeps the same pack again after a fresh ${input} press on it`, async ({ page }) => {
+    await beginFromMarket(page, { wait: "5" })
+    const id = await pack(page).getAttribute("data-opening-id")
+    await backOnPage(page)
+    await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+    await press(packButton(page), input)
+    await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    await backOnPage(page)
+    await onOwnEntry(page)
+    await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+    await expect(result(page)).toBeVisible()
+    await expect(action(page)).toHaveAttribute("data-signatures", "1")
+  })
+
+// If this breaks, a buyer who has finished or closed the pack has to press Back twice to leave Gacha.
+for (const end of ["the result", "Skip", "Escape", "Close", "a failure"] as const)
+  test(`after ${end} one Back leaves Gacha, and Forward returns to it`, async ({ page }) => {
+    if (end === "Close" || end === "a failure") await page.clock.install()
+    await beginFromMarket(
+      page,
+      end === "a failure"
+        ? { refused: "ready", sendMs: "9000" }
+        : { wait: end === "Close" ? "300" : "1" },
+    )
+    if (end === "Close") {
+      await skip(page).click()
+      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+      await page.clock.fastForward(10_100)
+      await close(page).click()
+    } else if (end === "a failure") {
+      await page.clock.fastForward(9_100)
+      await expect(toast(page)).toContainText("You weren’t charged for the draw")
+    } else {
+      if (end === "Escape") await page.keyboard.press("Escape")
+      else if (end === "Skip") await skip(page).click()
+      else await packButton(page).press("Enter")
+      await expect(result(page)).toBeVisible()
+      await page.getByRole("button", { name: "Close", exact: true }).click()
+      await expect(result(page)).toHaveCount(0)
+    }
+    await expect(pack(page)).toHaveCount(0)
+    await onOwnEntry(page)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    await page.goForward()
+    await onGacha(page)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+  })
+
+// If this breaks, Forward can bring back an extra stop after the purchase has already finished.
+for (const backFirst of [false, true])
+  test(`one Back leaves Gacha even after Forward to a finished pack (${backFirst ? "Back before the result" : "result first"})`, async ({
+    page,
+  }) => {
+    await beginFromMarket(page, { wait: "2" })
+    if (backFirst) await backOnPage(page)
+    await expect(pack(page)).toBeVisible()
+    await skip(page).click()
+    await expect(result(page)).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await onOwnEntry(page)
+    await page.reload()
+    await expect(pack(page)).toHaveCount(0)
+    await page.goForward()
+    await onOwnEntry(page)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+  })

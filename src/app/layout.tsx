@@ -50,7 +50,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />
-        {/* Preload one font only: with two, WebKit on a slow connection paints nothing until the whole page has loaded. */}
+        {/* Preloading both fonts can delay Market's first paint by several seconds on a slow connection in macOS WebKit. */}
         <link
           rel="preload"
           href="/fonts/Geist-latin.woff2"

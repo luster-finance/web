@@ -1,6 +1,7 @@
 import type { TierId } from "../gacha/prizes"
 import { openResultSheet, type ResultCard } from "./machine"
 import type { PackSpeaker } from "./pack-opening/audio-context"
+import type { BackGuard } from "./pack-opening/back-guard"
 import { openSheet, type Sheet } from "./sheet"
 
 export type PackCard = ResultCard | { content: HTMLElement; title: HTMLHeadingElement | null }
@@ -32,6 +33,7 @@ export function presentPackReveal(
     onResultShown,
     onResultClose,
     speaker,
+    back,
   }: {
     isCurrent: () => boolean
     focusControl?: (control: HTMLElement) => void
@@ -41,6 +43,8 @@ export function presentPackReveal(
     onResultShown?: () => void
     onResultClose: () => void
     speaker: PackSpeaker
+    /** Without it, any Back ends the opening. */
+    back?: BackGuard
   },
 ): PackReveal {
   const scope = new AbortController()
@@ -55,6 +59,7 @@ export function presentPackReveal(
   function end() {
     if (ended) return
     ended = true
+    back?.release()
     if (!shown) onExit(waiting)
   }
   function finish(dispose: boolean) {
@@ -67,7 +72,13 @@ export function presentPackReveal(
   const dispose = () => finish(true)
   let openingStarted = false
   window.addEventListener("pagehide", dispose, { signal })
-  window.addEventListener("popstate", dispose, { signal })
+  window.addEventListener(
+    "popstate",
+    () => {
+      if (!back?.moved() || !isCurrent()) dispose()
+    },
+    { signal },
+  )
 
   function waitUntilVisible() {
     if (!document.hidden || signal.aborted) return
@@ -85,6 +96,8 @@ export function presentPackReveal(
 
   function show(card: PackCard) {
     if (signal.aborted || !isCurrent()) return
+    // The result takes no press yet, so none can meet the step back.
+    back?.release()
     if (card.title) {
       card.title.tabIndex = -1
       card.title.dataset.packResultHeading = ""
@@ -110,6 +123,7 @@ export function presentPackReveal(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
         openingStarted = true
+        back?.hold()
         const opening = playOpening(draw.id, confirmed, show, signal, isCurrent, speaker, {
           origin: draw.origin,
           focusControl,

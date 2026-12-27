@@ -227,8 +227,14 @@ async function openResultWithoutSol(page: Page) {
   // The fixture's wallet can pay, so its answer is changed.
   await page.route("**/api/design-rpc?*", async (route) => {
     const request = route.request()
-    if (pressed && request.postDataJSON().method === "getBalance") await balance.promise
-    await route.continue({ url: request.url().replace(/lamports=\d+/, "lamports=0") })
+    const { id, method } = request.postDataJSON()
+    if (!pressed || method !== "getBalance")
+      return route.continue({ url: request.url().replace(/lamports=\d+/, "lamports=0") })
+    await balance.promise
+    // Answered here: on its way to the Worker and back, an answer can arrive after the result has closed.
+    await route.fulfill({
+      json: { jsonrpc: "2.0", id, result: { context: { slot: 1 }, value: 0 } },
+    })
   })
   await page.goto(new URL("/?review=result&lang=en", reviewURL).href)
   const result = page.locator("dialog.sheet:modal")

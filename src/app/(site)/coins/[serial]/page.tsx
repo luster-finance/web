@@ -58,8 +58,7 @@ export default async function Page(props: Props) {
             </div>
             <h1>{coinDisplayName(coin)}</h1>
             <p className="coin-kind">
-              {copy(coin.metal)}{" "}
-              {copy(d.locale === "en" ? coin.denomination.toLowerCase() : coin.denomination)}
+              {copy(coin.metal)} {copy(coin.denomination)}
             </p>
             <p className="coin-price">
               <b data-jpy={prize.valueJpy}>{fiat(prize.valueJpy, "JPY", d, d.rates)}</b>

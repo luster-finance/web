@@ -1,7 +1,14 @@
 import { expect, type Page } from "@playwright/test"
 
+export const openMenu = (page: Page) => page.locator(".menu-trigger").click()
+
+/** The row that opens the languages in place. */
+export const languageRow = (page: Page) => page.locator('[aria-controls="site-menu-languages"]')
+
+/** Opens the menu and the languages in it. */
 export async function openLanguageMenu(page: Page) {
-  await page.locator(".menu-trigger").click()
+  await openMenu(page)
+  await languageRow(page).click()
 }
 
 export async function pressVisibleMenuControl(page: Page, selector: string, touch: boolean) {

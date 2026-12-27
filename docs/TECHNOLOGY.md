@@ -89,9 +89,7 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 
 抽選の状態はオンチェーンのチケットと証明の記録にある。ブラウザには、送信する前に署名と有効期限を保存し(`src/gacha/purchase-record.ts`)、再読み込みの後は同じ購入を読み直す。届いた結果が保存済みで未表示なら、その結果から開封を続ける。結果を表示したら、結果の保存と進行中の記録の解除を1回の書き込みで行う。記録の更新は、タブをまたいで1つずつ行う。更新用の短いWeb Lockは、署名が終わるまで持つ購入のロックとは別で、署名待ちの間も別のタブが結果と返金を保存できる。Safariでは書き込みがほかのタブへ遅れて届くため、書いた後も100ミリ秒だけロックを持つ。
 
-開封中は、同じURLの履歴を1つ足して「戻る」を受け止める(`src/edition/pack-opening/back-guard.ts`)。ブラウザーの「戻る」は、操作から離れてスクリプトが足した履歴を飛ばす。WebKitは最後の操作から10秒以内([Document.cpp](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/dom/Document.cpp)の`hasRecentUserInteractionForNavigationFromJS`)、Chromiumはページを開いた後か最後に「戻る」「進む」が動いた後に操作があれば飛ばさない([history_manipulation_intervention.md](https://chromium.googlesource.com/chromium/src/+/main/docs/history_manipulation_intervention.md))。ウォレットの承認は10秒を超えることがあり、ページへの操作にも数えないので、履歴は購入を始める押下の時に足す。パックが出るまでの「戻る」は、続けてもう1つ戻して今までどおり前のページへ移す。パックが出ないまま購入が終わった時は、履歴を取り除く。別のページへ移る途中なら、1つ戻すとその移動が取り消されるので取り除かない。残った履歴は、再読み込みや「進む」で着いてもそのままにし、そこからの「戻る」で一緒に戻す。足した履歴と、その手前のページ自身の履歴には同じ番号を付け、番号の合う移動だけを「戻る」と見なす。同じURLの履歴がその先にあっても取り違えない。スクリプトが動かすのは後ろへ1つだけで、1回の操作に2回は動かさない。`history.back()`とPlaywrightの`goBack()`は飛ばす判定を通らないので、試験で履歴が残っても、ブラウザーの「戻る」が止まる証拠にはならない。`touch-action: pinch-zoom`は、WebKitが画面の端以外から始まる戻るスワイプを許すかの判定([WebKit 287437](https://bugs.webkit.org/show_bug.cgi?id=287437))と、Chromiumの横のパンの両方に効く。
-
-取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。値がチェーンに残るのは約3分間なので、終わらなければ「照合していない」で確定する。
+取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。答えた RPC には聞き直さず、読めなかった RPC だけに約15秒おきに最大6回まで聞く。値がチェーンに残るのは直近512ブロックの間(約3分間以上)なので、どちらかが答えていれば、消えた後は聞かない。消える時刻は、答えに残っている行の数から見積もる。終わらなければ未照合(`unchecked`)で確定する。
 
 ### 抽選の見積もり
 
@@ -145,12 +143,12 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 ドラフトPRでは変更判定、ビルド、テスト、PRプレビュービルドを省き、必須の`check`は「ドラフトPRのため検査していません。」と表示して失敗する。レビュー可能にすると、その時点のコミットで変更に応じた検査とプレビュービルドが始まる。ドラフトに戻すと実行中のPR検査、プレビュービルド、ラベルから起動した全検査を取り消す。
 
-| 段階 | 変更対象                                                                                                                  | 検査                                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                              | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
-| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、言語メニューとサイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
-| 3    | 購入、署名、サインインなど                                                                                                | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
-| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                                | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
+| 段階 | 変更対象                                                                                                    | 検査                                                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
+| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、サイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
+| 3    | 購入、署名、サインイン、ヘッダーのメニューなど                                                              | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
+| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                  | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
 
 購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。レビュー可能なPRでは[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。この追加検査が起動した場合は、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたドラフトをレビュー可能にするか、レビュー可能なPRにラベルを残したままpushすると、通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
 
@@ -171,7 +169,7 @@ Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-previ
 [Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
 
 - SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
-- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
+- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/site-menu.ts`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
 - `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`、`draw-account`、`wallet-reload`のビルド、localnet、Devnetの実取引には対応しない。
 - `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
 - 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
@@ -209,6 +207,6 @@ bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 
 ### 確認
 
-`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/i18n/switcher.tsx` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
+`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/site-menu.ts` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
 
 マージ後は配信担当者が、本番に配信したバージョンと release を記録し、Market と Profile の本文・コンソール・ネットワークを確認する。本番で自然発生した最初のイベントの ID・復元位置・操作順序を Logs と照合する。合成例外による検証は固定プレビューで実行できる。

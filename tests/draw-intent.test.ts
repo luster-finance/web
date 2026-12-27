@@ -17,11 +17,16 @@ import {
   rememberTabAccount,
   routeLinkedDraw,
   sameDrawAccount,
+  tabAccountKey,
   takeLinkedDraw,
   type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
-import { drawIntentSettings, installFreeDrawIntent } from "../src/edition/free-draw-intent"
+import {
+  drawIntentSettings,
+  freeDrawIntentScript,
+  installFreeDrawIntent,
+} from "../src/edition/free-draw-intent"
 import type { ShownDrawAmounts } from "../src/gacha/draw-wallet-ui"
 import { memoryStorage, tabLocks } from "./purchase-fixture"
 
@@ -122,6 +127,16 @@ class Link {
     return this.draws && name === "data-free-draw"
   }
 }
+class Button extends Link {
+  constructor() {
+    super(false)
+  }
+}
+
+function targetEvent<T extends Event>(event: T, target: Link): T {
+  Object.defineProperty(event, "target", { value: target })
+  return event
+}
 
 /** What the page does with a click on its way from window to document. "stop" keeps it from document. */
 type Listen = (event: MouseEvent) => "stop" | void
@@ -131,7 +146,8 @@ async function withTab(
   run: (tab: {
     load: (href: string, referrer?: string, shown?: ShownDrawAmounts) => void
     route: (href: string) => void
-    press: (link: Link, click?: Partial<MouseEvent>, listen?: Listen) => Promise<void>
+    down: (link: Link) => void
+    press: (link: Link, click?: Partial<PointerEvent>, listen?: Listen) => Promise<void>
     saved: () => LinkedDraw | null
   }) => void | Promise<void>,
 ) {
@@ -147,6 +163,7 @@ async function withTab(
     "sessionStorage",
     "localStorage",
     "Element",
+    "HTMLButtonElement",
   ]
   const previous = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
   const define = (values: Record<string, unknown>) => {
@@ -159,6 +176,7 @@ async function withTab(
   try {
     define({
       Element: Link,
+      HTMLButtonElement: Button,
       localStorage: local,
       sessionStorage: {
         ...session,
@@ -187,14 +205,21 @@ async function withTab(
       },
       /** The router moves on without a new document. */
       route: (href) => define({ location: new URL(href) }),
+      down(link) {
+        const event = Object.assign(new Event("pointerdown"), {
+          button: 0,
+          isPrimary: true,
+          pointerId: 1,
+        })
+        window.dispatchEvent(targetEvent(event, link))
+      },
       async press(link, click, listen) {
         const event = Object.assign(new Event("click", { cancelable: true }), {
           button: 0,
           detail: 1,
           ...click,
         }) as MouseEvent
-        Object.defineProperty(event, "target", { value: link })
-        window.dispatchEvent(event)
+        window.dispatchEvent(targetEvent(event, link))
         // A browser runs microtasks between two listeners of a click.
         await Promise.resolve()
         if (listen?.(event) !== "stop") document.dispatchEvent(event)
@@ -210,6 +235,144 @@ async function withTab(
     }
   }
 }
+
+for (const [index, next] of [
+  { ...account, user: "next" },
+  { ...account, address: "next" },
+].entries())
+  test(`handles sign-in updates (${index + 1})`, () =>
+    withTab(async ({ load, down, press, saved }) => {
+      const link = new Link(true)
+      const shown = { price: 120_000, cost: 3_000_000 }
+      load(coin)
+      drawTab().stopFreeDraw?.()
+      runInThisContext(freeDrawIntentScript)
+      rememberTabAccount(account)
+      down(link)
+      rememberTabAccount(next)
+      installFreeDrawIntent(
+        drawIntentSettings,
+        () => next,
+        () => shown,
+      )
+      await press(link, { pointerId: 2 }, (event) => {
+        expect(event.defaultPrevented).toBe(true)
+      })
+      expect(saved()).toBeNull()
+
+      down(link)
+      await press(link)
+      expect(saved()).toMatchObject({ account: next, shown })
+    }))
+
+test("handles sign-in updates (3)", () =>
+  withTab(async ({ load, down, press, saved }) => {
+    const link = new Link(true)
+    const shown = { price: 120_000, cost: 3_000_000 }
+    load(coin, "", shown)
+    down(link)
+    await press(link, { pointerId: 2 })
+    expect(saved()).toMatchObject({ account, shown })
+  }))
+
+test("handles sign-in updates (4)", () =>
+  withTab(async ({ load, down, press, saved }) => {
+    const link = new Link(true)
+    const shown = { price: 120_000, cost: 3_000_000 }
+    load(coin)
+    down(link)
+    rememberTabAccount(account)
+    installFreeDrawIntent(
+      drawIntentSettings,
+      () => account,
+      () => shown,
+    )
+    await press(link)
+    expect(saved()?.account).toEqual(account)
+    expect(saved()?.shown).toBeUndefined()
+
+    await press(link, { detail: 0 })
+    expect(saved()).toMatchObject({ account, shown })
+  }))
+
+for (const [index, value] of [undefined, "{", '{"user":"buyer","address":42}'].entries())
+  test(`handles sign-in updates (${index + 5})`, () =>
+    withTab(async ({ load, press, saved }) => {
+      const shown = { price: 120_000, cost: 3_000_000 }
+      load(coin)
+      if (value !== undefined) sessionStorage.setItem(tabAccountKey, value)
+      installFreeDrawIntent(
+        drawIntentSettings,
+        () => undefined,
+        () => shown,
+      )
+      await press(new Link(true), { detail: 0 })
+      expect(saved()?.account).toEqual(account)
+      expect(saved()?.shown).toBeUndefined()
+    }))
+
+for (const [index, input] of [
+  "key",
+  "other pointer",
+  "click",
+  "pointer with key",
+  "repeat",
+  "outside",
+].entries())
+  for (const [variant, change] of [false, true].entries())
+    test(`handles sign-in updates (${8 + index * 2 + variant})`, () =>
+      withTab(({ load, down }) => {
+        load(origin)
+        let current = account
+        installFreeDrawIntent(drawIntentSettings, () => current)
+
+        const button = new Button()
+        const other = new Button()
+        const keydown = (key: string, target = button, repeat = false) => {
+          window.dispatchEvent(
+            targetEvent(Object.assign(new Event("keydown"), { key, repeat }), target),
+          )
+        }
+        const click = (target: Button, detail: number) =>
+          drawTab().drawActivation!(
+            targetEvent(Object.assign(new Event("click"), { detail }), target) as MouseEvent,
+            current,
+          )
+
+        switch (input) {
+          case "key":
+            keydown(" ")
+            keydown("Shift")
+            break
+          case "other pointer":
+            keydown(" ")
+            down(other)
+            expect(click(other, 1)).toBe("draw")
+            break
+          case "click":
+            keydown(" ")
+            expect(click(button, 0)).toBe("draw")
+            break
+          case "pointer with key":
+            down(button)
+            keydown("Shift")
+            break
+          case "repeat":
+            keydown(" ", other)
+            window.dispatchEvent(targetEvent(new Event("blur"), other))
+            keydown(" ", button, true)
+            break
+          case "outside":
+            down(button)
+            window.dispatchEvent(targetEvent(new Event("pointerup"), other))
+            break
+        }
+        if (change) current = { ...account, user: "next" }
+
+        const expected =
+          input === "repeat" ? "confirm" : change && input !== "outside" ? "cancel" : "draw"
+        expect(click(button, input === "pointer with key" ? 1 : 0)).toBe(expected)
+      }))
 
 test("Gacha draws only when the last link pressed in the tab was a draw link", () =>
   withTab(async ({ load, press }) => {
@@ -385,15 +548,18 @@ test("another link pressed in the same document ends the press before it", () =>
   }))
 
 test("a press keeps the amounts it showed only while its document stays", () =>
-  withTab(async ({ load, route, press, saved }) => {
+  withTab(async ({ load, route, down, press, saved }) => {
     const shown = { price: 120_000, cost: 3_000_000 }
+    const link = new Link(true)
     load(coin, "", shown)
-    await press(new Link(true))
+    down(link)
+    await press(link)
     route(origin + "/")
     expect(takeLinkedDraw()?.shown).toEqual(shown)
 
     load(coin, "", shown)
-    await press(new Link(true))
+    down(link)
+    await press(link)
     expect(saved()?.shown).toEqual(shown)
     load(origin + "/", coin)
     const arrived = takeLinkedDraw()

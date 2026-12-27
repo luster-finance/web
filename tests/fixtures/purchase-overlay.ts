@@ -61,6 +61,7 @@ class Document extends EventTarget {
   readonly elements = new Map<string, Element>()
   readonly body = new Element()
   readonly documentElement = { lang: "en", dataset: {} }
+  readonly drawActivation = () => "draw" as const
   activeElement = this.body
   hidden = false
   linkedDraw?: LinkedDraw

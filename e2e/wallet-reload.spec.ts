@@ -5,6 +5,7 @@ import { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 
 import { clusters } from "../src/clusters"
+import { drawAccountKey, tabAccountKey } from "../src/edition/draw-intent"
 import { purchaseRecord } from "../src/gacha/purchase-record"
 import { short } from "../src/ui"
 import { testChain } from "../tests/purchase-fixture"
@@ -40,8 +41,10 @@ const linked = (key: PublicKey, second = 20, client = "reload_test_wallet"): Fix
   latestVerifiedAt: new Date(Date.UTC(2026, 9, 1, 0, 0, second)).toISOString(),
 })
 
-async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
-  const { chain, control } = await serve(page, testChain({ buyer }), { injectSigner: false })
+async function setup(page: Page, wallets = [linked(buyer)], email?: string, quoteBuyer = buyer) {
+  const { chain, control } = await serve(page, testChain({ buyer: quoteBuyer }), {
+    injectSigner: false,
+  })
   await page.route("**/api/v3/inventory?*", (route) => {
     const owner = new URL(route.request().url()).searchParams.get("owner")
     const items = owner === address ? [{ serial: 1, id: address, minted: true, owner }] : []
@@ -88,8 +91,8 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
               )
             if (mode === "locked") throw new Error("The wallet is locked")
             if (mode === "cancel") throw new Error("User rejected the request.")
-            const accounts =
-              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
+            const selected = mode === "other" ? initial[2]! : initial[mode === "wrong" ? 1 : 0]!
+            const accounts = mode === "many" ? [initial[1]!, initial[0]!] : [selected]
             if (mode !== "no-signer") {
               connected = accounts
               document.documentElement.dataset.walletTestConnected = accounts[0]!.address
@@ -766,6 +769,51 @@ for (const press of ["an old", "a new-tab", "a signed-out"] as const)
     )
     expect(requests).toEqual({ connects, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
+  })
+
+for (const [index, { path, selected }] of [
+  { path: "/", selected: buyer },
+  { path: "/", selected: other },
+  { path: "/market", selected: buyer },
+  { path: "/market", selected: other },
+].entries())
+  test(`handles sign-in updates (${index + 1})`, async ({ context, page }) => {
+    const wallets = [linked(other), linked(buyer)]
+    await setup(page, wallets)
+    await signIn(page)
+    await expect(reconnect(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    const { control, requests } = await setup(tab, wallets, undefined, selected)
+    await tab.goto(path + "?lang=en")
+    await expect(account(tab)).toBeVisible()
+    await reconnect(page).click()
+    await connect(page).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    const readAccount = (storage: "localStorage" | "sessionStorage", key: string) =>
+      tab.evaluate(({ storage, key }) => JSON.parse(window[storage].getItem(key) ?? "null"), {
+        storage,
+        key,
+      })
+    await expect.poll(() => readAccount("localStorage", drawAccountKey)).toMatchObject({ address })
+    expect(await readAccount("sessionStorage", tabAccountKey)).toMatchObject({ address: null })
+    if (selected === other)
+      await tab.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+
+    const button = path === "/" ? draw(tab) : tab.getByRole("link", { name: "Draw now" }).first()
+    await button.click()
+    await expect(connect(tab)).toBeVisible({ timeout: 5_000 })
+    expect(requests).toEqual({ connects: 0, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    await connect(tab).click()
+    await expect(tab.locator("html")).toHaveAttribute(
+      "data-wallet-test-connected",
+      selected.toBase58(),
+    )
+    await expect.poll(() => requests.signatures, { timeout: 5_000 }).toBe(1)
+    expect(requests.connects).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
   })
 
 test("choosing the first wallet requires a readable balance before it can sign", async ({

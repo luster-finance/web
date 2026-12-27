@@ -613,7 +613,23 @@ const activationCases: ActivationCase[] = [
     expected: "cancel",
   },
   { start: { shell: true }, updates: [pendingAddress, null], release: null, expected: "cancel" },
+  { start: { live: pending, shared: account }, release: pending, expected: "confirm" },
+  { start: { live: pending, shared: account }, release: account, expected: "confirm" },
+  { start: { live: pending, shared: account }, release: nextUser, expected: "cancel" },
+  {
+    start: { live: pending, shared: account },
+    shared: nextAddress,
+    release: pending,
+    expected: "cancel",
+  },
 ]
+function setPressStart(start: ActivationCase["start"]) {
+  if (start.live !== undefined || start.shell)
+    installFreeDrawIntent(drawIntentSettings, () => start.live)
+  if (start.tab !== undefined) rememberTabAccount(start.tab)
+  rememberDrawAccount(start.shared ?? null)
+}
+
 for (const [
   index,
   { start, release, expected, updates, shared, input },
@@ -621,10 +637,7 @@ for (const [
   test(`handles sign-in updates (${27 + index})`, () =>
     withTab(({ load, down }) => {
       load(origin)
-      if (start.live !== undefined || start.shell)
-        installFreeDrawIntent(drawIntentSettings, () => start.live)
-      if (start.tab !== undefined) rememberTabAccount(start.tab)
-      rememberDrawAccount(start.shared ?? null)
+      setPressStart(start)
       const button = new Button()
       if (input === "Enter" || input === " ")
         window.dispatchEvent(
@@ -640,8 +653,29 @@ for (const [
         Object.assign(new Event("click"), { detail: input === "Enter" || input === " " ? 0 : 1 }),
         button,
       ) as MouseEvent
-      expect(drawTab().drawActivation!(click, release)).toBe(expected)
+      expect(
+        drawTab().drawActivation!(click, release),
+        JSON.stringify({ start, updates, shared, release, input }, (_, value) =>
+          value === undefined ? "(unknown)" : value,
+        ),
+      ).toBe(expected)
     }))
+
+test("handles sign-in updates (112)", () =>
+  withTab(({ load, down }) => {
+    for (const { start } of activationCases) {
+      load(origin)
+      setPressStart(start)
+      const button = new Button()
+      down(button)
+      const click = targetEvent(
+        Object.assign(new Event("click"), { detail: 1 }),
+        button,
+      ) as MouseEvent
+      const account = start.live === undefined ? start.tab : start.live
+      expect(drawTab().drawActivation!(click, account), JSON.stringify(start)).not.toBe("cancel")
+    }
+  }))
 
 test("handles sign-in updates (26)", () =>
   withTab(async ({ load, press, saved }) => {

@@ -118,8 +118,7 @@ export function installFreeDrawIntent(
     }
     if (account === null || account?.address) return press
     const shared = readSharedAccount()
-    if (shared && (!account || account.user === shared.user))
-      return { ...press, account: shared, shared }
+    if (shared && (!account || account.user === shared.user)) return { ...press, shared }
     if (account === undefined && !doc.linkedDrawAccount) return { ...press, shared }
     return press
   }
@@ -127,9 +126,14 @@ export function installFreeDrawIntent(
     if (press.cancelled || account === undefined) return
     const before = press.account
     const address = account === null ? null : account.address
+    const shared = press.shared
     if (
       (before?.user != null && before.user !== account?.user) ||
-      (before?.address && address !== undefined && before.address !== address)
+      (before?.address && address !== undefined && before.address !== address) ||
+      (shared &&
+        (account === null ||
+          (shared.user !== null && shared.user !== account.user) ||
+          (address && shared.address !== address)))
     ) {
       press.cancelled = true
     } else if (account) {

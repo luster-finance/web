@@ -79,6 +79,21 @@ function fixture() {
       { mode: 0o755 },
     )
   }
+  const wrapper = join(root, "heavy")
+  writeFileSync(
+    wrapper,
+    `#!/bin/sh
+if [ "\${RELEASE_FIXTURE_TOKEN+x}\${BASH_ENV+x}" ]; then
+  echo 'queue inherited the parent environment' >> "${root}/events"
+fi
+if [ "$HOME" ] && [ "$PLAYWRIGHT_BROWSERS_PATH" ] && [ "$WRANGLER_SEND_METRICS" = false ]; then
+  echo 'queue received runtime settings' >> "${root}/events"
+fi
+export FAKE_ROOT="${root}" FAKE_QUEUED=1
+exec "$@"
+`,
+    { mode: 0o755 },
+  )
   let speed = 1
   function start(scenario: string, ...args: string[]) {
     const child = Bun.spawn([process.execPath, "run", "--preload", clock, script, ...args], {
@@ -90,9 +105,14 @@ function fixture() {
         FAKE_SCENARIO: scenario,
         LUSTER_RELEASE_STORE: store,
         LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
-        LUSTER_RELEASE_HEAVY: "",
+        LUSTER_RELEASE_HEAVY: scenario === "queue-env" ? wrapper : "",
         FAKE_CLOCK: String(speed),
         VITE_RELEASE_FIXTURE: "must not reach the release build",
+        ...(scenario === "queue-env" && {
+          RELEASE_FIXTURE_TOKEN: crypto.randomUUID(),
+          BASH_ENV: join(root, "unused-shell-startup"),
+          PLAYWRIGHT_BROWSERS_PATH: join(root, "browsers"),
+        }),
       },
       stdout: "pipe",
       stderr: "pipe",
@@ -422,6 +442,23 @@ test("dry run verifies the local built artifacts with no remote writes", async (
   ])
   expect(f.live()).toBe(id(1))
   expect(readdirSync(join(f.store, "runs"))).toHaveLength(1)
+}, 25_000)
+
+test("release dry run limits the environment at each queue submission", async () => {
+  const f = await prepared()
+  expect((await f.run("queue-env", "--dry-run", sha)).code).toBe(0)
+  expect(f.events().sort()).toEqual([
+    "check baseline",
+    "check local",
+    "check observers",
+    "check restored-edge",
+    "queue baseline",
+    "queue build",
+    "queue install",
+    "queue local",
+    ...Array<string>(4).fill("queue received runtime settings"),
+  ])
+  expect(f.live()).toBe(id(1))
 }, 25_000)
 
 async function eventually(condition: () => boolean) {

@@ -1045,35 +1045,75 @@ test("handles sign-in updates (23)", async ({ page }) => {
   expect(chain.calls.sent).toBe(0)
 })
 
-test("handles sign-in updates (24)", async ({ page, context }) => {
-  const chain = testChain({ buyer: a })
-  await serve(page, chain)
-  await installSession(page, alice, null)
-  await page.goto("/?lang=en")
-  await expect(account(page)).toBeVisible()
+const newTabs = ["/market", "/coins/10", "/profile"].flatMap((path) =>
+  [false, true].flatMap((early) => [false, true].map((change) => ({ path, early, change }))),
+)
 
-  const tab = await context.newPage()
-  const { control } = await serve(tab, chain)
-  const calls = await installSession(tab, alice, null)
-  const scripts = Promise.withResolvers<void>()
-  await tab.route("**/_next/static/chunks/*.js", async (route) => {
-    await scripts.promise
-    await route.fallback().catch(() => {})
+for (const [index, { path, early, change }] of newTabs.entries())
+  test(`handles sign-in updates (${38 + index})`, async ({ page, context }) => {
+    const next = change ? bob : alice
+    const chain = testChain({ buyer: change ? b : a })
+    await serve(page, chain)
+    await installSession(page, alice, null)
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    const { control } = await serve(tab, chain)
+    const calls = await installSession(tab, alice, null)
+    await tab.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+    const scripts = Promise.withResolvers<void>()
+    if (early)
+      await tab.route("**/_next/static/chunks/*.js", async (route) => {
+        await scripts.promise
+        await route.fallback().catch(() => {})
+      })
+    const html = tab.locator("html")
+    const source = path + "?lang=en"
+    const shared = () =>
+      tab.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), drawAccountKey)
+    try {
+      await tab.goto(source, { waitUntil: "commit" })
+      const button = drawLink(tab)
+      await expect(button).toBeVisible()
+      if (early) {
+        await expect(fee(tab, path).locator(".sk")).toHaveCount(1)
+        await expect(html).not.toHaveAttribute("data-draw-account-started", "true")
+      } else {
+        await expect(html).toHaveAttribute("data-draw-account-started", "true")
+        await expect(html).toHaveAttribute("data-session", "unknown")
+      }
+      expect(await tab.evaluate((key) => sessionStorage.getItem(key), tabAccountKey)).toBeNull()
+      await expect.poll(shared).toEqual({ user: alice.id, address: alice.address })
+      await button.scrollIntoViewIfNeeded()
+      const box = (await button.boundingBox())!
+      await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await tab.mouse.down()
+      if (change) {
+        await changeWallet(page, next)
+        await expect.poll(shared).toEqual({ user: next.id, address: next.address })
+      }
+      await tab.mouse.up()
+      await expect(tab).toHaveURL(change ? source : "/?lang=en")
+      scripts.resolve()
+      await expect(html).toHaveAttribute("data-draw-account-started", "true")
+      await changeWallet(tab, next)
+      if (change) {
+        await expect(html).toHaveAttribute("data-session", "in")
+        await expect(tab).toHaveURL(source)
+        expect(control.quoted).toHaveLength(0)
+        expect(calls.signatures).toHaveLength(0)
+        await button.click()
+        await expect(tab).toHaveURL("/?lang=en")
+      }
+      await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+      if (!change) await expect(html).toHaveAttribute("data-draw-confirmation", "shown")
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      scripts.resolve()
+    }
   })
-  try {
-    await tab.goto("/market?lang=en", { waitUntil: "commit" })
-    await expect(fee(tab, "/market").locator(".sk")).toHaveCount(1)
-    await drawLink(tab).click({ noWaitAfter: true })
-    await expect(tab).toHaveURL("/?lang=en")
-    scripts.resolve()
-    await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
-    await expect(tab.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
-    expect(control.quoted).toEqual([BigInt(price)])
-    expect(chain.calls.sent).toBe(0)
-  } finally {
-    scripts.resolve()
-  }
-})
 
 test.describe(() => {
   test.use({ hasTouch: true })

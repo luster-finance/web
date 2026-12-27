@@ -488,7 +488,6 @@ for (const [index, { input, before, after, expected }] of (
     { input: "Enter", before: account, after: null, expected: "cancel" },
     { input: " ", before: null, after: account, expected: "cancel" },
     { input: "Enter", before: account, after: { ...account }, expected: "confirm" },
-    { input: undefined, before: account, after: null, expected: "confirm" },
   ] as const
 ).entries())
   test(`handles sign-in updates (${27 + index})`, () =>
@@ -497,7 +496,7 @@ for (const [index, { input, before, after, expected }] of (
       const button = new Button()
       rememberDrawAccount(before)
       if (input === "pointer") down(button)
-      else if (input)
+      else
         window.dispatchEvent(
           targetEvent(Object.assign(new Event("keydown"), { key: input, repeat: false }), button),
         )
@@ -507,6 +506,41 @@ for (const [index, { input, before, after, expected }] of (
         button,
       ) as MouseEvent
       expect(drawTab().drawActivation!(click, after)).toBe(expected)
+    }))
+
+test("handles sign-in updates (32)", () =>
+  withTab(({ load, down }) => {
+    load(origin)
+    down(new Button())
+    rememberDrawAccount(null)
+    const click = targetEvent(
+      Object.assign(new Event("click"), { detail: 1 }),
+      new Button(),
+    ) as MouseEvent
+    expect(drawTab().drawActivation!(click, null)).toBe("confirm")
+  }))
+
+for (const [index, { shared, current, expected }] of (
+  [
+    { shared: { ...account, user: "next" }, current: undefined, expected: "cancel" },
+    { shared: account, current: { ...account, user: "next" }, expected: "cancel" },
+    { shared: account, current: { ...account, address: "next" }, expected: "cancel" },
+    { shared: account, current: null, expected: "cancel" },
+    { shared: account, current: { ...account }, expected: "confirm" },
+  ] as const
+).entries())
+  test(`handles sign-in updates (${33 + index})`, () =>
+    withTab(({ load, down }) => {
+      load(origin)
+      installFreeDrawIntent(drawIntentSettings, () => undefined)
+      const button = new Button()
+      down(button)
+      rememberDrawAccount(shared)
+      const click = targetEvent(
+        Object.assign(new Event("click"), { detail: 1 }),
+        button,
+      ) as MouseEvent
+      expect(drawTab().drawActivation!(click, current)).toBe(expected)
     }))
 
 test("handles sign-in updates (26)", () =>

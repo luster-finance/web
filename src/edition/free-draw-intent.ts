@@ -100,8 +100,10 @@ export function installFreeDrawIntent(
     const live = doc.linkedDrawAccount?.()
     const account = live === undefined ? readTabAccount() : live
     if (account) return { control, account: { ...account } }
-    if (!doc.linkedDrawAccount && account === undefined)
-      return { control, shared: readSharedAccount() }
+    if (account === undefined) {
+      const shared = readSharedAccount()
+      if (shared || !doc.linkedDrawAccount) return { control, shared }
+    }
     return { control }
   }
   const presses: Partial<Record<Input, Press>> = {}
@@ -118,9 +120,15 @@ export function installFreeDrawIntent(
     if (input === "pointer" || press?.control === control) delete presses[input]
     if (!press || press.control !== control) return "confirm"
     if (press.shared !== undefined) {
+      const before = press.shared
       const shared = readSharedAccount()
-      if (press.shared?.user !== shared?.user || press.shared?.address !== shared?.address)
+      if (before?.user !== shared?.user || before?.address !== shared?.address) return "cancel"
+      if (
+        account !== undefined &&
+        (before?.user !== account?.user || (before?.address && before.address !== account?.address))
+      )
         return "cancel"
+      return "confirm"
     }
     const before = press.account
     if (!before || account === undefined) return "confirm"

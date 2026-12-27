@@ -433,12 +433,13 @@ for (const held of [undefined, "mouse", "finger"] as const) {
               motion.transitionProperty === "transform" &&
               (motion.effect as KeyframeEffect | null)?.target === sheet,
           )
-          const backdrop = transitions.find(
-            (motion): motion is CSSTransition =>
-              motion instanceof CSSTransition &&
-              motion.transitionProperty === "opacity" &&
-              (motion.effect as KeyframeEffect | null)?.pseudoElement === "::backdrop",
-          )
+          const backdrop = transitions.find((motion): motion is CSSTransition => {
+            if (!(motion instanceof CSSTransition) || motion.transitionProperty !== "opacity")
+              return false
+            const effect = motion.effect as KeyframeEffect | null
+            // At this viewport only the backdrop fades. WebKit can report it on the dialog itself.
+            return effect?.pseudoElement === "::backdrop" || effect?.target === sheet
+          })
           for (const motion of [surface, backdrop]) {
             if (!motion || requested.has(motion)) continue
             motion.pause()

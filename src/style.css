@@ -598,8 +598,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
 .menu-group:empty, html:not([data-session-hint=in]) .menu-group[aria-busy=true] { display: none }
-#menu-account { border-bottom: 8px solid var(--sk) }
-.menu-group:not(#menu-account) + .menu-group { border-top: 8px solid var(--sk) }
+#menu-account { padding-block-end: 4px; border-block-end: 1px solid var(--outline) }
+.menu-group:not(#menu-account) + .menu-group { padding-block-start: 4px; border-block-start: 1px solid var(--outline) }
 .menu-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 var(--row-inset); border: 0; background: transparent; color: var(--primary); font: 400 16px/1 var(--sans); text-align: start; white-space: nowrap }
 .menu-row + .menu-row::before, .menu-languages .menu-row::before { content: ""; position: absolute; inset: 0 0 auto calc(var(--row-inset) + 32px); height: 1px; background: var(--outline) }
 .menu-row > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }

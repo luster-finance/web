@@ -489,12 +489,20 @@ for (const backFirst of [false, true])
     // Take Forward before the reloaded page's client code can mount, as on a slow reload.
     const scripts = "**/_next/static/chunks/*.js"
     const client = Promise.withResolvers<void>()
+    let heldScripts = 0
     await page.route(scripts, async (route) => {
+      heldScripts++
       await client.promise
+      heldScripts--
       await route.continue()
     })
     try {
       await page.reload({ waitUntil: "commit" })
+      // Chromium can report commit before its page is ready for a history command.
+      await expect(page.locator("#content")).toBeAttached()
+      await expect
+        .poll(() => heldScripts, { message: "Client scripts are held before Forward" })
+        .toBeGreaterThan(0)
       await page.goForward({ waitUntil: "commit" })
     } finally {
       client.resolve()

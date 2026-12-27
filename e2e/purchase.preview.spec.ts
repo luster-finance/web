@@ -935,6 +935,61 @@ test("a buyer who signed in by email goes from Draw now and Draw again straight 
   expect(await signatures()).toBe("2")
 })
 
+test.describe(() => {
+  test.use({ hasTouch: true })
+
+  for (const [index, input] of ["Enter", "Space", "tap"].entries())
+    test(`handles sign-in updates (${27 + index})`, async ({ page }) => {
+      await open(page, { purchase: "ready", login: "email" })
+      const { action, button, wallet, signatures } = panel(page)
+      await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+      if (input === "tap") await button.tap()
+      else await button.press(input)
+      await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+      await expect(wallet).toHaveCount(0)
+      expect(await signatures()).toBe("1")
+    })
+})
+
+test.describe(() => {
+  test.use({ hasTouch: true })
+  test.skip(({ browserName }) => browserName !== "webkit")
+
+  for (const [index, { path, tap }] of [
+    { path: "/", tap: false },
+    { path: "/", tap: true },
+    { path: "/market", tap: false },
+    { path: "/market", tap: true },
+  ].entries())
+    test(`handles sign-in updates (${34 + index})`, async ({ page }) => {
+      const params = { purchase: "ready", login: "email" }
+      await open(page, params, path)
+      const { action, button, wallet, signatures } = panel(page)
+      const control = path === "/" ? button : page.locator("#content a[data-free-draw]").first()
+      if (path === "/") await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+      else {
+        await expect(page.locator(".draw-cost-fee").first()).toHaveText(expectedFee.en)
+        await control.evaluate((link, params) => {
+          const url = new URL((link as HTMLAnchorElement).href)
+          for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+          link.setAttribute("href", url.href)
+        }, params)
+      }
+      await control.focus()
+      const modifier = path === "/" ? "" : "Alt+"
+      await page.keyboard.press(modifier + "Shift+Tab")
+      await page.keyboard.press(modifier + "Tab")
+      await expect(control).toBeFocused()
+      if (tap) await control.tap()
+      else await control.click()
+      await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible({
+        timeout: 8_000,
+      })
+      await expect(wallet).toHaveCount(0)
+      expect(await signatures()).toBe("1")
+    })
+})
+
 for (const fee of ["late", "raised"])
   test(`a buyer who signed in by email approves a fee that is ${fee}`, async ({ page }) => {
     await open(page, { purchase: "ready", login: "email", fee })

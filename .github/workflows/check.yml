@@ -103,7 +103,8 @@ jobs:
           test "${#files[@]}" -gt 0
           bunx playwright test --project=desktop-chromium "${files[@]}"
 
-  # Each row builds and serves its own Worker, then runs its commands in order.
+  # Each row builds and serves its own Worker, then runs its commands in order. e2e/serve.ts gives the Worker fixed data
+  # and no way out, and e2e/test.ts fails a test that reaches an outside address.
   # Rows that split one command by project use globs, so a project added to playwright.config.ts still runs.
   # browsers lists what those projects use. The design-review server runs desktop-chromium in branded Chrome.
   e2e:
@@ -187,33 +188,30 @@ jobs:
         env:
           SERVER: ${{ matrix.server }}
         run: |
-          mode=production
-          config=()
           case "$SERVER" in
             public)
-              port=5179 ready=/market
+              port=5179
               bun run build
               ;;
             design-review)
-              port=5180 ready=/design-review
+              port=5180
               CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
               echo "DESIGN_REVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
               echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome" >> "$GITHUB_ENV"
               ;;
             pr-preview)
-              port=5181 ready=/__pr-preview mode=pr-preview
+              port=5181
               bun run build --mode pr-preview
               echo "PR_PREVIEW_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
               ;;
             draw-account)
-              port=5180 ready=/market
-              config=(--config e2e/fixtures/draw-account/vite.config.ts)
-              bun run build "${config[@]}"
+              port=5180
+              bun run build --config e2e/fixtures/draw-account/vite.config.ts
               echo "DRAW_ACCOUNT_E2E=1" >> "$GITHUB_ENV"
               ;;
             wallet-reload)
-              port=5179 ready=/profile mode=wallet-reload
-              bun run build --mode "$mode"
+              port=5179
+              bun run build --mode wallet-reload
               echo "WALLET_RELOAD_E2E=1" >> "$GITHUB_ENV"
               ;;
             *)
@@ -222,12 +220,13 @@ jobs:
               ;;
           esac
           echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
-          nohup node node_modules/vite/bin/vite.js preview "${config[@]}" --mode "$mode" --host 127.0.0.1 --port "$port" --strictPort > "$RUNNER_TEMP/server.log" 2>&1 &
+          nohup node e2e/serve.ts --port "$port" > "$RUNNER_TEMP/server.log" 2>&1 &
           for _ in {1..30}; do
-            curl -fsS "http://127.0.0.1:$port$ready" >/dev/null && exit 0
+            curl -fsS "http://127.0.0.1:$port/api/e2e/outbound" >/dev/null && exit 0
             sleep 1
           done
           echo "::error::The $SERVER Worker did not start on port $port"
+          cat "$RUNNER_TEMP/server.log"
           exit 1
       - name: Run the tests
         run: ${{ matrix.tests }}
@@ -235,8 +234,8 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
       # Artifacts of this repository are public. Only servers whose build replaces Privy with a
-      # fixture are listed. The public build, also used by the related job, reaches the real
-      # service, so it keeps only its logs. Check a new server's sign-in before listing it.
+      # fixture are listed. The public build, also used by the related job, runs the real SDK,
+      # so it keeps only its logs. Check a new server's sign-in before listing it.
       - name: Keep the traces and screenshots of failed tests
         if: failure() && contains(fromJSON('["design-review", "pr-preview", "draw-account", "wallet-reload"]'), matrix.server)
         continue-on-error: true

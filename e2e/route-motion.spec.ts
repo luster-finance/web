@@ -2,7 +2,7 @@
 // Each test records every frame from the action until the motion is over and judges what those frames show.
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { clusters } from "../src/clusters"
@@ -25,6 +25,7 @@ import {
   pressVisibleMenuControl,
   readMenuPosition,
 } from "./site-menu"
+import { test } from "./test"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const

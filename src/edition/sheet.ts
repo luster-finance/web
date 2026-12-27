@@ -411,7 +411,11 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       return motion.isOpen
     },
     setModal(modal) {
-      if (motion.isOpen) motion.open(modal)
+      if (!motion.isOpen || dialog.matches(":modal") === modal) return
+      // Native show() moves an absolutely positioned dialog into view when it focuses it.
+      if (!modal) dialog.dataset.sheetSuspended = ""
+      motion.open(modal)
+      if (modal) delete dialog.dataset.sheetSuspended
     },
     close: motion.close,
     dispose: () => motion.dispose(),

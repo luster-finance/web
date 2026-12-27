@@ -5,7 +5,7 @@ import { copyButton } from "../copy-button"
 import type { DrawShortfall } from "../gacha/purchase"
 import { fetchRpc } from "../gacha/purchase-rpc"
 import { setText } from "../i18n/browser"
-import { onSession, reconnectWallet, session } from "../privy"
+import { onSession, reconnectWallet, refreshWalletNetwork, session } from "../privy"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { ext, h, short } from "../ui"
 import { isEmbeddedClient } from "../wallet-access"
@@ -231,7 +231,9 @@ export function openDeposit(
 ) {
   const scope = walletScope()
   let kind: ReturnType<typeof recipientKind> = recipientKind(scope)
-  let connection: "idle" | "connecting" | "confirmed" = "idle"
+  let reconnecting = false
+  let checkingNetwork = false
+  let mayConfirmNetwork = hasSelectedExternalSigner()
   const { authenticated, user } = session()
   const page = location.pathname
   const rpc = clusters.devnet.rpc
@@ -304,26 +306,48 @@ export function openDeposit(
     { type: "button", className: "btn btn-secondary", onclick: () => void reconnect() },
     "Reconnect wallet",
   )
+  const network = h(
+    "button",
+    { type: "button", className: "btn btn-secondary", onclick: () => void checkNetwork() },
+    "Check wallet network",
+  )
   const canReconnect = () =>
     !!scope &&
     session().wallet.kind === "disconnected" &&
     !isEmbeddedClient(session().wallet.account?.client)
-  let displayedReconnect: boolean | undefined
+  let displayedGuide: "reconnect" | "network" | "profile" | undefined
+
+  function hasSelectedExternalSigner() {
+    const { wallet } = session()
+    return (
+      !!scope &&
+      wallet.kind === "connected" &&
+      wallet.account.address === scope.address &&
+      wallet.signer.address === scope.address &&
+      !isEmbeddedClient(wallet.account.client)
+    )
+  }
 
   function showGuide() {
-    const reconnecting = connection === "connecting"
-    const offered = reconnecting || canReconnect()
-    if (displayedReconnect !== offered) {
-      displayedReconnect = offered
+    const mode =
+      reconnecting || canReconnect()
+        ? "reconnect"
+        : hasSelectedExternalSigner()
+          ? "network"
+          : "profile"
+    if (displayedGuide !== mode) {
+      displayedGuide = mode
       setText(
         guide,
-        offered
+        mode === "reconnect"
           ? "Reconnect your trading wallet to add SOL."
           : scope && !isEmbeddedClient(session().wallet.account?.client)
             ? "Switch to the selected account and Solana Devnet in your wallet."
             : "Confirm your trading wallet for Solana Devnet in Profile.",
       )
-      content.replaceChildren(guide, offered ? restore : profileLink(), connectionStatus)
+      content.replaceChildren(guide)
+      if (mode === "network") content.append(network)
+      content.append(mode === "reconnect" ? restore : profileLink(), connectionStatus)
     }
     restore.setAttribute("aria-disabled", String(reconnecting))
     setText(restore, reconnecting ? "Reconnecting…" : "Reconnect wallet")
@@ -343,7 +367,7 @@ export function openDeposit(
     const current = recipientKind(scope)
     if (!sameContext() || (kind && current !== kind)) return sheet.dispose()
     if (kind || !sheet.isOpen) return
-    if (scope && current && connection === "confirmed") {
+    if (scope && current && mayConfirmNetwork && !reconnecting) {
       kind = current
       showRecipient(scope.address, kind, true)
       content.querySelector<HTMLElement>("summary")?.focus({ preventScroll: true })
@@ -356,9 +380,26 @@ export function openDeposit(
   document.addEventListener("luster-leave", () => sheet.dispose(), { signal })
   window.addEventListener("popstate", update, { signal })
 
+  async function checkNetwork() {
+    if (!scope || !isOpenHere() || !hasSelectedExternalSigner() || checkingNetwork) return
+    checkingNetwork = true
+    mayConfirmNetwork = true
+    network.setAttribute("aria-disabled", "true")
+    try {
+      await refreshWalletNetwork(scope.address, signal)
+    } catch {
+      // A wallet that cannot report its network leaves the recipient unconfirmed.
+    } finally {
+      checkingNetwork = false
+      network.removeAttribute("aria-disabled")
+      if (isOpenHere() && !kind) setText(connectionStatus, "Solana Devnet is not confirmed yet.")
+    }
+  }
+
   async function reconnect() {
-    if (!isOpenHere() || connection === "connecting" || !canReconnect()) return
-    connection = "connecting"
+    if (!isOpenHere() || reconnecting || !canReconnect()) return
+    reconnecting = true
+    mayConfirmNetwork = false
     setText(connectionStatus, "")
     showGuide()
     // Privy's wallet picker can render outside this dialog and needs to receive the buyer's press.
@@ -366,7 +407,8 @@ export function openDeposit(
     const result = await reconnectWallet(signal)
     if (!isOpenHere()) return
     if (topSheet()) return sheet.dispose()
-    connection = result === "connected" ? "confirmed" : "idle"
+    reconnecting = false
+    mayConfirmNetwork = result === "connected"
     sheet.setModal(true)
     update()
     if (kind || !sheet.isOpen) return

@@ -939,6 +939,7 @@ export default function market(signal: AbortSignal) {
       let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
+        if (!active()) return
         const shown = shownDrawAmounts(event.currentTarget)
         reveal?.close()
         if (event.isTrusted) drawAudio.activate()

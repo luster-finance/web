@@ -14,6 +14,33 @@
       }
     ]
   },
+  "overrides": [
+    {
+      "files": ["e2e/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "importNames": ["test", "default", "_baseTest"],
+                "message": "Import `test` from e2e/test.ts, which fails a test that reaches an outside address."
+              },
+              {
+                "name": "playwright/test",
+                "message": "Import `test` from e2e/test.ts, which fails a test that reaches an outside address."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["e2e/test.ts", "e2e/purchase.devnet.spec.ts", "e2e/deployment-stages.spec.ts"],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ],
   "options": {
     "typeAware": true
   },

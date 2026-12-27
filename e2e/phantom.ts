@@ -218,7 +218,7 @@ export async function injectPhantom(
 }
 
 // The app's public settings, as the service returns them to every visitor.
-const app = {
+export const app = {
   id: "cmxg0cqis00lw0gjtz1oy8b28",
   name: "Luster",
   legal_name: null,

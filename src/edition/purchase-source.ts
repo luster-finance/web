@@ -51,6 +51,7 @@ const recordOf = (wallet: string) =>
 
 /** The buyer's purchases in this browser: the finished ones newest first, and the one still to be opened. */
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
+export const savedPurchasesReady = (wallet: string) => recordOf(wallet).ready()
 
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>

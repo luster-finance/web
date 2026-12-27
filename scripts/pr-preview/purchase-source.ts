@@ -14,6 +14,7 @@ import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-rec
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import { onlyEmbeddedWallets } from "../../src/wallet-access"
+import { firstTimeWallet, fixtureWallet } from "../design-review/data"
 import {
   isDrawProof,
   isScenario,
@@ -178,7 +179,12 @@ function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
   { refused, ending, external, signIn, fee, price, paid = price, delivers, wait, refund }: Options,
-  { action, buyer, signal }: { action: HTMLElement; buyer: string; signal: AbortSignal },
+  {
+    action,
+    buyer,
+    signal,
+    pack,
+  }: { action: HTMLElement; buyer: string; signal: AbortSignal; pack?: SavedPurchase },
 ): PurchaseServices<SavedPurchase> {
   const embeddedSession = () => onlyEmbeddedWallets(signIn)
   const poolAt =
@@ -259,10 +265,10 @@ function sampleServices(
       if (approvedAt === undefined) {
         if (delivers && !resultHeld)
           return {
-            delivered: { ...sample, serial: delivers, buyer },
+            delivered: pack ?? { ...sample, serial: delivers, buyer },
             close,
             seen: async () => {
-              unopened = false
+              if (unopened === pack) unopened = undefined
               return true
             },
           }
@@ -374,7 +380,17 @@ function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?
  * `pack=unopened` starts Profile with a pack to open. It lasts until Gacha shows the coin or the page is loaded again:
  * a sample saves nothing, so another tab never hears of it.
  */
-let unopened = new URLSearchParams(location.search).get("pack") === "unopened"
+const initialQuery = new URLSearchParams(location.search)
+let unopened =
+  initialQuery.get("pack") === "unopened"
+    ? {
+        ...sample,
+        buyer: initialQuery.get("coins") === "none" ? firstTimeWallet : fixtureWallet,
+        serial: 62,
+        ticket: "6".repeat(44),
+        signature: "2".repeat(88),
+      }
+    : undefined
 let opened = false
 export async function purchaseSource({
   wallet,
@@ -382,9 +398,10 @@ export async function purchaseSource({
   signal,
 }: PurchaseSourceOptions): Promise<PurchaseSource> {
   const options = { ...params(), price }
+  const pack = unopened?.buyer === wallet ? unopened : undefined
   // The sample coin belongs to the first wallet. The one after a switch has bought nothing.
-  if (opened) options.delivers = undefined
-  else if (unopened) options.delivers = 62
+  if (pack) options.delivers = pack.serial
+  else if (opened) options.delivers = undefined
   const buyer = wallet ?? sample.buyer
   const state = startOf(
     scenario ?? (isScenario(options.scenario) ? options.scenario : "ready"),
@@ -417,6 +434,7 @@ export async function purchaseSource({
     action,
     buyer,
     signal,
+    pack,
   })
   if (state.after?.kind === "signatureTimeout")
     state.after = { ...state.after, embedded: services.embeddedSession() }
@@ -434,8 +452,8 @@ export async function purchaseSource({
           own: {
             stage: "drawing",
             paid: price,
-            signature: "2".repeat(88),
-            ...(resultHeld && { ticket: sample.ticket }),
+            signature: pack?.signature ?? "2".repeat(88),
+            ...((pack || resultHeld) && { ticket: pack?.ticket ?? sample.ticket }),
           },
         }
       : state,
@@ -450,6 +468,8 @@ export async function purchaseSource({
   }
 }
 
+export const savedPurchasesReady = async () => {}
+
 /** One finished sample purchase, one paid back with `ending=refunded`, and one still to open with `pack=unopened`. */
 export function savedPurchases(wallet: string): PurchaseRecord {
   const { check, ending, paid = drawPrice()! } = params()
@@ -458,15 +478,16 @@ export function savedPurchases(wallet: string): PurchaseRecord {
     ending === "refunded"
       ? [{ ticket: "5".repeat(44), paid, at: Date.now() - 3_600_000, signature: "4".repeat(88) }]
       : []
-  const open = unopened
-    ? {
-        requestId: "0".repeat(32),
-        ticket: "6".repeat(44),
-        paid,
-        signature: "2".repeat(88),
-        lastValidBlockHeight: 1,
-      }
-    : undefined
+  const open =
+    unopened?.buyer === wallet
+      ? {
+          requestId: "0".repeat(32),
+          ticket: unopened.ticket,
+          paid,
+          signature: unopened.signature,
+          lastValidBlockHeight: 1,
+        }
+      : undefined
   if (!check && !history) return { open, results: [], refunds }
   const answer = sampleCheck(check ?? "matched")
   const result = {

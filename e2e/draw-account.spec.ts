@@ -1023,18 +1023,20 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
 }
 
 /** Signs Alice in to Profile with a paid pack this browser has not opened. Its coin has already arrived. */
-async function unopenedPack(page: Page, { coins = 0 } = {}) {
+async function unopenedPack(page: Page, { coins = 0, history = false } = {}) {
   const { chain, control } = await serve(page, testChain({ buyer: a }))
   const calls = await installSession(page, alice, null)
   const result = savedPurchase(alice.address)
   const { ticket, signature } = result
-  await savePurchases(page, alice.address, [result], [], {
-    requestId: "0".repeat(32),
-    ticket,
-    signature,
-    lastValidBlockHeight: 300,
-    paid: price,
-  })
+  await savePurchases(
+    page,
+    alice.address,
+    history
+      ? [result, savedPurchase(alice.address, { ticket: "7".repeat(44), serial: 62 })]
+      : [result],
+    [],
+    { requestId: "0".repeat(32), ticket, signature, lastValidBlockHeight: 300, paid: price },
+  )
   const inventory = {
     unavailable: false,
     waiting: undefined as Promise<void> | undefined,
@@ -1055,7 +1057,7 @@ async function unopenedPack(page: Page, { coins = 0 } = {}) {
   return { ticket, inventory, nothingPaid }
 }
 const packLinks = (page: Page) =>
-  page.locator("#p-coins, #p-pulls").getByRole("link", { name: /Luster Coin Pack|^Open the pack$/ })
+  page.locator('#p-coins .prize-pack, #p-pulls a[aria-label="Open the pack"]')
 const packCard = (page: Page) =>
   page.locator("#p-coins").getByRole("link", { name: "Unopened Luster Coin Pack Open" })
 const packRow = (page: Page) =>
@@ -1128,6 +1130,159 @@ for (const change of ["another wallet", "sign-out"] as const)
     await expect(packLinks(page)).toHaveCount(0)
   })
 
+test("the display while the wallet is being decided", async ({ page }) => {
+  const { inventory } = await unopenedPack(page, { coins: 1, history: true })
+  const reply = Promise.withResolvers<void>()
+  inventory.waiting = reply.promise
+  const coins = page.locator("#p-coins")
+  const pulls = page.locator("#p-pulls")
+  const neutral = async () => {
+    await expect.soft(page.locator("#p-wallet .wallet-id a")).toHaveCount(0, { timeout: 1_000 })
+    await expect.soft(packLinks(page)).toHaveCount(0, { timeout: 1_000 })
+    await expect.soft(coins.locator(".sk").first()).toHaveCount(1, { timeout: 1_000 })
+    await expect.soft(pulls.locator(".sk").first()).toHaveCount(1, { timeout: 1_000 })
+    await expect.soft(page.locator("#p-coins li button, #p-pulls li button")).toHaveCount(0, {
+      timeout: 1_000,
+    })
+  }
+  try {
+    const read = page.waitForRequest("**/api/v3/inventory?*owner=*")
+    await page.goto("/profile?lang=en")
+    await read
+    await expect(packLinks(page)).toHaveCount(2)
+    await expect(pulls.locator("li button")).toHaveCount(1)
+    await setLoading(page, true)
+    await expect(packLinks(page)).toHaveCount(2)
+    await changeWallet(page, { ...bob, address: null })
+    await expect(page.locator("html")).toHaveAttribute("data-session", "unknown")
+    await show(page, "Pulls")
+    await neutral()
+    const late = page.waitForResponse("**/api/v3/inventory?*owner=*")
+    reply.resolve()
+    expect(await (await late).finished()).toBeNull()
+    await page.evaluate((key) => {
+      const raw = localStorage.getItem(key)!
+      const record = JSON.parse(raw)
+      delete record.open
+      localStorage.setItem(key, JSON.stringify(record))
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      localStorage.setItem(key, raw)
+    }, purchaseKey(alice.address))
+    await neutral()
+    await setLoading(page, false)
+    await expect(page.locator("#p-wallet")).toContainText("Creating your wallet…")
+    await neutral()
+
+    await changeWallet(page, alice)
+    await expect(coins.locator("li button")).toHaveCount(1)
+    await expect(packLinks(page)).toHaveCount(2)
+    await show(page, "Coins")
+    await changeWallet(page, { ...bob, address: null })
+    await expect(page.locator("#p-wallet")).toContainText("Creating your wallet…")
+    await neutral()
+    await changeWallet(page, bob)
+    await expect(pulls).toContainText("No pulls from this browser yet")
+    await expect(packLinks(page)).toHaveCount(0)
+  } finally {
+    reply.resolve()
+  }
+})
+
+test("Your coins updates both panels when the result is saved after Profile opens", async ({
+  context,
+  page,
+}) => {
+  const { nothingPaid } = await unopenedPack(page)
+  await page.goto("/profile?lang=en")
+  await packCard(page).click()
+  const pack = page.getByRole("dialog", { name: "Open your pack" })
+  await expect(pack).toBeVisible()
+  const sameDocument = await markDocument(page)
+  const key = purchaseKey(alice.address)
+  const other = await context.newPage()
+  await other.goto("/robots.txt")
+  await other.evaluate(
+    (key) =>
+      new Promise<void>((held) => {
+        void navigator.locks.request(`${key}:update`, () => {
+          held()
+          return new Promise<void>((release) => {
+            window.addEventListener("release-test-lock", () => release(), { once: true })
+          })
+        })
+      }),
+    key,
+  )
+  await page.bringToFront()
+  try {
+    await pack.getByRole("button", { name: "Skip" }).click()
+    await page.getByRole("link", { name: "Your coins" }).click()
+    await expect(page).toHaveURL((url) => url.pathname === "/profile")
+    expect(await sameDocument()).toBe(true)
+    await expect(packLinks(page)).toHaveCount(2)
+  } finally {
+    await other.evaluate(() => window.dispatchEvent(new Event("release-test-lock")))
+  }
+  await expect
+    .poll(() => page.evaluate((key) => !!JSON.parse(localStorage.getItem(key)!).open, key))
+    .toBe(false)
+  await expect(packLinks(page)).toHaveCount(0, { timeout: 3_000 })
+  await expect(page.locator("#p-pulls li button")).toHaveCount(1)
+  nothingPaid()
+})
+
+test("opening the pack refreshes Coins even while the older list is still loading", async ({
+  context,
+  page,
+}) => {
+  await unopenedPack(page)
+  const first = Promise.withResolvers<void>()
+  const older = Promise.withResolvers<void>()
+  const owned = "**/api/v3/inventory?*owner=*"
+  const other = await context.newPage()
+  await other.goto("/robots.txt")
+  await page.bringToFront()
+  let reads = 0
+  await page.route(owned, async (route) => {
+    const initial = ++reads === 1
+    if (initial) {
+      first.resolve()
+      await older.promise
+    }
+    await route.fulfill({
+      json: {
+        index: {},
+        items: initial ? [] : [{ serial: 10 }],
+        total: initial ? 0 : 1,
+        pages: 1,
+      },
+    })
+  })
+  try {
+    await page.goto("/profile?lang=en")
+    await first.promise
+    await expect(packLinks(page)).toHaveCount(2)
+    await other.evaluate((key) => {
+      const record = JSON.parse(localStorage.getItem(key)!)
+      delete record.open
+      localStorage.setItem(key, JSON.stringify(record))
+    }, purchaseKey(alice.address))
+    await expect(packLinks(page)).toHaveCount(0)
+    const coin = page.locator("#p-coins li button")
+    await expect(coin).toBeVisible({ timeout: 3_000 })
+    const late = page.waitForResponse(owned)
+    older.resolve()
+    expect(await (await late).finished()).toBeNull()
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    )
+    await expect(coin).toBeVisible()
+    await expect(packLinks(page)).toHaveCount(0)
+  } finally {
+    older.resolve()
+  }
+})
+
 for (const event of ["storage", "pageshow"] as const)
   test(`a pack opened elsewhere leaves Profile (${event}), and a late coin list keeps it away`, async ({
     context,
@@ -1160,6 +1315,18 @@ for (const event of ["storage", "pageshow"] as const)
       await expect(packLinks(page)).toHaveCount(0)
       await show(page, "Pulls")
       await expect(page.locator("#p-pulls li").getByRole("button")).toBeVisible()
+      if (event === "pageshow") {
+        await page.evaluate(
+          ([key, result]) => {
+            const record = JSON.parse(localStorage.getItem(key)!)
+            record.results.unshift(result)
+            localStorage.setItem(key, JSON.stringify(record))
+            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+          },
+          [key, savedPurchase(alice.address, { ticket: "7".repeat(44), serial: 62 })] as const,
+        )
+        await expect(page.locator("#p-pulls li button")).toHaveCount(2)
+      }
     } finally {
       reply.resolve()
     }

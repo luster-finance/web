@@ -65,12 +65,14 @@ test("a refund from the removed wallet never produces a toast", async ({ page })
   await expect(toast(page)).toHaveCount(0)
 })
 
-test("an old Pulls row cannot open a result while the wallet is changing", async ({ page }) => {
+test("the display while the wallet is being decided", async ({ page }) => {
   await profile(page, "en", "history")
   const pull = page.locator("#p-pulls .rows li").getByRole("button")
   await expect(pull).toBeVisible()
+  const button = await pull.elementHandle()
   await walletChanging(page)
-  await pull.click()
+  await expect(pull).toHaveCount(0)
+  await button.evaluate((element) => element.dispatchEvent(new MouseEvent("click")))
   await expect(page.locator("dialog[open] .result-card")).toHaveCount(0)
 })
 

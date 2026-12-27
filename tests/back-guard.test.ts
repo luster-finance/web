@@ -100,15 +100,16 @@ test("a reopened pack can use the same entry after a reload", async () => {
 })
 
 for (const backFirst of [false, true])
-  test(`a closed pack leaves no extra Back after Forward (${backFirst ? "already on the page entry" : "on the pack entry"})`, async () => {
+  test(`a closed pack leaves no extra Back when Forward beats the reload (${backFirst ? "already on the page entry" : "on the pack entry"})`, async () => {
     const back = load()
     back.hold()
     if (backFirst) traverse(-1)
     back.release()
     await settle()
     expect(at).toBe(1)
-    load()
+    page.abort()
     traverse(1)
+    load()
     await settle()
     expect(at).toBe(1)
     traverse(-1)

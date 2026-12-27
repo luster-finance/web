@@ -465,6 +465,54 @@ async function connectFromMarket(page: Page, hash?: string) {
   await connect(page, hash)
 }
 
+for (const backFirst of [false, true])
+  test(`one Back leaves Gacha even after Forward to a finished pack (${backFirst ? "Back before the result" : "result first"})`, async ({
+    page,
+  }) => {
+    const { chain, signed, control } = await serve(page)
+    await connectFromMarket(page)
+    await button(page).click()
+    await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+    await expect.poll(() => onPackEntry(page)).toBe(true)
+
+    const id = await pack(page).getAttribute("data-opening-id")
+    if (backFirst) {
+      await page.goBack()
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+    }
+    await chain.settle()
+    await pack(page).getByRole("button", { name: "Skip" }).click()
+    await expect(page.locator(".result-card")).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await expect.poll(() => onPackEntry(page)).toBe(false)
+
+    // Take Forward before the reloaded page's client code can mount, as on a slow reload.
+    const scripts = "**/_next/static/chunks/*.js"
+    const client = Promise.withResolvers<void>()
+    await page.route(scripts, async (route) => {
+      await client.promise
+      await route.continue()
+    })
+    try {
+      await page.reload({ waitUntil: "commit" })
+      await page.goForward({ waitUntil: "commit" })
+    } finally {
+      client.resolve()
+    }
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    await expect.soft.poll(() => onPackEntry(page), { timeout: 5_000 }).toBe(false)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market", { timeout: 5_000 })
+    await page.goForward()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    await expect(pack(page)).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+
 // If this breaks, a buyer who takes a few seconds to approve in the wallet loses the pack to the first stray Back.
 test("after six seconds in the wallet, the first Back keeps the pack", async ({ page }) => {
   const { chain, signed, control } = await serve(page)

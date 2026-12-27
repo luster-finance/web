@@ -400,7 +400,7 @@ export function openDeposit(
     } catch {
       if (!accepts()) return
       // A newer verified read, even of the same amount, supersedes this failure.
-      if (balances.get(scope) === entry && entry.reading === previous && previous !== null)
+      if (balances.get(scope) === entry && entry.reading === previous)
         storeSheetBalance(scope, rpc, null)
       showBalance(null)
       setText(

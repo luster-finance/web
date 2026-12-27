@@ -573,6 +573,66 @@ for (const failure of ["RPC failure", "timeout"] as const)
     }
   })
 
+test("a second Add SOL failure discards the older menu balance", async ({ page }) => {
+  const oldReply = Promise.withResolvers<void>()
+  const recovery = Promise.withResolvers<void>()
+  let reads = 0
+  await page.route("**/api/design-rpc?**", async (route) => {
+    if (route.request().postDataJSON().method !== "getBalance") return route.fallback()
+    const read = ++reads
+    if (read === 2 || read === 4) return route.fulfill({ status: 503 })
+    if (read === 3) await oldReply.promise
+    if (read === 5) await recovery.promise
+    return route.fulfill({ json: { result: { value: 420_000_000 } } })
+  })
+  try {
+    await profile(page, "en")
+    const balance = wallet(page).locator(".wallet-balance")
+    const avatar = page.getByRole("button", { name: "Account", exact: true })
+    const menuBalance = page.locator("#account-balance")
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    const failed = sheet.getByText("Could not read the balance. Try again.")
+    const back = sheet.getByRole("button", { name: "Back to page" })
+    await expect(balance).toHaveText("0.4200 SOL")
+    await wallet(page).getByRole("button", { name: "Add SOL", exact: true }).click()
+    await expect(failed).toBeVisible()
+    await expect(balance).toHaveText("— SOL")
+    await back.click()
+
+    await avatar.click()
+    await expect(menuBalance).toHaveText("— SOL")
+    await expect.poll(() => reads).toBe(3)
+    await page.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
+    await expect(failed).toBeVisible()
+    await expect(balance).toHaveText("— SOL")
+
+    const oldSuccess = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/design-rpc?") &&
+        response.request().postDataJSON()?.method === "getBalance" &&
+        response.ok(),
+    )
+    oldReply.resolve()
+    await (await oldSuccess).finished()
+    await back.click()
+    await avatar.click()
+    await expect
+      .poll(async () => ({
+        reads,
+        profile: await balance.textContent(),
+        menu: await menuBalance.textContent(),
+      }))
+      .toEqual({ reads: 5, profile: "— SOL", menu: "— SOL" })
+
+    recovery.resolve()
+    await expect(balance).toHaveText("0.4200 SOL")
+    await expect(menuBalance).toHaveText("0.4200 SOL")
+  } finally {
+    oldReply.resolve()
+    recovery.resolve()
+  }
+})
+
 test("a late Add SOL failure keeps the balance just verified on Profile", async ({ page }) => {
   const profileReply = Promise.withResolvers<void>()
   const sheetReply = Promise.withResolvers<void>()

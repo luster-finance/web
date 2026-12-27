@@ -49,10 +49,34 @@ export function command(
   }: CommandOptions = {},
 ): Promise<string> {
   if (abort?.aborted) return Promise.reject(new ReleaseError("シグナルを受けて中断しました。"))
+  const parent = process.env
+  const inheritedEnv = queue
+    ? {
+        PATH: parent.PATH,
+        HOME: parent.HOME,
+        TMPDIR: parent.TMPDIR,
+        USER: parent.USER,
+        LOGNAME: parent.LOGNAME,
+        LANG: parent.LANG,
+        LC_ALL: parent.LC_ALL,
+        LC_CTYPE: parent.LC_CTYPE,
+        NODE_ENV: parent.NODE_ENV,
+        XDG_CACHE_HOME: parent.XDG_CACHE_HOME,
+        PLAYWRIGHT_BROWSERS_PATH: parent.PLAYWRIGHT_BROWSERS_PATH,
+        LUSTER_HEAVY_CLASS: parent.LUSTER_HEAVY_CLASS,
+        LUSTER_HEAVY_LOCK: parent.LUSTER_HEAVY_LOCK,
+        LUSTER_HEAVY_QUEUE: parent.LUSTER_HEAVY_QUEUE,
+        LUSTER_HEAVY_RESOURCE: parent.LUSTER_HEAVY_RESOURCE,
+        LUSTER_HEAVY_ROOM: parent.LUSTER_HEAVY_ROOM,
+        LUSTER_HEAVY_TIMEOUT: parent.LUSTER_HEAVY_TIMEOUT,
+        LOCAL_JOB_QUEUE_ACTIVE: parent.LOCAL_JOB_QUEUE_ACTIVE,
+        LOCAL_JOB_QUEUE_STATE: parent.LOCAL_JOB_QUEUE_STATE,
+      }
+    : parent
   return new Promise((resolve, reject) => {
     const child = spawn(args[0], args.slice(1), {
       cwd,
-      env: { ...process.env, ...quietEnv, ...env },
+      env: { ...inheritedEnv, ...quietEnv, ...env },
       detached: true,
       stdio: [
         input === undefined ? "ignore" : "pipe",

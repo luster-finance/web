@@ -50,13 +50,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />
-        <link
-          rel="preload"
-          href="/fonts/Newsreader-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+        {/* Preload one font only: with two, WebKit on a slow connection paints nothing until the whole page has loaded. */}
         <link
           rel="preload"
           href="/fonts/Geist-latin.woff2"

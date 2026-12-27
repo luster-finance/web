@@ -1,5 +1,5 @@
 /* Luster design system (luster-finance/lp docs/DESIGN.md): tokens first, then components.
-   Fonts are preloaded and swap in. Every text box has a fixed line height and its neighbours do not depend on its
+   Fonts swap in, and only Geist is preloaded. Every text box has a fixed line height and its neighbours do not depend on its
    width, so the swap does not move anything. */
 @font-face { font-family: "Newsreader"; src: url("/fonts/Newsreader.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Geist"; src: url("/fonts/Geist.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }

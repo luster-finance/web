@@ -18,6 +18,7 @@ import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { servePrivy } from "./phantom"
+import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -489,19 +490,22 @@ for (const backFirst of [false, true])
     // Take Forward before the reloaded page's client code can mount, as on a slow reload.
     const scripts = "**/_next/static/chunks/*.js"
     const client = Promise.withResolvers<void>()
-    let heldScripts = 0
+    const heldScripts = new Set<Request>()
     await page.route(scripts, async (route) => {
-      heldScripts++
+      heldScripts.add(route.request())
       await client.promise
-      heldScripts--
+      heldScripts.delete(route.request())
       await route.continue()
     })
     try {
+      const sameDocument = await markDocument(page)
+      heldScripts.clear()
       await page.reload({ waitUntil: "commit" })
       // Chromium can report commit before its page is ready for a history command.
+      await expect.poll(sameDocument).toBe(false)
       await expect(page.locator("#content")).toBeAttached()
       await expect
-        .poll(() => heldScripts, { message: "Client scripts are held before Forward" })
+        .poll(() => heldScripts.size, { message: "Client scripts are held before Forward" })
         .toBeGreaterThan(0)
       await page.goForward({ waitUntil: "commit" })
     } finally {

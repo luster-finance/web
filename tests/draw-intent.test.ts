@@ -19,6 +19,7 @@ import {
   sameDrawAccount,
   tabAccountKey,
   takeLinkedDraw,
+  type DrawAccount,
   type DrawPress,
   type LinkedDraw,
 } from "../src/edition/draw-intent"
@@ -476,71 +477,127 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
           }
     }))
 
-for (const [index, { input, before, after, expected }] of (
-  [
-    { input: "pointer", before: account, after: { ...account, user: "next" }, expected: "cancel" },
+const pending = { ...account, address: null }
+const nextUser = { ...account, user: "next" }
+const nextAddress = { ...account, address: "next" }
+type Buyer = DrawAccount | null | undefined
+type ActivationCase = {
+  start: { live?: Buyer; tab?: Buyer; shared?: Buyer; shell?: boolean }
+  release: Buyer
+  expected: "draw" | "confirm" | "cancel"
+  updates?: (DrawAccount | null)[]
+  shared?: DrawAccount | null
+  input?: "Enter" | " " | "other" | "none"
+}
+const activationCases: ActivationCase[] = [
+  ...[{ live: account }, { tab: account }, { tab: account, shell: true }].flatMap(
+    (start): ActivationCase[] => [
+      { start, release: account, expected: "draw" },
+      { start, release: nextUser, expected: "cancel" },
+      { start, release: nextAddress, expected: "cancel" },
+      { start, release: null, expected: "cancel" },
+      { start, release: undefined, expected: "confirm" },
+    ],
+  ),
+  ...[{ live: pending }, { tab: pending }, { tab: pending, shell: true }].flatMap(
+    (start): ActivationCase[] => [
+      { start, release: pending, expected: "confirm" },
+      { start, release: nextUser, expected: "cancel" },
+      { start, updates: [account, nextAddress], release: nextAddress, expected: "cancel" },
+      { start, updates: [account], release: account, expected: "confirm" },
+      { start, release: null, expected: "cancel" },
+      { start, release: undefined, expected: "confirm" },
+    ],
+  ),
+  ...[false, true].flatMap((shell): ActivationCase[] => [
+    { start: { shared: account, shell }, release: account, expected: "confirm" },
+    { start: { shared: account, shell }, release: nextUser, expected: "cancel" },
+    { start: { shared: account, shell }, release: nextAddress, expected: "cancel" },
+    { start: { shared: account, shell }, release: null, expected: "cancel" },
+    { start: { shared: account, shell }, release: undefined, expected: "confirm" },
+    { start: { shared: account, shell }, shared: nextUser, release: undefined, expected: "cancel" },
     {
-      input: "pointer",
-      before: account,
-      after: { ...account, address: "next" },
+      start: { shared: account, shell },
+      shared: null,
+      release: account,
+      expected: "cancel",
+      input: "Enter",
+    },
+    { start: { tab: pending, shared: account, shell }, release: account, expected: "confirm" },
+    {
+      start: { tab: pending, shared: account, shell },
+      shared: nextAddress,
+      release: nextAddress,
       expected: "cancel",
     },
-    { input: "Enter", before: account, after: null, expected: "cancel" },
-    { input: " ", before: null, after: account, expected: "cancel" },
-    { input: "Enter", before: account, after: { ...account }, expected: "confirm" },
-  ] as const
-).entries())
+  ]),
+  { start: { live: pending, shared: account }, release: nextAddress, expected: "cancel" },
+  { start: { live: account, shared: nextUser }, release: account, expected: "draw" },
+  {
+    start: { live: null, shared: nextUser },
+    updates: [account],
+    release: account,
+    expected: "confirm",
+  },
+  { start: { live: null }, release: null, expected: "confirm" },
+  { start: { live: null }, release: undefined, expected: "confirm" },
+  { start: {}, shared: account, release: account, expected: "cancel", input: " " },
+  { start: {}, release: null, expected: "confirm" },
+  { start: {}, release: undefined, expected: "confirm" },
+  {
+    start: { shell: true },
+    shared: account,
+    updates: [account],
+    release: account,
+    expected: "confirm",
+  },
+  { start: { shell: true }, release: null, expected: "confirm" },
+  { start: { shell: true }, release: undefined, expected: "confirm" },
+  {
+    start: { shell: true },
+    shared: nextAddress,
+    updates: [account, nextAddress],
+    release: nextAddress,
+    expected: "cancel",
+  },
+  { start: { live: account }, updates: [nextUser, account], release: account, expected: "cancel" },
+  { start: { live: account }, updates: [null, account], release: account, expected: "cancel" },
+  {
+    start: { live: pending },
+    updates: [account, nextAddress, account],
+    release: account,
+    expected: "cancel",
+  },
+  { start: { shared: account }, shared: null, release: null, expected: "confirm", input: "other" },
+  { start: { live: account }, release: nextAddress, expected: "confirm", input: "none" },
+]
+for (const [
+  index,
+  { start, release, expected, updates, shared, input },
+] of activationCases.entries())
   test(`handles sign-in updates (${27 + index})`, () =>
     withTab(({ load, down }) => {
       load(origin)
+      if (start.live !== undefined || start.shell)
+        installFreeDrawIntent(drawIntentSettings, () => start.live)
+      if (start.tab !== undefined) rememberTabAccount(start.tab)
+      rememberDrawAccount(start.shared ?? null)
       const button = new Button()
-      rememberDrawAccount(before)
-      if (input === "pointer") down(button)
-      else
+      if (input === "Enter" || input === " ")
         window.dispatchEvent(
           targetEvent(Object.assign(new Event("keydown"), { key: input, repeat: false }), button),
         )
-      rememberDrawAccount(after)
+      else if (input !== "none") down(input === "other" ? new Button() : button)
+      for (const update of updates ?? []) {
+        rememberTabAccount(update)
+        document.dispatchEvent(new CustomEvent("luster-draw-account", { detail: update }))
+      }
+      if (shared !== undefined) rememberDrawAccount(shared)
       const click = targetEvent(
-        Object.assign(new Event("click"), { detail: input === "pointer" ? 1 : 0 }),
+        Object.assign(new Event("click"), { detail: input === "Enter" || input === " " ? 0 : 1 }),
         button,
       ) as MouseEvent
-      expect(drawTab().drawActivation!(click, after)).toBe(expected)
-    }))
-
-test("handles sign-in updates (32)", () =>
-  withTab(({ load, down }) => {
-    load(origin)
-    down(new Button())
-    rememberDrawAccount(null)
-    const click = targetEvent(
-      Object.assign(new Event("click"), { detail: 1 }),
-      new Button(),
-    ) as MouseEvent
-    expect(drawTab().drawActivation!(click, null)).toBe("confirm")
-  }))
-
-for (const [index, { shared, current, expected }] of (
-  [
-    { shared: { ...account, user: "next" }, current: undefined, expected: "cancel" },
-    { shared: account, current: { ...account, user: "next" }, expected: "cancel" },
-    { shared: account, current: { ...account, address: "next" }, expected: "cancel" },
-    { shared: account, current: null, expected: "cancel" },
-    { shared: account, current: { ...account }, expected: "confirm" },
-  ] as const
-).entries())
-  test(`handles sign-in updates (${33 + index})`, () =>
-    withTab(({ load, down }) => {
-      load(origin)
-      installFreeDrawIntent(drawIntentSettings, () => undefined)
-      const button = new Button()
-      down(button)
-      rememberDrawAccount(shared)
-      const click = targetEvent(
-        Object.assign(new Event("click"), { detail: 1 }),
-        button,
-      ) as MouseEvent
-      expect(drawTab().drawActivation!(click, current)).toBe(expected)
+      expect(drawTab().drawActivation!(click, release)).toBe(expected)
     }))
 
 test("handles sign-in updates (26)", () =>

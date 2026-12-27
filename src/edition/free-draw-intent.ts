@@ -95,18 +95,52 @@ export function installFreeDrawIntent(
     }
   }
   type Input = "pointer" | "Enter" | " "
-  type Press = { control: Element; account?: DrawAccount; shared?: DrawAccount | null }
+  type Press = {
+    control: Element
+    account?: DrawAccount
+    shared?: DrawAccount | null
+    mayDraw: boolean
+    cancelled?: boolean
+  }
   const pressAt = (control: Element): Press => {
     const live = doc.linkedDrawAccount?.()
     const account = live === undefined ? readTabAccount() : live
-    if (account) return { control, account: { ...account } }
-    if (account === undefined) {
-      const shared = readSharedAccount()
-      if (shared || !doc.linkedDrawAccount) return { control, shared }
+    const press = {
+      control,
+      account: account ? { ...account } : undefined,
+      mayDraw: !!account?.user && !!account.address,
     }
-    return { control }
+    if (account === null || account?.address) return press
+    const shared = readSharedAccount()
+    if (shared && (!account || account.user === shared.user))
+      return { ...press, account: shared, shared }
+    if (account === undefined && !doc.linkedDrawAccount) return { ...press, shared }
+    return press
+  }
+  const observeBuyer = (press: Press, account: DrawAccount | null | undefined) => {
+    if (press.cancelled || account === undefined) return
+    const before = press.account
+    if (
+      (before?.user != null && before.user !== account?.user) ||
+      (before?.address && before.address !== account?.address)
+    ) {
+      press.cancelled = true
+    } else if (account) {
+      press.account = {
+        user: before?.user ?? account.user,
+        address: before?.address ?? account.address,
+      }
+    }
   }
   const presses: Partial<Record<Input, Press>> = {}
+  doc.addEventListener(
+    "luster-draw-account",
+    (event) => {
+      const account = (event as CustomEvent<DrawAccount | null>).detail
+      for (const press of Object.values(presses)) if (press) observeBuyer(press, account)
+    },
+    { signal: life.signal },
+  )
   const expire = (input: Input) => {
     const press = presses[input]
     setTimeout(() => {
@@ -120,24 +154,13 @@ export function installFreeDrawIntent(
     if (input === "pointer" || press?.control === control) delete presses[input]
     if (!press || press.control !== control) return "confirm"
     if (press.shared !== undefined) {
-      const before = press.shared
       const shared = readSharedAccount()
-      if (before?.user !== shared?.user || before?.address !== shared?.address) return "cancel"
-      if (
-        account !== undefined &&
-        (before?.user !== account?.user || (before?.address && before.address !== account?.address))
-      )
+      if (press.shared?.user !== shared?.user || press.shared?.address !== shared?.address)
         return "cancel"
-      return "confirm"
     }
-    const before = press.account
-    if (!before || account === undefined) return "confirm"
-    if (
-      (before.user !== null && before.user !== account?.user) ||
-      (before.address && before.address !== account?.address)
-    )
-      return "cancel"
-    return before.user && before.address ? "draw" : "confirm"
+    observeBuyer(press, account)
+    if (press.cancelled) return "cancel"
+    return account && press.mayDraw ? "draw" : "confirm"
   }
   doc.drawActivation = drawActivation
 

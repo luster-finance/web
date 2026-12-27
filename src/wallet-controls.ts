@@ -38,9 +38,9 @@ export function mountShellControls() {
     buyerId = nextBuyerId
     rememberSession(authenticated)
     const account = walletScope()
-    rememberTabAccount(
-      account ?? (authenticated ? { user: user?.id ?? null, address: null } : null),
-    )
+    const tabAccount = account ?? (authenticated ? { user: user?.id ?? null, address: null } : null)
+    rememberTabAccount(tabAccount)
+    document.dispatchEvent(new CustomEvent("luster-draw-account", { detail: tabAccount }))
     if (account) rememberLinkedDrawWallet(account)
     if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })

@@ -1115,6 +1115,72 @@ for (const [index, { path, early, change }] of newTabs.entries())
     }
   })
 
+for (const [index, { saved, change }] of [
+  { saved: true, change: false },
+  { saved: true, change: true },
+  { saved: false, change: false },
+  { saved: false, change: true },
+].entries())
+  test(`handles sign-in updates (${50 + index})`, async ({ page, context }) => {
+    const next = change ? changedWallet : alice
+    const chain = testChain({ buyer: change ? b : a })
+    const { control } = await serve(page, chain)
+    const calls = await installSession(page, saved ? { ...alice, address: null } : alice, null)
+    const source = "/market?lang=en"
+    const html = page.locator("html")
+    const tabAccount = () =>
+      page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "null"), tabAccountKey)
+    const sharedAccount = () =>
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), drawAccountKey)
+    const delaySession = () => sessionStorage.setItem("draw-account-delay-session", "1")
+    let other: Page | undefined
+    if (saved) {
+      await page.goto(source)
+      await expect.poll(tabAccount).toEqual({ user: alice.id, address: null })
+      await page.evaluate(delaySession)
+      other = await context.newPage()
+      await serve(other, chain)
+      await installSession(other, alice, null)
+      await other.goto("/?lang=en")
+      await expect.poll(sharedAccount).toEqual({ user: alice.id, address: alice.address })
+      await page.reload()
+    } else {
+      await page.addInitScript(delaySession)
+      await page.goto(source)
+    }
+    await expect(html).toHaveAttribute("data-draw-account-started", "true")
+    await expect(html).toHaveAttribute("data-session", "unknown")
+    expect(await tabAccount()).toEqual(saved ? { user: alice.id, address: null } : null)
+    const button = drawLink(page)
+    await button.scrollIntoViewIfNeeded()
+    const box = (await button.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    if (other) {
+      if (change) await changeWallet(other, next)
+      await expect.poll(sharedAccount).toEqual({ user: next.id, address: next.address })
+    } else {
+      await changeWallet(page, alice)
+      await expect.poll(tabAccount).toEqual({ user: alice.id, address: alice.address })
+      if (change) await changeWallet(page, next)
+      await expect.poll(tabAccount).toEqual({ user: next.id, address: next.address })
+    }
+    await page.mouse.up()
+    if (change) {
+      await expect(page).toHaveURL(source)
+      if (other) await changeWallet(page, next)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      await button.click()
+    }
+    await expect(page).toHaveURL("/?lang=en")
+    if (other) await changeWallet(page, next)
+    await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+    if (!change) await expect(html).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(chain.calls.sent).toBe(0)
+  })
+
 test.describe(() => {
   test.use({ hasTouch: true })
   test.skip(({ browserName }) => browserName !== "webkit")

@@ -423,54 +423,71 @@ for (const held of [undefined, "mouse", "finger"] as const) {
     const exit = await depositSheet(page, "en").evaluateHandle((element) => {
       const sheet = element as HTMLDialogElement
       const motions: CSSTransition[] = []
-      const paused = new Promise<boolean>((resolve) => {
-        const requested = new WeakSet<CSSTransition>()
-        const hold = () => {
-          if (!sheet.open || !sheet.isConnected) return resolve(false)
-          const transitions = sheet.getAnimations({ subtree: true })
-          const surface = transitions.find(
-            (motion): motion is CSSTransition =>
-              motion instanceof CSSTransition &&
-              motion.transitionProperty === "transform" &&
-              (motion.effect as KeyframeEffect | null)?.target === sheet,
-          )
-          const backdrop = transitions.find((motion): motion is CSSTransition => {
-            if (!(motion instanceof CSSTransition) || motion.transitionProperty !== "opacity")
-              return false
-            const effect = motion.effect as KeyframeEffect | null
-            // At this viewport only the backdrop fades. WebKit can report it on the dialog itself.
-            return effect?.pseudoElement === "::backdrop" || effect?.target === sheet
-          })
-          for (const motion of [surface, backdrop]) {
-            if (!motion || requested.has(motion)) continue
-            motion.pause()
-            requested.add(motion)
-          }
-          if (
-            surface?.playState === "paused" &&
-            !surface.pending &&
-            backdrop?.playState === "paused" &&
-            !backdrop.pending
-          ) {
-            motions.push(surface, backdrop)
-            return resolve(true)
-          }
-          requestAnimationFrame(hold)
-        }
-        // Observe Escape before sending it, and keep sampling until both pauses take effect.
-        const closing = new MutationObserver(() => {
-          closing.disconnect()
-          hold()
+      const paused = Promise.withResolvers<string | undefined>()
+      const requested = new WeakSet<CSSTransition>()
+      let surface: CSSTransition | undefined
+      let backdrop: CSSTransition | undefined
+      let frame = 0
+      const describe = (motion: CSSTransition | undefined) =>
+        `found=${!!motion}, playState=${motion?.playState ?? "n/a"}, pending=${motion?.pending ?? "n/a"}`
+      const finish = (reason?: string) => {
+        closing.disconnect()
+        cancelAnimationFrame(frame)
+        clearTimeout(deadline)
+        paused.resolve(
+          reason &&
+            `${reason}. data-closing=${sheet.hasAttribute("data-closing")}. ` +
+              `Sheet transform (${describe(surface)}). Backdrop opacity (${describe(backdrop)}).`,
+        )
+      }
+      const hold = () => {
+        if (!sheet.open || !sheet.isConnected) return finish("Add SOL closed before both pauses")
+        const transitions = sheet.getAnimations({ subtree: true })
+        surface = transitions.find(
+          (motion): motion is CSSTransition =>
+            motion instanceof CSSTransition &&
+            motion.transitionProperty === "transform" &&
+            (motion.effect as KeyframeEffect | null)?.target === sheet,
+        )
+        backdrop = transitions.find((motion): motion is CSSTransition => {
+          if (!(motion instanceof CSSTransition) || motion.transitionProperty !== "opacity")
+            return false
+          const effect = motion.effect as KeyframeEffect | null
+          // WebKit can report the backdrop on the dialog. At wider widths, distinguish the sheet's own fade.
+          return effect?.pseudoElement === "::backdrop" || effect?.target === sheet
         })
-        closing.observe(sheet, { attributeFilter: ["data-closing"] })
+        for (const motion of [surface, backdrop]) {
+          if (!motion || requested.has(motion)) continue
+          motion.pause()
+          requested.add(motion)
+        }
+        if (
+          surface?.playState === "paused" &&
+          !surface.pending &&
+          backdrop?.playState === "paused" &&
+          !backdrop.pending
+        ) {
+          motions.push(surface, backdrop)
+          return finish()
+        }
+        frame = requestAnimationFrame(hold)
+      }
+      // Observe closing before sending Escape and keep sampling until both pauses take effect.
+      const closing = new MutationObserver(() => {
+        if (!sheet.hasAttribute("data-closing")) return
+        closing.disconnect()
+        hold()
       })
-      return { sheet, motions, paused }
+      closing.observe(sheet, { attributeFilter: ["data-closing"] })
+      const deadline = window.setTimeout(
+        () => finish("Add SOL did not pause both transitions within 5s"),
+        5_000,
+      )
+      return { sheet, motions, paused: paused.promise }
     })
     await page.keyboard.press("Escape")
-    expect(
-      await exit.evaluate(({ paused }) => paused),
-      "Add SOL exit and backdrop are paused",
-    ).toBe(true)
+    const failure = await exit.evaluate(({ paused }) => paused)
+    expect(failure, failure).toBeUndefined()
     const closing = page.locator("dialog.sheet[data-closing]")
     const button = closing.locator(".operation-toast").getByRole("button", { name: "Close" })
     const presses = await button.evaluateHandle((element, { sheet }) => {
@@ -495,8 +512,8 @@ for (const held of [undefined, "mouse", "finger"] as const) {
       await exit.evaluate(async ({ motions }) => {
         for (const motion of motions) motion.finish()
         await Promise.all(motions.map((motion) => motion.finished))
-        // Give the sheet a rendering opportunity while the pointer is still down.
-        await new Promise(requestAnimationFrame)
+        // Keep the pointer down through the next frame and any delayed sheet removal.
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
       })
       await expect(closing).toBeVisible()
       if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })

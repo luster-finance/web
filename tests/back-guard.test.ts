@@ -29,11 +29,16 @@ beforeEach(() => {
   ]
   at = 1
   steps = 0
+  const tab = new Map<string, string>()
   Object.assign(globalThis, {
     window: new EventTarget(),
     document: new EventTarget(),
     scrollX: 0,
     scrollY: 380,
+    sessionStorage: {
+      getItem: (key: string) => tab.get(key) ?? null,
+      setItem: (key: string, value: string) => tab.set(key, value),
+    },
     location: {
       get href() {
         return here().url

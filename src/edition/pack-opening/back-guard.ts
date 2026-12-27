@@ -7,6 +7,15 @@ function read(key: string) {
   const value = globalThis.history?.state?.[key]
   return typeof value === "number" ? value : undefined
 }
+
+function retiredInTab(id: number) {
+  try {
+    return sessionStorage.getItem(`${retiredKey}:${id}`) === "1"
+  } catch {
+    return false
+  }
+}
+
 type Pair = {
   id: number
   href: string
@@ -56,7 +65,8 @@ export function backGuard(signal: AbortSignal, linkedPressAt?: number): BackGuar
 
   function pastRetiredEntry() {
     const id = read(packKey)
-    if (id === undefined || (id !== retired && id !== read(retiredKey)) || pressedMenu()) return
+    if (id === undefined || pressedMenu()) return
+    if (id !== retired && id !== read(retiredKey) && !retiredInTab(id)) return
     // History cannot delete a forward entry. If it is visited again, move to its original entry.
     retreat({
       id,
@@ -159,6 +169,14 @@ export function backGuard(signal: AbortSignal, linkedPressAt?: number): BackGuar
       if (!onPack && read(pageKey) !== pair.id) return
       retired = pair.id
       history.replaceState({ ...history.state, [retiredKey]: retired }, "")
+      if (!onPack) {
+        // Forward can reach the pack entry before the reloaded page has read this entry's marker.
+        try {
+          sessionStorage.setItem(`${retiredKey}:${pair.id}`, "1")
+        } catch {
+          // Keep the history marker and the current document's fallback when storage is unavailable.
+        }
+      }
       if (onPack && !steppingBack) retreat(pair)
     },
     moved: () => moved,

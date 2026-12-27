@@ -1,0 +1,16 @@
+.chart > .chart-body {
+  grid-template-columns: minmax(0, 1fr) minmax(40px, max-content);
+  column-gap: 12px;
+}
+
+.chart-body > .chart-gutter {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.chart-body > .chart-gutter > span {
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: start end;
+  white-space: nowrap;
+}

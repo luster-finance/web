@@ -424,7 +424,7 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
     withTab(({ load, down }) => {
       const accounts = [account, { ...account, user: "next" }, { ...account, address: "next" }]
       for (const next of accounts)
-        for (const blur of [false, true])
+        for (const blur of [undefined, "element", "window"])
           for (const repeat of input === "pointer" ? [false] : [false, true]) {
             const actions = ["release"]
             if (next !== account) actions.push("update")
@@ -448,7 +448,10 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
 
               for (const step of steps) {
                 if (step === "update") current = next
-                if (step === "blur") window.dispatchEvent(targetEvent(new Event("blur"), button))
+                if (step === "blur") {
+                  const event = new Event("blur")
+                  window.dispatchEvent(blur === "window" ? event : targetEvent(event, button))
+                }
                 if (step === "repeat") {
                   const event = key("keydown", true)
                   if (input === "Enter") expect(event.defaultPrevented).toBe(true)
@@ -464,8 +467,9 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
                 Object.assign(new Event("click"), { detail: input === "pointer" ? 1 : 0 }),
                 button,
               ) as MouseEvent
+              const invalid = blur && (input !== "pointer" || blur === "window")
               expect(drawTab().drawActivation!(click, current), steps.join(" → ")).toBe(
-                blur ? "confirm" : next === account ? "draw" : "cancel",
+                invalid ? "confirm" : next === account ? "draw" : "cancel",
               )
               drawTab().stopFreeDraw?.()
             }

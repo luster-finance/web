@@ -222,7 +222,7 @@ export function installFreeDrawIntent(
       if (
         event.type === "pagehide" ||
         event.target === window ||
-        event.target === presses[input]?.control
+        (input !== "pointer" && event.target === presses[input]?.control)
       )
         delete presses[input]
   }

@@ -967,6 +967,59 @@ test("handles sign-in updates (23)", async ({ page }) => {
   expect(chain.calls.sent).toBe(0)
 })
 
+test.describe(() => {
+  test.use({ hasTouch: true })
+  test.skip(({ browserName }) => browserName !== "webkit")
+
+  for (const [index, { path, tap }] of [
+    { path: "/", tap: false },
+    { path: "/", tap: true },
+    { path: "/market", tap: false },
+    { path: "/market", tap: true },
+  ].entries())
+    test(`handles sign-in updates (${30 + index})`, async ({ page }) => {
+      const { chain, control } = await serve(page, testChain({ buyer: b }), { injectSigner: false })
+      const calls = await installSession(page, alice, null)
+      await page.goto(path + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      const button = press(page, path)
+      await expect(fee(page, path)).toHaveText(/^≈0\.\d+ SOL$/)
+      await button.focus()
+      const modifier = path === "/" ? "" : "Alt+"
+      await page.keyboard.press(modifier + "Shift+Tab")
+      await page.keyboard.press(modifier + "Tab")
+      await expect(button).toBeFocused()
+      await button.evaluate((element, next) => {
+        element.addEventListener(
+          "pointerup",
+          () => {
+            localStorage.setItem("privy:draw-account-fixture", JSON.stringify(next))
+            window.dispatchEvent(new Event("draw-account-test-changed"))
+          },
+          { once: true },
+        )
+        element.addEventListener(
+          "click",
+          (event) => {
+            setTimeout(() => {
+              document.documentElement.dataset.drawAccountHandled = String(event.defaultPrevented)
+            })
+          },
+          { once: true },
+        )
+      }, bob)
+      if (tap) await button.tap()
+      else await button.click()
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-handled", "true", {
+        timeout: 3_000,
+      })
+      await expect(page).toHaveURL(path + "?lang=en")
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+    })
+})
+
 /** Answers the rent read, which the fee is made of, only as the test says. */
 async function holdFee(page: Page) {
   const release = Promise.withResolvers<void>()

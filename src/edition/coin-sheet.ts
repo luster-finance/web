@@ -7,14 +7,14 @@ import { proofLimits } from "../gacha/purchase-view"
 //
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
-import { displayYen as yen, display, setText } from "../i18n/browser"
+import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
 import { h, loads } from "../ui.ts"
 import { assetBySerial, IndexError } from "../v3/api.ts"
 import type { Detail } from "../v3/types"
-import { addressLink, errorBox, holder, tierLabel } from "../v3/view.ts"
+import { addressLink, errorBox, holder, tierLabel, wasDrawn } from "../v3/view.ts"
 import { coinActivity, type ActivityFilters } from "./coin-activity"
 import { coinDetails, coinTabs } from "./coin-details.ts"
 import { coinPhotoProps, revealCoinPhoto } from "./coin-photo"
@@ -45,6 +45,7 @@ export function openCoin(
   let drawAfterClose = false
   const activityFilters: ActivityFilters = { oldestFirst: false, kinds: [] }
   let disposeActivity: (() => void) | undefined
+  let chartLife = new AbortController()
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
 
@@ -53,6 +54,9 @@ export function openCoin(
   function render() {
     disposeActivity?.()
     disposeActivity = undefined
+    chartLife.abort()
+    chartLife = new AbortController()
+    const { signal: chartSignal } = chartLife
     const latest = start()
     const current = () =>
       latest() && !signal?.aborted && !!(root?.isConnected || sheet?.dialog.open)
@@ -84,10 +88,6 @@ export function openCoin(
     const tile = (label: string, value: Node | string) =>
       h("div", { className: "tile" }, h("dt", {}, label), h("dd", {}, value))
 
-    const wasDrawn = ({ pool, asset, history }: Detail) =>
-      asset.minted &&
-      !asset.inEscrow &&
-      history.some(({ kind, from }) => kind === "transfer" && from === pool)
     const hasOwnership = (data: Detail) => !!data.index.indexedAt && data.asset.indexed !== false
 
     function show(next: Tab) {
@@ -128,7 +128,7 @@ export function openCoin(
                 ? hasOwnership(detail)
                   ? a.owner
                     ? addressLink(a.owner)
-                    : holder(a).text
+                    : holder(detail).text
                   : "Ownership unavailable"
                 : sk("0000…0000"),
             ),
@@ -161,13 +161,7 @@ export function openCoin(
     if (!root)
       info.replaceChildren(
         h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-        h(
-          "p",
-          { className: "coin-kind" },
-          coin.metal,
-          " ",
-          display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
-        ),
+        h("p", { className: "coin-kind" }, coin.metal, " ", h("span", {}, coin.denomination)),
         h(
           "p",
           { className: "coin-price" },
@@ -181,7 +175,7 @@ export function openCoin(
     show(tab)
 
     void priceHistory(serial).then((history) => {
-      if (current()) chart.replaceChildren(priceChart(history))
+      if (current()) chart.replaceChildren(priceChart(history, chartSignal))
     })
     assetBySerial(serial)
       .then((data) => {
@@ -189,9 +183,7 @@ export function openCoin(
         detail = data
         const me = session().wallet.account?.address
         const known = hasOwnership(data)
-        const state = known
-          ? holder(data.asset, me)
-          : { text: "Ownership unavailable", tone: "warn" }
+        const state = known ? holder(data, me) : { text: "Ownership unavailable", tone: "warn" }
         status.className = "chip-status " + state.tone
         setText(status, state.text)
         if (!root && known && data.asset.inEscrow)
@@ -225,7 +217,14 @@ export function openCoin(
 
   let sheet: ReturnType<typeof openSheet> | undefined
   if (root) {
-    signal?.addEventListener("abort", () => disposeActivity?.(), { once: true })
+    signal?.addEventListener(
+      "abort",
+      () => {
+        disposeActivity?.()
+        chartLife.abort()
+      },
+      { once: true },
+    )
   } else {
     const image = h("img", coinPhotoProps(coin))
     const frame = h("div", { className: "coin-photo" }, image)
@@ -243,6 +242,7 @@ export function openCoin(
       onClose() {
         start()
         disposeActivity?.()
+        chartLife.abort()
         if (drawAfterClose && !signal?.aborted) onDraw?.()
       },
     })

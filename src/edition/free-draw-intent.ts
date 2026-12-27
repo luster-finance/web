@@ -4,6 +4,7 @@ import {
   discardLinkedDraw,
   drawAccountKey,
   drawIntentKey,
+  tabAccountKey,
   type DrawAccount,
   type drawTab,
   type LinkedDraw,
@@ -41,11 +42,12 @@ export function primeLinkedDrawAudio() {
 export const drawIntentSettings = {
   key: drawIntentKey,
   accountKey: drawAccountKey,
+  tabAccountKey,
   accountAtDrawPress,
 }
 
 export function installFreeDrawIntent(
-  { key, accountKey, accountAtDrawPress }: typeof drawIntentSettings,
+  { key, accountKey, tabAccountKey, accountAtDrawPress }: typeof drawIntentSettings,
   readAccount?: () => DrawAccount | null | undefined,
   readAmounts?: (button: Element) => ShownDrawAmounts | undefined,
 ) {
@@ -63,7 +65,10 @@ export function installFreeDrawIntent(
   const discard = (id = doc.linkedDraw?.id) => {
     if (id && doc.linkedDraw?.id === id) forget()
   }
+  let handled: MouseEvent | undefined
   const requestDraw = (event: MouseEvent) => {
+    if (event === handled) return
+    handled = event
     const link =
       event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
     if (
@@ -90,15 +95,21 @@ export function installFreeDrawIntent(
         !doc.linkedDrawAccount &&
         (hint === "out" ||
           (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
+      const tabAccount: DrawAccount | null | undefined =
+        doc.tabAccount === undefined
+          ? (JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null") ?? undefined)
+          : doc.tabAccount
       const account = accountAtDrawPress(
         live,
         live === undefined ? localStorage.getItem(accountKey) : null,
         guestBeforeShell,
+        tabAccount,
       )
       const intent: LinkedDraw = {
         id: crypto.randomUUID(),
         at: Date.now(),
         account: account ?? null,
+        tabAccount,
         ...(account === undefined && { noticeOnly: true }),
         shown: doc.linkedDrawAmounts?.(link),
         source: location.href,
@@ -109,7 +120,8 @@ export function installFreeDrawIntent(
       sessionStorage.setItem(key, JSON.stringify(intent))
       doc.linkedDraw = intent
       document.dispatchEvent(new Event("luster-draw-intent"))
-      queueMicrotask(() => {
+      // After every other listener, also when one of them stopped the click on its way.
+      setTimeout(() => {
         if (event.defaultPrevented && doc.routedDrawClick !== event) discard(intent.id)
         if (doc.routedDrawClick === event) delete doc.routedDrawClick
       })
@@ -117,6 +129,9 @@ export function installFreeDrawIntent(
   }
   const { signal } = life
   let navigation: { id: string; stateReplaced: boolean } | undefined
+  // React stops a click at document while it is still hydrating the link, so this has to come before React.
+  window.addEventListener("click", requestDraw, { capture: true, signal })
+  // React can also finish hydrating inside a click and install this only after the click has passed window.
   doc.addEventListener("click", requestDraw, { signal })
   doc.addEventListener(
     "luster-route",
@@ -164,4 +179,4 @@ export function installFreeDrawIntent(
   return doc.stopFreeDraw
 }
 
-export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`
+export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},tabAccountKey:${JSON.stringify(tabAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`

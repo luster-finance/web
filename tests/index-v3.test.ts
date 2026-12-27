@@ -6,7 +6,9 @@ import { PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 
 import { settlements } from "../src/edition/recent-draws"
+import { short } from "../src/ui"
 import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
+import { holder, wasDrawn } from "../src/v3/view"
 import { handleV3 } from "../worker/v3/api.ts"
 import {
   availableSerials,
@@ -815,6 +817,35 @@ describe("index runs", () => {
       ["transfer", addr.pool, buyer],
       ["create", null, addr.pool],
     ])
+  })
+  test("the coin detail says Burned only once the burn is in the history", async () => {
+    const { chain, run, env } = setup()
+    const shown = async (serial: number) => {
+      const detail = await api(env, `/assets/${serial}`)
+      return { ...holder(detail), drawn: wasDrawn(detail) }
+    }
+    const notMinted = { text: "Not minted", tone: "warn", drawn: false }
+    chain.seed()
+    chain.accounts.set(11, null)
+    await run()
+    expect(await shown(10)).toEqual({ text: "In the pool", tone: "ok", drawn: false })
+    expect(await shown(11)).toEqual(notMinted)
+
+    chain.settle(10)
+    await run()
+    const held = { text: "Held by " + short(buyer), tone: "", drawn: true }
+    expect(await shown(10)).toEqual(held)
+
+    // The account is read before the transaction that burned it is listed.
+    chain.burn(10)
+    const burn = chain.txs.pop()!
+    await run()
+    expect(await shown(10)).toEqual(notMinted)
+
+    chain.txs.push(burn)
+    await run()
+    expect(await shown(10)).toEqual({ text: "Burned", tone: "", drawn: true })
+    expect(await shown(11)).toEqual(notMinted)
   })
   test("both accounts of a burned coin read the same", async () => {
     const { chain, run, env } = setup()

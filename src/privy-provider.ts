@@ -400,6 +400,13 @@ export function signingOptions(standardWallet: object, uiOptions?: SignTransacti
   return embedded && uiOptions ? { options: { uiOptions } } : undefined
 }
 
+// Privy reports a closed confirmation, or the screen it opens first, as a failure to connect. Only the cause tells that
+// the buyer closed it. While the screen shows a failure, the cause is that failure, until the buyer presses Retry.
+const closedByBuyer = new Set([
+  "User exited the modal before submitting the transaction",
+  "User exited before wallet could be connected",
+])
+
 export async function sign(
   bytes: Uint8Array,
   address: string,
@@ -419,6 +426,12 @@ export async function sign(
     return signedTransaction
   } catch (error) {
     if (external) return "walletDidNotSign"
+    if (
+      error instanceof Error &&
+      error.cause instanceof Error &&
+      closedByBuyer.has(error.cause.message)
+    )
+      throw new Error("User cancelled the signature.", { cause: error })
     throw error
   }
 }

@@ -6,10 +6,10 @@ import { publicSiteLinks, SiteLinks } from "../src/site-links"
 
 const display = { locale: "ja", currency: "JPY", rates: null, rateDate: null } as const
 
-// @ts-expect-error Public links require HTTPS.
+// @ts-expect-error Public links require HTTPS or a mail address.
 void ("http://example.test" satisfies (typeof publicSiteLinks)[number]["href"])
 
-test("an empty public link list adds no footer links or menu divider", () => {
+test("an empty public link list adds nothing to the footer or the menu", () => {
   for (const placement of ["footer", "menu"] as const)
     expect(
       renderToStaticMarkup(
@@ -29,7 +29,6 @@ test("published links expose the same destinations and new-tab announcement in b
     )
     const elements: (string | (string | null)[])[] = []
     const rendered = new HTMLRewriter()
-      .on("hr", { element: () => void elements.push("divider") })
       .on("a", {
         element(link) {
           elements.push([
@@ -48,7 +47,6 @@ test("published links expose the same destinations and new-tab announcement in b
       .transform(new Response(html))
     await rendered.text()
     expect(elements).toEqual([
-      ...(placement === "menu" ? ["divider"] : []),
       [
         "https://example.test/document",
         "_blank",

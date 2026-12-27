@@ -18,6 +18,7 @@ import {
   TransactionMessage,
   VersionedTransaction,
   type Message,
+  SYSVAR_SLOT_HASHES_PUBKEY,
 } from "@solana/web3.js"
 import bs58 from "bs58"
 
@@ -125,6 +126,7 @@ async function visit(
     active: () => active,
     signal: page.signal,
     canSign: async () => true,
+    embeddedWallet: () => false,
     quote: (request) => chain.quote(request),
     signTransaction(bytes, _buyer, hideWalletUI) {
       wallet.asked++
@@ -1010,34 +1012,42 @@ describe("a wallet returns its own purchase instructions", () => {
       },
     ],
   ]
-  for (const [name, reason, change] of cases)
-    test(`refuses ${name} before saving or sending`, async () => {
-      const tab = await visit()
-      tab.wallet.answer = async (bytes) => {
-        const tx = Transaction.from(bytes)
-        const message = change(tx) ?? tx.compileMessage()
-        const needsOther = message.accountKeys
-          .slice(0, message.header.numRequiredSignatures)
-          .some((key) => key.equals(other.publicKey))
-        const signed = new VersionedTransaction(message)
-        signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
-        return signed.serialize()
-      }
-      await tab.press()
-      expect(tab.chain.calls.sent).toBe(0)
-      expect(tab.record.read().open).toBeUndefined()
-      expect(tab.view()).toMatchObject({
-        step: "unreadable",
-        notice: {
-          about: "unreadable",
-          kind: "error",
-          title: "Can’t check now",
-          detail: "You weren’t charged for the draw.",
-        },
+  const cannotCheck = {
+    step: "unreadable",
+    notice: {
+      about: "unreadable",
+      kind: "error",
+      title: "Can’t check now",
+      detail: "You weren’t charged for the draw.",
+    },
+  }
+  const drawAgain = {
+    step: "ready",
+    notice: { about: "signatureTimeout", title: "You weren’t charged for the draw" },
+  }
+  for (const embedded of [false, true])
+    for (const [name, reason, change] of cases)
+      test(`refuses ${name} from ${embedded ? "the wallet Privy holds" : "an external wallet"} before saving or sending`, async () => {
+        const tab = await visit(testChain(), memoryStorage(), { embeddedWallet: () => embedded })
+        tab.wallet.answer = async (bytes) => {
+          const tx = Transaction.from(bytes)
+          const message = change(tx) ?? tx.compileMessage()
+          const needsOther = message.accountKeys
+            .slice(0, message.header.numRequiredSignatures)
+            .some((key) => key.equals(other.publicKey))
+          const signed = new VersionedTransaction(message)
+          signed.sign([tab.chain.wallet, ...(needsOther ? [other] : [])])
+          return signed.serialize()
+        }
+        await tab.press()
+        expect(tab.chain.calls.sent).toBe(0)
+        expect(tab.record.read().open).toBeUndefined()
+        expect(tab.view()).toMatchObject(
+          embedded && reason === "wallet_blockhash" ? drawAgain : cannotCheck,
+        )
+        expect(reported).toHaveBeenCalledTimes(1)
+        expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
       })
-      expect(reported).toHaveBeenCalledTimes(1)
-      expect(reported.mock.calls[0]?.[0]).toMatchObject({ message: reason })
-    })
 
   test("refuses a wallet returning a valid v0 transaction with a version reason", async () => {
     const tab = await visit()
@@ -3903,7 +3913,9 @@ describe("the block value", () => {
   const both = (slotHash: string | null) => [source("a", slotHash), source("b", slotHash)]
   const says = (
     status: Exclude<EcvrfSlotHashCheck["status"], "found">,
-    sources = both(hash(2)),
+    sources: EcvrfSlotHashRead[] = status === "expired"
+      ? ["a", "b"].map((name) => ({ name, contextSlot: 9, status }))
+      : both(hash(2)),
   ) => ({
     status,
     sources,
@@ -3977,33 +3989,166 @@ describe("the block value", () => {
   }
 
   test("matches only when the SDK found it at both providers, after as many reads as it takes", async () => {
-    for (const status of ["pending", "unreadable", "conflict"] as const)
+    for (const status of ["pending", "unreadable"] as const)
       expect(await ask([says(status), says(status), found])).toEqual({
         check: { kind: "matched" },
         reads: 3,
       })
   })
 
-  test("asks again when a provider never answers", async () => {
+  /** Two providers whose answers follow a script, one entry per request. The last entry repeats. */
+  type Broken = "no account" | "another owner" | "cut short"
+  type Answer = "found" | "other" | "missing" | "expired" | "pending" | "silent" | Broken | Error
+  const limited = new Error("429 Too Many Requests: ")
+  const accepted = 1_000
+  /** `skipped` of the `age` slots since the draw had no block. */
+  const askProviders = async (
+    script: Record<"solana" | "onfinality", Answer[]>,
+    { age = 40, skipped = 0 } = {},
+  ) => {
+    const asked = { solana: 0, onfinality: 0 }
+    const slotHashes = (answer: Exclude<Answer, Error | "silent">) => {
+      const rows = answer === "pending" ? 1 : 512
+      const newest = accepted + { expired: 600, pending: -1 }[answer as string]! || accepted + age
+      const data = Buffer.alloc(8 + 512 * 40)
+      data.writeBigUInt64LE(BigInt(rows))
+      for (let row = 0; row < rows; row++) {
+        // A slot without a block has no row, so older slots move up.
+        let slot = newest - row
+        if (slot <= accepted + skipped) slot -= skipped
+        if (answer === "missing" && slot <= accepted) slot -= 1
+        data.writeBigUInt64LE(BigInt(slot), 8 + row * 40)
+        data.fill(answer === "other" ? 2 : 1, 16 + row * 40, 48 + row * 40)
+      }
+      return data
+    }
+    let clock = 0
+    const now = spyOn(Date, "now").mockImplementation(() => clock)
+    const reading = spyOn(Connection.prototype, "getAccountInfoAndContext").mockImplementation(
+      async function (this: Connection) {
+        const name = this.rpcEndpoint.includes("onfinality") ? "onfinality" : "solana"
+        const answer = script[name][Math.min(asked[name]++, script[name].length - 1)]!
+        if (answer instanceof Error) throw answer
+        if (answer === "silent") {
+          queueMicrotask(() => jest.advanceTimersByTime(BLOCK_READ_MS))
+          return new Promise<never>(() => {})
+        }
+        const context = { slot: accepted + age }
+        if (answer === "no account") return { context, value: null }
+        const owner =
+          answer === "another owner"
+            ? PublicKey.default
+            : new PublicKey("Sysvar1111111111111111111111111111111111111")
+        const data = slotHashes(answer).subarray(0, answer === "cut short" ? 48 : undefined)
+        return { context, value: { owner, data, executable: false, lamports: 1 } }
+      },
+    )
     jest.useFakeTimers()
     try {
-      let reads = 0
-      const asking = checkBlockValue(
-        { saved, slot: 1 },
-        {
-          read: () => (reads++ ? Promise.resolve(found) : new Promise<never>(() => {})),
-          sleep: async () => {},
-          active: () => true,
-        },
+      const check = await checkBlockValue(
+        { saved, slot: accepted },
+        { sleep: async (ms) => void (clock += ms), active: () => true },
       )
-      jest.advanceTimersByTime(BLOCK_READ_MS)
-      expect(await Promise.race([asking, settle().then(() => "still waiting")])).toEqual({
-        kind: "matched",
-      })
-      expect(reads).toBe(2)
+      // An answer is kept because a finalized value never changes.
+      for (const [account, commitment] of reading.mock.calls)
+        expect([account, commitment]).toEqual([SYSVAR_SLOT_HASHES_PUBKEY, "finalized"])
+      return { check, asked }
     } finally {
       jest.useRealTimers()
+      reading.mockRestore()
+      now.mockRestore()
     }
+  }
+  const unchecked = { kind: "unchecked" } as const
+
+  test("asks each provider once when both answer", async () => {
+    expect(await askProviders({ solana: ["found"], onfinality: ["found"] })).toEqual({
+      check: { kind: "matched" },
+      asked: { solana: 1, onfinality: 1 },
+    })
+  })
+
+  for (const [failure, answer] of [
+    ["is rate limited", limited],
+    ["fails", new Error("503 Service Unavailable: ")],
+    ["never answers", "silent"],
+  ] as const) {
+    test(`matches when each provider ${failure} in a different round`, async () => {
+      expect(
+        await askProviders({ solana: [answer, "found"], onfinality: ["found", answer] }),
+      ).toEqual({ check: { kind: "matched" }, asked: { solana: 2, onfinality: 1 } })
+    })
+
+    test(`asks only the provider that ${failure} again, and one answer is never a match`, async () => {
+      expect(await askProviders({ solana: ["found"], onfinality: [answer] })).toEqual({
+        check: unchecked,
+        asked: { solana: 1, onfinality: 6 },
+      })
+    })
+  }
+
+  test("stays unchecked when both providers are rate limited", async () => {
+    expect(await askProviders({ solana: [limited], onfinality: [limited] })).toEqual({
+      check: unchecked,
+      asked: { solana: 6, onfinality: 6 },
+    })
+  })
+
+  test("stops asking once the value has left the network", async () => {
+    // A provider says so on a later visit.
+    expect(await askProviders({ solana: ["expired"], onfinality: [limited] })).toEqual({
+      check: unchecked,
+      asked: { solana: 1, onfinality: 1 },
+    })
+    // The value was 440 slots old when the first provider answered: about 29 seconds are left.
+    expect(await askProviders({ solana: ["found"], onfinality: [limited] }, { age: 440 })).toEqual({
+      check: unchecked,
+      asked: { solana: 1, onfinality: 2 },
+    })
+  })
+
+  test("keeps asking while the value still has a row, however many slots had no block", async () => {
+    // 520 slots old, but only 460 newer rows: 51 more blocks fit, about 20 seconds.
+    const old = { age: 520, skipped: 60 }
+    expect(await askProviders({ solana: ["found"], onfinality: [limited, "found"] }, old)).toEqual({
+      check: { kind: "matched" },
+      asked: { solana: 1, onfinality: 2 },
+    })
+    expect(await askProviders({ solana: ["found"], onfinality: [limited] }, old)).toEqual({
+      check: unchecked,
+      asked: { solana: 1, onfinality: 2 },
+    })
+    // With 37 more blocks the value leaves 14.8 seconds from now, before the next request.
+    for (const [age, onfinality] of [
+      [533, 2],
+      [534, 1],
+    ] as const)
+      expect(
+        await askProviders({ solana: ["found"], onfinality: [limited] }, { age, skipped: 60 }),
+      ).toEqual({ check: unchecked, asked: { solana: 1, onfinality } })
+  })
+
+  test("does not ask providers that disagree again until they match", async () => {
+    for (const other of ["other", "missing"] as const)
+      expect(await askProviders({ solana: ["found"], onfinality: [other, "found"] })).toEqual({
+        check: unchecked,
+        asked: { solana: 1, onfinality: 1 },
+      })
+  })
+
+  for (const broken of ["no account", "another owner", "cut short"] as const)
+    test(`asks again after a broken reply (${broken}), and matches`, async () => {
+      expect(await askProviders({ solana: ["found"], onfinality: [broken, "found"] })).toEqual({
+        check: { kind: "matched" },
+        asked: { solana: 1, onfinality: 2 },
+      })
+    })
+
+  test("asks a provider that has not reached the slot again", async () => {
+    expect(await askProviders({ solana: ["found"], onfinality: ["pending", "found"] })).toEqual({
+      check: { kind: "matched" },
+      asked: { solana: 1, onfinality: 2 },
+    })
   })
 
   test("contradicts the draw only when both providers do", async () => {
@@ -4018,8 +4163,9 @@ describe("the block value", () => {
   })
 
   test("stays unchecked when time or reads run out, never a mismatch", async () => {
-    expect(await ask([says("expired")])).toEqual({ check: { kind: "unchecked" }, reads: 1 })
-    for (const status of ["pending", "unreadable", "conflict"] as const) {
+    for (const status of ["expired", "conflict"] as const)
+      expect(await ask([says(status)])).toEqual({ check: { kind: "unchecked" }, reads: 1 })
+    for (const status of ["pending", "unreadable"] as const) {
       const { check, reads } = await ask([says(status)])
       expect(check).toEqual({ kind: "unchecked" })
       expect(reads).toBeGreaterThan(1)

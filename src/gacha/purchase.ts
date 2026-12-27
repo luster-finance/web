@@ -43,6 +43,7 @@ export type BuyOutcome =
   | "sent"
   | "cancelled"
   | "signatureTimeout"
+  /** Also when Retry in Privy's confirmation signed with another blockhash, which is never sent. */
   | "signatureExpired"
   | "walletDidNotSign"
   /** A press expired or the buyer changed before it could ask for a quote. */

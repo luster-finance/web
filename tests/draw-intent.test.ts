@@ -384,6 +384,15 @@ test("another link pressed in the same document ends the press before it", () =>
     expect(saved()).toBeNull()
   }))
 
+test("restoring an earlier page ends the draw press that was waiting there", () =>
+  withTab(async ({ load, route, press }) => {
+    load(coin)
+    await press(new Link(true))
+    window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }))
+    route(origin + "/")
+    expect(takeLinkedDraw()).toBeUndefined()
+  }))
+
 test("a press keeps the amounts it showed only while its document stays", () =>
   withTab(async ({ load, route, press, saved }) => {
     const shown = { price: 120_000, cost: 3_000_000 }

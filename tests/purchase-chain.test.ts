@@ -92,7 +92,7 @@ async function visit(
   storage: ReturnType<typeof memoryStorage> = memoryStorage(),
   change: Partial<PurchaseChainOptions> = {},
   overrides: Partial<
-    Pick<PurchaseServices<SavedPurchase>, "canPay" | "connectWallet" | "readCost">
+    Pick<PurchaseServices<SavedPurchase>, "buy" | "canPay" | "connectWallet" | "readCost">
   > = {},
   autoShow = true,
 ) {
@@ -467,7 +467,7 @@ describe("one purchase", () => {
     })
   }
 
-  test("preparation that runs out just before the wallet opens is no wallet timeout", async () => {
+  test("a quote that comes back after preparation ends does not open the wallet", async () => {
     const clock = spyOn(performance, "now").mockReturnValue(0)
     try {
       const chain = testChain()
@@ -476,13 +476,11 @@ describe("one purchase", () => {
         async quote(request) {
           const answer = await chain.quote(request)
           quoted = true
+          clock.mockReturnValue(PREPARE_MS + 1)
           return answer
         },
       })
-      await tab.press(() => {
-        if (quoted) clock.mockReturnValue(PREPARE_MS + 1)
-        return null
-      })
+      await tab.press()
       expect(quoted).toBe(true)
       expect(tab.wallet.asked).toBe(0)
       expect(chain.calls.sent).toBe(0)
@@ -3119,6 +3117,79 @@ describe("HTTP 429 before the wallet opens", () => {
 describe("an answer that never comes from the wallet", () => {
   beforeEach(() => void jest.useFakeTimers())
   afterEach(() => void jest.useRealTimers())
+
+  test("taking back a menu press before quote expiry continues the same purchase", async () => {
+    const chain = testChain()
+    const menu = Promise.withResolvers<boolean>()
+    const quote = mock((request: Parameters<typeof chain.quote>[0]) => chain.quote(request))
+    const tab = await visit(chain, memoryStorage(), { quote })
+    const outcome = tab.services.buy({
+      deadline: performance.now() + PREPARE_MS,
+      walletOpens() {},
+      signed() {},
+      submitted() {},
+      canStart: () => (quote.mock.calls.length ? menu.promise : true),
+      hideWalletUI: true,
+    })
+    await settle()
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(0)
+    jest.advanceTimersByTime(40_000)
+    menu.resolve(true)
+    expect(await outcome).toBe("sent")
+    expect(quote).toHaveBeenCalledTimes(1)
+    expect(tab.wallet.asked).toBe(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+
+  test("a menu page that never arrives ends preparation at quote expiry and another tab can draw", async () => {
+    const chain = testChain()
+    const storage = memoryStorage()
+    const menu = Promise.withResolvers<boolean>()
+    let waiting = false
+    const quote = mock((request: Parameters<typeof chain.quote>[0]) =>
+      chain.quote(request, { left: 5 }),
+    )
+    let buy: PurchaseServices<SavedPurchase>["buy"]
+    const tab = await visit(
+      chain,
+      storage,
+      { quote },
+      {
+        buy: (progress) =>
+          buy({
+            ...progress,
+            canStart: () => {
+              if (!quote.mock.calls.length) return true
+              waiting = true
+              return menu.promise
+            },
+          }),
+      },
+    )
+    buy = tab.services.buy
+    const second = await visit(chain, storage)
+    try {
+      await tab.press()
+      expect(waiting).toBe(true)
+      expect(tab.view().step).toBe("preparing")
+      jest.advanceTimersByTime(4_999)
+      await settle()
+      expect(tab.view().step).toBe("preparing")
+      jest.advanceTimersByTime(1)
+      await settle()
+      expect(tab.view().step).not.toBe("preparing")
+      expect(tab.wallet.asked).toBe(0)
+      await second.press()
+      expect(second.wallet.asked).toBe(1)
+      expect(chain.calls.sent).toBe(1)
+      menu.resolve(true)
+      await settle()
+      expect(tab.wallet.asked).toBe(0)
+    } finally {
+      menu.resolve(false)
+    }
+  })
 
   test("reconnecting comes before the quote and the full signature window", async () => {
     const chain = testChain()

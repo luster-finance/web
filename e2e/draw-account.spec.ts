@@ -578,6 +578,41 @@ test("a menu press while an early draw press is on its way opens that menu page 
   }
 })
 
+test("a later menu press ends a draw before Gacha is ready", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const { hold, release } = await holdGachaScript(page)
+  const scripts = Promise.withResolvers<void>()
+  await page.goto("/coins/10?lang=en")
+  await expect(account(page)).toBeVisible()
+  hold.shell = scripts
+  try {
+    await drawLink(page).evaluate((link) => link.setAttribute("rel", "external"))
+    await drawLink(page).click({ noWaitAfter: true })
+    await expect(page).toHaveURL("/?lang=en")
+    const pending = () =>
+      page.evaluate((key) => sessionStorage.getItem(key) !== null, drawIntentKey)
+    expect(await pending()).toBe(true)
+    const menu = page.locator('#main-navigation a[data-locale-path="/market"]')
+    await menu.evaluate((link) => {
+      link.setAttribute("rel", "external")
+      link.addEventListener("click", (event) => event.preventDefault(), { once: true })
+    })
+    await menu.click()
+    expect(await pending()).toBe(false)
+    scripts.resolve()
+    release()
+    await expect(account(page)).toBeVisible()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+  } finally {
+    scripts.resolve()
+    release()
+  }
+})
+
 for (const [way, move] of [
   [
     "Back within the page",
@@ -790,13 +825,17 @@ for (const [from, width] of [
       }
     })
 
-for (const from of ["Profile before its scripts", "the opening screen over Gacha"] as const)
+for (const { from, path, early } of [
+  { from: "Profile before its scripts", path: "/profile", early: true },
+  { from: "the opening screen over Gacha", path: "/profile", early: false },
+  { from: "Market before its scripts", path: "/market", early: true },
+  { from: "the Market opening screen over Gacha", path: "/market", early: false },
+] as const)
   test(`a press on ${from} draws once and keeps the confirmation`, async ({ page }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
     const calls = await installSession(page, alice, null)
     const scripts = Promise.withResolvers<void>()
-    const early = from === "Profile before its scripts"
-    // Profile stays on its way, also when Gacha asks for it ahead of the press.
+    // The menu page stays on its way, also when Gacha asks for it ahead of the press.
     if (!early)
       await page.route(
         (url) => url.searchParams.has("_rsc"),
@@ -812,14 +851,18 @@ for (const from of ["Profile before its scripts", "the opening screen over Gacha
           await scripts.promise
           await route.fallback().catch(() => {})
         })
-        await page.goto("/profile?lang=en", { waitUntil: "commit" })
-      } else await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
-      const wallet = page.locator(`${early ? "" : "[data-route-skeleton] "}#p-wallet`)
-      await expect(wallet.locator(".draw-cost-fee .sk")).toHaveCount(1)
-      await wallet.locator("a[data-free-draw]").click({ noWaitAfter: true })
+        await page.goto(path + "?lang=en", { waitUntil: "commit" })
+      } else await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+      const scene = page.locator(
+        `${early ? "" : `[data-route-skeleton="${path}"] `}${path === "/profile" ? "#p-wallet" : ".pack-link"}`,
+      )
+      await expect(scene.locator(".draw-cost-fee .sk")).toHaveCount(1)
+      await scene.locator("a[data-free-draw]").click({ noWaitAfter: true })
       await expect(page).toHaveURL("/?lang=en")
       scripts.resolve()
-      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      await expect
+        .poll(() => calls.signatures, { timeout: 4_000 })
+        .toEqual([{ address: alice.address }])
       await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
       expect(control.quoted).toEqual([BigInt(price)])
     } finally {

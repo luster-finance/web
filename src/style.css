@@ -11,6 +11,9 @@
 @font-face { font-family: "Newsreader fallback"; src: local("Georgia"); size-adjust: 101.0778%; ascent-override: 72.7163%; descent-override: 26.2174%; line-gap-override: 0% }
 /* Linux and Android lack Georgia; Times New Roman and Liberation Serif share these metrics. */
 @font-face { font-family: "Newsreader fallback Times"; src: local("Times New Roman"), local("Liberation Serif"); size-adjust: 101.4737%; ascent-override: 72.4325%; descent-override: 26.1151%; line-gap-override: 0% }
+/* Match the 28px pack name's advance as well as Newsreader's baseline. */
+@font-face { font-family: "Pack title fallback Georgia"; src: local("Georgia"); size-adjust: 94.1%; ascent-override: 78.11%; descent-override: 28.16%; line-gap-override: 0% }
+@font-face { font-family: "Pack title fallback Arial"; src: local("Arial"), local("Liberation Sans"); size-adjust: 93.33%; ascent-override: 78.754%; descent-override: 28.395%; line-gap-override: 0% }
 @font-face { font-family: "Geist fallback"; src: local("Arial"); size-adjust: 101.6749%; ascent-override: 98.8445%; descent-override: 29.014%; line-gap-override: 0% }
 /* Geist Mono advances .6em; Menlo and DejaVu Sans Mono .60205em, Liberation Mono and Courier New .6001em. */
 @font-face { font-family: "Geist Mono fallback"; src: local("Menlo Regular"), local("Menlo-Regular"), local("DejaVu Sans Mono"); size-adjust: 99.6594%; ascent-override: 100.5%; descent-override: 29.5%; line-gap-override: 0% }
@@ -696,6 +699,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .market-grid {gap:40px}
 .machine {padding:12px 20px;gap:8px;background:var(--neutral);border-radius:var(--r-lg)}
 .machine h1 {font:var(--headline-sm);text-align:center}
+/* The pack name uses Latin letters in every locale. Keep its baseline stable while Newsreader loads. */
+#machine-title {font-family:"Newsreader","Pack title fallback Georgia","Newsreader fallback Times","Pack title fallback Arial",serif}
 .machine .stage {--pack-width:clamp(170px, min(19vw, 29svh), 280px);position:relative;height:calc(var(--pack-width) * 1.61 + 8px);background:var(--neutral)}
 .stage > img,.stage > video {position:absolute;left:50%;top:50%;max-width:none;height:auto;pointer-events:none}
 .stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}

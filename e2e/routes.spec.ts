@@ -1484,6 +1484,7 @@ async function checkGachaLoading(
   const { rates, max } = gachaPrices[lang]
   await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
+  const newsreader = Promise.withResolvers<void>()
   const inventory = Promise.withResolvers<void>()
   const errors: string[] = []
   page.on("console", (msg) => {
@@ -1492,6 +1493,10 @@ async function checkGachaLoading(
   page.on("pageerror", (error) => errors.push(error.message))
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
+    await route.continue()
+  })
+  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
+    await newsreader.promise
     await route.continue()
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
@@ -1561,7 +1566,7 @@ async function checkGachaLoading(
   const boxes = () =>
     page
       .locator(
-        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+        ".site-header, #main-navigation, #content, #machine-title, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
           ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
           (lang === "ja" ? ", .coin-filters .chip" : ""),
       )
@@ -1582,9 +1587,21 @@ async function checkGachaLoading(
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     await expect(expectedValue).toHaveText("—")
+    await page.waitForFunction(
+      () => performance.getEntriesByName("first-contentful-paint").length > 0,
+    )
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
+    newsreader.resolve()
+    await page.locator("#machine-title").evaluate(async (title) => {
+      await document.fonts.load(
+        getComputedStyle(title).fontSize + " Newsreader",
+        title.textContent ?? "",
+      )
+    })
+    expect(await boxes(), "rectangles after Newsreader").toEqual(before)
+    expect(await shifts(), "layout shifts after Newsreader").toEqual([])
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
         fonts.resolve()
@@ -1632,6 +1649,7 @@ async function checkGachaLoading(
     }
     expect(errors).toEqual([])
   } finally {
+    newsreader.resolve()
     fonts.resolve()
     inventory.resolve()
   }

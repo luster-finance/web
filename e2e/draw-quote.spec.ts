@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { setTimeout as sleep } from "node:timers/promises"
 
 import { ed25519 } from "@noble/curves/ed25519"
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import { Ed25519Program, Keypair, PublicKey } from "@solana/web3.js"
 import bs58 from "bs58"
 import { createTestHarness } from "wrangler"
@@ -21,7 +21,9 @@ import { drawPrice } from "../src/gacha/draw-price"
 import type { DrawQuoteReply } from "../src/gacha/draw-quote"
 import { drawAccounts } from "../tests/draw-chain"
 import type { ReserveInput } from "../worker/settler-api"
-import { copyWorker, displayTest } from "./display-worker"
+import { displayTest } from "./display-worker"
+import { copyWorker } from "./fixtures/worker/files.ts"
+import { test } from "./test"
 
 const RPC_HOST = "chain.example"
 const RPC_KEY = "rpc-url-key"
@@ -49,6 +51,7 @@ export default { fetch: () => new Response(null, { status: 404 }) }
 test("the built Worker signs a draw quote only with a reservation", async () => {
   const chain = await drawAccounts(signer.publicKey)
   const reservations: ReserveInput[] = []
+  const outside: string[] = []
   let chainReads = 0
   let settle: (input: ReserveInput) => Promise<Response>
   const reserve = async ({ expiresAt }: ReserveInput) =>
@@ -74,7 +77,8 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
       reservations.push(reservation)
       return settle(reservation)
     }
-    return realFetch(...input)
+    outside.push(hostname)
+    throw new TypeError("The test Worker cannot reach " + hostname)
   }) as typeof fetch
 
   const dir = await mkdtemp(join(tmpdir(), "luster-draw-quote-"))
@@ -191,6 +195,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, eager])
       expect(visible).not.toContain(secret)
     expect(replies.join()).not.toContain("funds")
+    expect(outside).toEqual([])
   } finally {
     await server.close()
     globalThis.fetch = realFetch

@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { fanfares, soundTail } from "../src/edition/pack-opening/fanfare"
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })

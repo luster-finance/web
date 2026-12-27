@@ -83,26 +83,21 @@ export function installFreeDrawIntent(
     const account = live === undefined ? readTabAccount() : live
     return account ? { ...account } : undefined
   }
+  type Input = "pointer" | "Enter" | " "
   type Press = { control: Element; account?: DrawAccount }
-  let pointerPress: Press | undefined
-  let spacePress: Press | undefined
-  let enterPress: Press | undefined
+  const presses: Partial<Record<Input, Press>> = {}
+  const expire = (input: Input) => {
+    const press = presses[input]
+    setTimeout(() => {
+      if (presses[input] === press) delete presses[input]
+    })
+  }
   const drawActivation: NonNullable<typeof doc.drawActivation> = (event, account) => {
     const control = controlOf(event)
-    let before: DrawAccount | undefined
-    if (event.detail > 0) {
-      if (pointerPress?.control === control) before = pointerPress.account
-      pointerPress = undefined
-    } else {
-      const pressed =
-        enterPress?.control === control
-          ? enterPress
-          : spacePress?.control === control
-            ? spacePress
-            : undefined
-      if (enterPress?.control === control) enterPress = undefined
-      before = pressed ? pressed.account : pressAccount()
-    }
+    const input = event.detail > 0 ? "pointer" : presses.Enter?.control === control ? "Enter" : " "
+    const press = presses[input]
+    if (input === "pointer" || press?.control === control) delete presses[input]
+    const before = press?.control === control ? press?.account : undefined
     if (!before || account === undefined) return "confirm"
     if (
       (before.user !== null && before.user !== account?.user) ||
@@ -188,64 +183,51 @@ export function installFreeDrawIntent(
     (event) => {
       if (!event.isPrimary) return
       const control = event.button === 0 && controlOf(event)
-      pointerPress = control ? { control, account: pressAccount() } : undefined
+      presses.pointer = control ? { control, account: pressAccount() } : undefined
     },
     capture,
   )
   window.addEventListener(
     "pointercancel",
     (event) => {
-      if (event.isPrimary) pointerPress = undefined
+      if (event.isPrimary) delete presses.pointer
     },
     capture,
   )
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== " " && event.key !== "Enter") return
+      const { key, repeat } = event
+      if (key !== "Enter" && key !== " ") return
       const control = controlOf(event)
-      if (!(control instanceof HTMLButtonElement)) return
-      if (event.key === "Enter") {
-        if (spacePress?.control !== control) return
-        const entered = { control, account: pressAccount() }
-        enterPress = entered
-        setTimeout(() => {
-          if (enterPress === entered) enterPress = undefined
-        })
+      if (!control || (key === " " && !(control instanceof HTMLButtonElement))) return
+      if (repeat) {
+        if (key === "Enter") event.preventDefault()
         return
       }
-      if (!event.repeat) spacePress = { control, account: pressAccount() }
-      else if (spacePress?.control !== control) spacePress = { control }
+      presses[key] = { control, account: pressAccount() }
+      if (key === "Enter") expire(key)
     },
     capture,
   )
   window.addEventListener(
     "keyup",
     (event) => {
-      if (event.key !== " " || !spacePress) return
-      const released = spacePress
-      setTimeout(() => {
-        if (spacePress === released) spacePress = undefined
-      })
+      if (event.key === " ") expire(" ")
     },
     capture,
   )
-  window.addEventListener(
-    "blur",
-    (event) => {
-      if (event.target === window || event.target === spacePress?.control) spacePress = undefined
-    },
-    capture,
-  )
-  window.addEventListener(
-    "pagehide",
-    () => {
-      pointerPress = undefined
-      spacePress = undefined
-      enterPress = undefined
-    },
-    { signal },
-  )
+  const clear = (event: Event) => {
+    for (const input of ["pointer", "Enter", " "] as const)
+      if (
+        event.type === "pagehide" ||
+        event.target === window ||
+        event.target === presses[input]?.control
+      )
+        delete presses[input]
+  }
+  window.addEventListener("blur", clear, capture)
+  window.addEventListener("pagehide", clear, { signal })
   let navigation: { id: string; stateReplaced: boolean } | undefined
   // React stops a click at document while it is still hydrating the link, so this has to come before React.
   window.addEventListener("click", requestDraw, capture)

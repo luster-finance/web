@@ -292,7 +292,8 @@ test("handles sign-in updates (4)", () =>
     expect(saved()?.shown).toBeUndefined()
 
     await press(link, { detail: 0 })
-    expect(saved()).toMatchObject({ account, shown })
+    expect(saved()?.account).toEqual(account)
+    expect(saved()?.shown).toBeUndefined()
   }))
 
 for (const [index, value] of [undefined, "{", '{"user":"buyer","address":42}'].entries())
@@ -369,8 +370,11 @@ for (const [index, input] of [
         }
         if (change) current = { ...account, user: "next" }
 
-        const expected =
-          input === "repeat" ? "confirm" : change && input !== "outside" ? "cancel" : "draw"
+        const expected = ["repeat", "outside", "click"].includes(input)
+          ? "confirm"
+          : change
+            ? "cancel"
+            : "draw"
         expect(click(button, input === "pointer with key" ? 1 : 0)).toBe(expected)
       }))
 
@@ -406,6 +410,89 @@ test("handles sign-in updates (21)", () =>
     expect(click()).toBe("draw")
     key("keyup", " ")
     expect(click()).toBe("cancel")
+  }))
+
+function inputOrders<T>(steps: T[]): T[][] {
+  if (steps.length === 0) return [[]]
+  return steps.flatMap((step, index) =>
+    inputOrders(steps.filter((_, other) => other !== index)).map((rest) => [step, ...rest]),
+  )
+}
+
+for (const [index, input] of ["Enter", " ", "pointer"].entries())
+  test(`handles sign-in updates (${23 + index})`, () =>
+    withTab(({ load, down }) => {
+      const accounts = [account, { ...account, user: "next" }, { ...account, address: "next" }]
+      for (const next of accounts)
+        for (const blur of [false, true])
+          for (const repeat of input === "pointer" ? [false] : [false, true]) {
+            const actions = ["release"]
+            if (next !== account) actions.push("update")
+            if (blur) actions.push("blur")
+            if (repeat) actions.push("repeat")
+            for (const steps of inputOrders(actions)) {
+              load(origin)
+              let current = account
+              installFreeDrawIntent(drawIntentSettings, () => current)
+              const button = new Button()
+              const key = (type: string, repeat = false) => {
+                const event = Object.assign(new Event(type, { cancelable: true }), {
+                  key: input,
+                  repeat,
+                })
+                window.dispatchEvent(targetEvent(event, button))
+                return event
+              }
+              if (input === "pointer") down(button)
+              else key("keydown")
+
+              for (const step of steps) {
+                if (step === "update") current = next
+                if (step === "blur") window.dispatchEvent(targetEvent(new Event("blur"), button))
+                if (step === "repeat") {
+                  const event = key("keydown", true)
+                  if (input === "Enter") expect(event.defaultPrevented).toBe(true)
+                }
+                if (step === "release") {
+                  if (input === "pointer")
+                    window.dispatchEvent(targetEvent(new Event("pointerup"), button))
+                  else key("keyup")
+                }
+              }
+
+              const click = targetEvent(
+                Object.assign(new Event("click"), { detail: input === "pointer" ? 1 : 0 }),
+                button,
+              ) as MouseEvent
+              expect(drawTab().drawActivation!(click, current), steps.join(" → ")).toBe(
+                blur ? "confirm" : next === account ? "draw" : "cancel",
+              )
+              drawTab().stopFreeDraw?.()
+            }
+          }
+    }))
+
+test("handles sign-in updates (26)", () =>
+  withTab(async ({ load, press, saved }) => {
+    const shown = { price: 120_000, cost: 3_000_000 }
+    for (const source of [origin + "/profile", origin + "/market", coin]) {
+      load(source, "", shown)
+      const link = new Link(true)
+      const enter = (repeat: boolean) => {
+        const event = Object.assign(new Event("keydown", { cancelable: true }), {
+          key: "Enter",
+          repeat,
+        })
+        window.dispatchEvent(targetEvent(event, link))
+        return event
+      }
+      expect(enter(false).defaultPrevented).toBe(false)
+      await press(link, { detail: 0 })
+      expect(saved()?.shown).toEqual(shown)
+      expect(enter(true).defaultPrevented).toBe(true)
+      await press(link, { detail: 0 })
+      expect(saved()?.shown).toBeUndefined()
+    }
   }))
 
 test("Gacha draws only when the last link pressed in the tab was a draw link", () =>

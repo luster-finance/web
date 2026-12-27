@@ -40,6 +40,8 @@ export type Frame = {
   animation: string
   // How far the body's running fade is, in ms, or null when none runs.
   fadeTime: number | null
+  // The same time before rounding.
+  fadeClock: number | null
 }
 // A fade's start: its name, the page clock and the animation's id, or null when it was gone before any frame.
 export type Start = { name: string; at: number; id: number | null }
@@ -232,7 +234,8 @@ export function installRecorder() {
     count(content)
     // Sample the animation clock and both body styles together, before measuring layout.
     const running = content.getAnimations().find(({ playState }) => playState === "running")
-    const fadeTime = running ? Math.round(Number(running.currentTime)) : null
+    const fadeClock = running ? Number(running.currentTime) : null
+    const fadeTime = fadeClock === null ? null : Math.round(fadeClock)
     const style = getComputedStyle(content)
     const opacity = Number(style.opacity)
     const filter = style.filter
@@ -276,6 +279,7 @@ export function installRecorder() {
       photo: photo ? Number(getComputedStyle(photo).opacity) : null,
       backLink: backLinkState(),
       fadeTime,
+      fadeClock,
       filter,
       animation:
         style.animationName === "none"

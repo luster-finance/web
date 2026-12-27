@@ -70,6 +70,7 @@ import {
   decodePool,
   eventKind,
   fromBase64,
+  isBurnedAsset,
   readTransaction,
 } from "./decode.ts"
 
@@ -428,7 +429,9 @@ export async function runIndex({
     assets.value.forEach((account, i) => {
       const id = addr.assets[i],
         serial = i + 1
-      if (!account) {
+      const bytes = account && fromBase64(account.data[0])
+      // No asset is there: not minted yet, or burned. The history tells which.
+      if (!bytes || isBurnedAsset(account.owner, bytes)) {
         state.push(
           db
             .prepare(`INSERT INTO v3_assets (serial, id, minted, owner, in_escrow, updated_slot) VALUES (?, ?, 0, NULL, 0, ?)
@@ -437,7 +440,7 @@ export async function runIndex({
         )
         return
       }
-      const asset = decodeAsset(fromBase64(account.data[0]))
+      const asset = decodeAsset(bytes)
       state.push(
         db
           .prepare(`INSERT INTO v3_assets (serial, id, minted, owner, in_escrow, name, uri, collection, updated_slot) VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?)

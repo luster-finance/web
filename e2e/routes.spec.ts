@@ -1,7 +1,7 @@
 import { createServer, request as requestHTTP } from "node:http"
 import { request as requestHTTPS } from "node:https"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
 import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
@@ -10,10 +10,12 @@ import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
+import { installRecorder, record, type Recorder } from "./motion-recorder"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
@@ -53,6 +55,27 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
   ])
   await page.goto("/missing")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
+})
+
+test("route frames distinguish the reserved scrollbar gutter from horizontal movement", async ({
+  page,
+}) => {
+  await page.addInitScript(installRecorder)
+  await page.goto("/profile?lang=en")
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+  const sample = async (dx: number) => {
+    await page.locator("#app").evaluate((app, x) => {
+      app.style.translate = x + "px"
+    }, dx)
+    const { frames } = await record(
+      page,
+      () => page.waitForFunction(() => (window as unknown as Recorder).motion.frames.length >= 3),
+      0,
+    )
+    for (const frame of frames) expect(Math.abs(frame.mainOffsetX - dx)).toBeLessThanOrEqual(1)
+  }
+  await sample(0)
+  await sample(8)
 })
 
 test("public metadata, images and uncached draw responses share one origin", async ({
@@ -128,6 +151,8 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
     "How a draw is decided",
   ])
     await expect(body).not.toContainText(gone)
+  for (const name of ["How Luster works", "How a draw is decided"])
+    await expect(page.getByRole("button", { name })).toHaveCount(0)
   await expect(draw).not.toContainText(/Free|\$|¥/)
 
   await page.locator('.prize[data-serial="10"]').click()
@@ -568,6 +593,42 @@ test("only a coin that a draw delivered says how it was selected", async ({ page
   }
 })
 
+test("a burned coin says so in its status and in Proof, and keeps how it was selected", async ({
+  page,
+}) => {
+  const [pool, holder] = [Keypair.generate(), Keypair.generate()].map((key) =>
+    key.publicKey.toBase58(),
+  )
+  const minted = { kind: "create", from: null, to: pool, signature: "mint", slot: 1, blockTime: 1 }
+  const drawn = { ...minted, kind: "transfer", from: pool, to: holder, signature: "draw", slot: 2 }
+  const burned = { ...drawn, kind: "burn", from: holder, to: null, signature: "burn", slot: 3 }
+  const cases = [
+    { history: [burned, drawn, minted], text: "Burned", tone: "", selection: 1 },
+    // One transaction can deliver a coin and burn it. The index keeps one row for it.
+    { history: [{ ...burned, from: pool }, minted], text: "Burned", tone: "", selection: 1 },
+    { history: [burned, minted], text: "Burned", tone: "", selection: 0 },
+    { history: [drawn, minted], text: "Not minted", tone: "warn", selection: 0 },
+    { history: [], text: "Not minted", tone: "warn", selection: 0 },
+  ]
+  for (const { history, text, tone, selection } of cases) {
+    const asset = { serial: 12, id: pool, minted: false, inEscrow: false, owner: null }
+    const json = { pool, index: { indexedAt: Date.now() }, asset, history }
+    await page.route("**/api/v3/assets/12", (route) => route.fulfill({ json }))
+    await page.goto("/coins/12?lang=en")
+    const name = history.map(({ kind }) => kind).join(", ") || "no history"
+    const status = page.locator(".chip-status")
+    await expect(status, name).toHaveText(text)
+    await expect(status, name).toHaveAttribute("class", `chip-status ${tone}`)
+    await page.getByRole("tab", { name: "Proof" }).click()
+    const proof = page.getByRole("tabpanel")
+    const owner = proof.locator(".tile").filter({ hasText: "Holder" })
+    await expect(owner.getByRole("definition"), name).toHaveText(text)
+    await expect(proof, name).not.toContainText(holder.slice(0, 4))
+    await expect(proof.getByText("Luster VRF, verifiable"), name).toHaveCount(selection)
+    await page.unrouteAll({ behavior: "wait" })
+  }
+})
+
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
   page,
 }) => {
@@ -867,12 +928,15 @@ test("with reduced motion the recent pulls stay still and scroll by hand", async
   await expect(page.locator(".ticker")).toHaveCSS("overflow-x", "auto")
 })
 
-test("a deep link opens the coin page", async ({ page }) => {
+test("deep links open the coin page, and the retired ticket opens Market", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
   await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
+  await page.goto("/pay")
+  await expect(page).toHaveURL(/\/market$/)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("the late pool odds leave the Market cards and Gacha summary in place", async ({ page }) => {
@@ -1534,6 +1598,14 @@ async function checkGachaLoading(
       expect(await pricesFit(), `prices fit after ${release}`).toBe(true)
       expect(await shifts(), `layout shifts after ${release}`).toEqual([])
     }
+    expect(
+      await page.locator(".odds [data-legend]").evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { width, height } = node.getBoundingClientRect()
+          return [width, height]
+        }),
+      ),
+    ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("DOM.enable")
     await cdp.send("CSS.enable")
@@ -1565,9 +1637,7 @@ for (const lang of locales) {
   // in Geist, or the reverse.
   const phones = { en: [390, 430], ja: [390], "zh-CN": [354, 360, 390], ko: [384, 390] }[lang]
   for (const width of [...phones, 1440]) {
-    // At 390px and 1440px one order each is enough: the phone and desktop layouts see both between them.
-    const orders = { 390: ["fonts"], 1440: ["inventory"] } as const
-    for (const first of orders[width as keyof typeof orders] ?? ["fonts", "inventory"]) {
+    for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
         page,

@@ -63,7 +63,7 @@ export type ChainTransaction = {
     logMessages?: string[]
   }
 }
-export type AccountData = { data: [string, string] }
+export type AccountData = { data: [string, string]; owner: string }
 export type RpcCall = [string, unknown[]]
 export interface Rpc {
   call(method: string, params: unknown[]): Promise<unknown>

@@ -1,7 +1,7 @@
 // Views shared by Market and Profile. Everything shown comes from the index: on-chain state plus the
 // metadata JSON the asset URI points at. Missing data is said to be missing, never filled in.
 import { explorer, ext, h, short } from "../ui.ts"
-import type { Asset, Metadata } from "./types"
+import type { Detail, Metadata } from "./types"
 
 export const tierLabel = (id: string, name: string) =>
   h("span", { className: "tier-label", dataset: { tier: id } }, name)
@@ -11,7 +11,19 @@ export const trait = (metadata: Metadata | null | undefined, name: string) => {
   return v == null ? undefined : String(v)
 }
 
-export function holder(item: Asset, me?: string | null) {
+// The index stores a burned coin like one that was never minted. Only the recorded burn tells them apart.
+const isBurned = ({ asset, history }: Detail) =>
+  !asset.minted && history.some(({ kind }) => kind === "burn")
+
+/** Only a coin that left the pool, held or burned since, says how it was selected. */
+export const wasDrawn = (detail: Detail) =>
+  (detail.asset.minted || isBurned(detail)) &&
+  !detail.asset.inEscrow &&
+  detail.history.some(({ from }) => from === detail.pool)
+
+export function holder(detail: Detail, me?: string | null) {
+  const item = detail.asset
+  if (isBurned(detail)) return { text: "Burned", tone: "" }
   if (!item.minted) return { text: "Not minted", tone: "warn" }
   if (item.inEscrow) return { text: "In the pool", tone: "ok" }
   if (me && item.owner === me) return { text: "Yours", tone: "mine" }

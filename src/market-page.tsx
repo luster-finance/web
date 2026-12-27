@@ -37,9 +37,9 @@ export function MarketPage({
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">
             <img src="/gacha/pack.webp" alt="" width="800" height="1067" fetchPriority="high" />
-            {/* The opening screen shows the still pack only; the page brings its loop. */}
+            {/* The opening screen shows the still pack only; the page brings its loop, and its module starts it. */}
             {first === undefined && (
-              <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
+              <video muted loop playsInline preload="none" aria-hidden="true">
                 <source
                   media="(prefers-reduced-motion: no-preference)"
                   src="/gacha/idle-loop-4x5.mp4"

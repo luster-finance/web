@@ -32,9 +32,11 @@ import {
   drawInteractiveWaitMs,
   pressIsCurrent,
   sameDrawAccount,
+  sameTabUser,
   takeLinkedDraw,
   type DrawAccount,
   type DrawPress,
+  type LinkedDraw,
 } from "./draw-intent"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
@@ -95,6 +97,9 @@ type DrawRequest = {
   /** Keeps the lift and the sound while the wallet chosen for this press replaces the purchase flow. */
   handoff?: boolean
 }
+
+/** A press without a known buyer, or too old to draw, only tells the buyer why nothing starts. */
+const onlyNotice = (intent: LinkedDraw) => intent.noticeOnly === true || !pressIsCurrent(intent)
 
 export default function market(signal: AbortSignal) {
   const machine = slot("m-action"),
@@ -182,7 +187,13 @@ export default function market(signal: AbortSignal) {
   }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
-  const paintGrid = bindCoinGrid(false, signal)
+  const paintGrid = bindCoinGrid(false, signal, () => {
+    // The loop is larger than the rest of the page. Downloading beside the details, it holds them back.
+    const loop = machinePack.querySelector("video")
+    if (!loop) return
+    loop.autoplay = true
+    loop.load()
+  })
   const drawBar = slot("draw-bar")
   const observer = new IntersectionObserver((entries) => {
     const entry = entries.at(-1)! // A busy page can deliver several frames at once. The last one is current.
@@ -199,7 +210,9 @@ export default function market(signal: AbortSignal) {
     { once: true },
   )
   const linked = Number(new URLSearchParams(location.search).get("coin"))
-  if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
+  // A press that goes on to a draw comes first. The coin's sheet would cover it.
+  const drawsAtStart = !!linkedIntent && !onlyNotice(linkedIntent)
+  if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
   if (known) paint()
   const recent = latestPulls()
@@ -332,17 +345,7 @@ export default function market(signal: AbortSignal) {
     if (!ready) return
     manuallyPressed = true
     if (event) pressed = { event, button: event.currentTarget }
-    // The press that is choosing a wallet goes on by itself.
-    if (drawWhenReady?.handoff) return
-    if (
-      flow &&
-      current === walletScope() &&
-      (resumePurchase(false, event?.isTrusted) || state?.own || state?.checking)
-    )
-      return
-    // Only a reload can start another purchase. The same notice answers the press.
-    if (flow && current === walletScope() && state?.quoteIssue === "reload")
-      return show(state, { asked: true })
+    if (answeredByPurchase(event?.isTrusted)) return
     const account =
       walletScope() ??
       ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
@@ -350,13 +353,26 @@ export default function market(signal: AbortSignal) {
         : null)
     if (authenticated && !account) return
     clearTimeout(walletWaitTimer)
-    if (!flow && sourceFailed) {
-      clearPurchaseToast()
-      startFlow(true)
-    }
+    reloadFailedSource()
     if (event?.isTrusted) drawAudio.activate()
     drawWhenReady = { press: { at: Date.now(), account, shown }, owner: account }
     continueDraw()
+  }
+  /** Whether the purchase on the page answers a press by itself, so that the press starts no other. */
+  function answeredByPurchase(activate?: boolean) {
+    // The press that is choosing a wallet goes on by itself.
+    if (drawWhenReady?.handoff) return true
+    if (!flow || current !== walletScope()) return false
+    if (resumePurchase(false, activate) || state?.own || state?.checking) return true
+    // Only a reload can start another purchase. The same notice answers the press.
+    if (state?.quoteIssue !== "reload") return false
+    show(state, { asked: true })
+    return true
+  }
+  function reloadFailedSource() {
+    if (flow || !sourceFailed) return
+    clearPurchaseToast()
+    startFlow(true)
   }
   /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
   function addSol() {
@@ -382,6 +398,12 @@ export default function market(signal: AbortSignal) {
     const scope = walletScope()
     if (pending.noticeOnly) {
       const owner = pending.owner
+      if (
+        authenticated &&
+        pending.press.tabAccount &&
+        !sameTabUser(pending.press, user?.id ?? null)
+      )
+        return discard()
       if (owner && (!authenticated || owner.user !== (user?.id ?? null))) return discard()
       if (owner?.address && scope && !sameDrawAccount(owner, scope)) return discard()
       if (!flow || current !== scope || (authenticated && wallet.kind === "creating")) return
@@ -438,7 +460,8 @@ export default function market(signal: AbortSignal) {
       pending.owner = { user: pending.login.user, address: pending.login.address }
     }
     let owner = pending.owner
-    if (!authenticated || owner.user !== (user?.id ?? null)) return discard()
+    if (!authenticated || owner.user !== (user?.id ?? null) || !ownSession(pending.press))
+      return discard()
     if (scope && owner.address === null) pending.owner = owner = scope
     if (scope && !sameDrawAccount(owner, scope)) return discard()
     if (wallet.kind === "connecting") pending.waitingForWallet = true
@@ -471,6 +494,7 @@ export default function market(signal: AbortSignal) {
         // Back changes the address before `popstate` tells this page that the buyer leaves it.
         if (signal.aborted || pageDrawRevision !== revision || location.pathname !== path)
           return "differentAccount"
+        if (!ownSession(pending.press)) return "differentAccount"
         if (scope) {
           if (!sameDrawAccount(owner, walletScope())) return "differentAccount"
         } else if (drawWhenReady !== pending || session().user?.id !== owner.user) {
@@ -484,6 +508,12 @@ export default function market(signal: AbortSignal) {
       .finally(() => {
         if (pending.selecting) discard()
       })
+  }
+
+  /** A visitor's press gets its account from the sign-in it opens. */
+  function ownSession(press: DrawPress) {
+    const { authenticated, user } = session()
+    return !press.account || sameTabUser(press, authenticated ? (user?.id ?? null) : undefined)
   }
 
   function forgetDraw() {
@@ -1016,11 +1046,13 @@ export default function market(signal: AbortSignal) {
     continueDraw()
   })
   signal.addEventListener("abort", off, { once: true })
-  if (linkedIntent) {
-    const noticeOnly = linkedIntent.noticeOnly === true || !pressIsCurrent(linkedIntent)
-    const claim = noticeOnly ? Promise.resolve(false) : claimLinkedDraw(linkedIntent)
+  function continueLinkedDraw(intent: LinkedDraw) {
+    const noticeOnly = onlyNotice(intent)
+    const claim = noticeOnly ? Promise.resolve(false) : claimLinkedDraw(intent)
     void claim.then((claimed) => {
       if (signal.aborted || manuallyPressed) return
+      // A later press waits for its own claim.
+      if (awaitingClaim && awaitingClaim !== intent) return
       const pending = awaitingClaim
       awaitingClaim = undefined
       if (!pending) return restDrawAudio()
@@ -1030,4 +1062,27 @@ export default function market(signal: AbortSignal) {
       continueDraw()
     })
   }
+  if (linkedIntent) continueLinkedDraw(linkedIntent)
+  // A press on the opening screen of another page, over this one.
+  document.addEventListener(
+    "luster-linked-draw",
+    () => {
+      const intent = takeLinkedDraw()
+      if (!intent) return
+      reloadFailedSource()
+      // The press made its speaker the one that plays, so a purchase already under way needs it too.
+      drawAudio = takeLinkedDrawAudio() ?? drawAudio
+      if (answeredByPurchase()) {
+        if (!state?.own && !drawWhenReady?.handoff) restDrawAudio()
+        return
+      }
+      manuallyPressed = false
+      pressed = {}
+      pointerPressed = intent.pointer === true
+      forgetDraw()
+      awaitingClaim = intent
+      continueLinkedDraw(intent)
+    },
+    { signal },
+  )
 }

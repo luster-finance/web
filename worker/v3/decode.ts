@@ -4,6 +4,7 @@ import bs58 from "bs58"
 import type { ChainTransaction } from "./types"
 
 export const CORE_PROGRAM = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+const SYSTEM_PROGRAM = "11111111111111111111111111111111"
 // mpl-core instruction discriminators (u8): CreateV1 0, TransferV1 14, CreateV2 20, BurnV1 12.
 const CORE: Record<number, string> = { 0: "create", 12: "burn", 14: "transfer", 20: "create" }
 
@@ -34,6 +35,13 @@ export function decodeAsset(bytes: Uint8Array) {
   const [uri] = text(bytes, next)
   return { owner, authority, name, uri }
 }
+
+/**
+ * Core keeps the account of a burned asset, resized to its key alone: Uninitialized (0). Its Collect instruction
+ * later hands that account to the System Program with the byte still in it.
+ */
+export const isBurnedAsset = (owner: string, bytes: Uint8Array) =>
+  (owner === CORE_PROGRAM || owner === SYSTEM_PROGRAM) && bytes.length === 1 && bytes[0] === 0
 
 // The draw program's Pool: discriminator, admin, seeded u8, settled u8, root [32], available u128, queue Vec<Pubkey>.
 export const POOL_DISCRIMINATOR = [241, 154, 109, 4, 17, 177, 109, 188]

@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs"
 
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import { serve } from "./draw-chain"
 import { useTestWallet } from "./read-only-wallet"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -273,6 +275,8 @@ test("before the warm-up, a signed-in Profile keeps card-shaped placeholders and
   isMobile,
 }) => {
   await useTestWallet(page)
+  // The connected wallet's balance and the draw settings.
+  await serve(page, undefined, { injectSigner: false })
   // The wallet's coins answer only when the test says so; until then the placeholders stay.
   const owned = Promise.withResolvers<void>()
   await page.route("**/api/v3/inventory?*", async (route) => {
@@ -768,6 +772,64 @@ test("Gacha has the first coin's detail before the visitor scrolls to its card",
   await expect.poll(fetched, { timeout: 10_000 }).toBe(true)
   expect(await page.evaluate(() => scrollY)).toBe(0)
   await expect(card, "less than half of the card shows").not.toBeInViewport({ ratio: 0.5 })
+})
+
+test("Gacha asks for its pack loop only after the first coins' details arrive", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "WebKit does not report the requests of a video")
+  await page.setViewportSize({ width: 390, height: 844 })
+  const asked: string[] = []
+  const loop = (url: URL) => url.pathname === "/gacha/idle-loop-4x5.mp4"
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (loop(url)) asked.push("loop")
+  })
+  const held = Promise.withResolvers<void>()
+  const detail = (url: URL) => url.pathname.startsWith("/coins/") && isPayload(url)
+  await page.route(detail, async (route) => {
+    await held.promise
+    asked.push("detail released")
+    await route.continue()
+  })
+  const first = page.waitForRequest((request) => detail(new URL(request.url())))
+  await page.goto("/?lang=en")
+  await first
+  expect(asked).toEqual([])
+  held.resolve()
+  const video = page.locator("#m-stage video")
+  await expect
+    .poll(() => video.evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0))
+    .toBe(true)
+  expect(asked.indexOf("loop")).toBeGreaterThan(asked.lastIndexOf("detail released"))
+})
+
+test("Gacha still plays its pack loop when a coin's detail never answers", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const held = Promise.withResolvers<void>()
+  let answered = false
+  await page.route(
+    (url) => url.pathname.startsWith("/coins/") && isPayload(url),
+    async (route) => {
+      await held.promise
+      answered = true
+      await route.abort().catch(() => {})
+    },
+  )
+  try {
+    await page.goto("/?lang=en")
+    await expect
+      .poll(() =>
+        page
+          .locator("#m-stage video")
+          .evaluate((node: HTMLVideoElement) => !node.paused && node.currentTime > 0),
+      )
+      .toBe(true)
+    expect(answered).toBe(false)
+  } finally {
+    held.resolve()
+  }
 })
 
 test("a confirmed Market card press is visible until detail arrives and clears on Back", async ({

@@ -3,10 +3,11 @@ import { createServer, request as requestHTTP } from "node:http"
 import { request as requestHTTPS } from "node:https"
 import { setTimeout as delay } from "node:timers/promises"
 
-import { chromium, expect, test, type Page } from "@playwright/test"
+import { chromium, expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { answerRent } from "./rent"
+import { test } from "./test"
 
 const settingsName = "Sort & filter"
 
@@ -334,6 +335,7 @@ test("Draw now from a legacy coin sheet focuses the Gacha action after exit", as
 for (const { reducedMotion, exit, frame } of [
   { reducedMotion: "no-preference", exit: "button", frame: 80 },
   { reducedMotion: "reduce", exit: "button", frame: 80 },
+  { reducedMotion: "no-preference", exit: "Escape", frame: 60 },
   { reducedMotion: "no-preference", exit: "Escape", frame: 150 },
 ] as const) {
   test(`Market reverses a closing panel from the trigger coordinates (${exit}, ${frame}ms, ${reducedMotion})`, async ({
@@ -527,14 +529,29 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   page,
 }) => {
   await answerRent(page)
+  await page.addInitScript(() => {
+    const start = document.startViewTransition?.bind(document)
+    if (!start) return
+    document.startViewTransition = (update) => {
+      const transition = start(update)
+      void transition.ready.then(
+        () => document.documentElement.setAttribute("data-route-transition", "ready"),
+        () => {},
+      )
+      return transition
+    }
+  })
   await page.goto("/?lang=en")
   await recordedRoute(page, "Market")
   await expect(page).toHaveURL(/\/market\?lang=en$/)
+  // The menu and the new coin both keep their real DOM available to input.
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   const coin = page.locator(".market-catalog .prize").first()
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
   await page.getByRole("link", { name: "Draw now" }).click({ trial: true })
+  await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)
   await page.goBack({ waitUntil: "commit" })

@@ -3,6 +3,7 @@ import { expect, mock, spyOn, test } from "bun:test"
 import { frameDocument } from "../src/analytics/document"
 import { SIZE } from "../src/inventory/v3"
 
+const analyticsFrame = () => frameDocument("https://testnet.luster.finance", "/frame.js")
 const htmlStatus: Partial<Record<string, number>> = {
   "/market": 200,
   "/not-a-page": 404,
@@ -13,8 +14,7 @@ const htmlStatus: Partial<Record<string, number>> = {
 // Vite provides the renderer at build time.
 const render = mock((request: Request) => {
   const { pathname } = new URL(request.url)
-  if (pathname === "/analytics/frame")
-    return frameDocument("https://testnet.luster.finance", "/frame.js")
+  if (pathname === "/analytics/frame") return analyticsFrame()
   // Observe only what the Worker passes to the renderer.
   if (pathname === "/")
     return new Response(request.headers.get("x-luster-preview-rent-return"), {
@@ -81,6 +81,25 @@ for (const method of ["GET", "HEAD"]) {
     expect(render).toHaveBeenCalledTimes(1)
   })
 }
+
+test("testnet redirects page requests before HTTPS returns the route status", async () => {
+  const { default: application } = await import("../worker/entry")
+  for (const path of ["/not-a-page.v1", "/design-review"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await application.fetch(
+        new Request(`http://testnet.luster.finance${path}`, { method }),
+        {},
+        context,
+      )
+      expect(response.status).toBe(308)
+      const location = response.headers.get("location")
+      expect(location).toBe(`https://testnet.luster.finance${path}`)
+      const final = await application.fetch(new Request(location!, { method }), {}, context)
+      expect(final.status).toBe(404)
+      expect(final.headers.get("location")).toBeNull()
+    }
+  }
+})
 
 test("transport headers are scoped to the testnet page origin and methods", async () => {
   const { default: application } = await import("../worker/entry")
@@ -173,6 +192,15 @@ test("PR preview pages and JSON responses specify their response headers", async
   const response = await preview.fetch(asset(58), {}, context)
   expect(response.headers.get("x-content-type-options")).toBe("nosniff")
   expect(response.headers.get("strict-transport-security")).toBeNull()
+})
+
+test("PR preview serves both policies on the analytics frame", async () => {
+  const { default: preview } = await import("../scripts/pr-preview/worker")
+  const request = new Request("https://preview.example/analytics/frame")
+  const response = await preview.fetch(request, {}, context)
+  const headers = analyticsFrame().headers
+  headers.append("Content-Security-Policy", "connect-src 'self'; form-action 'none'")
+  expect(Object.fromEntries(response.headers)).toEqual(Object.fromEntries(headers))
 })
 
 test("ordinary PR previews return fixture data for the unavailable and slow design-review coins", async () => {

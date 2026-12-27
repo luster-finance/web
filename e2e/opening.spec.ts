@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { fanfares, soundTail } from "../src/edition/pack-opening/fanfare"
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 const modal = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
@@ -167,7 +168,7 @@ async function visit(page: Page, state = "pack-grail", lang = "en") {
  * Opens the Rare pack before its result and holds the art. The page waits 4 s for art from the moment the result
  * arrives, so `deliver` sends the result only once a test is ready for it, and ends when the page asks for the art.
  */
-async function visitBeforeResult(page: Page) {
+async function visitBeforeResult(page: Page, purchase = "drawing") {
   const requested = Promise.withResolvers<void>()
   const art = Promise.withResolvers<void>()
   await page.route(rareArt, async (route) => {
@@ -176,7 +177,7 @@ async function visitBeforeResult(page: Page) {
     await route.continue()
   })
   return {
-    id: await visit(page, "pack-rare&result=held"),
+    id: await visit(page, `pack-rare&result=held&purchase=${purchase}`),
     deliver: async () => {
       await page.evaluate(() =>
         document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
@@ -784,6 +785,170 @@ test.describe("submitted pack opening", () => {
     await expect(result(page)).toHaveCount(0)
   })
 
+  for (const [way, tier, handoff] of [
+    ["after the reveal", "common", "move"],
+    ["after Skip during the reveal", "common", "move"],
+    ["with reduced motion", "common", "fade"],
+    ["with reduced motion chosen during the wait", "common", "fade"],
+    // Its reveal is the longest, so the change comes in time on a slow runner.
+    ["with reduced motion chosen during the reveal", "grail", "fade"],
+  ] as const)
+    test(`the coin stays painted until the result ${way}`, async ({ page }) => {
+      // Elements and styles say that a picture shows while it is still blank, so the test looks at what was painted. The
+      // coin is one plain colour, and what asks for its picture only after the press gets it too late.
+      await page.goto("about:blank")
+      const coin = await page.evaluate(() => {
+        const canvas = document.createElement("canvas")
+        canvas.width = canvas.height = 2400
+        const context = canvas.getContext("2d")!
+        context.fillStyle = "#f0f"
+        context.fillRect(0, 0, 2400, 2400)
+        return canvas.toDataURL("image/png").split(",")[1]!
+      })
+      let pressed = false
+      await page.route(`**/inventory/images/${winners[tier].image}.webp`, async (route) => {
+        // With reduced motion the coin shows for a moment only. Late, it would show in the result alone.
+        if (pressed && way !== "with reduced motion")
+          await new Promise((resolve) => setTimeout(resolve, 600))
+        await route.fulfill({
+          contentType: "image/png",
+          headers: { "cache-control": "public, max-age=0, must-revalidate" },
+          body: Buffer.from(coin, "base64"),
+        })
+      })
+      if (way === "with reduced motion") await page.emulateMedia({ reducedMotion: "reduce" })
+      const held = way === "with reduced motion chosen during the wait"
+      const id = await visit(page, `pack-${tier}${held ? "&result=held" : ""}`)
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await page.waitForLoadState("networkidle")
+      const from = (await opening(page).locator(".coin-pos").boundingBox())!
+      await opening(page).evaluate((dialog, skips) => {
+        // A mark in the corner of each painted frame: blue during the opening, green on the way to the result.
+        const mark = (parent: Element, color: string) => {
+          const node = document.createElement("i")
+          node.style.cssText = `position:fixed;top:0;left:0;width:24px;height:24px;z-index:99;background:${color}`
+          parent.append(node)
+          return node
+        }
+        mark(dialog, "#00f")
+        const handoffs: (string | undefined)[] = []
+        Object.assign(window, { handoffs })
+        let moving: HTMLElement | undefined
+        new MutationObserver(() => {
+          const sheet = document.querySelector<HTMLElement>("dialog[data-pack-handoff]")
+          if (sheet && !moving) {
+            handoffs.push(sheet.dataset.packHandoff)
+            moving = mark(sheet, "#0f0")
+          } else if (!sheet) moving?.remove()
+          if (skips && dialog.dataset.phase === "reveal")
+            dialog.querySelector<HTMLElement>(".pack-skip")!.click()
+        }).observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributeFilter: ["data-phase", "data-pack-handoff"],
+        })
+        // A slow runner may paint no frame of a short move, so these take four times as long.
+        const animate = Reflect.get(Element.prototype, "animate") as Element["animate"]
+        Element.prototype.animate = function (frames, options) {
+          const slow =
+            typeof options === "object" &&
+            this.matches(".coin-pos, .pack-result-handoff, .pack-result-handoff *, .sheet-body")
+          if (!slow) return animate.call(this, frames, options)
+          const { delay = 0, duration } = options
+          return animate.call(this, frames, {
+            ...options,
+            delay: delay * 4,
+            duration: Number(duration) * 4,
+          })
+        }
+      }, way === "after Skip during the reveal")
+      const jpegs: string[] = []
+      await page.screencast.start({
+        size: page.viewportSize()!,
+        onFrame: ({ data }) => {
+          jpegs.push(data.toString("base64"))
+        },
+      })
+      pressed = true
+      await packButton(page).press("Enter")
+      if (held) {
+        await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+        // With a result that cannot be read, this change closes the opening instead. A second failed read would tell,
+        // 2.5 seconds after the first.
+        await page.waitForTimeout(3000)
+        await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "drawing")
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await expect(opening(page)).toHaveAttribute("data-rm", "1")
+        await page.evaluate(() =>
+          document.dispatchEvent(
+            new CustomEvent("purchase-preview", { detail: { deliver: true } }),
+          ),
+        )
+      } else if (way === "with reduced motion chosen during the reveal") {
+        await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+        await page.emulateMedia({ reducedMotion: "reduce" })
+      }
+      await expect(resultDialog(page).getByRole("heading")).toBeFocused()
+      await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(0)
+      const to = (await result(page).getByRole("img").boundingBox())!
+      await page.waitForTimeout(200)
+      await page.screencast.stop()
+
+      // The coin covers the middle of this box all the way from the one place to the other.
+      const left = Math.max(from.x, to.x)
+      const top = Math.max(from.y, to.y)
+      const box = {
+        x: left,
+        y: top,
+        width: Math.min(from.x + from.width, to.x + to.width) - left,
+        height: Math.min(from.y + from.height, to.y + to.height) - top,
+      }
+      expect(Math.min(box.width, box.height), "the two places overlap").toBeGreaterThan(40)
+      const frames = await page.evaluate(
+        async ({ jpegs, box, viewport }) => {
+          const canvas = document.createElement("canvas")
+          canvas.width = canvas.height = 24
+          const context = canvas.getContext("2d", { willReadFrequently: true })!
+          const frames: { at: "opening" | "handoff" | "result"; share: number }[] = []
+          for (const jpeg of jpegs) {
+            const image = new Image()
+            image.src = "data:image/jpeg;base64," + jpeg
+            await image.decode()
+            const scale = image.width / viewport.width
+            const read = (x: number, y: number, width: number, height: number) => {
+              const area = [x, y, width, height].map((value) => value * scale)
+              context.drawImage(image, area[0]!, area[1]!, area[2]!, area[3]!, 0, 0, 24, 24)
+              return context.getImageData(0, 0, 24, 24).data
+            }
+            const [red, green, blue] = read(8, 8, 8, 8)
+            const at =
+              blue! > red! + 100 && blue! > green! + 100
+                ? "opening"
+                : green! > red! + 100 && green! > blue! + 100
+                  ? "handoff"
+                  : "result"
+            const { x, y, width, height } = box
+            const data = read(x + width / 4, y + height / 4, width / 2, height / 2)
+            let coloured = 0
+            for (let i = 0; i < data.length; i += 4)
+              if (Math.min(data[i]!, data[i + 2]!) > data[i + 1]! + 60) coloured++
+            frames.push({ at, share: coloured / (data.length / 4) })
+          }
+          return frames
+        },
+        { jpegs, box, viewport: page.viewportSize()! },
+      )
+      const first = frames.findIndex(({ share }) => share > 0.9)
+      expect(frames[first]?.at, "where the coin was painted first").toBe("opening")
+      expect(frames.filter(({ at }) => at === "handoff").length).toBeGreaterThan(0)
+      const blank = frames.slice(first).filter(({ share }) => share < 0.5)
+      expect(blank, `without the coin, of ${frames.length - first} painted frames`).toEqual([])
+      expect(await page.evaluate(() => Reflect.get(window, "handoffs") as string[])).toEqual([
+        handoff,
+      ])
+      await proof(page, id, tier)
+    })
+
   test("Escape during the coin handoff keeps the same result open", async ({
     page,
     browserName,
@@ -851,11 +1016,11 @@ test.describe("submitted pack opening", () => {
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(resultDialog(page)).toBeVisible()
     const switched = await resultDialog(page).evaluate((dialog) => {
-      const account = document.querySelector(".account-trigger")
+      const avatar = document.querySelector(".account-avatar")
       document.dispatchEvent(new Event("design-review:switch-wallet"))
-      return { accountReplaced: account?.isConnected === false, resultClosed: !dialog.isConnected }
+      return { avatarReplaced: avatar?.isConnected === false, resultClosed: !dialog.isConnected }
     })
-    expect(switched.accountReplaced, "The fixture wallet change reached the account header").toBe(
+    expect(switched.avatarReplaced, "The fixture wallet change reached the account header").toBe(
       true,
     )
     expect(switched.resultClosed, "The previous wallet's result closed during the switch").toBe(
@@ -864,7 +1029,7 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
+    await expect(page.getByRole("menu", { name: "Menu" })).toContainText("cGf")
   })
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
@@ -1169,6 +1334,71 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "rare", false)
   })
 
+  for (const broken of ["the copy for the show", "the picture of the result"])
+    test(`the result keeps its coin when only ${broken} cannot be read`, async ({ page }) => {
+      await page.addInitScript((copyFails) => {
+        // Both come from one address, so a failed request would break them together.
+        const cloneNode = Reflect.get(Node.prototype, "cloneNode") as Node["cloneNode"]
+        HTMLImageElement.prototype.cloneNode = function (deep) {
+          const copy = cloneNode.call(this, deep) as HTMLImageElement
+          if (this.src.endsWith("/inventory/images/laureate.webp")) {
+            ;(copyFails ? copy : this).src = "data:image/webp,broken"
+            Object.assign(window, { pictureBroken: true })
+          }
+          return copy
+        }
+      }, broken === "the copy for the show")
+      const id = await visit(page, "pack-rare")
+      await packButton(page).press("Enter")
+      await proof(page, id, "rare")
+      expect(await page.evaluate(() => "pictureBroken" in window)).toBe(true)
+      const coin = result(page).getByRole("img")
+      await expect(coin).toHaveCount(1)
+      await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+    })
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const)
+    test(`the coin shows after a preload of its picture failed, with motion ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      // The page can read the picture ahead by itself too, before or after the preload below.
+      let offline = true
+      await page.route("**/inventory/images/laureate.webp", (route) =>
+        offline ? route.abort() : route.continue(),
+      )
+      const id = await visit(page, "pack-rare&result=held")
+      // The page of a coin asks for its picture like this, and the first page reads that page ahead.
+      // Chrome gives the failure to the next picture of the same address, without a request.
+      await page.evaluate(async () => {
+        const link = document.createElement("link")
+        Object.assign(link, { rel: "preload", as: "image" })
+        link.imageSrcset =
+          "/images/coins/laureate-320.webp 1w, /inventory/images/laureate.webp 600w"
+        link.imageSizes = "600px"
+        const failed = new Promise((resolve) => link.addEventListener("error", resolve))
+        document.head.append(link)
+        await failed
+        // With reduced motion the coin of the show is there for a moment only.
+        new MutationObserver(() => {
+          if (document.querySelector(".coin-spin img")) Object.assign(window, { coinShown: true })
+        }).observe(document.body, { subtree: true, childList: true })
+      })
+      offline = false
+      await page.evaluate(() =>
+        document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
+      )
+      await packButton(page).press("Enter")
+      await proof(page, id, "rare")
+      expect(await page.evaluate(() => "coinShown" in window)).toBe(true)
+      const coin = result(page).getByRole("img")
+      await expect(coin).toHaveCount(1)
+      await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+      await expect(coin).toHaveAttribute("alt", /illustrative photo of a fictional coin$/)
+      await expect(coin).toHaveAttribute("width", "320")
+      await expect(coin).toHaveAttribute("height", "320")
+    })
+
   for (const [action, delay] of [
     ["Skip", 700],
     ["Escape", 700],
@@ -1381,7 +1611,6 @@ test.describe("submitted pack opening", () => {
           const gap = empty.filter(({ at }) => at < coins[shown]!.at)
           expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
         } else if (action === "Open") {
-          expect(travel(".flap")).toBeGreaterThan(100)
           expect(flashes).toEqual([{ duration: 120, strongest: 0.85 }])
           const gaps = coins.slice(1).map(({ at }, i) => Math.round(at - coins[i]!.at))
           for (const light of [".orb", ".pillar", ".rays"])
@@ -1390,6 +1619,30 @@ test.describe("submitted pack opening", () => {
             )
         }
       })
+
+  test("the torn strip moves across the pack", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    // A slow runner may paint no frame of the 700 ms tear, so the clock stops at two moments of it.
+    await pauseClockBeforeNavigation(page)
+    await visit(page, "pack-rare")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const strip = () =>
+      opening(page)
+        .locator(".flap")
+        .evaluate((node) => {
+          let opacity = 1
+          for (let e: Element | null = node; e; e = e.parentElement)
+            opacity *= Number(getComputedStyle(e).opacity)
+          return { left: node.getBoundingClientRect().left, opacity }
+        })
+    await packButton(page).press("Enter")
+    await page.clock.runFor(200)
+    const early = await strip()
+    await page.clock.runFor(480)
+    const late = await strip()
+    expect([early.opacity, late.opacity]).toEqual([1, 1])
+    expect(late.left - early.left).toBeGreaterThan(100)
+  })
 
   test("with reduced motion, waiting for art keeps the pack without lighting the orb", async ({
     page,
@@ -1630,6 +1883,192 @@ test.describe("submitted pack opening", () => {
           })
       })
 
+  /**
+   * Counts the pieces of the reveal that are set up, and the timers that end within a frame, as the setup's do. The sound
+   * is off: its recording is taken apart with such timers too, whenever the network brings it.
+   */
+  async function watchSetup(page: Page) {
+    await page.addInitScript(() => {
+      localStorage.setItem("luster-pack-audio", "off")
+      const setup = { moves: 0, timers: 0, resizes: 0 }
+      Object.assign(window, { setup })
+      window.addEventListener("resize", () => setup.resizes++)
+      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
+        construct(target, args, self) {
+          setup.moves++
+          return Reflect.construct(target, args, self) as object
+        },
+      })
+      const set = window.setTimeout
+      window.setTimeout = ((handler: TimerHandler, delay = 0, ...args: unknown[]) => {
+        if (delay <= 16) setup.timers++
+        return set(handler, delay, ...args)
+      }) as typeof window.setTimeout
+    })
+    const read = () =>
+      page.evaluate(
+        () =>
+          (window as unknown as { setup: Record<"moves" | "timers" | "resizes", number> }).setup,
+      )
+    const timersIn = async (ms: number) => {
+      const { timers } = await read()
+      await page.waitForTimeout(ms)
+      return (await read()).timers - timers
+    }
+    /** All that can be set up now is: the number of moves made so far. */
+    const settled = async () => {
+      await expect.poll(async () => (await read()).moves).toBeGreaterThan(20)
+      await expect.poll(() => timersIn(300)).toBe(0)
+      return (await read()).moves
+    }
+    return { read, settled }
+  }
+
+  for (const reason of ["a finger", "reduced motion"] as const)
+    test(`a setup held up by ${reason} waits without timers, then goes on to its end`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      const setup = await watchSetup(page)
+      const id = await visit(page, "pack-grail")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      const moves = await setup.settled()
+      // A new page size asks for the whole setup again.
+      const resizeWhileHeld = async (attribute: string, value: string) => {
+        await expect(opening(page)).toHaveAttribute(attribute, value)
+        const { timers, resizes } = await setup.read()
+        const { width, height } = page.viewportSize()!
+        await page.setViewportSize({ width, height: height - 40 })
+        await expect.poll(async () => (await setup.read()).resizes).toBeGreaterThan(resizes)
+        await page.waitForTimeout(500)
+        expect(await setup.read()).toMatchObject({ moves, timers })
+        await expect(opening(page)).toHaveAttribute(attribute, value)
+      }
+      if (reason === "a finger")
+        await swipe(page, 0.5, isMobile && browserName === "chromium", () =>
+          resizeWhileHeld("data-phase", "drag"),
+        )
+      else {
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        await resizeWhileHeld("data-rm", "1")
+        await page.emulateMedia({ reducedMotion: "no-preference" })
+      }
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      await expect.poll(async () => (await setup.read()).moves).toBe(moves * 2)
+      await tapPack(page, isMobile)
+      await expect(opening(page)).toHaveAttribute("data-phase", "reveal")
+      await proof(page, id, "grail")
+    })
+
+  test("Skip gives up what is not set up yet", async ({ page }) => {
+    const setup = await watchSetup(page)
+    const id = await visit(page, "pack-grail")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const moves = await setup.settled()
+    const { timers } = await setup.read()
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("resize"))
+      document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-skip")!.click()
+    })
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    const after = await setup.read()
+    expect(after.timers - timers).toBeLessThan(5)
+    expect(after.moves).toBe(moves)
+    await proof(page, id, "grail")
+  })
+
+  test("closing the wait while the reveal is being drawn gives up the rest of it", async ({
+    page,
+  }) => {
+    // An opening that ends without a result has nothing to set up. Close is the one way to end it with some left: the
+    // coin arrives in a long wait, and its picture is still on the way.
+    await page.addInitScript(() => localStorage.setItem("luster-pack-audio", "off"))
+    await page.clock.install()
+    const { deliver, releaseArt } = await visitBeforeResult(page)
+    const drawn = opening(page).locator("canvas:is(.ray, .colours)[width]")
+    const timers = () =>
+      page.evaluate(() => (window as unknown as { short: number[] }).short.length)
+    try {
+      await packButton(page).press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      await page.clock.fastForward(10_000)
+      const close = opening(page).getByRole("button", { name: "Close", exact: true })
+      await expect(close).toBeVisible()
+      // From here time moves only when the test says so, and stops between two pieces of the setup.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000)
+      await opening(page).evaluate((dialog) => {
+        const short: number[] = []
+        Object.assign(window, { short })
+        const set = window.setTimeout
+        window.setTimeout = ((handler: TimerHandler, delay = 0, ...args: unknown[]) => {
+          if (delay <= 16) short.push(delay)
+          return set(handler, delay, ...args)
+        }) as typeof window.setTimeout
+        // Holds the fade, or its end would stop the setup by itself.
+        new MutationObserver(() => {
+          if (dialog.dataset.phase === "error")
+            for (const fade of dialog.getAnimations()) fade.pause()
+        }).observe(dialog, { attributeFilter: ["data-phase"] })
+      })
+      const delivered = deliver()
+      // The page reads the purchase every 2.5 seconds.
+      await page.clock.fastForward(2_500)
+      await delivered
+      await expect(drawn).toHaveCount(0)
+      await expect.poll(timers).toBeGreaterThanOrEqual(1)
+      await page.clock.runFor(1)
+      // One piece is drawn, and the timer of the next one is set.
+      await expect(drawn).toHaveCount(1)
+      expect(await timers()).toBeGreaterThanOrEqual(2)
+
+      await close.click()
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      const before = await timers()
+      await page.clock.runFor(1_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await expect(drawn).toHaveCount(1)
+      expect(await timers()).toBe(before)
+
+      await opening(page).evaluate((dialog) => {
+        for (const fade of dialog.getAnimations()) fade.finish()
+      })
+      await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+      await expect(page.getByRole("button", { name: "See it" })).toBeVisible()
+    } finally {
+      releaseArt()
+    }
+  })
+
+  test("a result that arrives while a failed opening fades sets nothing up", async ({ page }) => {
+    await page.clock.install()
+    const { deliver, releaseArt } = await visitBeforeResult(page, "result-unknown")
+    try {
+      await packButton(page).press("Enter")
+      await expect(opening(page)).toHaveAttribute("data-phase", "wait")
+      // Holds the fade, so that the result arrives in the middle of it on any machine.
+      await opening(page).evaluate((dialog) => {
+        new MutationObserver(() => {
+          if (dialog.dataset.phase === "error")
+            for (const fade of dialog.getAnimations()) fade.pause()
+        }).observe(dialog, { attributeFilter: ["data-phase"] })
+      })
+      // The page cannot read this purchase, so the wait ends after ten seconds.
+      await page.clock.fastForward(10_000)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await deliver()
+      await page.waitForTimeout(300)
+      await expect(opening(page)).toHaveAttribute("data-phase", "error")
+      await expect(opening(page).locator("canvas:is(.ray, .colours)[width]")).toHaveCount(0)
+      await opening(page).evaluate((dialog) => {
+        for (const fade of dialog.getAnimations()) fade.finish()
+      })
+      await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    } finally {
+      releaseArt()
+    }
+  })
+
   test("choosing reduced motion after the reveal was set up keeps all of it out of sight", async ({
     page,
     isMobile,
@@ -1645,6 +2084,20 @@ test.describe("submitted pack opening", () => {
     await tapPack(page, isMobile)
     await proof(page, id, "grail")
     await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+  })
+
+  test("with reduced motion nothing of the reveal is set up", async ({ page, isMobile }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const art = page.waitForResponse(/\/(?:images\/coins|inventory\/images)\/[^/]*nymph[^/]*\.webp/)
+    const id = await visit(page, "pack-grail")
+    await art
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await page.waitForLoadState("networkidle")
+    await expect(opening(page)).not.toHaveAttribute("data-tier")
+    await expect(opening(page).locator(".coin-spin img")).toHaveCount(0)
+    await expect(opening(page).locator(".name-text")).toBeEmpty()
+    await tapPack(page, isMobile)
+    await proof(page, id, "grail")
   })
 
   test("with reduced motion the cut follows the finger, and leaves with it", async ({
@@ -1725,6 +2178,49 @@ test.describe("submitted pack opening", () => {
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)
     await expect(result(page)).toHaveCount(0)
+  })
+
+  // If this breaks, a swipe beside the pack goes to the browser, which can take it as Back and leave the opening.
+  test("the browser takes no finger that is dragged across the page while the pack is open", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    // A browser that starts its own pan or swipe ends the page's pointer with this event.
+    await page.evaluate(() => {
+      const taken: number[] = []
+      Object.assign(window, { takenFingers: taken })
+      document.addEventListener("pointercancel", (event) => taken.push(event.clientX), true)
+    })
+    const scene = (await opening(page).locator(".scene").boundingBox())!
+    const url = page.url()
+    const client = await page.context().newCDPSession(page)
+    // Leftwards first: a drag that starts beside the pack leaves it closed.
+    for (const [from, to] of [
+      [388, 2],
+      [2, 388],
+    ] as const)
+      for (const y of [scene.y + scene.height * 0.1, scene.y - 30, scene.y + scene.height + 60]) {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: from, y }],
+        })
+        for (let i = 1; i <= 12; i++)
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: from + ((to - from) * i) / 12, y }],
+          })
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+    await client.detach()
+    expect(await page.evaluate(() => Reflect.get(window, "takenFingers"))).toEqual([])
+    expect(page.url()).toBe(url)
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.92, true)
+    await proof(page, id, "common")
   })
 
   test("measurement returns the seal from a full touch drag and records only releases", async ({

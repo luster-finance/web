@@ -652,6 +652,24 @@ test("a hold added while verifying locally prevents any allocation change", asyn
   expect(f.live()).toBe(id(3))
 }, 25_000)
 
+test("an invocation already waiting for the release lock can delegate when a hold appears", async () => {
+  const f = await prepared()
+  const first = f.start("pause-local")
+  await eventually(() => f.events().includes("check local"))
+  const second = f.start("")
+  expect(await Promise.race([second.result, Bun.sleep(350)])).toBeUndefined()
+  const hold = await putHold(f)
+  f.resume()
+  try {
+    expect(await Promise.race([second.result, Bun.sleep(3_000)])).toMatchObject({ code: 13 })
+    expect(f.live()).toBe(id(1))
+  } finally {
+    await f.run("", "--unhold", hold)
+  }
+  expect(await first.result).toMatchObject({ code: 0 })
+  expect(f.live()).toBe(id(3))
+}, 25_000)
+
 test("a hold cannot succeed during switching or production checks", async () => {
   const f = await prepared()
   const release = f.start("pause-bridge", sha)
@@ -680,4 +698,36 @@ test("restore is allowed with a persisted hold", async () => {
   expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
   expect(f.live()).toBe("00000000-0000-4000-8000-000000000001")
   expect(written(f).slice(-1)).toEqual(["deploy 00000000-0000-4000-8000-000000000001"])
+}, 25_000)
+
+test("unhold reports a release left waiting after the process was killed", async () => {
+  const f = await prepared()
+  const hold = await putHold(f)
+  const release = f.start("", sha)
+  await eventually(() => {
+    try {
+      return !!readFileSync(join(f.store, "waiting.json"))
+    } catch {
+      return false
+    }
+  })
+  release.child.kill("SIGKILL")
+  expect(await release.result).toMatchObject({ code: 137 })
+  expect(await f.run("", "--unhold", hold)).toMatchObject({
+    code: 0,
+    out: expect.stringContaining("bun run release"),
+  })
+  expect(written(f)).toEqual([])
+}, 25_000)
+
+test("a killed preparation can resume automatically if the original version is still live", async () => {
+  const f = await prepared()
+  const first = f.start("pause-local", "--dry-run", sha)
+  await eventually(() => f.events().includes("check local"))
+  first.child.kill("SIGKILL")
+  expect(await first.result).toMatchObject({ code: 137 })
+  f.resume()
+  expect(written(f)).toEqual([])
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  expect(f.live()).toBe(id(3))
 }, 25_000)

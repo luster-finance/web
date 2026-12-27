@@ -9,9 +9,9 @@ if (new URL(origin).hostname !== "127.0.0.1")
 const folder = "shots/lus-105/" + name
 await mkdir(folder, { recursive: true })
 const redaction = `
-  .account-identity > .data,
+  #menu-account svg + .data,
   #p-wallet .wallet-id a, .deposit-copy code { font-size: 0 !important }
-  .account-identity > .data::after,
+  #menu-account svg + .data::after,
   #p-wallet .wallet-id a::after, .deposit-copy code::after {
     content: "TEST…DEMO"; font-size: 13px;
   }
@@ -142,7 +142,7 @@ for (const [engine, browserType, profile] of [
       if (await trigger.count()) {
         await page.evaluate(() => scrollTo(0, 0))
         await trigger.click()
-        const menu = page.locator("#account-menu")
+        const menu = page.locator("#site-menu-panel")
         await menu.waitFor()
         await page.waitForTimeout(450)
         await page.screenshot({ path: prefix + "-menu.png", scale: "css" })

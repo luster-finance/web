@@ -851,6 +851,7 @@ for (const [index, { from, external, initial, next, confirmation, shift, clickOn
     await changeWallet(page, { ...next, external })
     await expect(html).toHaveAttribute("data-session", "in")
     await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+    if (confirmation === "hidden") await expect(fee(page, from).locator(".sk")).toHaveCount(0)
     if (!confirmation) {
       await button.evaluate((control) => {
         control.addEventListener(

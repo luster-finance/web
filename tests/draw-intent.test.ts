@@ -479,6 +479,7 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
     }))
 
 const pending = { ...account, address: null }
+const pendingAddress = { ...account, address: undefined }
 const nextUser = { ...account, user: "next" }
 const nextAddress = { ...account, address: "next" }
 type Buyer = DrawAccount | null | undefined
@@ -593,6 +594,25 @@ const activationCases: ActivationCase[] = [
       },
     ],
   ),
+  {
+    start: { shell: true },
+    updates: [pendingAddress, nextUser],
+    release: nextUser,
+    expected: "cancel",
+  },
+  {
+    start: { shell: true },
+    updates: [pendingAddress, account],
+    release: account,
+    expected: "confirm",
+  },
+  {
+    start: { shell: true },
+    updates: [pendingAddress, account, nextAddress],
+    release: nextAddress,
+    expected: "cancel",
+  },
+  { start: { shell: true }, updates: [pendingAddress, null], release: null, expected: "cancel" },
 ]
 for (const [
   index,

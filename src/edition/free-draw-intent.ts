@@ -132,10 +132,10 @@ export function installFreeDrawIntent(
       (before?.address && address !== undefined && before.address !== address)
     ) {
       press.cancelled = true
-    } else if (account && account.address !== undefined) {
+    } else if (account) {
       press.account = {
         user: before?.user ?? account.user,
-        address: before?.address ?? account.address,
+        address: before?.address ?? account.address ?? null,
       }
     }
   }

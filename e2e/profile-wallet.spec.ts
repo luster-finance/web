@@ -1,8 +1,9 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
 import { balances } from "../scripts/pr-preview/purchase-scenarios"
 import { message } from "../src/i18n/messages"
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the read-only design-review Worker")

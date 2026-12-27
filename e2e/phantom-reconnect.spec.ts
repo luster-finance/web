@@ -1,9 +1,10 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 
 import { testChain } from "../tests/purchase-fixture"
 import { serve } from "./draw-chain"
 import { injectPhantom, phantomUserAgent, servePrivy } from "./phantom"
+import { test } from "./test"
 
 const buyer = new PublicKey(new Uint8Array(32).fill(7))
 const account = (page: Page) => page.getByRole("button", { name: "Account", exact: true })

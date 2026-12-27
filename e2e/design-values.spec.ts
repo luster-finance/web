@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
+
+import { test } from "./test"
 
 // docs/DESIGN.md (lp's values) as Chromium computes them from the build, at the widths where text decides the fit.
 // Labels and headings must fit with the installed fonts, so CI's Linux fonts check the fit as well as macOS.

@@ -1124,13 +1124,21 @@ export function playOpening(
     if (image) image.decoding = "sync"
     // Asked for together, both come from one request. A copy made later can need its own.
     const copy = image?.cloneNode(false) as HTMLImageElement | undefined
-    const loading = Promise.resolve(image?.decode())
+    const first = image?.decode()
+    const copied = copy?.decode()
+    // After a failed preload, Chrome fails the first picture without a request, and the copy is what reads it. So the
+    // picture of the result reads the address of the copy again, once. When the copy fails too, nothing is asked for.
+    const loading = Promise.resolve(first).catch(async () => {
+      await copied
+      image!.src = copy!.src
+      await image!.decode()
+    })
     // The result shows its own picture even when the show has none.
     const decoded = loading.then(
       () => image,
       () => null,
     )
-    const bothReady = Promise.all([loading, copy?.decode()]).then(
+    const bothReady = Promise.all([loading, copied]).then(
       () => (decodedArt = copy ?? null),
       () => null,
     )

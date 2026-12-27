@@ -36,6 +36,8 @@ dialog.pack-opening {
   --glow: #fff4d6;
   overflow: hidden;
   overscroll-behavior: contain;
+  /* Leaves no sideways drag to the browser, which could take it as Back. */
+  touch-action: pinch-zoom;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;

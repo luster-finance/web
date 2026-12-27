@@ -5,7 +5,7 @@ import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
 import type { PurchaseRecord, SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
-import { display, displayYen as yen, setText } from "../i18n/browser"
+import { display, displayYen as yen, relabelLinks, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { showWalletConnectionFailure } from "../operation-notice"
@@ -486,6 +486,7 @@ export default function profile(signal: AbortSignal) {
         const locale = display().locale
         for (const label of placeholder.querySelectorAll<HTMLElement>("[data-copy]"))
           label.textContent = message(label.dataset.copy!, locale)
+        if (new URLSearchParams(location.search).has("lang")) relabelLinks(placeholder, locale)
         drawCost = placeholder.querySelector<HTMLElement>("#profile-draw-cost")!
         walletBox.replaceChildren(placeholder)
         showWaitingPanels()
@@ -530,12 +531,11 @@ export default function profile(signal: AbortSignal) {
     showCoins()
     showPulls(record)
     void load()
-    void savedPurchasesReady(next.address).then(
-      () => {
+    void savedPurchasesReady(next.address)
+      .catch(() => {})
+      .then(() => {
         if (scope === next) recheckUnopened()
-      },
-      () => {},
-    )
+      })
     void readBalance(next.address).catch(() => {
       if (signal.aborted || walletScope() !== next) return
       unreadable = next

@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { drawIntentKey } from "../src/edition/draw-intent"
+import { UPDATE_WAIT_MS } from "../src/gacha/purchase-record"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
@@ -1184,53 +1185,81 @@ test("the display while the wallet is being decided", async ({ page }) => {
     await changeWallet(page, bob)
     await expect(pulls).toContainText("No pulls from this browser yet")
     await expect(packLinks(page)).toHaveCount(0)
+
+    await page.getByRole("button", { name: "Menu", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Language English" }).click()
+    await page.getByRole("menuitem", { name: "日本語" }).click()
+    await expect(drawLink(page)).toHaveAttribute("href", "/?lang=ja")
+    await setLoading(page, true)
+    await changeWallet(page, { ...alice, address: null })
+    await expect(page.locator("#p-wallet .wallet-id .sk")).toBeVisible()
+    await expect(drawLink(page)).toHaveText("今すぐ引く")
+    await expect(drawLink(page)).toHaveAttribute("href", "/?lang=ja")
   } finally {
     reply.resolve()
   }
 })
 
-test("Your coins updates both panels when the result is saved after Profile opens", async ({
-  context,
-  page,
-}) => {
-  const { nothingPaid } = await unopenedPack(page)
-  await page.goto("/profile?lang=en")
-  await packCard(page).click()
-  const pack = page.getByRole("dialog", { name: "Open your pack" })
-  await expect(pack).toBeVisible()
-  const sameDocument = await markDocument(page)
-  const key = purchaseKey(alice.address)
-  const other = await context.newPage()
-  await other.goto("/robots.txt")
-  await other.evaluate(
-    (key) =>
-      new Promise<void>((held) => {
-        void navigator.locks.request(`${key}:update`, () => {
-          held()
-          return new Promise<void>((release) => {
-            window.addEventListener("release-test-lock", () => release(), { once: true })
+for (const wait of ["lock release", "time limit"] as const)
+  test(`Your coins updates both panels when the result is saved after Profile opens (${wait})`, async ({
+    context,
+    page,
+  }) => {
+    const { nothingPaid } = await unopenedPack(page)
+    await page.goto("/profile?lang=en")
+    await packCard(page).click()
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toBeVisible()
+    const sameDocument = await markDocument(page)
+    const key = purchaseKey(alice.address)
+    const other = await context.newPage()
+    await other.goto("/robots.txt")
+    await other.evaluate(
+      (key) =>
+        new Promise<void>((held) => {
+          void navigator.locks.request(`${key}:update`, () => {
+            held()
+            return new Promise<void>((release) => {
+              window.addEventListener("release-test-lock", () => release(), { once: true })
+            })
           })
-        })
-      }),
-    key,
-  )
-  await page.bringToFront()
-  try {
-    await pack.getByRole("button", { name: "Skip" }).click()
-    await page.getByRole("link", { name: "Your coins" }).click()
-    await expect(page).toHaveURL((url) => url.pathname === "/profile")
-    expect(await sameDocument()).toBe(true)
-    await expect(packLinks(page)).toHaveCount(2)
-  } finally {
-    await other.evaluate(() => window.dispatchEvent(new Event("release-test-lock")))
-  }
-  await expect
-    .poll(() => page.evaluate((key) => !!JSON.parse(localStorage.getItem(key)!).open, key))
-    .toBe(false)
-  await expect(packLinks(page)).toHaveCount(0, { timeout: 3_000 })
-  await expect(page.locator("#p-pulls li button")).toHaveCount(1)
-  nothingPaid()
-})
+        }),
+      key,
+    )
+    await page.bringToFront()
+    try {
+      await pack.getByRole("button", { name: "Skip" }).click()
+      const link = page.getByRole("link", { name: "Your coins" })
+      await expect(link).toBeVisible()
+      if (wait === "time limit") {
+        // The result saves first, but another tab holds the lock ahead of Profile's read.
+        await expect
+          .poll(() =>
+            other.evaluate(async (name) => {
+              const { pending } = await navigator.locks.query()
+              return pending?.some((lock) => lock.name === name)
+            }, `${key}:update`),
+          )
+          .toBe(true)
+        await other.evaluate((name) => {
+          void navigator.locks.request(name, () => new Promise<void>(() => {}))
+        }, `${key}:update`)
+      }
+      await link.click()
+      await expect(page).toHaveURL((url) => url.pathname === "/profile")
+      expect(await sameDocument()).toBe(true)
+      await expect(packLinks(page)).toHaveCount(2)
+      await other.evaluate(() => window.dispatchEvent(new Event("release-test-lock")))
+      await expect
+        .poll(() => page.evaluate((key) => !!JSON.parse(localStorage.getItem(key)!).open, key))
+        .toBe(false)
+      await expect(packLinks(page)).toHaveCount(0, { timeout: UPDATE_WAIT_MS + 3_000 })
+      await expect(page.locator("#p-pulls li button")).toHaveCount(1)
+      nothingPaid()
+    } finally {
+      await other.close()
+    }
+  })
 
 test("opening the pack refreshes Coins even while the older list is still loading", async ({
   context,

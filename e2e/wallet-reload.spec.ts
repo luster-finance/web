@@ -77,6 +77,7 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
       let connected = initial.filter((account) => account.address === embedded?.address)
       const listeners = new Set<(input: { accounts: typeof initial }) => void>()
       for (const [event, available] of [
+        ["wallet-test-devnet", ["solana:devnet"]],
         ["wallet-test-other-network", ["solana:mainnet"]],
         ["wallet-test-unknown-network", []],
         ["wallet-test-disconnect", null],
@@ -100,7 +101,11 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
             if (mode === "locked") throw new Error("The wallet is locked")
             if (mode === "cancel") throw new Error("User rejected the request.")
             const accounts =
-              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
+              mode === "many"
+                ? [initial[1]!, initial[0]!]
+                : mode === "mainnet"
+                  ? [{ ...initial[0]!, chains: ["solana:mainnet"] as const }]
+                  : [initial[mode === "wrong" ? 1 : 0]!]
             if (mode !== "no-signer") {
               connected = accounts
               document.documentElement.dataset.walletTestConnected = accounts[0]!.address
@@ -237,6 +242,112 @@ test("an unfunded address opens Add SOL before opening the wallet", async ({ pag
   await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
   expect(requests).toEqual({ connects: 1, signatures: 0 })
   expect(control.asked.quote).toBeUndefined()
+})
+
+test("Add SOL reconnects a restored Draw wallet without making a purchase", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  const written = await recordClipboard(page)
+  await signIn(page)
+  control.balance = 0
+  await page.goto("/?lang=en")
+  await page.reload()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await draw(page).press("Enter")
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  const restore = sheet.getByRole("button", { name: "Reconnect wallet" })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(sheet.getByRole("button", { name: "Get test SOL" })).toHaveCount(0)
+  await expect(sheet.getByRole("button", { name: "Check balance" })).toHaveCount(0)
+  await expect(sheet.getByText(short(address))).toHaveCount(0)
+  expect(requests).toEqual({ connects: 1, signatures: 0 })
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await expect(sheet.getByText("Show full address", { exact: true })).toBeFocused()
+  await expect(sheet.getByText("External wallet", { exact: true })).toBeInViewport()
+  await expect(sheet).toContainText("Solana Devnet")
+  await sheet.getByRole("button", { name: "Copy address" }).click()
+  expect(written).toEqual([address])
+  control.balance = 1_000_000_000
+  await sheet.getByRole("button", { name: "Check balance" }).click()
+  await expect(sheet).toContainText("1 SOL")
+  await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
+  await expect(sheet).toHaveCount(0)
+  await expect(draw(page)).toBeFocused()
+  expect(requests).toEqual({ connects: 2, signatures: 0 })
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+  await draw(page).press("Enter")
+  await expect.poll(() => requests.signatures).toBe(1)
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("Add SOL reconnects from Profile only after confirming the selected account and Devnet", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page)
+  const written = await recordClipboard(page)
+  await signIn(page)
+  await page.reload()
+  await expect(balance(page)).toHaveText("1.0000 SOL")
+  const add = profile(page).getByRole("button", { name: "Add SOL" })
+  await add.press("Enter")
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  const restore = sheet.getByRole("button", { name: "Reconnect wallet" })
+  await expect(sheet).toBeVisible()
+  await expect(restore).toBeVisible()
+  const reads = control.asked.getBalance
+  for (const [index, mode] of ["cancel", "locked", "wrong", "mainnet"].entries()) {
+    await page.evaluate((value) => sessionStorage.setItem("wallet-connect-mode", value), mode)
+    await restore.click()
+    await expect.poll(() => requests.connects).toBe(index + 2)
+    if (mode === "mainnet") {
+      await expect(sheet).toContainText(
+        "Switch to the selected account and Solana Devnet in your wallet.",
+      )
+      await expect(restore).toHaveCount(0)
+    } else await expect(restore).toBeEnabled()
+    await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+    await expect(sheet.getByRole("button", { name: "Get test SOL" })).toHaveCount(0)
+    await expect(sheet.getByRole("button", { name: "Check balance" })).toHaveCount(0)
+    await expect(sheet.getByText(short(address))).toHaveCount(0)
+    expect(control.asked.getBalance).toBe(reads)
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-devnet")))
+  await sheet.getByRole("button", { name: "Copy address" }).click()
+  expect(written).toEqual([address])
+  await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
+  await expect(sheet).toHaveCount(0)
+  await expect(add).toBeFocused()
+  expect(requests.signatures).toBe(0)
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("Add SOL reconnects through the wallet picker when no direct connector matches", async ({
+  page,
+}) => {
+  const { control, requests } = await setup(page, [linked(buyer, 20, "wallet_connect")])
+  const written = await recordClipboard(page)
+  await signIn(page)
+  await page.reload()
+  await expect(balance(page)).toHaveText("1.0000 SOL")
+  await profile(page).getByRole("button", { name: "Add SOL" }).press("Enter")
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  const restore = sheet.getByRole("button", { name: "Reconnect wallet" })
+  await expect(restore).toBeVisible()
+  await restore.click()
+  await close(page).click()
+  await expect(restore).toBeFocused()
+  await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await restore.click()
+  await connect(page).click()
+  await sheet.getByRole("button", { name: "Copy address" }).click()
+  expect(written).toEqual([address])
+  expect(requests).toEqual({ connects: 2, signatures: 0 })
+  expect(control.asked.quote).toBeUndefined()
+  expect(control.asked.sendTransaction).toBeUndefined()
 })
 
 // A press on the Profile that the Worker rendered, before any script of the page has run.
@@ -972,7 +1083,9 @@ for (const [event, reason] of [
     // Profile can still show the selected account after the wallet stops confirming it.
     await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
     await add.click()
-    await expect(dialog.getByRole("link", { name: "Go to Profile" })).toBeVisible()
+    if (event === "wallet-test-disconnect")
+      await expect(dialog.getByRole("button", { name: "Reconnect wallet" })).toBeVisible()
+    else await expect(dialog.getByRole("link", { name: "Go to Profile" })).toBeVisible()
     await expect(dialog.getByText(address, { exact: true })).toHaveCount(0)
     await expect(dialog.getByRole("button", { name: "Copy address" })).toHaveCount(0)
     await expect(dialog.getByRole("link", { name: /Faucet/ })).toHaveCount(0)

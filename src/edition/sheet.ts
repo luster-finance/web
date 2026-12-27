@@ -13,6 +13,7 @@ export interface Sheet {
   dialog: HTMLDialogElement
   body: HTMLElement
   readonly isOpen: boolean
+  setModal(modal: boolean): void
   close: CloseSheet
   dispose(): void
 }
@@ -408,6 +409,9 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
     body,
     get isOpen() {
       return motion.isOpen
+    },
+    setModal(modal) {
+      if (motion.isOpen) motion.open(modal)
     },
     close: motion.close,
     dispose: () => motion.dispose(),

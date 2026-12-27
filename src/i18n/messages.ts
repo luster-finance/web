@@ -714,6 +714,11 @@ const messages = {
     "다시 연결하면 잔액과 코인을 볼 수 있습니다.",
   ],
   "Reconnect wallet": ["ウォレットを再接続", "重新连接钱包", "지갑 다시 연결"],
+  "Reconnect your trading wallet to add SOL.": [
+    "SOLを入れるには、取引ウォレットを再接続してください。",
+    "请重新连接交易钱包以存入 SOL。",
+    "SOL을 입금하려면 거래 지갑을 다시 연결하세요.",
+  ],
   "Switch to the wallet you signed in with, then try again.": [
     "ログインした時のウォレットに切り替えて、もう一度お試しください。",
     "请切换到登录时使用的钱包，然后重试。",

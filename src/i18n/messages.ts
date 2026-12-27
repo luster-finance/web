@@ -86,6 +86,11 @@ const messages = {
     "프로필에서 Solana Devnet 거래 지갑을 확인하세요.",
   ],
   "Go to Profile": ["マイページへ", "前往个人资料", "프로필로 이동"],
+  "Switch to the selected account and Solana Devnet in your wallet.": [
+    "ウォレットアプリで選択済みの口座とSolana Devnetに切り替えてください。",
+    "请在钱包中切换到已选账户和 Solana Devnet 网络。",
+    "지갑에서 선택한 계정과 Solana Devnet으로 전환하세요.",
+  ],
   "Back to draw": ["抽選に戻る", "返回抽取", "뽑기로 돌아가기"],
   "Back to page": ["元の画面に戻る", "返回原页面", "이전 화면으로 돌아가기"],
   "Check balance": ["残高を確認", "查询余额", "잔액 확인"],

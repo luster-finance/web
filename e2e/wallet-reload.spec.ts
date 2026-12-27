@@ -76,10 +76,17 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
       const embedded = wallets.find((wallet) => wallet.walletClientType === "privy")
       let connected = initial.filter((account) => account.address === embedded?.address)
       const listeners = new Set<(input: { accounts: typeof initial }) => void>()
-      window.addEventListener("wallet-test-other-network", () => {
-        connected = connected.map((account) => ({ ...account, chains: ["solana:mainnet"] }))
-        listeners.forEach((handler) => handler({ accounts: connected }))
-      })
+      for (const [event, available] of [
+        ["wallet-test-other-network", ["solana:mainnet"]],
+        ["wallet-test-unknown-network", []],
+        ["wallet-test-disconnect", null],
+      ] as const)
+        window.addEventListener(event, () => {
+          connected = available
+            ? connected.map((account) => ({ ...account, chains: available }))
+            : []
+          listeners.forEach((handler) => handler({ accounts: connected }))
+        })
       const standard = {
         "standard:connect": {
           version: "1.0.0",
@@ -176,6 +183,17 @@ async function signIn(page: Page) {
   await page.goto("/profile?lang=en", { waitUntil: "domcontentloaded" })
   await profile(page).getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(account(page)).toBeVisible()
+}
+
+async function recordClipboard(page: Page) {
+  const written: string[] = []
+  await page.exposeFunction("recordTradingCopy", (value: string) => written.push(value))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: Reflect.get(window, "recordTradingCopy") },
+    })
+  })
+  return written
 }
 
 test("Profile, Market and Gacha restore without a wallet prompt, then one press connects and asks for a signature", async ({
@@ -889,8 +907,10 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await expect(unresolved.getByRole("link", { name: "Go to Profile" })).toBeVisible()
   await expect(unresolved.getByRole("button", { name: "Copy address" })).toHaveCount(0)
   await expect(unresolved.getByRole("link", { name: /Faucet/ })).toHaveCount(0)
-  await page.keyboard.press("Escape")
+  await unresolved.getByRole("link", { name: "Go to Profile" }).click()
   await expect(unresolved).toHaveCount(0)
+  await expect(page).toHaveURL(/\/profile\?lang=en$/)
+  await expect(reconnect(page)).toBeFocused()
   await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "wrong"))
   await reconnect(page).click()
   await expect(profile(page).getByRole("button", { name: "Reconnecting…" })).toBeDisabled()
@@ -916,9 +936,69 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await expect(unresolved.getByRole("link", { name: "Go to Profile" })).toBeVisible()
   await expect(unresolved.getByText(address, { exact: true })).toHaveCount(0)
   await expect(unresolved.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(unresolved).toContainText(
+    "Switch to the selected account and Solana Devnet in your wallet.",
+  )
+  await unresolved.getByRole("link", { name: "Go to Profile" }).click()
+  await expect(unresolved).toHaveCount(0)
   await page.reload()
   await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
   expect(requests.connects).toBe(3)
+})
+
+for (const [event, reason] of [
+  ["wallet-test-disconnect", "disconnects"],
+  ["wallet-test-unknown-network", "no longer reports a network"],
+] as const)
+  test(`Add SOL clears its recipient when the trading wallet ${reason}`, async ({ page }) => {
+    const { requests } = await setup(page, [linked(other, 10, "privy"), linked(buyer)])
+    const written = await recordClipboard(page)
+    await signIn(page)
+    const add = profile(page).getByRole("button", { name: "Add SOL" })
+    await add.click()
+    const dialog = page.getByRole("dialog", { name: "Add SOL" })
+    await expect(dialog).toContainText("External wallet")
+    await dialog.getByText("Show full address").click()
+    await expect(dialog.getByText(address, { exact: true })).toBeVisible()
+    await dialog.getByRole("button", { name: "Get test SOL" }).click()
+    const copy = dialog.getByRole("button", { name: "Copy address" })
+    await copy.click()
+    expect(written).toEqual([address])
+    const oldCopy = await copy.elementHandle()
+    await page.evaluate((name) => window.dispatchEvent(new Event(name)), event)
+    await expect(dialog).toHaveCount(0)
+    await oldCopy?.evaluate((button) => (button as HTMLButtonElement).click())
+
+    // Profile can still show the selected account after the wallet stops confirming it.
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    await add.click()
+    await expect(dialog.getByRole("link", { name: "Go to Profile" })).toBeVisible()
+    await expect(dialog.getByText(address, { exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+    await expect(dialog.getByRole("link", { name: /Faucet/ })).toHaveCount(0)
+    await expect(dialog.getByRole("button", { name: "Check balance" })).toHaveCount(0)
+    expect(written).toEqual([address])
+    expect(requests.signatures).toBe(0)
+  })
+
+test("Add SOL copies the embedded trading wallet when another address is linked", async ({
+  page,
+}) => {
+  const embedded = other.toBase58()
+  const { requests } = await setup(
+    page,
+    [linked(other, 20, "privy"), linked(buyer)],
+    "buyer@example.test",
+  )
+  const written = await recordClipboard(page)
+  await signIn(page)
+  await expect(profile(page).getByRole("link", { name: short(embedded) })).toBeVisible()
+  await profile(page).getByRole("button", { name: "Add SOL" }).click()
+  const dialog = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(dialog).toContainText("Luster wallet")
+  await dialog.getByRole("button", { name: "Copy address" }).click()
+  expect(written).toEqual([embedded])
+  expect(requests).toEqual({ connects: 0, signatures: 0 })
 })
 
 test("an email account shows creation until it has a wallet, then keeps its balance on reload", async ({

@@ -50,7 +50,11 @@ async function fetchBalance(rpc: string, address: string, signal: AbortSignal) {
   return value
 }
 
-export async function readBalance(address: string, reuse = true) {
+export async function readBalance(
+  address: string,
+  reuse = true,
+  { signal, onFailure }: { signal?: AbortSignal; onFailure?: () => void } = {},
+) {
   const scope = walletScope()
   if (scope?.address !== address) return null
   const rpc = clusters.devnet.rpc
@@ -59,13 +63,24 @@ export async function readBalance(address: string, reuse = true) {
     entry = { cache: new ReadCache<number>(3000), rpc, value: null }
     balances.set(scope, entry)
   }
-  const value = await entry.cache.read(
-    rpc,
-    () => fetchBalance(rpc, address, AbortSignal.timeout(SHARED_READ_MS)),
-    reuse,
-  )
-  if (walletScope() !== scope || clusters.devnet.rpc !== rpc || balances.get(scope) !== entry)
-    return null
+  const accepts = () =>
+    !signal?.aborted &&
+    walletScope() === scope &&
+    clusters.devnet.rpc === rpc &&
+    balances.get(scope) === entry
+  let value: number
+  try {
+    value = await entry.cache.read(
+      rpc,
+      () => fetchBalance(rpc, address, AbortSignal.timeout(SHARED_READ_MS)),
+      reuse,
+    )
+  } catch (error) {
+    if (!accepts()) return null
+    onFailure?.()
+    throw error
+  }
+  if (!accepts()) return null
   if (entry.value !== value) {
     entry.value = value
     document.dispatchEvent(new Event("luster-balance"))
@@ -94,13 +109,11 @@ function recipientKind(scope: ReturnType<typeof walletScope>) {
     wallet.account?.address !== scope.address ||
     !isAddress(scope.address) ||
     wallet.kind === "connecting" ||
-    (wallet.kind === "disconnected" && wallet.mismatch) ||
     (wallet.signer && wallet.signer.address !== scope.address)
   )
     return null
   if (isEmbeddedClient(wallet.account.client)) return "Luster wallet"
-  if (wallet.signer && !wallet.signer.chains?.includes(SOLANA_DEVNET)) return null
-  return "External wallet"
+  return wallet.signer?.chains?.includes(SOLANA_DEVNET) ? "External wallet" : null
 }
 
 function fundingMethods(
@@ -220,6 +233,7 @@ export function openDeposit(
   const kind = recipientKind(scope)
   const { authenticated, user } = session()
   const page = location.pathname
+  const rpc = clusters.devnet.rpc
   const genesis = clusters.devnet.genesisHash
   const lifetime = new AbortController()
   const { signal } = lifetime
@@ -228,6 +242,7 @@ export function openDeposit(
     session().authenticated === authenticated &&
     session().user?.id === user?.id &&
     recipientKind(scope) === kind &&
+    clusters.devnet.rpc === rpc &&
     clusters.devnet.genesisHash === genesis &&
     location.pathname === page
   const isCurrent = () => !signal.aborted && sheet.isOpen && sameRecipient()
@@ -253,6 +268,31 @@ export function openDeposit(
     { type: "button", className: "btn btn-secondary", onclick: () => void confirm() },
     "Check balance",
   )
+  const profileLink = () =>
+    h(
+      "a",
+      {
+        className: "btn btn-secondary",
+        href: "/profile",
+        onclick(press: MouseEvent) {
+          if (
+            page !== "/profile" ||
+            press.button ||
+            press.metaKey ||
+            press.ctrlKey ||
+            press.shiftKey ||
+            press.altKey
+          )
+            return
+          press.preventDefault()
+          const wallet = document.getElementById("p-wallet")
+          const target = wallet?.querySelector("[data-profile-reconnect]:enabled") ?? wallet
+          sheet.dispose()
+          if (target instanceof HTMLElement) target.focus()
+        },
+      },
+      "Go to Profile",
+    )
   const sheet: Sheet = openSheet(
     "Add SOL",
     h(
@@ -262,8 +302,14 @@ export function openDeposit(
       kind && scope
         ? fundingMethods(scope.address, kind, signal, isCurrent)
         : [
-            h("p", {}, "Confirm your trading wallet for Solana Devnet in Profile."),
-            h("a", { className: "btn btn-secondary", href: "/profile" }, "Go to Profile"),
+            h(
+              "p",
+              {},
+              scope && !isEmbeddedClient(session().wallet.account?.client)
+                ? "Switch to the selected account and Solana Devnet in your wallet."
+                : "Confirm your trading wallet for Solana Devnet in Profile.",
+            ),
+            profileLink(),
           ],
     ),
     {
@@ -315,7 +361,6 @@ export function openDeposit(
     const request = (pending = new AbortController())
     check.setAttribute("aria-disabled", "true")
     setText(status, "Checking balance…")
-    const rpc = clusters.devnet.rpc
     const timer = setTimeout(
       () => request.abort(new DOMException("Balance deadline", "TimeoutError")),
       SHARED_READ_MS,
@@ -323,7 +368,7 @@ export function openDeposit(
     const requestSignal = AbortSignal.any([signal, request.signal])
     const cancelTimer = () => clearTimeout(timer)
     requestSignal.addEventListener("abort", cancelTimer, { once: true })
-    const accepts = () => pending === request && isCurrent() && clusters.devnet.rpc === rpc
+    const accepts = () => pending === request && isCurrent()
     try {
       // This is a new read, independent of the menu and purchase caches. Closing this sheet only cancels its read.
       const value = await fetchBalance(rpc, scope.address, requestSignal)

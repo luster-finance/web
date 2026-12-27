@@ -515,6 +515,87 @@ test("Profile shows a balance again when it reads the same after a failure", asy
   await expect(draw).toHaveClass(/btn-primary/)
 })
 
+test("a late Profile failure keeps the balance just verified in Add SOL", async ({ page }) => {
+  const started = Promise.withResolvers<void>()
+  const oldReply = Promise.withResolvers<void>()
+  let reads = 0
+  await page.route("**/api/design-rpc?**", async (route) => {
+    if (route.request().postDataJSON().method !== "getBalance") return route.fallback()
+    if (++reads === 1) {
+      started.resolve()
+      await oldReply.promise
+      return route.fulfill({ status: 503 })
+    }
+    return route.fulfill({ json: { result: { value: 123_000_000 } } })
+  })
+  try {
+    await profile(page, "en")
+    await started.promise
+    await wallet(page).getByRole("button", { name: "Add SOL" }).click()
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    const balance = wallet(page).locator(".wallet-balance")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.123 SOL")
+    await expect(balance).toHaveText("0.1230 SOL")
+    const failure = page.waitForResponse(
+      (response) => response.url().includes("/api/design-rpc?") && response.status() === 503,
+    )
+    oldReply.resolve()
+    await (await failure).finished()
+    await sheet.getByRole("button", { name: "Back to page" }).click()
+    await expect(sheet).toHaveCount(0)
+    await expect(balance).toHaveText("0.1230 SOL")
+  } finally {
+    oldReply.resolve()
+  }
+})
+
+for (const exit of ["closing the sheet", "leaving the page"] as const)
+  test(`an Add SOL response after ${exit} cannot replace the visible balance`, async ({ page }) => {
+    let hold = false
+    const started = Promise.withResolvers<void>()
+    const reply = Promise.withResolvers<void>()
+    const delivered = Promise.withResolvers<void>()
+    await page.route("**/api/design-rpc?**", async (route) => {
+      if (route.request().postDataJSON().method !== "getBalance" || !hold) return route.fallback()
+      hold = false
+      started.resolve()
+      await reply.promise
+      await route.fulfill({ json: { result: { value: 999_000_000 } } }).catch(() => {})
+      delivered.resolve()
+    })
+    try {
+      await profile(page, "en")
+      const balance = wallet(page).locator(".wallet-balance")
+      const menu = page.locator("#main-navigation")
+      if (exit === "leaving the page") {
+        await menu.getByRole("link", { name: "Market", exact: true }).click()
+        await expect(page).toHaveURL(/\/market/)
+        await menu.getByRole("link", { name: "Profile", exact: true }).click()
+        await expect(page).toHaveURL(/\/profile/)
+      }
+      await expect(balance).toHaveText("0.4200 SOL")
+      hold = true
+      await wallet(page).getByRole("button", { name: "Add SOL" }).click()
+      const sheet = page.getByRole("dialog", { name: "Add SOL" })
+      await started.promise
+      if (exit === "closing the sheet") await sheet.getByRole("button", { name: "Close" }).click()
+      else {
+        await page.goBack()
+        await expect(page).toHaveURL(/\/market/)
+      }
+      await expect(sheet).toHaveCount(0)
+      reply.resolve()
+      await delivered.promise
+      if (exit === "leaving the page") {
+        await menu.getByRole("link", { name: "Profile", exact: true }).click()
+        await expect(page).toHaveURL(/\/profile/)
+      }
+      await expect(balance).toHaveText("0.4200 SOL")
+    } finally {
+      reply.resolve()
+    }
+  })
+
 for (const failure of ["already shown", "still on its way"] as const)
   test(`Profile drops the previous wallet's balance failure, ${failure}, when the wallet changes`, async ({
     page,

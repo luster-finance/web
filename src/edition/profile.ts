@@ -155,6 +155,7 @@ export default function profile(signal: AbortSignal) {
       reconnectButton = h("button", {
         type: "button",
         className: "btn btn-primary",
+        dataset: { profileReconnect: "" },
         onclick: () => void reconnect(),
       })
       reconnectStatus = h("p", { className: "sr-only", role: "status" })
@@ -425,13 +426,15 @@ export default function profile(signal: AbortSignal) {
     )
     showPulls(next.address)
     void load()
-    void readBalance(next.address).catch(() => {
-      if (signal.aborted || walletScope() !== next) return
-      unreadable = next
-      // An earlier answer no longer counts, and the next one is announced even if it is the same.
-      invalidateBalance(next.address)
-      paintBalance()
-    })
+    void readBalance(next.address, true, {
+      signal,
+      onFailure() {
+        unreadable = next
+        // An earlier answer no longer counts, and the next one is announced even if it is the same.
+        invalidateBalance(next.address)
+        paintBalance()
+      },
+    }).catch(() => {})
   })
   signal.addEventListener(
     "abort",

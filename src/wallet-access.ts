@@ -15,7 +15,7 @@ export type ConnectedWallet = DisplayWallet & { connected: true; chains?: readon
 
 export type WalletAccess =
   | { kind: "none" | "creating" | "unselected"; account: null; signer: null }
-  | { kind: "disconnected"; account: DisplayWallet; signer: null; mismatch?: true }
+  | { kind: "disconnected"; account: DisplayWallet; signer: null }
   | { kind: "connecting"; account: DisplayWallet | null; signer: null }
   | { kind: "connected"; account: DisplayWallet; signer: ConnectedWallet }
 
@@ -53,17 +53,7 @@ export function walletAccess(
   const signer = account && connected.find((wallet) => wallet.address === account.address)
   if (account && signer) return { kind: "connected", account, signer }
   if (connecting) return { kind: "connecting", account, signer: null }
-  if (account) {
-    const mismatch =
-      !isEmbeddedClient(account.client) &&
-      connected.some(
-        (other) =>
-          !linked.some(
-            (wallet) => wallet.address === other.address && isEmbeddedClient(wallet.client),
-          ),
-      )
-    return { kind: "disconnected", account, signer: null, ...(mismatch && { mismatch: true }) }
-  }
+  if (account) return { kind: "disconnected", account, signer: null }
   return { kind: linked.length ? "unselected" : "creating", account: null, signer: null }
 }
 

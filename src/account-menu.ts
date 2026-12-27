@@ -77,10 +77,11 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     if (known === null)
       shown.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
     else setText(shown, solBalance(known))
-    void readBalance(openedFor.address)
+    void readBalance(openedFor.address, true, { signal })
       .catch(walletBalance)
       .then((value) => {
-        if (walletScope() === openedFor) setText(shown, solBalance(value))
+        if (!signal.aborted && walletScope() === openedFor)
+          setText(shown, solBalance(value ?? walletBalance()))
       })
   }
 

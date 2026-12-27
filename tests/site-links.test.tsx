@@ -64,3 +64,35 @@ test("published links expose the same destinations and new-tab announcement in b
     ])
   }
 })
+
+test("a mail link opens no tab and announces none in either place", async () => {
+  const published = [{ label: "Test mail", href: "mailto:mail@example.test" }] as const
+  for (const placement of ["footer", "menu"] as const) {
+    const html = renderToStaticMarkup(
+      <SiteLinks links={published} display={display} placement={placement} />,
+    )
+    const links: (string | null)[][] = []
+    let words = ""
+    const rendered = new HTMLRewriter()
+      .on("a", {
+        element(link) {
+          links.push([
+            link.getAttribute("href"),
+            link.getAttribute("target"),
+            link.getAttribute("rel"),
+            link.getAttribute("role"),
+          ])
+        },
+        // Also the words of the elements inside: the arrow and the announcement.
+        text(text) {
+          words += text.text
+        },
+      })
+      .transform(new Response(html))
+    await rendered.text()
+    expect(links).toEqual([
+      ["mailto:mail@example.test", null, null, placement === "menu" ? "menuitem" : null],
+    ])
+    expect(words).toBe("Test mail")
+  }
+})

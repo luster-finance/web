@@ -1,9 +1,10 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { rentPerByte, sampleCost } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
+import { test } from "./test"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires the read-only PR preview")

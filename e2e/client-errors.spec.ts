@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 
 import { capture, offlineTagId } from "./analytics-capture"
+import { test } from "./test"
 
 // Replay old client assets on the current preview origin, including its current ingest route.
 const isolatedPreview = "https://luster-testnet-pr19.yamadaasuma.workers.dev"

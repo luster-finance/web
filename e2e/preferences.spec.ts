@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
@@ -9,6 +9,7 @@ import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 test("keyboard focus moves from sign in to the language menu and back", async ({ page }) => {
@@ -341,6 +342,15 @@ test("changing the language reformats an existing Profile pull timestamp", async
   const at = Date.UTC(2026, 10, 20, 10, 30)
   const address = wallet.publicKey.toBase58()
   await savePurchases(page, address, [savedPurchase(address, { serial: 62, at })])
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
   await page.goto("/profile?lang=ja&signer=injected")
   await page.locator(".account button").click()
   await page.locator("label:has(input[value=pulls])").click()
@@ -664,7 +674,7 @@ displayTest.describe("inventory before the first successful index run", () => {
   )
 })
 
-test("coin 79's recorded mint to the pool reads as one localized event", async ({ page }) => {
+test("coin 79's sheet names its kind and its recorded mint in each language", async ({ page }) => {
   const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
   await page.route("**/api/v3/assets/79", (route) =>
     route.fulfill({
@@ -692,13 +702,15 @@ test("coin 79's recorded mint to the pool reads as one localized event", async (
       },
     }),
   )
-  for (const [locale, kind, recipient] of [
-    ["en", "Mint", "Pool"],
-    ["ja", "発行", "プール"],
-    ["zh-CN", "铸造", "奖池"],
-    ["ko", "발행", "풀"],
+  for (const [locale, coin, kind, recipient] of [
+    ["en", "Gold ducat", "Mint", "Pool"],
+    ["ja", "金 ドゥカート", "発行", "プール"],
+    ["zh-CN", "金 杜卡特", "铸造", "奖池"],
+    ["ko", "금 두카트", "발행", "풀"],
   ]) {
     await page.goto("/?coin=79&lang=" + locale)
+    // The text itself is "Ducat" in English. CSS shows it in lower case, which only innerText reads.
+    await expect(page.locator("dialog .coin-kind")).toHaveText(coin, { useInnerText: true })
     await expect(page.locator("dialog .sheet-actions button")).toBeEnabled()
     await page.getByRole("tab").nth(2).click()
     const row = page.getByRole("tabpanel").getByRole("rowgroup").getByRole("row")

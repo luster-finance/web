@@ -1,6 +1,5 @@
 import {
   expect,
-  test,
   type Locator,
   type Page,
   type PlaywrightWorkerOptions,
@@ -9,6 +8,7 @@ import {
 
 import { markDocument } from "./same-document"
 import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 test.use({ hasTouch: true })
 

@@ -1,9 +1,10 @@
-import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test"
+import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test"
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
 import { markDocument } from "./same-document"
 import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
+import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
 test.skip(!review, "Requires the separate read-only design-review Worker")
@@ -897,4 +898,76 @@ test("long notices take two lines, keep their full text and expire at the eight-
   await page.clock.runFor(800)
   await expect(notice).toHaveCount(0)
   await expect(page.locator(".operation-toast").getByRole("alert")).toHaveCount(2)
+})
+
+test("a pending address copy leaves a reopened menu alone", async ({ page }) => {
+  await visit(page, "signed-in", "en")
+  const clipboard = await page.evaluateHandle(() => {
+    const pending = Promise.withResolvers<void>()
+    const writes: string[] = []
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText(value: string) {
+          writes.push(value)
+          return writes.length === 1 ? pending.promise : Promise.resolve()
+        },
+      },
+    })
+    return { writes, finish: pending.resolve }
+  })
+  const account = trigger(page)
+  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const copy = menu.getByRole("menuitem", { name: "Copy address" })
+  const notices = page.locator(".operation-toast")
+
+  await account.press("Enter")
+  await expect(copy).toBeFocused()
+  await page.keyboard.press("Enter")
+  expect(await clipboard.evaluate(({ writes }) => writes)).toHaveLength(1)
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#site-menu-panel")).toBeHidden()
+  await expect(account).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(copy).toBeFocused()
+
+  await clipboard.evaluate(({ finish }) => finish())
+  await expect(copy).toBeFocused({ timeout: 3000 })
+  await expect(notices).toHaveCount(0)
+
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeHidden()
+  await expect(account).toBeFocused()
+  await expect(notices.getByRole("status")).toContainText("Address copied")
+})
+
+test("focus returns to the menu when resizing hides every notification", async ({
+  page,
+  isMobile,
+}) => {
+  const width = isMobile ? 390 : 1440
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width, height: 1000 })
+  await visit(page, "notices", "en")
+  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
+  const notices = page.locator(".operation-toast")
+  await trigger(page).press("Enter")
+  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const firstRow = menu.getByRole("menuitem", { name: "Copy address" })
+  await expect(firstRow).toBeFocused()
+  const close = notices.first().getByRole("button", { name: "Close" })
+  await close.focus()
+  await expect(close).toBeFocused()
+
+  await page.setViewportSize({ width, height: 664 })
+  await expect(notices).toHaveCount(0)
+  await expect(firstRow).toBeFocused({ timeout: 3000 })
+  await page.keyboard.press("ArrowDown")
+  const add = menu.getByRole("menuitem", { name: "Add SOL" })
+  await expect(add).toBeFocused()
+
+  await page.setViewportSize({ width, height: 1000 })
+  await expect(close).toBeVisible()
+  await page.setViewportSize({ width, height: 664 })
+  await expect(notices).toHaveCount(0)
+  await expect(add).toBeFocused()
 })

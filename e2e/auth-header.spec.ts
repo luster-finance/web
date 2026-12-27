@@ -2,6 +2,7 @@ import { expect, type BrowserContext, type Locator, type Page } from "@playwrigh
 
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
+import { recordAuthHeaderFocus } from "./auth-header-focus-diagnostic"
 import { markDocument } from "./same-document"
 import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
 import { test } from "./test"
@@ -257,11 +258,19 @@ for (const lang of locales) {
     isMobile,
   }) => {
     const page = await fixturePages(context)()
-    await visit(page, "signed-in", lang)
-    await openDeposit(page, lang, "pointer", isMobile)
-    await closeDeposit(page, lang)
-    await openDeposit(page, lang, "keyboard")
-    await closeDeposit(page, lang)
+    const finishTrace =
+      process.env.AUTH_HEADER_FOCUS_DIAGNOSTIC === "1" && lang === "ja"
+        ? await recordAuthHeaderFocus(page)
+        : undefined
+    try {
+      await visit(page, "signed-in", lang)
+      await openDeposit(page, lang, "pointer", isMobile)
+      await closeDeposit(page, lang)
+      await openDeposit(page, lang, "keyboard")
+      await closeDeposit(page, lang)
+    } finally {
+      await finishTrace?.().catch(() => console.log("AUTH_FOCUS_END trace unavailable"))
+    }
   })
 }
 

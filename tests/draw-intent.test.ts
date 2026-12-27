@@ -476,6 +476,39 @@ for (const [index, input] of ["Enter", " ", "pointer"].entries())
           }
     }))
 
+for (const [index, { input, before, after, expected }] of (
+  [
+    { input: "pointer", before: account, after: { ...account, user: "next" }, expected: "cancel" },
+    {
+      input: "pointer",
+      before: account,
+      after: { ...account, address: "next" },
+      expected: "cancel",
+    },
+    { input: "Enter", before: account, after: null, expected: "cancel" },
+    { input: " ", before: null, after: account, expected: "cancel" },
+    { input: "Enter", before: account, after: { ...account }, expected: "confirm" },
+    { input: undefined, before: account, after: null, expected: "confirm" },
+  ] as const
+).entries())
+  test(`handles sign-in updates (${27 + index})`, () =>
+    withTab(({ load, down }) => {
+      load(origin)
+      const button = new Button()
+      rememberDrawAccount(before)
+      if (input === "pointer") down(button)
+      else if (input)
+        window.dispatchEvent(
+          targetEvent(Object.assign(new Event("keydown"), { key: input, repeat: false }), button),
+        )
+      rememberDrawAccount(after)
+      const click = targetEvent(
+        Object.assign(new Event("click"), { detail: input === "pointer" ? 1 : 0 }),
+        button,
+      ) as MouseEvent
+      expect(drawTab().drawActivation!(click, after)).toBe(expected)
+    }))
+
 test("handles sign-in updates (26)", () =>
   withTab(async ({ load, press, saved }) => {
     const shown = { price: 120_000, cost: 3_000_000 }

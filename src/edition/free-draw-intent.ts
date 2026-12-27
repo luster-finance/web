@@ -87,13 +87,23 @@ export function installFreeDrawIntent(
     event.target.closest(
       'a[data-free-draw][href], #m-action > button, #draw-bar > button, button[aria-describedby="result-draw-cost"]',
     )
-  const pressAccount = () => {
-    const live = doc.linkedDrawAccount?.()
-    const account = live === undefined ? readTabAccount() : live
-    return account ? { ...account } : undefined
+  const readSharedAccount = () => {
+    try {
+      return accountAtDrawPress(undefined, localStorage.getItem(accountKey), false) ?? null
+    } catch {
+      return null
+    }
   }
   type Input = "pointer" | "Enter" | " "
-  type Press = { control: Element; account?: DrawAccount }
+  type Press = { control: Element; account?: DrawAccount; shared?: DrawAccount | null }
+  const pressAt = (control: Element): Press => {
+    const live = doc.linkedDrawAccount?.()
+    const account = live === undefined ? readTabAccount() : live
+    if (account) return { control, account: { ...account } }
+    if (!doc.linkedDrawAccount && account === undefined)
+      return { control, shared: readSharedAccount() }
+    return { control }
+  }
   const presses: Partial<Record<Input, Press>> = {}
   const expire = (input: Input) => {
     const press = presses[input]
@@ -106,7 +116,13 @@ export function installFreeDrawIntent(
     const input = event.detail > 0 ? "pointer" : presses.Enter?.control === control ? "Enter" : " "
     const press = presses[input]
     if (input === "pointer" || press?.control === control) delete presses[input]
-    const before = press?.control === control ? press?.account : undefined
+    if (!press || press.control !== control) return "confirm"
+    if (press.shared !== undefined) {
+      const shared = readSharedAccount()
+      if (press.shared?.user !== shared?.user || press.shared?.address !== shared?.address)
+        return "cancel"
+    }
+    const before = press.account
     if (!before || account === undefined) return "confirm"
     if (
       (before.user !== null && before.user !== account?.user) ||
@@ -199,7 +215,7 @@ export function installFreeDrawIntent(
     (event) => {
       if (!event.isPrimary) return
       const control = event.button === 0 && controlOf(event)
-      presses.pointer = control ? { control, account: pressAccount() } : undefined
+      presses.pointer = control ? pressAt(control) : undefined
     },
     capture,
   )
@@ -221,7 +237,7 @@ export function installFreeDrawIntent(
         if (key === "Enter") event.preventDefault()
         return
       }
-      presses[key] = { control, account: pressAccount() }
+      presses[key] = pressAt(control)
       if (key === "Enter") expire(key)
     },
     capture,

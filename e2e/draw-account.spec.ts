@@ -1037,11 +1037,42 @@ test("handles sign-in updates (23)", async ({ page }) => {
   await expect(account(page)).toBeVisible()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+  await expect(fee(page, "/").locator(".sk")).toHaveCount(0)
   await panel(page).press("Enter")
   await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
   await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "hidden")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(chain.calls.sent).toBe(0)
+})
+
+test("handles sign-in updates (24)", async ({ page, context }) => {
+  const chain = testChain({ buyer: a })
+  await serve(page, chain)
+  await installSession(page, alice, null)
+  await page.goto("/?lang=en")
+  await expect(account(page)).toBeVisible()
+
+  const tab = await context.newPage()
+  const { control } = await serve(tab, chain)
+  const calls = await installSession(tab, alice, null)
+  const scripts = Promise.withResolvers<void>()
+  await tab.route("**/_next/static/chunks/*.js", async (route) => {
+    await scripts.promise
+    await route.fallback().catch(() => {})
+  })
+  try {
+    await tab.goto("/market?lang=en", { waitUntil: "commit" })
+    await expect(fee(tab, "/market").locator(".sk")).toHaveCount(1)
+    await drawLink(tab).click({ noWaitAfter: true })
+    await expect(tab).toHaveURL("/?lang=en")
+    scripts.resolve()
+    await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+    await expect(tab.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(chain.calls.sent).toBe(0)
+  } finally {
+    scripts.resolve()
+  }
 })
 
 test.describe(() => {

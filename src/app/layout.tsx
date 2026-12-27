@@ -44,11 +44,11 @@ export default async function Layout({ children }: { children: ReactNode }) {
           dangerouslySetInnerHTML={{
             __html:
               documentMotionScript +
+              menuPressScript +
               headerScrollScript +
               sessionHintScript +
               drawIntentPageScript +
-              freeDrawIntentScript +
-              menuPressScript,
+              freeDrawIntentScript,
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />

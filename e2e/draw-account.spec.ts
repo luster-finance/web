@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
-import { drawIntentKey } from "../src/edition/draw-intent"
+import { drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
@@ -73,7 +73,7 @@ async function leaveAccount(page: Page) {
   await expect(signIn(page)).toBeVisible()
 }
 
-async function changeWallet(page: Page, next: FixtureAccount) {
+async function changeWallet(page: Page, next: FixtureAccount | null) {
   await page.evaluate((next) => {
     localStorage.setItem("privy:draw-account-fixture", JSON.stringify(next))
     window.dispatchEvent(new Event("draw-account-test-changed"))
@@ -827,6 +827,87 @@ for (const from of ["Profile before its scripts", "the opening screen over Gacha
       scripts.resolve()
     }
   })
+
+/** Opens Profile over Gacha and presses its Draw now without letting go. Profile itself arrives with `arrive`. */
+async function holdOverGacha(page: Page) {
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/profile" && url.searchParams.has("_rsc"),
+    async (route) => {
+      await arrival.promise
+      await route.fallback().catch(() => {})
+    },
+  )
+  await page.goto("/?lang=en")
+  await expect(account(page)).toBeVisible()
+  await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+  await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+  await page.locator("[data-route-skeleton] a[data-free-draw]").hover()
+  await page.mouse.down()
+  return async () => {
+    arrival.resolve()
+    await expect(page).toHaveURL("/profile?lang=en")
+    await expect(page.locator("#content > .profile")).toBeAttached()
+  }
+}
+
+for (const [name, next] of [
+  ["sign-in switch", bob],
+  ["sign-out", null],
+] as const)
+  test(`Profile handles ${name}`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: b }))
+    const calls = await installSession(page, alice, null)
+    const arrive = await holdOverGacha(page)
+    if (!next) await arrive()
+    await changeWallet(page, next)
+    await expect(page.locator("html")).toHaveAttribute("data-session", next ? "in" : "out")
+    if (next) await arrive()
+    await page.mouse.up()
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)).toBeNull()
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    expect(calls.logins).toBe(0)
+  })
+
+test("Profile handles a sign-in update", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const arrive = await holdOverGacha(page)
+  await arrive()
+  const opening = page.locator("[data-route-skeleton]")
+  await expect(opening).toBeVisible()
+
+  const tabAccount = () =>
+    page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "null"), tabAccountKey)
+  await changeWallet(page, { ...alice, address: null })
+  await expect.poll(tabAccount).toEqual({ user: alice.id, address: null })
+  await expect(opening).toHaveCount(0)
+  await page.mouse.up()
+  await changeWallet(page, alice)
+  await expect.poll(tabAccount).toEqual({ user: alice.id, address: alice.address })
+
+  await expect(page).toHaveURL("/profile?lang=en")
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)).toBeNull()
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+})
+
+test("a press held over Gacha while Profile arrives draws once with the buyer who pressed", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const arrive = await holdOverGacha(page)
+  await arrive()
+  await page.mouse.up()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+  await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+  expect(control.quoted).toEqual([BigInt(price)])
+})
 
 /** How far the fee's text lies over the end of its own name, and the amounts past either end of their row, in CSS pixels. */
 const crowding = (page: Page) =>

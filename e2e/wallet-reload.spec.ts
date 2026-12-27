@@ -494,6 +494,44 @@ test.describe("on a touch screen", () => {
   })
 })
 
+test.describe("on a touch screen over Gacha", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test("Draw now touched while Profile arrives asks for one signature", async ({
+    browserName,
+    page,
+  }) => {
+    test.skip(browserName !== "chromium", "Only Chromium can hold a touch from a test")
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    const fetched = Promise.withResolvers<void>()
+    const arrive = await holdProfile(page, fetched.resolve)
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    await fetched.promise
+    const { x, y, width, height } = (await profile(page)
+      .getByRole("link", { name: "Draw now", exact: true })
+      .boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+    // At once: a touch held for half a second is a long press, which opens no link.
+    arrive()
+    await page.locator("#content > .profile").waitFor({ state: "attached" })
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+})
+
 // A press on the screen that the Profile menu opens over Gacha, before Profile itself arrives.
 async function pressOverGacha(page: Page, clickCount = 1) {
   await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
@@ -679,6 +717,170 @@ for (const funded of [true, false])
       funded ? { connects: 2, signatures: 1 } : { connects: 1, signatures: 0 },
     )
   })
+
+/** Keeps Profile on its way, also when Gacha asks for it ahead of the press, until the returned function runs. */
+async function holdProfile(page: Page, fetched?: () => void) {
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/profile" && url.searchParams.has("_rsc"),
+    async (route) => {
+      const response = fetched ? await route.fetch() : undefined
+      fetched?.()
+      await arrival.promise
+      await (response ? route.fulfill({ response }) : route.fallback()).catch(() => {})
+    },
+  )
+  return arrival.resolve
+}
+
+for (const width of [1440, 390]) {
+  /** Opens Profile over Gacha and moves the pointer onto its Draw now. Profile itself arrives with `arrive`. */
+  async function aimOverGacha(
+    page: Page,
+    prepare?: (site: Site) => void | Promise<void>,
+    from = "/?lang=en",
+  ) {
+    await page.setViewportSize({ width, height: 844 })
+    const site = await setup(page)
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await prepare?.(site)
+    const release = await holdProfile(page)
+    await page.goto(from)
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).hover()
+    await expect(page).toHaveURL(from)
+    const arrive = async () => {
+      release()
+      await expect(page).toHaveURL("/profile?lang=en")
+      await expect(page.locator("#content > .profile")).toBeAttached()
+    }
+    return { ...site, arrive }
+  }
+  const settledProfile = async (page: Page) => {
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+    await expect(page.locator("#content")).not.toHaveAttribute("data-pending")
+    await expect(profile(page)).toHaveCount(1)
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    await expect(balance(page)).toBeVisible()
+    await expect(page.getByRole("radio", { name: "Coins", exact: true })).toBeChecked()
+  }
+
+  test(`Draw now held over Gacha while Profile arrives asks for one signature at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, arrive } = await aimOverGacha(page)
+    await page.mouse.down()
+    await arrive()
+    expect(requests.signatures).toBe(0)
+    await page.mouse.up()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+  test(`a second Draw now after the press held over Gacha asks for no second signature at ${width}px`, async ({
+    page,
+  }) => {
+    // Start at a distinct URL so the initial document cannot supply the next Gacha payload.
+    // Intercept the prefetch too, so both presses land before Gacha.
+    const gacha = Promise.withResolvers<void>()
+    const asked = Promise.withResolvers<void>()
+    const { control, requests, arrive } = await aimOverGacha(
+      page,
+      async () => {
+        await page.route(
+          (url) => url.pathname === "/" && url.searchParams.has("_rsc"),
+          async (route) => {
+            asked.resolve()
+            await gacha.promise
+            await route.fallback().catch(() => {})
+          },
+        )
+      },
+      "/?lang=en&from=menu",
+    )
+    const pressId = () =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null")?.id)
+    await page.mouse.down()
+    await arrive()
+    await page.mouse.up()
+    await expect.poll(pressId).toBeTruthy()
+    const first = await pressId()
+    await settledProfile(page)
+    await expect(page).toHaveURL("/profile?lang=en")
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).click()
+    await expect.poll(async () => ![undefined, first].includes(await pressId())).toBe(true)
+    expect(requests.signatures).toBe(0)
+    await asked.promise
+    gacha.resolve()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+
+  test(`Draw now over Gacha released outside after Profile arrives does nothing at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, arrive } = await aimOverGacha(page)
+    await page.mouse.down()
+    await arrive()
+    const opening = page.locator('[data-route-skeleton="/profile"]')
+    await expect(opening.getByRole("radio", { name: "Coins", exact: true })).toBeChecked()
+    await expect(opening.locator("#p-pulls")).toBeHidden()
+    await page.mouse.move(width / 2, 90)
+    await page.mouse.up()
+    await settledProfile(page)
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    expect(requests).toEqual({ connects: 1, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+  })
+
+  if (width === 1440)
+    test("Profile becomes usable if the window loses focus during a press", async ({ page }) => {
+      const { control, requests, arrive } = await aimOverGacha(page)
+      await page.mouse.down()
+      await arrive()
+      await expect(page.locator('[data-route-skeleton="/profile"]')).toBeVisible()
+      // Leaving the window may deliver blur without a pointerup.
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+      await settledProfile(page)
+      expect(requests).toEqual({ connects: 1, signatures: 0 })
+      expect(control.asked.quote).toBeUndefined()
+    })
+
+  for (const reason of ["closed", "short of SOL"] as const)
+    test(`Draw now held over Gacha while Profile arrives opens no wallet when the draw is ${reason} at ${width}px`, async ({
+      page,
+    }) => {
+      const { control, requests, arrive } = await aimOverGacha(page, ({ control }) => {
+        if (reason === "closed") control.intake = "stopped"
+        else control.balance = 0
+      })
+      await page.mouse.down()
+      await arrive()
+      await page.mouse.up()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toHaveCount(
+        reason === "short of SOL" ? 1 : 0,
+      )
+      await expect(draw(page)).toHaveText(reason === "closed" ? "Not open now" : "Draw now")
+      await page.waitForTimeout(500)
+      expect(requests).toEqual({ connects: 1, signatures: 0 })
+      expect(control.asked.quote).toBeUndefined()
+    })
+}
 
 for (const change of ["30 seconds pass", "the buyer signs out"] as const)
   test(`Draw now over Gacha starts no draw when ${change} before its module`, async ({ page }) => {

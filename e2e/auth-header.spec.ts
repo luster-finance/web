@@ -419,24 +419,67 @@ for (const held of [undefined, "mouse", "finger"] as const) {
     await openDeposit(page, "en", "pointer")
     await depositSheet(page, "en").getByRole("button", { name: "Copy address" }).click()
     await expect(page.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
-    // Hold the exit where it starts, so the tap lands inside it at any machine speed.
-    await page.evaluate(() => {
-      const hold = () => {
-        const sheet = document.querySelector("dialog.sheet[data-closing]")
-        if (!sheet) return requestAnimationFrame(hold)
-        for (const motion of sheet.getAnimations({ subtree: true }))
-          if (motion instanceof CSSTransition) motion.pause()
-      }
-      requestAnimationFrame(hold)
+    const exit = await depositSheet(page, "en").evaluateHandle((element) => {
+      const sheet = element as HTMLDialogElement
+      const motions: CSSTransition[] = []
+      const paused = new Promise<boolean>((resolve) => {
+        const requested = new WeakSet<CSSTransition>()
+        const hold = () => {
+          if (!sheet.open || !sheet.isConnected) return resolve(false)
+          const transitions = sheet.getAnimations({ subtree: true })
+          const surface = transitions.find(
+            (motion): motion is CSSTransition =>
+              motion instanceof CSSTransition &&
+              motion.transitionProperty === "transform" &&
+              (motion.effect as KeyframeEffect | null)?.target === sheet,
+          )
+          const backdrop = transitions.find(
+            (motion): motion is CSSTransition =>
+              motion instanceof CSSTransition &&
+              motion.transitionProperty === "opacity" &&
+              (motion.effect as KeyframeEffect | null)?.pseudoElement === "::backdrop",
+          )
+          for (const motion of [surface, backdrop]) {
+            if (!motion || requested.has(motion)) continue
+            motion.pause()
+            requested.add(motion)
+          }
+          if (
+            surface?.playState === "paused" &&
+            !surface.pending &&
+            backdrop?.playState === "paused" &&
+            !backdrop.pending
+          ) {
+            motions.push(surface, backdrop)
+            return resolve(true)
+          }
+          requestAnimationFrame(hold)
+        }
+        // Observe Escape before sending it, and keep sampling until both pauses take effect.
+        const closing = new MutationObserver(() => {
+          closing.disconnect()
+          hold()
+        })
+        closing.observe(sheet, { attributeFilter: ["data-closing"] })
+      })
+      return { sheet, motions, paused }
     })
     await page.keyboard.press("Escape")
+    expect(
+      await exit.evaluate(({ paused }) => paused),
+      "Add SOL exit and backdrop are paused",
+    ).toBe(true)
     const closing = page.locator("dialog.sheet[data-closing]")
     const button = closing.locator(".operation-toast").getByRole("button", { name: "Close" })
-    const presses = await button.evaluateHandle((element) => {
-      const count = { value: 0 }
-      element.addEventListener("click", () => count.value++)
-      return count
-    })
+    const presses = await button.evaluateHandle((element, { sheet }) => {
+      const clicks = { count: 0, whileClosing: false }
+      element.addEventListener("click", () => {
+        clicks.count++
+        clicks.whileClosing =
+          sheet.open && sheet.hasAttribute("data-closing") && sheet.contains(element)
+      })
+      return clicks
+    }, exit)
     if (held) {
       await button.hover()
       const { x, y, width, height } = (await button.boundingBox())!
@@ -447,22 +490,23 @@ for (const held of [undefined, "mouse", "finger"] as const) {
           touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
         })
       else await page.mouse.down()
-      await closing.evaluate(async (sheet) => {
-        const motions = sheet.getAnimations({ subtree: true })
-        for (const motion of motions) if (motion instanceof CSSTransition) motion.finish()
-        // Time for the page to take the sheet away.
-        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
+      await exit.evaluate(async ({ motions }) => {
+        for (const motion of motions) motion.finish()
+        await Promise.all(motions.map((motion) => motion.finished))
+        // Give the sheet a rendering opportunity while the pointer is still down.
+        await new Promise(requestAnimationFrame)
       })
+      await expect(closing).toBeVisible()
       if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
       else await page.mouse.up()
     } else await button.click()
-    await expect.poll(() => presses.evaluate((count) => count.value)).toBe(1)
+    await expect.poll(() => presses.jsonValue()).toEqual({ count: 1, whileClosing: true })
     await expect(page.locator(".operation-toast")).toHaveCount(0)
     if (!held) {
       // Dismissing the notice does not cut the exit short.
       await expect(closing).toBeVisible()
-      await closing.evaluate((sheet) => {
-        for (const motion of sheet.getAnimations({ subtree: true })) motion.play()
+      await exit.evaluate(({ motions }) => {
+        for (const motion of motions) motion.play()
       })
     }
     await expect(page.locator("dialog.sheet")).toHaveCount(0)

@@ -4,6 +4,7 @@ import {
   discardLinkedDraw,
   drawAccountKey,
   drawIntentKey,
+  tabAccountKey,
   type DrawAccount,
   type drawTab,
   type LinkedDraw,
@@ -41,11 +42,12 @@ export function primeLinkedDrawAudio() {
 export const drawIntentSettings = {
   key: drawIntentKey,
   accountKey: drawAccountKey,
+  tabAccountKey,
   accountAtDrawPress,
 }
 
 export function installFreeDrawIntent(
-  { key, accountKey, accountAtDrawPress }: typeof drawIntentSettings,
+  { key, accountKey, tabAccountKey, accountAtDrawPress }: typeof drawIntentSettings,
   readAccount?: () => DrawAccount | null | undefined,
   readAmounts?: (button: Element) => ShownDrawAmounts | undefined,
 ) {
@@ -93,15 +95,21 @@ export function installFreeDrawIntent(
         !doc.linkedDrawAccount &&
         (hint === "out" ||
           (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
+      const tabAccount: DrawAccount | null | undefined =
+        doc.tabAccount === undefined
+          ? (JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null") ?? undefined)
+          : doc.tabAccount
       const account = accountAtDrawPress(
         live,
         live === undefined ? localStorage.getItem(accountKey) : null,
         guestBeforeShell,
+        tabAccount,
       )
       const intent: LinkedDraw = {
         id: crypto.randomUUID(),
         at: Date.now(),
         account: account ?? null,
+        tabAccount,
         ...(account === undefined && { noticeOnly: true }),
         shown: doc.linkedDrawAmounts?.(link),
         source: location.href,
@@ -171,4 +179,4 @@ export function installFreeDrawIntent(
   return doc.stopFreeDraw
 }
 
-export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`
+export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},tabAccountKey:${JSON.stringify(tabAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`

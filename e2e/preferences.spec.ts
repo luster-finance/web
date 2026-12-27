@@ -8,7 +8,7 @@ import { sol } from "../src/gacha/purchase-view"
 import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
-import { openLanguageMenu } from "./site-menu"
+import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
 import { test } from "./test"
 import { injectWallet } from "./wallet"
 
@@ -34,7 +34,7 @@ test("keyboard focus moves from sign in to the language menu and back", async ({
     await expect(menu).toHaveAttribute("aria-expanded", "true")
     await expect(menu).toHaveCSS("border-top-width", "0px")
     await expect(menu).toHaveCSS("box-shadow", "none")
-    await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused()
+    await expect(page.getByRole("menuitem", { name: /^Docs/ })).toBeFocused()
     await page.keyboard.press("Escape")
     await expect(menu).toHaveAttribute("aria-expanded", "false")
     await expect(menu).toBeFocused()
@@ -58,9 +58,8 @@ displayTest(
     await page.goto(displayURL + "/?lang=en")
     const trigger = page.getByRole("button", { name: "Menu", exact: true })
     const panel = page.getByRole("menu", { name: "Menu", exact: true })
-    await openLanguageMenu(page)
-    const firstChoice = panel.getByRole("menuitem", { name: "日本語", exact: true })
-    await expect(firstChoice).toBeFocused()
+    await openMenu(page)
+    await expect(panel.getByRole("menuitem", { name: /^Docs/ })).toBeFocused()
     await panel.evaluate(
       (element, markup) => element.insertAdjacentHTML("beforeend", markup),
       fixture,
@@ -80,7 +79,7 @@ displayTest(
         await page.keyboard.press("ArrowUp")
         await expect(link).toBeFocused()
       } else {
-        await openLanguageMenu(page)
+        await openMenu(page)
       }
       const [popup] = await Promise.all([
         context.waitForEvent("page"),
@@ -222,7 +221,7 @@ displayTest(
 )
 
 displayTest(
-  "the keyboard opens directly on the available languages and can select with Enter or Space",
+  "the keyboard reaches the languages in the menu and can select with Enter or Space",
   async ({ browser, displayURL }) => {
     const context = await browser.newContext({
       baseURL: displayURL,
@@ -242,15 +241,24 @@ displayTest(
     await expect(trigger).toHaveAttribute("aria-expanded", "true")
     const menu = page.getByRole("menu")
     const rows = menu.getByRole("menuitem")
-    await expect(menu.getByRole("group", { name: "언어" })).toBeVisible()
-    await expect(rows).toHaveText(["English", "日本語", "简体中文"])
+    const language = languageRow(page)
+    const choices = menu.getByRole("group", { name: "언어" }).getByRole("menuitem")
     await expect(rows.first()).toBeFocused()
+    // The closed languages are not among the rows that keys reach.
     await page.keyboard.press("ArrowUp")
-    await expect(rows.last()).toBeFocused()
+    await expect(language).toBeFocused()
+    await expect(language).toHaveAttribute("aria-expanded", "false")
+    await expect(choices).toHaveCount(0)
     await page.keyboard.press("ArrowDown")
     await expect(rows.first()).toBeFocused()
     await page.keyboard.press("End")
-    await expect(rows.last()).toBeFocused()
+    await expect(language).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(language).toHaveAttribute("aria-expanded", "true")
+    await expect(language).toBeFocused()
+    await expect(choices).toHaveText(["English", "日本語", "简体中文"])
+    await page.keyboard.press("End")
+    await expect(choices.last()).toBeFocused()
     await page.keyboard.press("Enter")
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN")
     await expect(page.locator("h1")).toHaveText("Luster Coin Pack")
@@ -260,8 +268,12 @@ displayTest(
     await expect(trigger).toBeFocused()
     await trigger.press("ArrowDown")
     await expect(rows.first()).toBeFocused()
+    await page.keyboard.press("End")
+    await expect(language).toHaveAttribute("aria-expanded", "false")
+    await page.keyboard.press("Space")
     await page.keyboard.press("ArrowDown")
-    await expect(rows.nth(1)).toBeFocused()
+    await page.keyboard.press("ArrowDown")
+    await expect(menu.getByRole("menuitem", { name: "日本語" })).toBeFocused()
     await page.keyboard.press("Space")
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
@@ -279,7 +291,8 @@ displayTest(
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
     await trigger.click()
-    await page.locator("h1").click()
+    // The heading is behind the menu here, so the press lands on the empty middle of the header.
+    await page.locator(".bar").click({ position: { x: 150, y: 20 } })
     await expect(menu).toBeHidden()
     await expect(trigger).toBeFocused()
     const cookies = await context.cookies()
@@ -303,15 +316,15 @@ displayTest(
     await page.goto(displayURL + "/?lang=en")
     const trigger = page.getByRole("button", { name: "Menu", exact: true })
     await expect(trigger).toHaveAttribute("aria-controls", "site-menu-panel")
-    await openLanguageMenu(page)
+    await openMenu(page)
     const menu = page.getByRole("menu", { name: "Menu", exact: true })
-    await expect(menu.getByRole("menuitem")).toHaveCount(3)
+    await expect(menu.getByRole("menuitem")).toHaveCount(5)
     for (const row of await menu.getByRole("menuitem").all())
       expect(await row.evaluate((el: HTMLElement) => el.offsetHeight)).toBe(56)
     await expect(menu).toHaveCSS("transform", "none")
     const [button, panel] = [await trigger.boundingBox(), await menu.boundingBox()]
     expect(panel!.x + panel!.width).toBeCloseTo(button!.x + button!.width, 0)
-    expect(panel!.width).toBe(240)
+    expect(panel!.width).toBe(320)
     expect(panel!.y).toBeGreaterThan(button!.y + button!.height)
     await page.mouse.click(4, 24)
     await expect(menu).toBeHidden()
@@ -479,6 +492,45 @@ test("each Japanese chart range keeps space around its full label", async ({ pag
     }
   }
 })
+
+// If this breaks, the page shows one coin in two currencies, and a buyer can misread its price.
+displayTest(
+  "changing the language rewrites the price chart as a reload shows it, in the chosen range",
+  async ({ page, displayURL }) => {
+    await page.clock.setFixedTime("2026-12-20T03:00:00Z")
+    // The chart draws sample prices. Nothing here needs the index.
+    await page.route("**/api/v3/**", (route) => route.fulfill({ status: 503, json: {} }))
+    const chart = page.getByRole("figure")
+    const open = async (locale: string) => {
+      await page.goto(`${displayURL}/coins/51?lang=${locale}`)
+      await chart.locator(".chart-ranges button").first().click()
+    }
+    const read = () =>
+      chart.evaluate((figure) => ({
+        name: figure.ariaLabel,
+        text: [
+          ...figure.querySelectorAll(".chart-read, .chart-ref, .chart-gutter span, .chart-foot"),
+        ].map((part) => part.textContent),
+        range: figure.querySelector("[aria-pressed=true]")?.textContent,
+      }))
+    const values = { en: "$11.00", ja: "￥2,000", "zh-CN": "CN¥80.00", ko: "₩15,000" }
+    const reloaded: Record<string, unknown> = {}
+    for (const [locale, value] of Object.entries(values)) {
+      await open(locale)
+      await expect(chart.locator(".chart-ref")).toContainText(value)
+      reloaded[locale] = await read()
+    }
+    await open("en")
+    const line = (await chart.locator(".chart-line").elementHandle())!
+    for (const locale of ["ko", "ja", "zh-CN", "en"]) {
+      await openLanguageMenu(page)
+      await page.locator(`#site-menu-panel [role=menuitem][lang="${locale}"]`).click()
+      await expect(page.locator("html")).toHaveAttribute("lang", locale)
+      expect(await read()).toEqual(reloaded[locale])
+    }
+    expect(await line.evaluate((path) => path.isConnected)).toBe(true)
+  },
+)
 
 test("the coin sheet keeps both mobile gutters in every language", async ({ page }) => {
   for (const width of [360, 390]) {

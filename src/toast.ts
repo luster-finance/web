@@ -29,12 +29,12 @@ type Entry = {
 }
 
 const entries: Entry[] = []
-const headerMenus = ".account > .account-menu:not([data-closing]), .site-menu-panel[data-open]"
+const headerMenu = () => document.querySelector<HTMLElement>(".site-menu-panel[data-open]")
 const phone = () => matchMedia("(max-width: 639px)").matches
 let stack: HTMLElement | undefined
 let layoutEvents: AbortController | undefined
 let observer: ResizeObserver | undefined
-let observed: Element[] = []
+let observed: Element | null = null
 
 function position(stack: HTMLElement, sheet: HTMLDialogElement | undefined) {
   const host = sheet ?? document.getElementById("operation-notices")
@@ -75,6 +75,21 @@ function sheetSpace(stack: HTMLElement, sheet: HTMLDialogElement) {
   }
 }
 
+/** Notices go below the open menu, down to the phone's tab bar or the end of the screen. */
+function menuSpace(stack: HTMLElement, menu: HTMLElement) {
+  const header = menu.offsetParent?.getBoundingClientRect().top ?? 0
+  const gap = phone() ? 8 : 12
+  const tabs = document.getElementById("main-navigation")
+  const end =
+    tabs && getComputedStyle(tabs).position === "fixed"
+      ? tabs.getBoundingClientRect().top
+      : document.documentElement.clientHeight
+  return {
+    down: Math.max(0, header + menu.offsetTop + menu.offsetHeight + gap - stack.offsetTop),
+    limit: end - gap,
+  }
+}
+
 function layout() {
   if (!stack) return
   if (!entries.length) {
@@ -82,36 +97,27 @@ function layout() {
     stack = undefined
     layoutEvents?.abort()
     observer?.disconnect()
-    observed = []
+    observed = null
     return
   }
   const sheet = topSheet()
-  const menus = sheet ? [] : Array.from(document.querySelectorAll<HTMLElement>(headerMenus))
-  const targets = sheet ? [sheet] : menus
-  if (targets.length !== observed.length || targets.some((target, i) => target !== observed[i])) {
+  const menu = sheet ? null : headerMenu()
+  const target = sheet ?? menu
+  if (target !== observed) {
     observer?.disconnect()
-    for (const target of targets) observer?.observe(target)
-    observed = targets
+    if (target) observer?.observe(target)
+    observed = target
   }
-  const mobile = phone()
   const focused = document.activeElement
   position(stack, sheet)
   const top = stack.offsetTop
   const space = sheet && sheetSpace(stack, sheet)
-  const lowestMenu = Math.max(
-    top,
-    ...menus.map(
-      (menu) =>
-        (menu.offsetParent?.getBoundingClientRect().top ?? 0) + menu.offsetTop + menu.offsetHeight,
-    ),
-  )
-  stack.toggleAttribute("data-header-menu", menus.length > 0)
+  const below = menu && menuSpace(stack, menu)
+  const down = below?.down ?? 0
+  stack.toggleAttribute("data-header-menu", !!menu)
   stack.toggleAttribute("data-sheet-offset", !!space?.shift)
   stack.style.setProperty("--toast-x", `${space?.shift ?? 0}px`)
-  stack.style.setProperty(
-    "--toast-y",
-    `${menus.length ? lowestMenu + (mobile ? 8 : 12) - top : 0}px`,
-  )
+  stack.style.setProperty("--toast-y", `${down}px`)
   const candidates = entries.slice(0, 3)
   const tops = new Map(
     candidates
@@ -125,12 +131,12 @@ function layout() {
     if (child !== element) stack.insertBefore(element, child)
     child = element.nextElementSibling
   }
-  const limit = space?.limit
+  const limit = below?.limit ?? space?.limit
   const overflow =
     limit === undefined
       ? -1
       : candidates.findIndex(({ element }) => {
-          const start = top + element.offsetTop
+          const start = top + down + element.offsetTop
           return start < (space?.end ?? Infinity) && start + element.offsetHeight > limit
         })
   const visible = overflow === -1 ? candidates : candidates.slice(0, overflow)
@@ -139,7 +145,7 @@ function layout() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
   for (const { element, motion } of visible) {
     const top = tops.get(element)
-    if (top === undefined || reduced || limit !== undefined) continue
+    if (top === undefined || reduced || space?.limit !== undefined) continue
     const previous = element.getAnimations().find((animation) => animation.id === "toast-stack")
     previous?.cancel()
     const delta = top - element.getBoundingClientRect().top
@@ -283,7 +289,7 @@ export function showToast({
   for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"])
     element.addEventListener(event, () => queueMicrotask(syncTimer))
   element.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || document.querySelector(headerMenus)) return
+    if (event.key !== "Escape" || headerMenu()) return
     event.preventDefault()
     event.stopPropagation()
     dismiss()
@@ -305,7 +311,7 @@ export function showToast({
     }
   }
   ready = true
-  if (topSheet()) layout()
+  if (topSheet() || headerMenu()) layout()
   else syncVisibility()
   return remove
 }

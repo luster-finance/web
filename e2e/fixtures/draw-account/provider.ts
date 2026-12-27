@@ -15,7 +15,7 @@ function update() {
   const wallet = account?.address ? connectedWallet(account.address, "Test embedded wallet") : null
   publishProviderSession(
     {
-      ready: true,
+      ready: !sessionStorage.getItem("draw-account-loading"),
       authenticated: !!account,
       user: account ? { id: account.id, email: `${account.id}@example.test` } : null,
       onlyEmbeddedWallets: !!account,

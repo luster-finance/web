@@ -33,6 +33,8 @@ WebKit はページを離れ始めると、取得中の JS を取り消す。Rea
 
 Gacha、Market、Profile の RSC は URL、言語、為替レート、抽選の代金だけで決まり、利用者の情報を含まない。`ShellControls` が起動後と画面の確定後に3画面を `router.prefetch(…, { kind: "full" })` で先読みし、Vinext がブラウザのメモリに5分間保持する。キーは `lang` を含む URL。期限が切れると、表示中のタブだけが取り直す。応答の `Cache-Control: private, no-store` は変えていない。
 
+Gacha と Market は、画面に入るカードと、その下150pxまでのカードのコイン詳細も先読みする（`src/edition/coin-grid.ts`）。Gacha の待機動画は約800KBあり、同時に読むと詳細の応答を数百ミリ秒待たせる。そのため動画の `autoplay` は HTML に書かず、最初の詳細の先読みが終わった後に `src/edition/market.ts` が付ける。詳細の応答が返らないときも、先読みを始めて3秒たつと付ける（`DETAILS_WAIT_MS`）。先読みの終わりは、`scripts/vinext-route-commit.ts` が `lusterPrefetchSettled` で知らせる。
+
 メニューを押すと、`src/menu-press.ts` が選択表示を移し、`src/page-frame.tsx` が目的の画面の最初の部分を Worker と同じ部品で描く。ルーターも同じ押下で動き出す。React は最初の部分をそのクリックの終わりに描き、ルーターの画面は分割して描くため、最初の部分が次のフレームに出る。ルーターの最初の移動だけは、そのコードを初めて実行してフレームを遅らせるため、フレームの後に始める。全体を確定すると同じ位置で入れ替わる。それまでに別のタブを押すと前の押下は取り消され、戻る操作では最初に押した時点のスクロール位置に戻る。画面の撮影が最初のフレームを遅らせるため、メニューの移動では View Transition を使わない。押下中に読み込みが終わった元の画面のモジュールは、文書全体から要素を探すため最初の画面にも作用してしまう。そこで押下が取り消されるまで待ち、画面が確定した場合は実行しない。先読みはページのモジュールが動き始めてから始める（モジュールのない画面では起動時から）。
 
 起動が終わる前の押下は、ブラウザが文書ごと移動する。`<head>` に埋め込む `src/menu-press-entry.ts` が、React より先にクリックを受け取り、押したリンクに `data-opening` を付けて次のページまで選択中の見た目にする。`aria-current` は変えない。WebKit は移動を始めると次のページまで画面を描かないため、クリックをいったん止め、印を1コマ描いてから同じリンクを押し直す。先の押下で移動がもう始まっている時は、描画を待たずにそのまま移動する。`ShellControls` がクリックを受け取り始めると `#main-navigation` に `data-routed` を付け、その後の押下は `src/menu-press.ts` だけが扱う。ページが来ないときは次の合図で外す。
@@ -87,7 +89,7 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 
 抽選の状態はオンチェーンのチケットと証明の記録にある。ブラウザには、送信する前に署名と有効期限を保存し(`src/gacha/purchase-record.ts`)、再読み込みの後は同じ購入を読み直す。届いた結果が保存済みで未表示なら、その結果から開封を続ける。結果を表示したら、結果の保存と進行中の記録の解除を1回の書き込みで行う。記録の更新は、タブをまたいで1つずつ行う。更新用の短いWeb Lockは、署名が終わるまで持つ購入のロックとは別で、署名待ちの間も別のタブが結果と返金を保存できる。Safariでは書き込みがほかのタブへ遅れて届くため、書いた後も100ミリ秒だけロックを持つ。
 
-取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。値がチェーンに残るのは約3分間なので、終わらなければ「照合していない」で確定する。
+取引に混ぜたブロックの値は、精算の後に2つの RPC の値と照合する(`src/gacha/block-value.ts`)。答えた RPC には聞き直さず、読めなかった RPC だけに約15秒おきに最大6回まで聞く。値がチェーンに残るのは約3分間なので、どちらかが答えていれば、消えた後は聞かない。終わらなければ未照合(`unchecked`)で確定する。
 
 ### 抽選の見積もり
 
@@ -141,12 +143,12 @@ bun scripts/import-contracts-sdk.ts <contracts の clone> <コミット>
 
 ドラフトPRでは変更判定、ビルド、テスト、PRプレビュービルドを省き、必須の`check`は「ドラフトPRのため検査していません。」と表示して失敗する。レビュー可能にすると、その時点のコミットで変更に応じた検査とプレビュービルドが始まる。ドラフトに戻すと実行中のPR検査、プレビュービルド、ラベルから起動した全検査を取り消す。
 
-| 段階 | 変更対象                                                                                                                  | 検査                                                                                                                      |
-| ---- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                              | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
-| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、言語メニューとサイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
-| 3    | 購入、署名、サインインなど                                                                                                | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
-| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                                | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
+| 段階 | 変更対象                                                                                                    | 検査                                                                                                                      |
+| ---- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1    | 許可したCSS、翻訳、ブランド画像、`docs/`のMarkdown、`README.md`、`AGENTS.md`                                | `static`と`build`。`static`では購入状態の翻訳、価格、入金ボタンとリンクの案内も確認                                       |
+| 2    | デモ取引、Marketと404のページ、コイン写真の読み込み、サイトリンク、`tests/`の単体試験(判定自体の試験を除く) | `static`、`build`、`unit`と、変更したファイルに対応する公開WorkerのE2E(`related`)。段階2の変更が単体試験だけならE2Eは省く |
+| 3    | 購入、署名、サインイン、ヘッダーのメニューなど                                                              | `static`、`build`、`unit`、全E2E。独立レビューが必要なことを`check`のログとサマリーに表示                                 |
+| 4    | 上記以外、依存、DB、契約、CI自体、判定不能                                                                  | 段階3と同じ全検査。契約または段階3の変更を含む場合はレビューの案内を残す                                                  |
 
 購入画面にも影響するCSSや文言を変えたときは、PRに`full-e2e`ラベルを付ける。レビュー可能なPRでは[ラベル用ワークフロー](../.github/workflows/full-e2e.yml)が同じコミットで全検査を起動する。この追加検査が起動した場合は、通常の`check`と追加の`full-e2e / check`の両方が成功してからマージする。待機中・実行中のジョブが1つでもあればマージしない。ラベルを付けたドラフトをレビュー可能にするか、レビュー可能なPRにラベルを残したままpushすると、通常の`check`で全検査が走る。他のラベルは検査に影響しない。見た目の変更でも、許可リストにないコンポーネントやE2Eの変更を含めると全検査になる。
 
@@ -187,7 +189,7 @@ Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-previ
 [Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
 
 - SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
-- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/i18n/switcher.tsx`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
+- spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/site-menu.ts`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。
 - `build`は、公開ビルドの`public`か、`/design-review`を使うspec向けの`design-review`を選ぶ。`design-review`は両方のコミットに`scripts/design-review/wrangler.pack.jsonc`が要る。`pr-preview`、`draw-account`、`wallet-reload`のビルド、localnet、Devnetの実取引には対応しない。
 - `public`は公開アセット`/brand/favicon.svg`の応答で起動を確認する。`design-review`は`/design-review`を使う。
 - 試験の失敗は結果として表に出し、jobは成功のままにする。入力、ビルド、起動、撮影の失敗と、動いた試験が0件の場合はjobを失敗にする。
@@ -225,6 +227,6 @@ bunx wrangler r2 bucket lifecycle list luster-client-sourcemaps
 
 ### 確認
 
-`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/i18n/switcher.tsx` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
+`BASE_URL=<固定プレビューURL> bunx playwright test client-errors.spec.ts --project=desktop-chromium` は新規 Chromium で合成例外を発生させ、Envelope の送信先・応答・イベント ID・操作順序を確認する。同じコマンドに `OLD_CLIENT_URL=<以前の固定プレビューURL>` を付けると、以前の HTML と JS を現在のオリジンで読み込み、現在の Worker に送る。Cloudflare の Version URL は Workers Logs の対象外。固定 URL でブラウザ送信を確認した後、同じ version ID を配信する専用プレビュー Worker の通常 URL でも実行する。そちらの React 境界の TypeError の ID を Workers Logs で引き、`src/site-menu.ts` の focus 呼び出しの位置を照合する。生成フレームの URL に `.map` を付けて直接 GET し、404 を確認する。[Cloudflare の Version URL の制限](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/#limitations)
 
 マージ後は配信担当者が、本番に配信したバージョンと release を記録し、Market と Profile の本文・コンソール・ネットワークを確認する。本番で自然発生した最初のイベントの ID・復元位置・操作順序を Logs と照合する。合成例外による検証は固定プレビューで実行できる。

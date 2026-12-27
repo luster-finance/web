@@ -6,6 +6,7 @@ import {
   discardLinkedDraw,
   rememberDrawAccount,
   rememberLinkedDrawWallet,
+  rememberTabAccount,
 } from "./edition/draw-intent"
 import {
   drawIntentSettings,
@@ -37,6 +38,9 @@ export function mountShellControls() {
     buyerId = nextBuyerId
     rememberSession(authenticated)
     const account = walletScope()
+    rememberTabAccount(
+      account ?? (authenticated ? { user: user?.id ?? null, address: null } : null),
+    )
     if (account) rememberLinkedDrawWallet(account)
     if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })

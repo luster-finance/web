@@ -19,7 +19,12 @@ import {
 } from "./motion-recorder"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
-import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
+import {
+  languageRow,
+  openLanguageMenu,
+  pressVisibleMenuControl,
+  readMenuPosition,
+} from "./site-menu"
 import { test } from "./test"
 
 type MenuPath = "/" | "/market" | "/profile"
@@ -367,6 +372,15 @@ function expectCleanFrames(frames: Frame[], destination: string) {
   expect(frames.at(-1)!.heads).toEqual([destination])
 }
 
+// Chromium's compositor sets a fade's start, and the page's rounded clock can read under 0.1 ms before it for one frame.
+// That frame computes the unfaded opacity 1, but the screen never shows it (#210). WebKit gets no such allowance.
+const beforeStart = ({ opacity, fadeClock }: Frame) =>
+  test.info().project.use.defaultBrowserType === "chromium" &&
+  opacity === 1 &&
+  fadeClock !== null &&
+  fadeClock < 0 &&
+  fadeClock > -0.1
+
 // The new body is readable from its first frame at 40% and reaches full strength without moving.
 function expectFade(
   { frames, fades, paint }: { frames: Frame[]; fades: number[]; paint?: Paint },
@@ -378,9 +392,11 @@ function expectFade(
   const arrived = frames.filter((frame) => frame.heads[0] === destination)
   const first = arrived[0]!
   expect(first.opacity).toBeGreaterThanOrEqual(0.4)
+  const judged = arrived.filter((frame) => !beforeStart(frame))
+  expect(arrived.length - judged.length, "frames before the start").toBeLessThanOrEqual(1)
   // WebKit can round computed opacity to 1 before the animation finishes.
   // Check translucency on every early sample, including the first if it arrives in time.
-  for (const frame of arrived)
+  for (const frame of judged)
     if (frame.fadeTime !== null && frame.fadeTime < 100) expect(frame.opacity).toBeLessThan(1)
   // The fade as the browser computes it; the painted frames below show it runs from there to full strength.
   expect(first.animation).toMatch(
@@ -391,24 +407,27 @@ function expectFade(
         : /^route-enter-[ab] 0\.12s cubic-bezier\(0\.23, 1, 0\.32, 1\)$/,
   )
   if (menu) expect(arrived.at(-1)!.opacity).toBe(1)
-  for (const frame of arrived) expect(frame.filter).toBe("none")
+  for (const frame of arrived) {
+    expect(frame.filter).toBe("none")
+    expect(frame.transform).toBe("none")
+    expect(frame.snapshot).toBeNull()
+  }
   expect(
-    arrived.find((frame) => frame.opacity === 1),
+    judged.find((frame) => frame.opacity === 1),
     "reaches full opacity",
   ).toBeDefined()
   const samples = JSON.stringify(
-    arrived.map(({ t, opacity, filter, fadeTime, opening }) => ({
+    arrived.map(({ t, opacity, filter, fadeTime, fadeClock, opening }) => ({
       t,
       opacity,
       filter,
       fadeTime,
+      fadeClock,
       opening,
     })),
   )
   const said = paint ? `${paint.verdict} (${paint.detail}) ` : ""
-  for (const [index, frame] of arrived.entries()) {
-    expect(frame.transform).toBe("none")
-    expect(frame.snapshot).toBeNull()
+  for (const [index, frame] of judged.entries()) {
     // Never below the strongest frame so far, within half an 8-bit step: WebKit's computed opacity wobbles by up
     // to 0.00024 near the end, while a second fade drops back toward 0.4. One value may fall as the fade ends, but only
     // when the pictures show that the page did not.
@@ -417,7 +436,7 @@ function expectFade(
       !(frame === paint?.frame && (paint.verdict === "not fainter" || unanswered(paint)))
     )
       expect(frame.opacity, said + samples).toBeGreaterThanOrEqual(
-        Math.max(...arrived.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
+        Math.max(...judged.slice(0, index).map((f) => f.opacity)) - 0.5 / 255,
       )
   }
   // Last, so that a recording that is wrong in another way fails for that.
@@ -1830,13 +1849,20 @@ test.describe("a menu press before the page has started", () => {
       }
     })
 
-  test("a press held while the page starts opens its page on release", async ({ page }) => {
+  test("a press held while the page starts opens its page on release", async ({
+    page,
+    isMobile,
+  }) => {
     const load = await openEarly(page, "painted")
     try {
       const menu = page.locator("#main-navigation")
-      // On the text itself: WebKit loses the click when the start-up replaces the text under the press.
-      const label = menu.locator('a[data-locale-path="/"] [data-copy]')
-      await label.evaluate((node) => {
+      // On what the link shows: WebKit loses the click when the start-up replaces the part under the press. The phone's
+      // menu shows only icons, the header only text.
+      const part = isMobile ? "the icon" : "the text"
+      const pressed = menu
+        .locator('a[data-locale-path="/"]')
+        .locator(isMobile ? "svg" : "[data-copy]")
+      await pressed.evaluate((node, part) => {
         const started = () =>
           document.getElementById("main-navigation")!.hasAttribute("data-routed")
         const presses: string[] = []
@@ -1845,25 +1871,25 @@ test.describe("a menu press before the page has started", () => {
             type,
             ({ target }) =>
               presses.push(
-                `${type} on ${target === node ? "the text" : "another element"}, started ${started()}`,
+                `${type} on ${target === node ? part : "another element"}, started ${started()}`,
               ),
             // React stops a press on a part it has not started yet.
             { capture: true },
           )
         Object.assign(window, { presses })
-      })
-      const { x, y, width, height } = (await label.boundingBox())!
+      }, part)
+      const { x, y, width, height } = (await pressed.boundingBox())!
       await page.mouse.move(x + width / 2, y + height / 2)
       await page.mouse.down()
       const presses = () =>
         page.evaluate(() => (window as unknown as { presses: string[] }).presses)
-      expect(await presses()).toEqual(["mousedown on the text, started false"])
+      expect(await presses()).toEqual([`mousedown on ${part}, started false`])
       load()
       await expect(menu).toHaveAttribute("data-routed", "")
       await page.mouse.up()
       expect(await presses()).toEqual([
-        "mousedown on the text, started false",
-        "mouseup on the text, started true",
+        `mousedown on ${part}, started false`,
+        `mouseup on ${part}, started true`,
       ])
       await expect(page.getByRole("heading", { level: 1, name: h1["/"] })).toBeVisible()
     } finally {
@@ -2661,9 +2687,7 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   const before = await readMenuPosition(page, "Japanese")
   await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
   await expect(panel).toHaveCSS("transform", "none")
-  await expect(
-    page.locator("#site-menu-panel").getByRole("menuitem", { name: "English", exact: true }),
-  ).toBeVisible()
+  await openLanguages(page, hasTouch)
   await pressVisibleMenuControl(page, '.site-menu-panel button[lang="en"]', hasTouch)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(trigger).toBeFocused()
@@ -2687,6 +2711,15 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   expect(warnings).toEqual([])
 })
 
+async function openLanguages(page: Page, touch: boolean) {
+  await pressVisibleMenuControl(page, '[aria-controls="site-menu-languages"]', touch)
+  await expect(languageRow(page)).toHaveAttribute("aria-expanded", "true")
+  // The rows below move until the languages are open.
+  await page
+    .locator(".menu-languages")
+    .evaluate((list) => Promise.all(list.getAnimations().map((motion) => motion.finished)))
+}
+
 for (const start of ["top", "scrolled"] as const) {
   for (const input of ["pointer", "keyboard"] as const) {
     test(`opening the language menu keeps the ${start} position with ${input} input`, async ({
@@ -2696,6 +2729,7 @@ for (const start of ["top", "scrolled"] as const) {
       await page.goto("/?lang=en")
       const trigger = page.locator(".menu-trigger")
       const panel = page.getByRole("menu", { name: "Menu", exact: true })
+      const first = panel.getByRole("menuitem", { name: /^Docs/ })
       const japanese = panel.getByRole("menuitem", { name: "日本語", exact: true })
       await expect(trigger).toBeEnabled()
       await expect(page.locator("#content .coin-filters")).toBeVisible()
@@ -2720,7 +2754,7 @@ for (const start of ["top", "scrolled"] as const) {
         else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
         states.push(await readMenuPosition(page, "menu-open"))
         await expect(trigger).toHaveAttribute("aria-expanded", "true")
-        await expect(japanese).toBeFocused()
+        await expect(first).toBeFocused()
         await expect(panel).toHaveCSS("transform", "none")
         states.push(await readMenuPosition(page, "menu-open-settled"))
 
@@ -2742,12 +2776,16 @@ for (const start of ["top", "scrolled"] as const) {
 
         if (input === "keyboard") {
           await page.keyboard.press("Enter")
+          await expect(first).toBeFocused()
+          await page.keyboard.press("End")
+          await page.keyboard.press("Enter")
+          await page.keyboard.press("ArrowDown")
           await expect(japanese).toBeFocused()
           await page.keyboard.press("Space")
         } else {
           await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
           await expect(panel).toHaveCSS("transform", "none")
-          await expect(japanese).toBeVisible()
+          await openLanguages(page, hasTouch)
           await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
         }
         states.push(await readMenuPosition(page, "japanese-selected"))

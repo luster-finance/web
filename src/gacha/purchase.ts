@@ -86,8 +86,8 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
-    /** Asked before the quote and right before the signature. It can wait for the buyer's next page. */
-    canStart: () => boolean | Promise<boolean>
+    /** Asked before the quote and right before the signature. The signal ends any wait for the next page. */
+    canStart: (wait?: { signal: AbortSignal; quoted?: true }) => boolean | Promise<boolean>
     hideWalletUI: boolean
   }): Promise<BuyOutcome>
   /**
@@ -97,7 +97,7 @@ export interface PurchaseServices<Result> {
 }
 
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
-type DrawGuard = () => "expired" | "differentAccount" | null
+type DrawGuard = (quoted?: true) => "expired" | "differentAccount" | null
 const canDraw = ({ pool, intake, cost }: Conditions) =>
   pool === "open" && intake === "open" && cost !== null
 const afterReading = (after: Aftermath | null, read: Conditions) =>
@@ -355,7 +355,7 @@ export function purchaseFlow<Result>({
     try {
       outcome = await services.buy({
         deadline,
-        canStart: () => guard() === null,
+        canStart: (wait) => guard(wait?.quoted) === null,
         hideWalletUI: mayHideDrawWalletUI(shown, price, read.cost!),
         walletOpens,
         signed(value, id) {

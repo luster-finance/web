@@ -312,7 +312,10 @@ export function purchaseChain({
   // Reported once per purchase, however often saving it fails.
   let unsavedConfirmation: string | undefined
 
-  function prepare(deadline: number, canStart: () => boolean | Promise<boolean>) {
+  function prepare(
+    deadline: number,
+    canStart: Parameters<PurchaseServices<SavedPurchase>["buy"]>[0]["canStart"],
+  ) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
     return beforeSigning(
       ms,
@@ -326,10 +329,11 @@ export function purchaseChain({
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
         check()
-        if (!(await canSign()) || !active()) return null
+        const walletReady = (await canSign()) && active()
         check()
         // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
-        if (!(await canStart())) return null
+        if (!(await canStart({ signal }))) return "abandoned" as const
+        if (!walletReady) return "walletUnavailable" as const
         check()
         const random = crypto.getRandomValues(new Uint8Array(8))
         // The window includes the round trip to request a quote, starting after wallet connection.
@@ -368,7 +372,6 @@ export function purchaseChain({
           lastValidBlockHeight,
           quotedAt,
           quoteMs: Math.min(SIGN_MS, quoteMs),
-          check,
         }
       },
       PREPARATION_RETRY_MS,
@@ -411,23 +414,29 @@ export function purchaseChain({
         console.warn("The purchase could not be prepared", error)
         return "unprepared"
       }
-      if (!prepared) return (await canStart()) ? "walletUnavailable" : "abandoned"
-      if (!(await canStart())) return "abandoned"
-      if (!active()) return "unprepared"
-      const { transaction, quotedAt, quoteMs, check, ...purchase } = prepared
+      if (typeof prepared === "string") return prepared
+      const { transaction, quotedAt, quoteMs, ...purchase } = prepared
       let unsigned: Uint8Array
       let walletAt: ReturnType<typeof approvalClock>
       let signMs: number
-      // The preparation deadline also ends with NoAnswer, so it stays apart from the wait for the signature.
       try {
+        const remaining = quoteMs - elapsed(quotedAt)
+        if (remaining <= 0) return "abandoned"
+        const stays = await beforeSigning(remaining, signal, async ({ signal }) =>
+          canStart({ signal, quoted: true }),
+        ).catch((error: unknown) => {
+          if (error instanceof NoAnswer) return false
+          throw error
+        })
+        if (!stays) return "abandoned"
+        if (!active()) return "unprepared"
         unsigned = transaction.serialize({ requireAllSignatures: false, verifySignatures: false })
-        check()
         walletAt = approvalClock()
         signMs = quoteMs - elapsed(quotedAt, walletAt)
         if (signMs <= 0) return "unprepared"
         walletOpens()
         if (!active()) return "unprepared"
-        check()
+        signal.throwIfAborted()
       } catch {
         return "unprepared"
       }

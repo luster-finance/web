@@ -11,6 +11,7 @@ import type { BlockCheck } from "../../src/gacha/block-check"
 import { drawPrice } from "../../src/gacha/draw-price"
 import type { PurchaseServices } from "../../src/gacha/purchase"
 import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-record"
+import { beforeSigning } from "../../src/gacha/purchase-rpc"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import { onlyEmbeddedWallets } from "../../src/wallet-access"
@@ -218,8 +219,12 @@ function sampleServices(
       return balance >= balanceForDraw(price, await networkCost())
     },
     embeddedSession,
-    async buy({ walletOpens, signed, submitted, hideWalletUI }) {
+    async buy({ deadline, canStart, walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
+      const stays = await beforeSigning(deadline - performance.now(), signal, async ({ signal }) =>
+        canStart({ signal }),
+      ).catch(() => false)
+      if (!stays) return "abandoned"
       if (ending === "unprepared") return "unprepared"
       walletOpens()
       signatures++

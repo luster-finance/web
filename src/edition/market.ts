@@ -11,7 +11,7 @@ import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { pressEnded } from "../menu-press"
+import { noPress } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
 import { showToast } from "../toast"
@@ -490,7 +490,7 @@ export default function market(signal: AbortSignal) {
     const revision = pageDrawRevision
     drawing = pending
     void flow
-      .draw(() => {
+      .draw((quoted) => {
         // Back changes the address before `popstate` tells this page that the buyer leaves it.
         if (signal.aborted || pageDrawRevision !== revision || location.pathname !== path)
           return "differentAccount"
@@ -501,7 +501,7 @@ export default function market(signal: AbortSignal) {
           return "differentAccount"
         }
         return !pending.connectionExpired &&
-          pressIsCurrent(pending.press, Date.now(), pending.connectionMs)
+          (quoted || pressIsCurrent(pending.press, Date.now(), pending.connectionMs))
           ? null
           : "expired"
       }, pending.press.shown)
@@ -643,9 +643,10 @@ export default function market(signal: AbortSignal) {
           source.services.buy({
             ...progress,
             // A page pressed in the menu ends this one, unless the buyer takes the press back.
-            async canStart() {
-              await pressEnded(flowSignal)
-              return progress.canStart()
+            async canStart(wait) {
+              const signal = wait?.signal ?? flowSignal
+              await noPress(signal)
+              return !signal.aborted && !flowSignal.aborted && progress.canStart(wait)
             },
           }),
         connectWallet(walletOpens) {

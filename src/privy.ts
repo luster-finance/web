@@ -106,7 +106,7 @@ let logoutPending: Promise<void> | undefined
 let loggedOutUser: string | null | undefined
 let loginSnapshot: { identity: ProviderSession; linked: LinkedWallet[] } | undefined
 let snapshot: typeof loginSnapshot
-let connecting: { attempt: AbortController; user: string; address: string | null } | undefined
+let connecting: AbortController | undefined
 let selection: { user: string; address: string } | null = null
 const selectionKey = "luster-wallet-selection"
 
@@ -195,7 +195,7 @@ function publishWallet() {
       ? walletAccess(
           linked,
           wallets,
-          connecting && connecting.user === user ? connecting.address : preferredWallet(user),
+          preferredWallet(user),
           !!connecting,
           loginAddress(user, linked),
         )
@@ -210,14 +210,14 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
   }
   if (!next.ready) {
     if (next.authenticated && next.user && next.user.id !== state.user?.id && state.ready) {
-      connecting?.attempt.abort()
+      connecting?.abort()
       snapshot = undefined
       publish({ ready: false, authenticated: false, user: null, wallet: noWallet })
     }
     return
   }
   if (next.user?.id !== state.user?.id) {
-    connecting?.attempt.abort()
+    connecting?.abort()
     if (!next.authenticated && state.user?.id) forgetWallet(state.user.id)
   }
   snapshot = { identity: next, linked }
@@ -372,8 +372,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
   if (!user?.id || !snapshot || connecting || wallet.kind === "creating") return "unavailable"
   const account = snapshot.linked.find((linked) => linked.address === wallet.account?.address)
   if (isEmbeddedClient(account?.client)) return "unavailable"
-  const attempt = new AbortController()
-  connecting = { attempt, user: user.id, address: account?.address ?? null }
+  const attempt = (connecting = new AbortController())
   const signal = AbortSignal.any([attempt.signal, lifetime])
   const leaving = () => attempt.abort()
   window.addEventListener("pagehide", leaving, { once: true })
@@ -401,6 +400,7 @@ export async function reconnectWallet(lifetime: AbortSignal): Promise<WalletConn
       loginWallet = null
       save(walletLoginKey, null)
       rememberWallet(user.id, address)
+      publishWallet()
     }
     return "connected"
   } catch (error) {
@@ -422,7 +422,7 @@ export const signOut = async () => {
     if (logoutPending) return logoutPending
     const revision = ++authRevision
     const login = loginRevision
-    connecting?.attempt.abort()
+    connecting?.abort()
     logoutPending = provider()
       .then(async (sdk) => {
         if (revision !== authRevision) return

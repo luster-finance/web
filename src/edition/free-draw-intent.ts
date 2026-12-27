@@ -100,26 +100,57 @@ export function installFreeDrawIntent(
       return null
     }
   }
+  const readLinkAccount = (
+    live: DrawAccount | null | undefined,
+    tab: DrawAccount | null | undefined,
+  ) => {
+    const hint = document.documentElement.dataset.sessionHint
+    const guest =
+      !doc.linkedDrawAccount &&
+      (hint === "out" ||
+        (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
+    return accountAtDrawPress(
+      live,
+      live === undefined ? localStorage.getItem(accountKey) : null,
+      guest,
+      tab,
+    )
+  }
   type Input = "pointer" | "Enter" | " "
   type Press = {
     control: Element
     account?: DrawAccount
     shared?: DrawAccount | null
+    resolvedLinkBuyer?: boolean
     mayDraw: boolean
     cancelled?: boolean
   }
   const pressAt = (control: Element): Press => {
     const live = doc.linkedDrawAccount?.()
-    const account = live === undefined ? readTabAccount() : live
+    const local = live === undefined ? readTabAccount() : live
+    const earlyLink = live === undefined && control.hasAttribute("data-free-draw")
+    let resolved = local
+    if (earlyLink) {
+      resolved = undefined
+      try {
+        resolved = readLinkAccount(live, local)
+      } catch {}
+    }
+    const account = resolved === null || (local?.address && resolved) ? resolved : local
     const press = {
       control,
       account: account ? { ...account } : undefined,
-      mayDraw: !!account?.user && !!account.address,
+      mayDraw:
+        !!local?.user &&
+        !!local.address &&
+        local.user === resolved?.user &&
+        local.address === resolved.address,
+      resolvedLinkBuyer: earlyLink && !!resolved?.address,
     }
-    if (account === null || account?.address) return press
+    if (local === null || local?.address) return press
     const shared = readSharedAccount()
-    if (shared && (!account || account.user === shared.user)) return { ...press, shared }
-    if (account === undefined && !doc.linkedDrawAccount) return { ...press, shared }
+    if (shared && (!local || local.user === shared.user)) return { ...press, shared }
+    if (local === undefined && !doc.linkedDrawAccount) return { ...press, shared }
     return press
   }
   const observeBuyer = (press: Press, account: ObservedDrawAccount) => {
@@ -164,6 +195,7 @@ export function installFreeDrawIntent(
     const press = presses[input]
     if (input === "pointer" || press?.control === control) delete presses[input]
     if (!press || press.control !== control) return "confirm"
+    if (press.resolvedLinkBuyer && account === undefined) return "cancel"
     if (press.shared !== undefined) {
       const shared = readSharedAccount()
       if (press.shared?.user !== shared?.user || press.shared?.address !== shared?.address)
@@ -212,17 +244,8 @@ export function installFreeDrawIntent(
       const hint = document.documentElement.dataset.sessionHint
       if (!doc.linkedDrawAccount && hint !== "in" && /^\/profile\/?$/.test(location.pathname))
         return
-      const guestBeforeShell =
-        !doc.linkedDrawAccount &&
-        (hint === "out" ||
-          (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
       const tabAccount = readTabAccount()
-      const account = accountAtDrawPress(
-        live,
-        live === undefined ? localStorage.getItem(accountKey) : null,
-        guestBeforeShell,
-        tabAccount,
-      )
+      const account = readLinkAccount(live, tabAccount)
       const activation = drawActivation(event, account)
       if (activation === "cancel") {
         event.preventDefault()

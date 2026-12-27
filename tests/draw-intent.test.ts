@@ -149,7 +149,7 @@ async function withTab(
     load: (href: string, referrer?: string, shown?: ShownDrawAmounts) => void
     route: (href: string) => void
     down: (link: Link) => void
-    press: (link: Link, click?: Partial<PointerEvent>, listen?: Listen) => Promise<void>
+    press: (link: Link, click?: Partial<PointerEvent>, listen?: Listen) => Promise<MouseEvent>
     saved: () => LinkedDraw | null
   }) => void | Promise<void>,
 ) {
@@ -225,6 +225,7 @@ async function withTab(
         // A browser runs microtasks between two listeners of a click.
         await Promise.resolve()
         if (listen?.(event) !== "stop") document.dispatchEvent(event)
+        return event
       },
       saved: () => JSON.parse(session.getItem(drawIntentKey) ?? "null"),
     })
@@ -484,7 +485,7 @@ const nextUser = { ...account, user: "next" }
 const nextAddress = { ...account, address: "next" }
 type Buyer = DrawAccount | null | undefined
 type ActivationCase = {
-  start: { live?: Buyer; tab?: Buyer; shared?: Buyer; shell?: boolean }
+  start: { live?: Buyer; tab?: Buyer; shared?: Buyer; shell?: boolean; hint?: "out" }
   release: Buyer
   expected: "draw" | "confirm" | "cancel"
   updates?: Exclude<ObservedDrawAccount, undefined>[]
@@ -624,6 +625,7 @@ const activationCases: ActivationCase[] = [
   },
 ]
 function setPressStart(start: ActivationCase["start"]) {
+  if (start.hint) document.documentElement.dataset.sessionHint = start.hint
   if (start.live !== undefined || start.shell)
     installFreeDrawIntent(drawIntentSettings, () => start.live)
   if (start.tab !== undefined) rememberTabAccount(start.tab)
@@ -661,21 +663,56 @@ for (const [
       ).toBe(expected)
     }))
 
-test("handles sign-in updates (112)", () =>
-  withTab(({ load, down }) => {
-    for (const { start } of activationCases) {
-      load(origin)
+test("handles sign-in updates (112)", async () => {
+  const starts = new Set([
+    ...activationCases.map(({ start }) => JSON.stringify(start)),
+    JSON.stringify({ tab: account, shared: nextAddress }),
+    JSON.stringify({ tab: account, hint: "out" }),
+  ])
+  for (const value of starts) {
+    const start = JSON.parse(value) as ActivationCase["start"]
+    await withTab(async ({ load, down, press, saved }) => {
+      load(coin)
       setPressStart(start)
-      const button = new Button()
-      down(button)
-      const click = targetEvent(
-        Object.assign(new Event("click"), { detail: 1 }),
-        button,
-      ) as MouseEvent
-      const account = start.live === undefined ? start.tab : start.live
-      expect(drawTab().drawActivation!(click, account), JSON.stringify(start)).not.toBe("cancel")
-    }
-  }))
+      const link = new Link(true)
+      down(link)
+      expect((await press(link)).defaultPrevented, JSON.stringify(start)).toBe(false)
+      expect(saved(), JSON.stringify(start)).not.toBeNull()
+    })
+  }
+})
+
+for (const [index, { hint, shared, live, update, cancel }] of [
+  { cancel: false },
+  { live: nextAddress, update: nextAddress, cancel: false },
+  { shared: { ...account, address: "third" }, cancel: true },
+  { live: account, update: account, cancel: true },
+  { live: nextUser, update: nextUser, cancel: true },
+  { live: null, update: null, cancel: true },
+  { hint: "out", cancel: false },
+].entries())
+  test(`handles sign-in updates (${113 + index})`, () =>
+    withTab(async ({ load, down, press, saved }) => {
+      const shown = { price: 120_000, cost: 3_000_000 }
+      load(coin)
+      rememberTabAccount(account)
+      rememberDrawAccount(hint ? null : nextAddress)
+      document.documentElement.dataset.sessionHint = hint ?? "in"
+      drawTab().linkedDrawAmounts = () => shown
+      const link = new Link(true)
+      down(link)
+      if (shared !== undefined) rememberDrawAccount(shared)
+      if (live !== undefined) installFreeDrawIntent(drawIntentSettings, () => live)
+      if (update !== undefined)
+        document.dispatchEvent(new CustomEvent("luster-draw-account", { detail: update }))
+      expect((await press(link)).defaultPrevented).toBe(cancel)
+      if (cancel) expect(saved()).toBeNull()
+      else {
+        expect(saved()).toMatchObject({ account: hint ? null : nextAddress })
+        expect(saved()?.shown).toBeUndefined()
+        expect(saved()?.noticeOnly).toBeUndefined()
+      }
+    }))
 
 test("handles sign-in updates (26)", () =>
   withTab(async ({ load, press, saved }) => {

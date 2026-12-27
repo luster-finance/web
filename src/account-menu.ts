@@ -6,6 +6,7 @@ import { onSession, signIn, signOut } from "./privy"
 import {
   closeSiteMenu,
   focusMenuRow,
+  headerMenuView,
   leaveSiteMenu,
   menuRows,
   onSiteMenu,
@@ -116,15 +117,25 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         type: "button",
         ariaDescribedby: "account-balance",
         onclick: (event: MouseEvent) => {
-          const from = openedSiteMenu()?.opener
-          if (!from) return
+          const opened = openedSiteMenu()
+          if (!opened) return
+          const { opener: from, view } = opened
+          const resumeItem = view === "account" && event.detail === 0
+          const current = () => !signal.aborted && walletScope() === openedFor && from.isConnected
           leaveSiteMenu()
           openDeposit(event, {
             trigger: from,
             // A press on the button behind the leaving sheet opens the menu again.
             open(press) {
-              if (!signal.aborted && walletScope() === openedFor) openSiteMenu(from, press)
+              if (current()) openSiteMenu(from, press)
             },
+            restoreFocus: resumeItem
+              ? (press) => {
+                  if (!current() || headerMenuView(from) !== "account") return false
+                  openSiteMenu(from, press, add)
+                  return true
+                }
+              : undefined,
           })
         },
       },
@@ -152,8 +163,10 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     )
 
   const syncMenu = () => {
-    trigger?.setAttribute("aria-expanded", String(!!openedSiteMenu()))
-    if (openedSiteMenu()) showBalance()
+    const opened = openedSiteMenu()
+    const showAccount = !!opened && opened.view !== "site"
+    trigger?.setAttribute("aria-expanded", String(showAccount))
+    if (showAccount) showBalance()
   }
   const stopMenu = onSiteMenu(syncMenu)
   const stopSession = onSession((session) => {
@@ -199,6 +212,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       trigger.replaceChildren(avatar(scope, signal))
       if (!trigger.isConnected) account.replaceChildren(trigger)
     }
+    if (next !== "member" && openedSiteMenu()?.view === "account") closeSiteMenu()
     syncMenu()
     if (restoreRow && openedSiteMenu()) focusMenuRow(panel, menuRows(panel)[0])
   })

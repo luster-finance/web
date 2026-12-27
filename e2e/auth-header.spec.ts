@@ -3,7 +3,7 @@ import { expect, type BrowserContext, type Locator, type Page } from "@playwrigh
 import { message } from "../src/i18n/messages"
 import { locales, type Locale } from "../src/i18n/preferences"
 import { markDocument } from "./same-document"
-import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
+import { headerMenu, languageRow, openLanguageMenu, openMenu } from "./site-menu"
 import { test } from "./test"
 
 const review = process.env.DESIGN_REVIEW_URL
@@ -74,9 +74,15 @@ const pixelDifference = (page: Page, images: Buffer[]) =>
     images.map((image) => image.toString("base64")),
   )
 
-async function closeDeposit(page: Page, lang: Locale) {
+async function closeDeposit(page: Page, lang: Locale, resumesItem = false) {
   await page.keyboard.press("Escape")
   await expect(depositSheet(page, lang)).toBeHidden()
+  if (resumesItem) {
+    await expect(
+      page.getByRole("menuitem", { name: message("Add SOL", lang), exact: true }),
+    ).toBeFocused()
+    await page.keyboard.press("Escape")
+  }
   await expect(trigger(page)).toBeFocused()
 }
 
@@ -261,7 +267,7 @@ for (const lang of locales) {
     await openDeposit(page, lang, "pointer", isMobile)
     await closeDeposit(page, lang)
     await openDeposit(page, lang, "keyboard")
-    await closeDeposit(page, lang)
+    await closeDeposit(page, lang, !isMobile)
   })
 }
 
@@ -337,7 +343,10 @@ for (const lang of ["en", "ja"] as const) {
     }
   })
 
-  test(`operation failures show once and can be retried in ${lang}`, async ({ context }) => {
+  test(`operation failures show once and can be retried in ${lang}`, async ({
+    context,
+    isMobile,
+  }) => {
     const newPage = fixturePages(context)
     let page = await newPage()
     const toast = () => page.locator(".operation-toast")
@@ -357,7 +366,7 @@ for (const lang of ["en", "ja"] as const) {
     await expect(trigger(page)).toBeVisible()
     await expect(toast()).toHaveCount(0)
     await openDeposit(page, lang, "keyboard")
-    await closeDeposit(page, lang)
+    await closeDeposit(page, lang, !isMobile)
 
     page = await newPage()
     await visit(page, "logout-error", lang)
@@ -604,8 +613,7 @@ test("the menu takes focus from both of its buttons and closes without moving th
     await visit(page, "signed-in", "en", "/market")
     const account = trigger(page)
     const menu = page.getByRole("button", { name: "Menu", exact: true })
-    const panel = page.getByRole("menu", { name: "Menu", exact: true })
-    const copy = page.getByRole("menuitem", { name: "Copy address", exact: true })
+    const panel = headerMenu(page)
     const press = async (opener: Locator) => {
       const box = (await opener.boundingBox())!
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
@@ -619,21 +627,21 @@ test("the menu takes focus from both of its buttons and closes without moving th
     expect(await page.evaluate(() => window.scrollY)).toBe(320)
 
     for (const opener of [menu, account]) {
+      const first = panel.getByRole("menuitem", {
+        name: !isMobile && opener === menu ? /^Docs/ : /^Copy address$/,
+      })
       await opener.evaluate((button) => button.focus({ preventScroll: true }))
       await page.keyboard.press("ArrowDown")
-      await expect(copy).toBeFocused()
+      await expect(first).toBeFocused()
       await page.keyboard.press("Escape")
       await expect(panel).toBeHidden()
       await expect(opener).toBeFocused()
 
       await press(opener)
-      await expect(copy).toBeFocused()
-      const [box, bar] = await Promise.all([
-        panel.boundingBox(),
-        page.locator(".bar").boundingBox(),
-      ])
+      await expect(first).toBeFocused()
+      const [box, button] = await Promise.all([panel.boundingBox(), opener.boundingBox()])
       if (isMobile) expect(box).toMatchObject({ x: 0, width })
-      else expect(box!.x + box!.width).toBeCloseTo(bar!.x + bar!.width, 0)
+      else expect(box!.x + box!.width).toBeCloseTo(button!.x + button!.width, 0)
       await page.mouse.click(4, 24)
       await expect(panel).toBeHidden()
       await expect(opener).toHaveAttribute("aria-expanded", "false")
@@ -651,7 +659,7 @@ for (const name of ["Menu", "Account"] as const) {
     test.skip(isMobile, "On a phone the open menu covers Sort & filter")
     await visit(page, "signed-in", "en", "/market")
     const opener = name === "Menu" ? page.getByRole("button", { name, exact: true }) : trigger(page)
-    const panel = page.getByRole("menu", { name: "Menu", exact: true })
+    const panel = headerMenu(page)
     const sort = page.getByRole("button", { name: "Sort & filter", exact: true })
     await expect(opener).toBeEnabled()
     await expect(sort).toBeEnabled()
@@ -767,7 +775,7 @@ test("notices stay below the open menu, and those without room wait for it to cl
   await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
   const notices = page.locator(".operation-toast")
   const closes = notices.getByRole("button", { name: "Close" })
-  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const menu = headerMenu(page)
   await expect(notices).toHaveCount(3)
   const closed = (await notices.first().boundingBox())!
   const errors = notices.getByRole("alert")
@@ -794,7 +802,7 @@ test("notices stay below the open menu, and those without room wait for it to cl
   }
 
   // Too low for any notice under the menu: they all wait, and their time stands still.
-  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: 664 })
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: isMobile ? 664 : 366 })
   await openMenu(page)
   await expect(menu).toBeVisible()
   await expect(notices).toHaveCount(0)
@@ -916,7 +924,7 @@ test("a pending address copy leaves a reopened menu alone", async ({ page }) => 
     return { writes, finish: pending.resolve }
   })
   const account = trigger(page)
-  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const menu = headerMenu(page)
   const copy = menu.getByRole("menuitem", { name: "Copy address" })
   const notices = page.locator(".operation-toast")
 
@@ -951,14 +959,14 @@ test("focus returns to the menu when resizing hides every notification", async (
   await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
   const notices = page.locator(".operation-toast")
   await trigger(page).press("Enter")
-  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const menu = headerMenu(page)
   const firstRow = menu.getByRole("menuitem", { name: "Copy address" })
   await expect(firstRow).toBeFocused()
   const close = notices.first().getByRole("button", { name: "Close" })
   await close.focus()
   await expect(close).toBeFocused()
 
-  await page.setViewportSize({ width, height: 664 })
+  await page.setViewportSize({ width, height: isMobile ? 664 : 314 })
   await expect(notices).toHaveCount(0)
   await expect(firstRow).toBeFocused({ timeout: 3000 })
   await page.keyboard.press("ArrowDown")
@@ -967,7 +975,7 @@ test("focus returns to the menu when resizing hides every notification", async (
 
   await page.setViewportSize({ width, height: 1000 })
   await expect(close).toBeVisible()
-  await page.setViewportSize({ width, height: 664 })
+  await page.setViewportSize({ width, height: isMobile ? 664 : 314 })
   await expect(notices).toHaveCount(0)
   await expect(add).toBeFocused()
 })

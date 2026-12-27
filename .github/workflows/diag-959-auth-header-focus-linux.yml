@@ -62,32 +62,31 @@ jobs:
         id: auth-header
         shell: bash
         env:
-          AUTH_HEADER_FOCUS_DIAGNOSTIC: "1"
+          PW_TEST_REPORTER: json
         run: |
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/auth-header-results.json"
           status=0
-          bunx playwright test auth-header.spec.ts | tee "$RUNNER_TEMP/auth-header-results.log" || status=$?
-          awk '
-            /^[[:space:]]*[0-9]+ passed([[:space:]]|$)/ { passed = $1 }
-            /^[[:space:]]*[0-9]+ failed([[:space:]]|$)/ { failed = $1 }
-            /^[[:space:]]*[0-9]+ skipped([[:space:]]|$)/ { skipped = $1 }
-            END {
-              if (passed + failed + skipped != 78) {
-                print "The Playwright summary did not account for all 78 selected tests."
-                exit 1
-              }
-              printf "Auth header: %d passed, %d failed, %d skipped\n", passed, failed, skipped
-            }
-          ' "$RUNNER_TEMP/auth-header-results.log"
+          bunx playwright test auth-header.spec.ts || status=$?
+          jq -e -r '
+            [.. | objects
+              | select(.title? == "the address menu opens and closes the deposit sheet in ja")
+              | .tests[] | select(.projectName == "desktop-chromium")
+              | .results[].status] as $target
+            | .stats as $s
+            | "Desktop Chromium Japanese deposit sheet: \($target | join(", "))",
+              "Auth header: \($s.expected) passed, \($s.unexpected) failed, \($s.skipped) skipped",
+              (if ($target | length) != 1 or $s.flaky != 0 or ($s.expected + $s.unexpected + $s.skipped) != 78
+                then error("Expected one target result and 78 total tests with no retries")
+                else empty end)
+          ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
           exit "$status"
 
-      - name: Keep failed fixture tests' traces and screenshots
+      - name: Keep failed fixture tests' traces
         if: failure() && steps.auth-header.outcome == 'failure'
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: auth-header-fixture-results
-          path: |
-            test-results/**/trace.zip
-            test-results/**/test-failed-*.png
+          path: test-results/**/trace.zip
           if-no-files-found: ignore
           retention-days: 5

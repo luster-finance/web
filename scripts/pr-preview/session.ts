@@ -1,5 +1,5 @@
 // Replaces the wallet provider in pull request previews. Nothing here can sign in or sign.
-import { clusters } from "../../src/clusters"
+import { clusters, SOLANA_DEVNET } from "../../src/clusters"
 import type { Session } from "../../src/privy"
 import {
   connectedWallet,
@@ -16,7 +16,7 @@ const anonymous: Session = {
   user: null,
   wallet: noWallet,
 }
-const wallet = connectedWallet(fixtureWallet, "Simulated wallet")
+const wallet = connectedWallet(fixtureWallet, "Simulated wallet", [SOLANA_DEVNET])
 const disconnected: WalletAccess = { kind: "disconnected", account: wallet, signer: null }
 const connected: WalletAccess = { kind: "connected", account: wallet, signer: wallet }
 const unselected: WalletAccess = { kind: "unselected", account: null, signer: null }
@@ -33,7 +33,15 @@ const current = (): Session => {
   if (fixture) return { ...anonymous, authenticated: true, wallet: fixture }
   const query = new URLSearchParams(location.search)
   return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
-    ? { ...anonymous, authenticated: true, wallet: connected }
+    ? {
+        ...anonymous,
+        authenticated: true,
+        wallet:
+          ["email", "google"].includes(query.get("login") ?? "") &&
+          query.get("wallet") !== "external"
+            ? { ...connected, account: { ...wallet, client: "privy" } }
+            : connected,
+      }
     : anonymous
 }
 

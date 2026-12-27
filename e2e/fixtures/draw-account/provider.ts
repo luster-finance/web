@@ -12,7 +12,9 @@ const nextKey = "draw-account-next"
 
 function update() {
   const account = JSON.parse(localStorage.getItem(accountKey) ?? "null") as FixtureAccount | null
-  const wallet = account?.address ? connectedWallet(account.address, "Test embedded wallet") : null
+  const wallet = account?.address
+    ? { ...connectedWallet(account.address, "Test embedded wallet"), client: "privy" }
+    : null
   publishProviderSession(
     {
       ready: !sessionStorage.getItem("draw-account-loading"),

@@ -10,9 +10,9 @@ const folder = "shots/lus-105/" + name
 await mkdir(folder, { recursive: true })
 const redaction = `
   #menu-account svg + .data,
-  #p-wallet .wallet-id a, .deposit-copy code { font-size: 0 !important }
+  #p-wallet .wallet-id a, :is(.deposit-short,.deposit-address code) { font-size: 0 !important }
   #menu-account svg + .data::after,
-  #p-wallet .wallet-id a::after, .deposit-copy code::after {
+  #p-wallet .wallet-id a::after, :is(.deposit-short,.deposit-address code)::after {
     content: "TEST…DEMO"; font-size: 13px;
   }
 `

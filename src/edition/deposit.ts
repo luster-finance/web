@@ -1,12 +1,15 @@
-import { clusters } from "../clusters"
+import { isAddress } from "@solana/addresses"
+
+import { clusters, SOLANA_DEVNET } from "../clusters"
 import { copyButton } from "../copy-button"
+import type { DrawShortfall } from "../gacha/purchase"
 import { fetchRpc } from "../gacha/purchase-rpc"
 import { setText } from "../i18n/browser"
-import { onSession } from "../privy"
+import { onSession, session } from "../privy"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
-import { h } from "../ui"
+import { ext, h, short } from "../ui"
+import { isEmbeddedClient } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
-import { readBalanceForDraw } from "./draw-balance"
 import { openSheet, type Sheet, type SheetHandoff } from "./sheet"
 
 const balances = new WeakMap<
@@ -28,6 +31,25 @@ export function invalidateBalance(address: string) {
   if (scope?.address === address) balances.delete(scope)
 }
 
+async function fetchBalance(rpc: string, address: string, signal: AbortSignal) {
+  const response = await fetchRpc(rpc, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "getBalance",
+      params: [address, { commitment: "confirmed" }],
+    }),
+    signal,
+  })
+  const body: { result?: { value?: unknown } } = await response.json()
+  const value = body.result?.value
+  if (!response.ok || typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
+    throw new Error("Could not read the balance.")
+  return value
+}
+
 export async function readBalance(address: string, reuse = true) {
   const scope = walletScope()
   if (scope?.address !== address) return null
@@ -39,24 +61,7 @@ export async function readBalance(address: string, reuse = true) {
   }
   const value = await entry.cache.read(
     rpc,
-    async () => {
-      const response = await fetchRpc(rpc, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "getBalance",
-          params: [address, { commitment: "confirmed" }],
-        }),
-        signal: AbortSignal.timeout(SHARED_READ_MS),
-      })
-      const body: { result?: { value?: unknown } } = await response.json()
-      const value = body.result?.value
-      if (!response.ok || typeof value !== "number" || !Number.isSafeInteger(value) || value < 0)
-        throw new Error("Could not read the balance.")
-      return value
-    },
+    () => fetchBalance(rpc, address, AbortSignal.timeout(SHARED_READ_MS)),
     reuse,
   )
   if (walletScope() !== scope || clusters.devnet.rpc !== rpc || balances.get(scope) !== entry)
@@ -67,91 +72,334 @@ export async function readBalance(address: string, reuse = true) {
   }
   return value
 }
-export const solAmount = (lamports: number | null) =>
-  lamports === null
-    ? "— SOL"
-    : (lamports / 1e9).toLocaleString("en-US", { maximumFractionDigits: 9 }) + " SOL"
+
+export function solAmount(lamports: number | null) {
+  if (lamports === null) return "— SOL"
+  const whole = Math.floor(lamports / 1e9).toLocaleString("en-US")
+  const fraction = String(lamports % 1e9)
+    .padStart(9, "0")
+    .replace(/0+$/, "")
+  return (fraction ? whole + "." + fraction : whole) + " SOL"
+}
 /** Four decimals, as Profile shows a balance: 0.0915 SOL. */
 export const solBalance = (lamports: number | null) =>
   lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
 
-export function openDeposit(event?: MouseEvent, handoff?: SheetHandoff) {
-  const scope = walletScope()
-  if (!scope) return
-  const { address } = scope
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let unsubscribe: (() => void) | undefined
-  const page = location.pathname
-  // The same page can arrive again while the sheet is open.
-  const closeOnRoute = () => {
-    if (location.pathname !== page) sheet.dispose()
-  }
-  let initial = walletBalance()
-  const amount = h("b")
-  const showAmount = (lamports: number | null) => {
-    const text = solAmount(lamports)
-    amount.style.setProperty("--characters", String(text.length))
-    setText(amount, text)
-  }
-  showAmount(walletBalance())
-  const status = h("p", { role: "status", className: "fine" }, "Waiting for SOL…")
-  let needed: number | undefined
-  const required = h(
-    "p",
-    { className: "fine" },
-    h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL to draw"),
+function recipientKind(scope: ReturnType<typeof walletScope>) {
+  const { ready, authenticated, wallet } = session()
+  if (
+    !ready ||
+    !authenticated ||
+    !scope ||
+    wallet.account?.address !== scope.address ||
+    !isAddress(scope.address) ||
+    wallet.kind === "connecting" ||
+    (wallet.kind === "disconnected" && wallet.mismatch) ||
+    (wallet.signer && wallet.signer.address !== scope.address)
   )
-  readBalanceForDraw().then(
-    (value) => {
-      needed = value
-      setText(required, `${solAmount(value)} to draw`)
+    return null
+  if (isEmbeddedClient(wallet.account.client)) return "Luster wallet"
+  if (wallet.signer && !wallet.signer.chains?.includes(SOLANA_DEVNET)) return null
+  return "External wallet"
+}
+
+function fundingMethods(
+  address: string,
+  kind: NonNullable<ReturnType<typeof recipientKind>>,
+  signal: AbortSignal,
+  isCurrent: () => boolean,
+) {
+  const full = h("code", {}, address)
+  const addressDetails = h(
+    "details",
+    { className: "deposit-address" },
+    h("summary", { className: "btn btn-secondary" }, "Show full address"),
+    full,
+  )
+  const recipient = h(
+    "div",
+    { className: "deposit-recipient" },
+    h("p", { className: "fine" }, "Recipient"),
+    h("p", { className: "deposit-chain" }, "Solana Devnet", h("br"), "Native SOL"),
+    h("b", {}, kind),
+    h("code", { className: "deposit-short" }, short(address)),
+    addressDetails,
+  )
+  const copyStatus = () => h("p", { className: "fine deposit-copy-status", role: "status" })
+  const sendStatus = copyStatus()
+  const faucetStatus = copyStatus()
+  const copy = (className: string, feedback: HTMLElement) =>
+    copyButton({
+      value: address,
+      label: "Copy address",
+      className,
+      isCurrent,
+      signal,
+      onResult: (copied) => setText(feedback, copied ? "Address copied" : "Copy failed"),
+      showAddress() {
+        addressDetails.open = true
+        return full
+      },
+    })
+  const transfer = h(
+    "section",
+    { className: "deposit-method", id: "deposit-transfer" },
+    h("h3", {}, "Send from a Devnet wallet"),
+    h(
+      "p",
+      { className: "fine" },
+      "Use a different wallet with Devnet enabled. Select SOL and verify the recipient before sending.",
+    ),
+    copy("btn-primary", sendStatus),
+    sendStatus,
+  )
+  const faucet = h(
+    "section",
+    { className: "deposit-method", id: "deposit-faucet", hidden: true },
+    h("h3", {}, "Solana Foundation Faucet"),
+    h(
+      "p",
+      { className: "fine" },
+      "Copy the recipient address, select Devnet in the Faucet, and paste the address. The Faucet has limits and may be unavailable.",
+    ),
+    h(
+      "div",
+      { className: "deposit-method-actions" },
+      copy("btn-secondary", faucetStatus),
+      ext("https://faucet.solana.com/", "Open Faucet", "btn btn-primary"),
+    ),
+    faucetStatus,
+  )
+  faucet.addEventListener(
+    "click",
+    (event) => {
+      if (!isCurrent()) event.preventDefault()
     },
-    () => required.replaceChildren(), // Without the amount the sheet says neither what is needed nor "Ready".
+    { signal },
   )
-  const copy = copyButton({
-    value: address,
-    variant: "filled",
-    isCurrent: () => walletScope() === scope && sheet.isOpen,
-  })
+  const choose = (label: string, panel: HTMLElement) =>
+    h(
+      "button",
+      {
+        type: "button",
+        ariaControls: panel.id,
+        ariaExpanded: String(!panel.hidden),
+        onclick() {
+          for (const [button, method] of [
+            [send, transfer],
+            [get, faucet],
+          ] as const) {
+            method.hidden = panel !== method
+            button.setAttribute("aria-expanded", String(panel === method))
+          }
+        },
+      },
+      label,
+      h("span", { ariaHidden: "true" }, "›"),
+    )
+  const send = choose("Copy and send manually", transfer)
+  const get = choose("Get test SOL", faucet)
+  return [
+    recipient,
+    h(
+      "div",
+      { className: "deposit-methods" },
+      h("div", { className: "deposit-choices" }, send, get),
+      transfer,
+      faucet,
+    ),
+  ]
+}
+
+export function openDeposit(
+  event?: MouseEvent,
+  handoff?: SheetHandoff,
+  draw?: { shortfall?: DrawShortfall },
+) {
+  const scope = walletScope()
+  const kind = recipientKind(scope)
+  const { authenticated, user } = session()
+  const page = location.pathname
+  const genesis = clusters.devnet.genesisHash
+  const lifetime = new AbortController()
+  const { signal } = lifetime
+  const sameRecipient = () =>
+    walletScope() === scope &&
+    session().authenticated === authenticated &&
+    session().user?.id === user?.id &&
+    recipientKind(scope) === kind &&
+    clusters.devnet.genesisHash === genesis &&
+    location.pathname === page
+  const isCurrent = () => !signal.aborted && sheet.isOpen && sameRecipient()
+  const shortfall = kind ? draw?.shortfall : undefined
+  let initial = shortfall?.balance ?? null
+  let pending: AbortController | undefined
+  let leftTab = false
+  let lastReturn = -Infinity
+  const amount = h("b")
+  const requirement = draw && kind ? h("p", { className: "deposit-requirement" }) : null
+  const status = h("p", { role: "status", className: "fine deposit-status" })
+  const back = h(
+    "button",
+    {
+      type: "button",
+      className: "btn btn-secondary",
+      onclick: (press: MouseEvent) => sheet.close(press),
+    },
+    draw ? "Back to draw" : "Back to page",
+  )
+  const check = h(
+    "button",
+    { type: "button", className: "btn btn-secondary", onclick: () => void confirm() },
+    "Check balance",
+  )
   const sheet: Sheet = openSheet(
     "Add SOL",
-    [h("p", { className: "deposit-balance" }, amount), required, status],
+    h(
+      "div",
+      { className: "deposit-body" },
+      requirement,
+      kind && scope
+        ? fundingMethods(scope.address, kind, signal, isCurrent)
+        : [
+            h("p", {}, "Confirm your trading wallet for Solana Devnet in Profile."),
+            h("a", { className: "btn btn-secondary", href: "/profile" }, "Go to Profile"),
+          ],
+    ),
     {
       title: "Add SOL",
-      actions: h("div", {}, copy),
-      onClose() {
-        clearTimeout(timer)
-        unsubscribe?.()
-        document.removeEventListener("luster-route", closeOnRoute)
-      },
+      actions: h(
+        "div",
+        { className: "deposit-footer" },
+        kind &&
+          h(
+            "p",
+            { className: "deposit-balance" },
+            h("span", { className: "fine" }, "Balance"),
+            amount,
+          ),
+        kind && status,
+        h("div", { className: "deposit-footer-buttons" }, kind && check, back),
+      ),
+      onClose: () => lifetime.abort(),
       opener:
         handoff?.trigger ??
         (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
       handoff,
     },
   )
-  unsubscribe = onSession(() => {
-    if (walletScope() !== scope) sheet.dispose()
-  })
-  document.addEventListener("luster-route", closeOnRoute)
-  const poll = async () => {
+  const invalidate = () => {
+    if (!sameRecipient()) sheet.dispose()
+  }
+  const off = onSession(invalidate)
+  if (signal.aborted) off()
+  else signal.addEventListener("abort", off, { once: true })
+  document.addEventListener("luster-route", invalidate, { signal })
+  document.addEventListener("luster-leave", () => sheet.dispose(), { signal })
+  window.addEventListener("popstate", invalidate, { signal })
+
+  function showBalance(value: number | null) {
+    setText(amount, solAmount(value))
+    if (requirement)
+      setText(
+        requirement,
+        shortfall && value !== null && value < shortfall.required
+          ? `You need ${solAmount(shortfall.required - value)} more to draw.`
+          : "For your draw",
+      )
+  }
+  async function confirm(opening = false, returning = false) {
+    invalidate()
+    if (!scope || !kind || (pending && !returning) || !isCurrent()) return
+    pending?.abort()
+    const request = (pending = new AbortController())
+    check.setAttribute("aria-disabled", "true")
+    setText(status, "Checking balance…")
+    const rpc = clusters.devnet.rpc
+    const timer = setTimeout(
+      () => request.abort(new DOMException("Balance deadline", "TimeoutError")),
+      SHARED_READ_MS,
+    )
+    const requestSignal = AbortSignal.any([signal, request.signal])
+    const cancelTimer = () => clearTimeout(timer)
+    requestSignal.addEventListener("abort", cancelTimer, { once: true })
+    const accepts = () => pending === request && isCurrent() && clusters.devnet.rpc === rpc
     try {
-      const value = await readBalance(address)
-      if (value === null || !sheet.dialog.open) return
-      showAmount(value)
-      initial ??= value
+      // This is a new read, independent of the menu and purchase caches. Closing this sheet only cancels its read.
+      const value = await fetchBalance(rpc, scope.address, requestSignal)
+      if (!accepts()) return
+      const cache = new ReadCache<number>(3000)
+      void cache.read(rpc, async () => value)
+      balances.set(scope, { cache, rpc, value })
+      document.dispatchEvent(new Event("luster-balance"))
+      showBalance(value)
+      if (opening) {
+        initial = value
+        setText(status, "")
+        return
+      }
+      const increased = initial !== null && value > initial
+      if (shortfall && value < shortfall.required)
+        setText(
+          status,
+          increased
+            ? "Balance increased. You still need more SOL to draw."
+            : "You still need more SOL to draw.",
+        )
+      else if (shortfall)
+        setText(
+          status,
+          increased
+            ? "Balance increased. You can return to the draw."
+            : "Balance meets the previous draw requirement.",
+        )
+      else if (increased) setText(status, `Balance increased by ${solAmount(value - initial!)}.`)
+      else
+        setText(
+          status,
+          initial === null
+            ? "Balance updated."
+            : "No balance increase yet. Check your sending wallet.",
+        )
+    } catch {
+      if (!accepts()) return
+      showBalance(null)
       setText(
         status,
-        value > initial
-          ? `${solAmount(value - initial)} arrived`
-          : needed !== undefined && value >= needed
-            ? "Ready to draw"
-            : "Waiting for SOL…",
+        request.signal.aborted
+          ? "Balance check timed out. Try again."
+          : "Could not read the balance. Try again.",
       )
-    } catch {
-      if (sheet.dialog.open) setText(status, "Could not read the balance. Retrying…")
+    } finally {
+      cancelTimer()
+      requestSignal.removeEventListener("abort", cancelTimer)
+      if (pending === request) {
+        pending = undefined
+        check.removeAttribute("aria-disabled")
+      }
     }
-    if (sheet.dialog.open) timer = setTimeout(poll, 4500)
   }
-  void poll()
+  if (!kind) return
+  const onReturn = () => {
+    if (document.hidden) {
+      leftTab = true
+      return
+    }
+    if (!leftTab && performance.now() - lastReturn < 300) return
+    lastReturn = performance.now()
+    const returning = leftTab
+    leftTab = false
+    void confirm(false, returning)
+  }
+  document.addEventListener("visibilitychange", onReturn, { signal })
+  window.addEventListener(
+    "blur",
+    () => {
+      leftTab = true
+    },
+    { signal },
+  )
+  window.addEventListener("focus", onReturn, { signal })
+  showBalance(initial)
+  if (!shortfall) void confirm(true)
 }

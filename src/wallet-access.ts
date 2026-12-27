@@ -1,5 +1,5 @@
 /** An address the authenticated user has registered. Reads do not need a live connection. */
-export type DisplayWallet = { address: string; label: string }
+export type DisplayWallet = { address: string; label: string; client?: string }
 export type LinkedWallet = DisplayWallet & {
   client: string | undefined
   verifiedAt: number | undefined
@@ -11,11 +11,11 @@ export const isEmbeddedClient = (client: string | undefined) =>
   client === "privy" || client === "privy-v2"
 
 /** A wallet currently available to the signer in this document. */
-export type ConnectedWallet = DisplayWallet & { connected: true }
+export type ConnectedWallet = DisplayWallet & { connected: true; chains?: readonly string[] }
 
 export type WalletAccess =
   | { kind: "none" | "creating" | "unselected"; account: null; signer: null }
-  | { kind: "disconnected"; account: DisplayWallet; signer: null }
+  | { kind: "disconnected"; account: DisplayWallet; signer: null; mismatch?: true }
   | { kind: "connecting"; account: DisplayWallet | null; signer: null }
   | { kind: "connected"; account: DisplayWallet; signer: ConnectedWallet }
 
@@ -53,7 +53,17 @@ export function walletAccess(
   const signer = account && connected.find((wallet) => wallet.address === account.address)
   if (account && signer) return { kind: "connected", account, signer }
   if (connecting) return { kind: "connecting", account, signer: null }
-  if (account) return { kind: "disconnected", account, signer: null }
+  if (account) {
+    const mismatch =
+      !isEmbeddedClient(account.client) &&
+      connected.some(
+        (other) =>
+          !linked.some(
+            (wallet) => wallet.address === other.address && isEmbeddedClient(wallet.client),
+          ),
+      )
+    return { kind: "disconnected", account, signer: null, ...(mismatch && { mismatch: true }) }
+  }
   return { kind: linked.length ? "unselected" : "creating", account: null, signer: null }
 }
 
@@ -108,6 +118,10 @@ export function confirmedLoginWallet(
   return null
 }
 
-export function connectedWallet(address: string, label: string): ConnectedWallet {
-  return { address, label, connected: true }
+export function connectedWallet(
+  address: string,
+  label: string,
+  chains?: readonly string[],
+): ConnectedWallet {
+  return { address, label, connected: true, ...(chains && { chains }) }
 }

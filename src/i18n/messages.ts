@@ -11,11 +11,6 @@ const messages = {
   "Show {1} results": ["{1}件を表示", "显示 {1} 条结果", "결과 {1}개 보기"],
   "Show 1 result": ["1件を表示", "显示 1 条结果", "결과 1개 보기"],
   Reset: ["リセット", "重置", "초기화"],
-  "{1} SOL to draw": [
-    "抽選に必要な残高は{1} SOLです",
-    "抽取需要 {1} SOL",
-    "뽑기에 {1} SOL이 필요합니다",
-  ],
   "You received {1} in this draw.": [
     "この抽選で{1}を受け取りました。",
     "你在这次抽取中收到了{1}。",
@@ -28,7 +23,6 @@ const messages = {
   ],
   "Draw odds: {1}": ["当選確率 {1}", "抽取概率 {1}", "당첨 확률 {1}"],
   "{1} of 100 coins left": ["残り{1}/100枚", "剩余 {1}/100 枚", "남은 코인 {1}/100개"],
-  "{1} arrived": ["{1}の着金を確認しました", "已到账 {1}", "{1} 입금 확인"],
 
   Draw: ["引く", "抽取", "뽑기"],
   "Expected value": ["期待値", "期望值", "기댓값"],
@@ -56,6 +50,89 @@ const messages = {
   Gacha: ["ガチャ", "扭蛋", "뽑기"],
   Menu: ["メニュー", "菜单", "메뉴"],
   "Add SOL": ["SOL を入れる", "存入 SOL", "SOL 입금"],
+  Recipient: ["受取先", "接收地址", "받는 주소"],
+  "Luster wallet": ["Lusterウォレット", "Luster 钱包", "Luster 지갑"],
+  "External wallet": ["外部ウォレット", "外部钱包", "외부 지갑"],
+  "Native SOL": ["テスト用SOL (ネイティブ)", "原生测试 SOL", "테스트용 네이티브 SOL"],
+  "Show full address": ["全文を表示", "查看完整地址", "전체 주소 보기"],
+  "Copy and send manually": ["コピーして手動で送る", "复制地址后手动发送", "복사하여 직접 보내기"],
+  "Get test SOL": ["テスト用SOLの入手方法", "获取测试 SOL", "테스트용 SOL 받기"],
+  "Send from a Devnet wallet": [
+    "Devnet対応ウォレットから送る",
+    "从支持 Devnet 的钱包发送",
+    "Devnet 지원 지갑에서 보내기",
+  ],
+  "Use a different wallet with Devnet enabled. Select SOL and verify the recipient before sending.":
+    [
+      "別のウォレットでDevnetとSOLを選び、送金画面で受取先を照合します。",
+      "在另一个钱包中选择 Devnet 和 SOL，并在发送前核对接收地址。",
+      "다른 지갑에서 Devnet과 SOL을 선택하고 보내기 전에 받는 주소를 확인하세요.",
+    ],
+  "Solana Foundation Faucet": [
+    "Solana FoundationのFaucet",
+    "Solana Foundation 水龙头",
+    "Solana Foundation 파우셋",
+  ],
+  "Copy the recipient address, select Devnet in the Faucet, and paste the address. The Faucet has limits and may be unavailable.":
+    [
+      "受取先をコピーし、FaucetでDevnetを選んで貼り付けます。利用上限があり、一時的に受け取れない場合があります。",
+      "复制接收地址，在水龙头中选择 Devnet 后粘贴。水龙头有额度限制，可能暂时不可用。",
+      "받는 주소를 복사하고 파우셋에서 Devnet을 선택한 뒤 붙여넣으세요. 이용 한도가 있어 일시적으로 받지 못할 수 있습니다.",
+    ],
+  "Open Faucet": ["Faucetを開く", "打开水龙头", "파우셋 열기"],
+  "Confirm your trading wallet for Solana Devnet in Profile.": [
+    "マイページでSolana Devnetの取引ウォレットを確認してください。",
+    "请在个人资料中确认用于 Solana Devnet 交易的钱包。",
+    "프로필에서 Solana Devnet 거래 지갑을 확인하세요.",
+  ],
+  "Go to Profile": ["マイページへ", "前往个人资料", "프로필로 이동"],
+  "Back to draw": ["抽選に戻る", "返回抽取", "뽑기로 돌아가기"],
+  "Back to page": ["元の画面に戻る", "返回原页面", "이전 화면으로 돌아가기"],
+  "Check balance": ["残高を確認", "查询余额", "잔액 확인"],
+  "Checking balance…": ["残高を確認中…", "正在查询余额…", "잔액 확인 중…"],
+  "You need {1} more to draw.": ["抽選まであと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
+  "For your draw": ["抽選用SOL", "抽取所需的 SOL", "뽑기용 SOL"],
+  "Balance increased. You still need more SOL to draw.": [
+    "残高が増えました。抽選に必要な額にはまだ達していません。",
+    "余额已增加，但仍不足以抽取。",
+    "잔액이 늘었습니다. 뽑기에 필요한 금액에는 아직 부족합니다.",
+  ],
+  "You still need more SOL to draw.": [
+    "抽選に必要な額にはまだ達していません。",
+    "余额仍不足以抽取。",
+    "뽑기에 필요한 SOL이 아직 부족합니다.",
+  ],
+  "Balance increased. You can return to the draw.": [
+    "残高が増えました。抽選に戻れます。",
+    "余额已增加，可以返回抽取。",
+    "잔액이 늘었습니다. 뽑기로 돌아갈 수 있습니다.",
+  ],
+  "Balance meets the previous draw requirement.": [
+    "残高が前回の抽選に必要だった額に達しました。",
+    "余额已达到上次抽取所需金额。",
+    "잔액이 이전 뽑기에 필요했던 금액에 도달했습니다.",
+  ],
+  "Balance increased by {1}.": [
+    "残高が{1}増えました。",
+    "余额增加了 {1}。",
+    "잔액이 {1} 늘었습니다.",
+  ],
+  "Balance updated.": ["残高を更新しました。", "余额已更新。", "잔액을 갱신했습니다."],
+  "No balance increase yet. Check your sending wallet.": [
+    "残高の増加はまだ確認できません。送信元のウォレットを確認してください。",
+    "暂未发现余额增加，请查看发送方钱包。",
+    "잔액 증가가 아직 확인되지 않았습니다. 보낸 지갑을 확인하세요.",
+  ],
+  "Balance check timed out. Try again.": [
+    "残高確認が時間切れになりました。もう一度お試しください。",
+    "查询余额超时，请重试。",
+    "잔액 확인 시간이 초과되었습니다. 다시 시도해 주세요.",
+  ],
+  "Could not read the balance. Try again.": [
+    "残高を取得できませんでした。もう一度お試しください。",
+    "无法查询余额，请重试。",
+    "잔액을 확인하지 못했습니다. 다시 시도해 주세요.",
+  ],
   Account: ["アカウント", "账户", "계정"],
   "Address copied": ["アドレスをコピーしました", "已复制地址", "주소를 복사했습니다"],
   Balance: ["残高", "余额", "잔액"],
@@ -66,13 +143,6 @@ const messages = {
     "로그아웃하지 못했습니다. 다시 시도해 주세요.",
   ],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
-  "Waiting for SOL…": ["SOLの着金待ち…", "等待 SOL 到账…", "SOL 입금 대기 중…"],
-  "Could not read the balance. Retrying…": [
-    "残高を再確認しています…",
-    "正在重新查询余额…",
-    "잔액을 다시 확인하는 중…",
-  ],
-  "Ready to draw": ["抽選できます", "可以抽取了", "뽑을 수 있습니다"],
   "Onchain randomness picks your coin.": [
     "どのコインが当たるかはオンチェーンの乱数で決まります。",
     "链上随机数决定你抽到的硬币。",

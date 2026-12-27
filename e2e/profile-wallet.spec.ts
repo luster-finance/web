@@ -161,7 +161,8 @@ for (const locale of [
     await wallet(page).getByRole("button", { name: locale.add, exact: true }).click()
     const sheet = page.getByRole("dialog", { name: locale.add, exact: true })
     const filled = sheet.getByRole("button", { name: locale.copy, exact: true })
-    await expect(filled).toContainText(fixtureWallet)
+    await expect(sheet.locator(".deposit-address code")).toHaveText(fixtureWallet)
+    await expect(sheet.locator(".deposit-address code")).not.toBeVisible()
     await filled.focus()
     await page.keyboard.press("Space")
     await expect(filled).toBeFocused()
@@ -175,10 +176,12 @@ for (const locale of [
     })
     await filled.focus()
     await page.keyboard.press("Enter")
-    const failure = toast(page).getByRole("alert").filter({ hasText: locale.failed })
-    await expect(failure).toContainText(fixtureWallet)
+    await expect(sheet.locator(".deposit-copy-status").filter({ visible: true })).toHaveText(
+      locale.failed,
+    )
     await expect(filled).toBeFocused()
     await expect(filled).not.toHaveAttribute("data-copied", "")
+    await expect(sheet.locator(".deposit-address code")).toBeVisible()
     expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(fixtureWallet)
   })
 
@@ -626,12 +629,36 @@ test("clears visible Add SOL and Account copy feedback when the wallet changes",
   await wallet(page).getByRole("button", { name: "Add SOL" }).click()
   const sheet = page.getByRole("dialog", { name: "Add SOL" })
   await sheet.getByRole("button", { name: "Copy address" }).click()
-  await expect(toast(page).getByRole("alert")).toContainText(fixtureWallet)
-  await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
-  await expect(sheet).not.toBeVisible()
-  await expect(toast(page).filter({ hasText: /Copy failed|Address copied/ })).toHaveCount(0, {
-    timeout: 1000,
+  await expect(sheet.locator(".deposit-copy-status").filter({ visible: true })).toHaveText(
+    "Copy failed",
+  )
+  const started = Promise.withResolvers<void>()
+  const reply = Promise.withResolvers<void>()
+  await expect(sheet.getByRole("button", { name: "Check balance" })).toBeEnabled()
+  await page.route("**/api/design-rpc?*", async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getBalance" || params[0] !== fixtureWallet) return route.fallback()
+    started.resolve()
+    await reply.promise
+    await route
+      .fulfill({ json: { jsonrpc: "2.0", id, result: { value: 999_000_000 } } })
+      .catch(() => {})
   })
+  try {
+    await sheet.getByRole("button", { name: "Check balance" }).click()
+    await started.promise
+    await page.evaluate(() => document.dispatchEvent(new Event("design-review:switch-wallet")))
+    await expect(sheet).toHaveCount(0)
+    reply.resolve()
+    await expect(toast(page).filter({ hasText: /Copy failed|Address copied/ })).toHaveCount(0)
+    await wallet(page).getByRole("button", { name: "Add SOL" }).click()
+    await expect(sheet.locator(".deposit-address code")).toHaveText(
+      "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
+    )
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.42 SOL")
+  } finally {
+    reply.resolve()
+  }
 })
 
 test("Draw now leads to the existing Add SOL sheet for an empty wallet", async ({ page }) => {

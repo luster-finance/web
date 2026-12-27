@@ -1732,11 +1732,12 @@ test("one lamport decides between buying and adding SOL", async ({ page }) => {
   await connect(page)
   await button(page).click()
   const sheet = page.getByRole("dialog", { name: "Add SOL" })
-  await expect(sheet).toContainText(`${sol(needed)} to draw`)
+  await expect(sheet).toContainText("You need 0.000000001 SOL more to draw.")
   expect(signed).toHaveLength(0)
   // SOL arrives while the sheet is open. It says so, and the wallet still waits for the buyer.
   control.balance = needed
-  await expect(sheet).toContainText("arrived")
+  await sheet.getByRole("button", { name: "Check balance" }).click()
+  await expect(sheet).toContainText("Balance increased. You can return to the draw.")
   await page.keyboard.press("Escape")
   await expect(sheet).toHaveCount(0)
   await expect(button(page)).toHaveText("Draw now")
@@ -1763,7 +1764,8 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   expect(signed).toHaveLength(1)
 
   control.balance = 1_000_000_000
-  await expect(deposit).toContainText("arrived")
+  await deposit.getByRole("button", { name: "Check balance" }).click()
+  await expect(deposit).toContainText("Balance increased. You can return to the draw.")
   // Give a trusted press a full exit transition to reach the backdrop under test.
   await page.addStyleTag({
     content: "dialog.sheet[data-closing] { transition-duration: 1s !important }",

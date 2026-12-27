@@ -179,7 +179,14 @@ function Bridge() {
         onlyEmbeddedWallets: onlyEmbeddedWallets(user?.linkedAccounts ?? []),
         wallets: wallets
           .filter(signingAccount)
-          .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),
+          .map((wallet) =>
+            connectedWallet(
+              wallet.address,
+              wallet.standardWallet.name,
+              wallet.standardWallet.accounts.find((account) => account.address === wallet.address)
+                ?.chains,
+            ),
+          ),
         user:
           authenticated && user
             ? {

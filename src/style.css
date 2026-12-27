@@ -771,11 +771,36 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 @media (width <= 322px) {html:lang(ja)[data-rent-returns="1"] #coin-page .coin-photo img {width:224px}}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
-.deposit-address {display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;padding:12px 0}
-.deposit-balance {container-type:inline-size;font:400 40px/1.3 var(--mono);font-feature-settings:"tnum" 1}
-/* A balance with nine decimals shrinks to one line on a phone, and an unmeasured one wraps. A character is .6em
-   wide, and some systems round each up to a whole pixel. */
-.deposit-balance b {font-weight:inherit;font-size:min(40px,calc((100cqi/var(--characters) - .5px)/.6));line-height:52px;vertical-align:top;overflow-wrap:anywhere}
+.deposit-body {display:grid;gap:12px}
+.deposit-body p,.deposit-footer p {margin:0}
+.deposit-requirement {min-block-size:1.5em;padding-inline-start:10px;border-inline-start:2px solid var(--outline)}
+.deposit-recipient,.deposit-method {min-width:0;padding:12px;border:1px solid var(--outline);border-radius:var(--r-lg);background:var(--surface)}
+.deposit-chain {float:inline-end;padding:4px 8px;border:1px solid var(--outline);border-radius:var(--r-md);background:var(--neutral);font-size:12px;text-align:end}
+.deposit-short {display:block;margin-block:3px}
+.deposit-address summary {display:inline-flex;min-height:36px;font-size:12px;cursor:pointer}
+.deposit-address summary::-webkit-details-marker {display:none}
+.deposit-address code {display:block;margin-block-start:8px;overflow-wrap:anywhere;user-select:text}
+.deposit-methods {display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:12px}
+.deposit-choices {display:grid;align-content:start;gap:4px}
+.deposit-choices button {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:6px 10px;text-align:start;color:inherit;font:inherit;background:none;border:1px solid transparent;border-radius:var(--r-md);cursor:pointer}
+.deposit-choices button[aria-expanded=true] {background:var(--surface);border-color:var(--outline);font-weight:600}
+.deposit-method {min-block-size:196px}
+.deposit-method h3 {margin:0 0 6px;font-size:14px}
+.deposit-method-actions,.deposit-footer-buttons {display:flex;flex-wrap:wrap;gap:8px}
+.deposit-method .btn {margin-block-start:10px;white-space:normal}
+.deposit-method .deposit-copy-status {min-block-size:1.5em;margin-block-start:4px}
+.deposit-footer.sheet-actions {display:grid;gap:4px;padding-inline:24px}
+.deposit-footer-buttons {justify-content:space-between}
+.deposit-footer-buttons .btn {white-space:normal}
+.deposit-balance {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.deposit-balance b {font:400 13px/20px var(--mono);font-feature-settings:"tnum" 1;overflow-wrap:anywhere}
+.deposit-status {min-block-size:3.3em}
+@media (max-width:639px) {
+  .deposit-methods {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(164px,auto)}
+  .deposit-method {min-block-size:0}
+  .deposit-footer.sheet-actions {padding-inline:16px}
+  .deposit-footer-buttons .btn {flex:1}
+}
 @media(min-width:1024px){.market-grid {grid-template-columns:minmax(0,1fr) 380px}}
 @media(max-width:1023px){
   .market-grid {gap:24px}
@@ -886,9 +911,6 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .odds summary .tier-label {font:400 12px/20px var(--mono);margin-right:9px;inline-size:50px;block-size:20px}
 .odd-meter {display:flex;gap:2px;height:5px;border-radius:var(--r-full);background:var(--outline);overflow:hidden}
 .odd-meter i {height:100%;background:var(--tier)}
-.deposit-copy {width:100%;height:56px;white-space:normal}
-.deposit-copy code {color:inherit;word-break:break-all;user-select:none}
-.deposit-copy[data-copy-failed] code {user-select:text}
 .catalog-title {display:flex;align-items:center;justify-content:space-between;gap:12px}
 #market-sort-filter {display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid var(--outline);border-radius:var(--r-full);background:var(--surface);font-size:13px;cursor:pointer}
 #market-sort-filter[aria-expanded=true] {border-color:var(--primary)}

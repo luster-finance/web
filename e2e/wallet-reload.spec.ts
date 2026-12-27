@@ -66,7 +66,7 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         countWalletConnection(): Promise<number>
         countWalletSignature(): Promise<number>
       }
-      const chains = ["solana:devnet"] as const
+      const chains: readonly ("solana:devnet" | "solana:mainnet")[] = ["solana:devnet"]
       const initial = choices.map(({ address, bytes }) => ({
         address,
         publicKey: new Uint8Array(bytes),
@@ -76,6 +76,10 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
       const embedded = wallets.find((wallet) => wallet.walletClientType === "privy")
       let connected = initial.filter((account) => account.address === embedded?.address)
       const listeners = new Set<(input: { accounts: typeof initial }) => void>()
+      window.addEventListener("wallet-test-other-network", () => {
+        connected = connected.map((account) => ({ ...account, chains: ["solana:mainnet"] }))
+        listeners.forEach((handler) => handler({ accounts: connected }))
+      })
       const standard = {
         "standard:connect": {
           version: "1.0.0",
@@ -879,6 +883,14 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await signIn(page)
   await expect(profile(page)).toContainText("Wallet not connected")
   await expect(balance(page)).toHaveCount(0)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Add SOL" }).click()
+  const unresolved = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(unresolved.getByRole("link", { name: "Go to Profile" })).toBeVisible()
+  await expect(unresolved.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(unresolved.getByRole("link", { name: /Faucet/ })).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await expect(unresolved).toHaveCount(0)
   await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "wrong"))
   await reconnect(page).click()
   await expect(profile(page).getByRole("button", { name: "Reconnecting…" })).toBeDisabled()
@@ -893,6 +905,17 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await page.getByRole("button", { name: "Connect test wallet" }).click()
   await expect(balance(page)).toHaveText("1.0000 SOL")
   await expect(profile(page).getByRole("button", { name: "Add SOL" })).toBeFocused()
+  await profile(page).getByRole("button", { name: "Add SOL" }).click()
+  await expect(unresolved).toContainText("External wallet")
+  await expect(unresolved).toContainText(short(address))
+  await unresolved.getByText("Show full address").click()
+  await expect(unresolved.getByText(address, { exact: true })).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-other-network")))
+  await expect(unresolved).toHaveCount(0)
+  await profile(page).getByRole("button", { name: "Add SOL" }).click()
+  await expect(unresolved.getByRole("link", { name: "Go to Profile" })).toBeVisible()
+  await expect(unresolved.getByText(address, { exact: true })).toHaveCount(0)
+  await expect(unresolved.getByRole("button", { name: "Copy address" })).toHaveCount(0)
   await page.reload()
   await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
   expect(requests.connects).toBe(3)

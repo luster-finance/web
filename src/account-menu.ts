@@ -93,28 +93,12 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       h("span", {}, "Your coins"),
       lineIcon("onward", "menu-end"),
     )
-    if (!openedFor) return [profile]
-    balance = h("span", { className: "data menu-end", id: "account-balance", ariaLive: "polite" })
-    const identity = h(
-      "div",
-      { className: "menu-row", role: "presentation" },
-      lineIcon("wallet"),
-      h("span", { className: "data" }, short(openedFor.address)),
-      copyButton({
-        value: openedFor.address,
-        attrs: { role: "menuitem", tabIndex: -1 },
-        isCurrent: () => walletScope() === openedFor && !signal.aborted,
-        getContext: openedSiteMenu,
-        onCopied: closeSiteMenu,
-      }),
-      balance,
-    )
     const add = h(
       "button",
       {
         ...menuItem,
         type: "button",
-        ariaDescribedby: "account-balance",
+        ariaDescribedby: openedFor ? "account-balance" : undefined,
         onclick: (event: MouseEvent) => {
           const from = openedSiteMenu()?.opener
           if (!from) return
@@ -132,7 +116,26 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       h("span", {}, "Add SOL"),
       lineIcon("onward", "menu-end"),
     )
-    return [identity, add, profile]
+    if (!openedFor) return [add, profile]
+    balance = h("span", { className: "data menu-end", id: "account-balance", ariaLive: "polite" })
+    return [
+      h(
+        "div",
+        { className: "menu-row", role: "presentation" },
+        lineIcon("wallet"),
+        h("span", { className: "data" }, short(openedFor.address)),
+        copyButton({
+          value: openedFor.address,
+          attrs: { role: "menuitem", tabIndex: -1 },
+          isCurrent: () => walletScope() === openedFor && !signal.aborted,
+          getContext: openedSiteMenu,
+          onCopied: closeSiteMenu,
+        }),
+        balance,
+      ),
+      add,
+      profile,
+    ]
   }
 
   const signOutButton = () =>

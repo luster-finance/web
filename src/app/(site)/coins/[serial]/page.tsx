@@ -4,7 +4,6 @@ import { DrawCost } from "../../../../draw-cost"
 import { coinDetails, coinTabs } from "../../../../edition/coin-details"
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
-import { freeDrawIntentScript } from "../../../../edition/free-draw-intent"
 import { prizeOf } from "../../../../gacha/prizes"
 import { requestRentReturn } from "../../../../gacha/rent-return.server"
 import { labels } from "../../../../i18n/labels"
@@ -68,7 +67,6 @@ export default async function Page(props: Props) {
               <DrawCost id="coin-draw-cost" display={d} rentReturns={await requestRentReturn()} />
               <img src="/gacha/pack.webp" width={36} height={48} alt="" />
               <b>{PACK_NAME}</b>
-              <script dangerouslySetInnerHTML={{ __html: freeDrawIntentScript }} />
               <a
                 className="btn btn-primary"
                 href={d.linkedLocale ? "/?lang=" + d.locale : "/"}

@@ -4,6 +4,7 @@ import {
   discardLinkedDraw,
   drawAccountKey,
   drawIntentKey,
+  forgetDrawRecord,
   tabAccountKey,
   type DrawAccount,
   type drawTab,
@@ -37,17 +38,23 @@ export function primeLinkedDrawAudio() {
   expiry = setTimeout(restLinkedDrawAudio, 30_000)
 }
 
-// A coin document can receive a click before the wallet shell mounts. Both entry
-// points own the same listener so one click creates exactly one Gacha intent.
+// The head installs the listener before the links arrive. The shell supplies the live data to that listener.
 export const drawIntentSettings = {
   key: drawIntentKey,
   accountKey: drawAccountKey,
   tabAccountKey,
   accountAtDrawPress,
+  forgetDrawRecord,
 }
 
 export function installFreeDrawIntent(
-  { key, accountKey, tabAccountKey, accountAtDrawPress }: typeof drawIntentSettings,
+  {
+    key,
+    accountKey,
+    tabAccountKey,
+    accountAtDrawPress,
+    forgetDrawRecord,
+  }: typeof drawIntentSettings,
   readAccount?: () => DrawAccount | null | undefined,
   readAmounts?: (button: Element) => ShownDrawAmounts | undefined,
 ) {
@@ -56,12 +63,7 @@ export function installFreeDrawIntent(
   if (readAmounts) doc.linkedDrawAmounts = readAmounts
   if (doc.stopFreeDraw) return doc.stopFreeDraw
   const life = new AbortController()
-  const forget = () => {
-    delete doc.linkedDraw
-    try {
-      sessionStorage.removeItem(key)
-    } catch {}
-  }
+  const forget = () => forgetDrawRecord(doc, key)
   const discard = (id = doc.linkedDraw?.id) => {
     if (id && doc.linkedDraw?.id === id) forget()
   }
@@ -91,6 +93,13 @@ export function installFreeDrawIntent(
       if (destination.origin !== location.origin || destination.pathname !== "/") return
       const live = doc.linkedDrawAccount?.()
       const hint = document.documentElement.dataset.sessionHint
+      // A visitor on Market or Profile before the shell opens Gacha without starting the sign-in flow.
+      if (
+        !doc.linkedDrawAccount &&
+        hint !== "in" &&
+        /^\/(?:market|profile)\/?$/.test(location.pathname)
+      )
+        return
       const guestBeforeShell =
         !doc.linkedDrawAccount &&
         (hint === "out" ||
@@ -141,7 +150,14 @@ export function installFreeDrawIntent(
     },
     { signal },
   )
-  window.addEventListener("popstate", () => discard(), { signal })
+  window.addEventListener("popstate", forget, { signal })
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      if (event.persisted) forget()
+    },
+    { signal },
+  )
   window.navigation?.addEventListener(
     "navigate",
     (event) => {
@@ -179,4 +195,4 @@ export function installFreeDrawIntent(
   return doc.stopFreeDraw
 }
 
-export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},tabAccountKey:${JSON.stringify(tabAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()})});`
+export const freeDrawIntentScript = `(${installFreeDrawIntent.toString()})({key:${JSON.stringify(drawIntentKey)},accountKey:${JSON.stringify(drawAccountKey)},tabAccountKey:${JSON.stringify(tabAccountKey)},accountAtDrawPress:(${accountAtDrawPress.toString()}),forgetDrawRecord:(${forgetDrawRecord.toString()})});`

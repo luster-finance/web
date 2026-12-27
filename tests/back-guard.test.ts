@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, test } from "bun:test"
 
 import { backGuard } from "../src/edition/pack-opening/back-guard"
 
@@ -7,6 +7,16 @@ let entries: Entry[]
 let at: number
 let page: AbortController
 let steps: number
+const browserGlobals = [
+  "window",
+  "document",
+  "scrollX",
+  "scrollY",
+  "sessionStorage",
+  "location",
+  "history",
+] as const
+let originals: (PropertyDescriptor | undefined)[]
 
 const here = () => entries[at]!
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve))
@@ -23,6 +33,7 @@ function load(lastPress = Date.now()) {
 }
 
 beforeEach(() => {
+  originals = browserGlobals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
   entries = [
     { url: "/market", state: null },
     { url: "/?lang=en#content", state: {} },
@@ -62,6 +73,20 @@ beforeEach(() => {
       },
     },
   })
+})
+
+afterEach(async () => {
+  try {
+    page?.abort()
+    // Let pending history and scroll-restoration callbacks finish with the same fake page.
+    await settle()
+  } finally {
+    browserGlobals.forEach((name, index) => {
+      const original = originals[index]
+      if (original) Object.defineProperty(globalThis, name, original)
+      else Reflect.deleteProperty(globalThis, name)
+    })
+  }
 })
 
 test("only the Back between the matched entries keeps the pack", () => {

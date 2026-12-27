@@ -1936,24 +1936,40 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   expect(control.quoted).toHaveLength(0)
 })
 
-test("one lamport decides between buying and adding SOL", async ({ page }) => {
-  const { signed, control } = await serve(page)
+async function externalDrawDeposit(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(sheet.locator(".deposit-body")).toHaveText(
+    "You can’t add SOL from this screen with an external wallet.",
+  )
+  await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
+  await expect(sheet.getByRole("button")).toHaveText(["×", "Back to draw"])
+  return sheet
+}
+
+test("one lamport short stops an external wallet until the buyer presses Draw again", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
   const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)
   await button(page).click()
-  const sheet = page.getByRole("dialog", { name: "Add SOL" })
-  await expect(sheet).toContainText("You need 0.000000001 SOL more to draw.")
+  const sheet = await externalDrawDeposit(page)
   expect(signed).toHaveLength(0)
-  // SOL arrives while the sheet is open. It says so, and the wallet still waits for the buyer.
+  // The balance changes while the sheet is open. Only a new draw can use it.
   control.balance = needed
-  await sheet.getByRole("button", { name: "Check balance" }).click()
-  await expect(sheet).toContainText("Balance increased. You can return to the draw.")
-  await page.keyboard.press("Escape")
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(sheet.getByRole("button", { name: "Back to draw", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
   await expect(sheet).toHaveCount(0)
+  await expect(button(page)).toBeFocused()
   await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(control.asked.getLatestBlockhash ?? 0).toBe(0)
   expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
   await button(page).click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
@@ -1968,22 +1984,24 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await chain.settle()
   await page.getByRole("button", { name: "Skip", exact: true }).click()
 
+  const blockhashes = control.asked.getLatestBlockhash
   control.balance = 0
   await page.getByRole("button", { name: "Draw again", exact: true }).click()
-  const deposit = page.getByRole("dialog", { name: "Add SOL" })
+  const deposit = await externalDrawDeposit(page)
   await expect(deposit).toHaveCSS("opacity", "1")
   const target = (await button(page).boundingBox())!
-  expect(signed).toHaveLength(1)
 
   control.balance = 1_000_000_000
-  await deposit.getByRole("button", { name: "Check balance" }).click()
-  await expect(deposit).toContainText("Balance increased. You can return to the draw.")
   // Give a trusted press a full exit transition to reach the backdrop under test.
   await page.addStyleTag({
     content: "dialog.sheet[data-closing] { transition-duration: 1s !important }",
   })
   await page.keyboard.press("Escape")
   await expect(deposit).toHaveAttribute("data-closing", "")
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.getLatestBlockhash).toBe(blockhashes)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   await expect(deposit).toHaveCount(0)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 5_000 })

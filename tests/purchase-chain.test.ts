@@ -351,8 +351,8 @@ describe("one purchase", () => {
         walletOpens() {},
         signed() {},
         submitted() {},
-        canStart: () => (quoted ? settled.promise : true),
-        hideWalletUI: true,
+        canStart: ({ when }) => (when === "beforeWallet" ? settled.promise : true),
+        hideWalletUI: () => true,
       })
       await settle()
       expect(quoted).toBe(true)
@@ -3128,8 +3128,8 @@ describe("an answer that never comes from the wallet", () => {
       walletOpens() {},
       signed() {},
       submitted() {},
-      canStart: () => (quote.mock.calls.length ? menu.promise : true),
-      hideWalletUI: true,
+      canStart: ({ when }) => (when === "beforeWallet" ? menu.promise : true),
+      hideWalletUI: () => true,
     })
     await settle()
     expect(quote).toHaveBeenCalledTimes(1)
@@ -3159,8 +3159,8 @@ describe("an answer that never comes from the wallet", () => {
         buy: (progress) =>
           buy({
             ...progress,
-            canStart: () => {
-              if (!quote.mock.calls.length) return true
+            canStart: ({ when }) => {
+              if (when !== "beforeWallet") return true
               waiting = true
               return menu.promise
             },
@@ -3178,7 +3178,7 @@ describe("an answer that never comes from the wallet", () => {
       expect(tab.view().step).toBe("preparing")
       jest.advanceTimersByTime(1)
       await settle()
-      expect(tab.view().step).not.toBe("preparing")
+      expect(tab.view().notice?.title).toBe("Can’t check now")
       expect(tab.wallet.asked).toBe(0)
       await second.press()
       expect(second.wallet.asked).toBe(1)
@@ -3189,6 +3189,94 @@ describe("an answer that never comes from the wallet", () => {
     } finally {
       menu.resolve(false)
     }
+  })
+
+  for (const [menuMs, walletMs] of [
+    [75_000, 0],
+    [30_000, 21_000],
+  ] as const)
+    test(`a draw after a ${menuMs}ms menu wait can be retried if the chain moves on`, async () => {
+      const chain = testChain()
+      chain.connection.getBlockHeight = async () => (await chain.rpc.getEpochInfo()).blockHeight
+      const menu = Promise.withResolvers<boolean>()
+      const approval = Promise.withResolvers<void>()
+      let buy: PurchaseServices<SavedPurchase>["buy"]
+      const tab = await visit(
+        chain,
+        memoryStorage(),
+        {},
+        {
+          buy: (progress) =>
+            buy({
+              ...progress,
+              canStart: (wait) =>
+                wait.when === "beforeWallet" ? menu.promise : progress.canStart(wait),
+            }),
+        },
+      )
+      buy = tab.services.buy
+      const sign = tab.wallet.answer
+      tab.wallet.answer = async (bytes) => {
+        if (walletMs) await approval.promise
+        return sign(bytes)
+      }
+      await tab.press()
+      jest.advanceTimersByTime(menuMs)
+      if (!walletMs) chain.pass({ blocks: 151 })
+      menu.resolve(true)
+      await settle()
+      if (walletMs) {
+        expect(tab.wallet.asked).toBe(1)
+        chain.pass({ blocks: 151 })
+        jest.advanceTimersByTime(walletMs)
+      }
+      approval.resolve()
+      await settle()
+      expect(tab.wallet.asked).toBe(Number(walletMs !== 0))
+      expect(chain.calls.sent).toBe(0)
+      expect(tab.view().notice?.detail).toBe("The purchase didn’t go through. You can draw again.")
+    })
+
+  test("a connection problem keeps its reconnect notice while a menu is on its way", async () => {
+    const chain = testChain()
+    const menu = Promise.withResolvers<boolean>()
+    let buy: PurchaseServices<SavedPurchase>["buy"]
+    const tab = await visit(
+      chain,
+      memoryStorage(),
+      { canSign: async () => false },
+      {
+        buy: (progress) => buy({ ...progress, canStart: () => menu.promise }),
+      },
+    )
+    buy = tab.services.buy
+    await tab.press()
+    jest.advanceTimersByTime(PREPARE_MS + 1)
+    await settle()
+    menu.resolve(true)
+    await settle()
+    expect(tab.connectionFailures).toEqual(["unavailable"])
+    expect(tab.wallet.asked).toBe(0)
+  })
+
+  test("a slow quote lets the buyer try the draw again", async () => {
+    const chain = testChain()
+    const response = Promise.withResolvers<void>()
+    const quote = mock(async (request: Parameters<typeof chain.quote>[0]) => {
+      const paid = await chain.quote(request)
+      await response.promise
+      return paid
+    })
+    const tab = await visit(chain, memoryStorage(), { quote })
+    const expiresAt = Date.now() + 1_000
+    await tab.press((quoted) => (quoted || Date.now() < expiresAt ? null : "expired"))
+    expect(quote).toHaveBeenCalledTimes(1)
+    jest.advanceTimersByTime(2_000)
+    response.resolve()
+    await settle()
+    expect(tab.wallet.asked).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+    expect(tab.view().notice?.title).toBe("Can’t check now")
   })
 
   test("reconnecting comes before the quote and the full signature window", async () => {

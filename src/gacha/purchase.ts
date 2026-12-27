@@ -46,7 +46,7 @@ export type BuyOutcome =
   /** Also when Retry in Privy's confirmation signed with another blockhash, which is never sent. */
   | "signatureExpired"
   | "walletDidNotSign"
-  /** A press expired or the buyer changed before it could ask for a quote. */
+  /** The press no longer belongs to this page or buyer, or expired before the quote was prepared. */
   | "abandoned"
   | "walletUnavailable"
   /** The contract refused it, and that is certain. */
@@ -86,9 +86,12 @@ export interface PurchaseServices<Result> {
     walletOpens: () => void
     signed: (signature: string, ticket?: string) => void
     submitted: (submission: PurchaseSubmission) => void
-    /** Asked before the quote and right before the signature. The signal ends any wait for the next page. */
-    canStart: (wait?: { signal: AbortSignal; quoted?: true }) => boolean | Promise<boolean>
-    hideWalletUI: boolean
+    /** The signal ends any wait for a page. Quote receipt and opening the wallet are immediate checks. */
+    canStart: (wait: {
+      signal: AbortSignal
+      when?: "quoteReceived" | "beforeWallet" | "openingWallet"
+    }) => boolean | Promise<boolean>
+    hideWalletUI: () => boolean
   }): Promise<BuyOutcome>
   /**
    * Reads the purchase that `buy` started. It may remember finality even if a result arrives too late to show.
@@ -278,6 +281,11 @@ export function purchaseFlow<Result>({
   const cannotStart = () =>
     !!state.own || state.checking || state.quoteIssue === "reload" || signal.aborted
 
+  let lastDrawAmounts: ShownDrawAmounts | undefined
+  function noteDrawAmounts(shown: ShownDrawAmounts | undefined) {
+    if (state.own?.stage === "preparing") lastDrawAmounts = shown
+  }
+
   async function draw(guard: DrawGuard = () => null, shown?: ShownDrawAmounts) {
     if (cannotStart()) return
     const first = guard()
@@ -298,6 +306,7 @@ export function purchaseFlow<Result>({
     if (state.held && state.after?.kind === "refused") return check()
     const previousAfter = state.after
     let deadline = performance.now() + 2 * READ_MS + PREPARE_MS
+    lastDrawAmounts = shown
     turn++
     set({
       own: { stage: "preparing", paid: price },
@@ -355,8 +364,11 @@ export function purchaseFlow<Result>({
     try {
       outcome = await services.buy({
         deadline,
-        canStart: (wait) => guard(wait?.quoted) === null,
-        hideWalletUI: mayHideDrawWalletUI(shown, price, read.cost!),
+        canStart: ({ when }) =>
+          guard(when === "beforeWallet" || when === "openingWallet" ? true : undefined) === null,
+        hideWalletUI: () =>
+          mayHideDrawWalletUI(shown, price, read.cost!) &&
+          mayHideDrawWalletUI(lastDrawAmounts, price, read.cost!),
         walletOpens,
         signed(value, id) {
           signature = value
@@ -545,6 +557,7 @@ export function purchaseFlow<Result>({
     draw,
     check,
     noteExpiredPress,
+    noteDrawAmounts,
     /** The page is visible again: reads at once instead of after the current wait. */
     resume: () => wake(),
   }

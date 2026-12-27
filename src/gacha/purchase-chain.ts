@@ -317,6 +317,7 @@ export function purchaseChain({
     canStart: Parameters<PurchaseServices<SavedPurchase>["buy"]>[0]["canStart"],
   ) {
     const ms = Math.min(PREPARE_MS, deadline - performance.now())
+    let walletReady = true
     return beforeSigning(
       ms,
       signal,
@@ -328,8 +329,9 @@ export function purchaseChain({
         if (!config) throw new Error("There is no payment configuration")
         // Get the freshest blockhash after any waits for the other reads, just before the quote.
         const { blockhash, lastValidBlockHeight } = await rpc.getLatestBlockhash("confirmed")
+        const blockhashAt = approvalClock()
         check()
-        const walletReady = (await canSign()) && active()
+        walletReady = (await canSign()) && active()
         check()
         // Every quote counts against the buyer's limit, so a purchase that was given up asks for none.
         if (!(await canStart({ signal }))) return "abandoned" as const
@@ -348,6 +350,7 @@ export function purchaseChain({
         const requestId = encodeTimedRequestId(decodeQuote(paid.quote).expiresAt, random)
         const ticket = machineTicket(poolAddress, buyer, requestId)
         const quoteMs = checkQuote(paid, { buyer, ticket, price, signer: config.quoteSigner })
+        if (!(await canStart({ signal, when: "quoteReceived" }))) return "abandoned" as const
         const instructions: TransactionInstruction[] = await requestEcvrfInstructions(
           connection,
           poolAddress,
@@ -370,12 +373,16 @@ export function purchaseChain({
           ticket: ticket.toBase58(),
           transaction,
           lastValidBlockHeight,
+          blockhashAt,
           quotedAt,
           quoteMs: Math.min(SIGN_MS, quoteMs),
         }
       },
       PREPARATION_RETRY_MS,
-    )
+    ).catch((error: unknown) => {
+      if (!walletReady && error instanceof NoAnswer) return "walletUnavailable" as const
+      throw error
+    })
   }
 
   const buy: PurchaseServices<SavedPurchase>["buy"] = async ({
@@ -415,24 +422,27 @@ export function purchaseChain({
         return "unprepared"
       }
       if (typeof prepared === "string") return prepared
-      const { transaction, quotedAt, quoteMs, ...purchase } = prepared
+      const { transaction, blockhashAt, quotedAt, quoteMs, ...purchase } = prepared
+      const readHeight = () => within(SEND_MS, connection.getBlockHeight("confirmed"))
       let unsigned: Uint8Array
-      let walletAt: ReturnType<typeof approvalClock>
       let signMs: number
       try {
         const remaining = quoteMs - elapsed(quotedAt)
-        if (remaining <= 0) return "abandoned"
-        const stays = await beforeSigning(remaining, signal, async ({ signal }) =>
-          canStart({ signal, quoted: true }),
-        ).catch((error: unknown) => {
-          if (error instanceof NoAnswer) return false
-          throw error
+        if (remaining <= 0) return "unprepared"
+        const waiting = await beforeSigning(remaining, signal, async ({ signal }) => {
+          while (await canStart({ signal, when: "beforeWallet" })) {
+            if (elapsed(blockhashAt) < CHECK_HEIGHT_AFTER_MS) return null
+            if ((await readHeight()) > purchase.lastValidBlockHeight)
+              return "signatureExpired" as const
+            // Another menu can open while the height is being read.
+            if (await canStart({ signal, when: "openingWallet" })) return null
+          }
+          return "abandoned" as const
         })
-        if (!stays) return "abandoned"
+        if (waiting) return waiting
         if (!active()) return "unprepared"
         unsigned = transaction.serialize({ requireAllSignatures: false, verifySignatures: false })
-        walletAt = approvalClock()
-        signMs = quoteMs - elapsed(quotedAt, walletAt)
+        signMs = quoteMs - elapsed(quotedAt)
         if (signMs <= 0) return "unprepared"
         walletOpens()
         if (!active()) return "unprepared"
@@ -443,7 +453,7 @@ export function purchaseChain({
       let bytes: Uint8Array
       let approvedAt: ReturnType<typeof approvalClock>
       try {
-        const answer = await within(signMs, signTransaction(unsigned, address, hideWalletUI))
+        const answer = await within(signMs, signTransaction(unsigned, address, hideWalletUI()))
         // A wallet that lost its connection connects again on the next press.
         if (answer === "walletDidNotSign")
           return !active() || (await canSign().catch(() => false)) ? answer : "walletUnavailable"
@@ -465,8 +475,8 @@ export function purchaseChain({
       }
       if (!active()) return "unprepared"
       const height =
-        elapsed(walletAt, approvedAt) >= CHECK_HEIGHT_AFTER_MS
-          ? await within(SEND_MS, connection.getBlockHeight("confirmed")).catch(() => undefined)
+        elapsed(blockhashAt, approvedAt) >= CHECK_HEIGHT_AFTER_MS
+          ? await readHeight().catch(() => undefined)
           : undefined
       if (!active()) return "unprepared"
       if (!(await canSign().catch(() => false)) || !active()) return "walletUnavailable"

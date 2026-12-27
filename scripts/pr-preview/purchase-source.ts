@@ -221,16 +221,22 @@ function sampleServices(
     embeddedSession,
     async buy({ deadline, canStart, walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
-      const stays = await beforeSigning(deadline - performance.now(), signal, async ({ signal }) =>
-        canStart({ signal }),
-      ).catch(() => false)
-      if (!stays) return "abandoned"
+      try {
+        if (
+          !(await beforeSigning(deadline - performance.now(), signal, async ({ signal }) =>
+            canStart({ signal }),
+          ))
+        )
+          return "abandoned"
+      } catch {
+        return "unprepared"
+      }
       if (ending === "unprepared") return "unprepared"
       walletOpens()
       signatures++
       count()
       // The page decides by the amounts on screen and src/privy.ts by the sign-in, here as in the real purchase.
-      const confirms = !hideWalletUI || !embeddedSession()
+      const confirms = !hideWalletUI() || !embeddedSession()
       if (confirms && !(await approve(paid, signal)))
         return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"

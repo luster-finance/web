@@ -614,6 +614,44 @@ test("a later menu press ends a draw before Gacha is ready", async ({ page }) =>
   }
 })
 
+for (const [name, selector] of [
+  ["the logo", ".brand"],
+  ["the Gacha menu", '#main-navigation a[data-locale-path="/"]'],
+] as const)
+  test(`pressing ${name} during sign-in restoration leaves Gacha ready`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    const scripts = Promise.withResolvers<void>()
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts.promise
+      await route.fallback().catch(() => {})
+    })
+    try {
+      await page.goto("/market?lang=en", { waitUntil: "commit" })
+      await page.evaluate(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+      await drawLink(page).click({ noWaitAfter: true })
+      await expect(page).toHaveURL("/?lang=en")
+      const pending = () => page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)
+      expect(await pending()).not.toBeNull()
+      scripts.resolve()
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+      await expect.poll(pending).toBeNull()
+      await page.locator(selector).click()
+      await changeWallet(page, alice)
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      await page.clock.runFor(500)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+    } finally {
+      scripts.resolve()
+    }
+  })
+
 for (const [way, move] of [
   [
     "Back within the page",
@@ -826,11 +864,84 @@ for (const [from, width] of [
       }
     })
 
-for (const { from, path, early } of [
-  { from: "Profile before its scripts", path: "/profile", early: true },
-  { from: "the opening screen over Gacha", path: "/profile", early: false },
-  { from: "Market before its scripts", path: "/market", early: true },
-  { from: "the Market opening screen over Gacha", path: "/market", early: false },
+for (const [lastPress, label] of [
+  ["draw", "a draw on the Market opening screen keeps the confirmation"],
+  ["menu", "returning to Gacha keeps the same purchase"],
+  ["market", "a slow quote lets the buyer draw again"],
+] as const)
+  test(label, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+    const releaseMenu = await holdPayload(page, "/market")
+    const request = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<void>()
+    await page.route(
+      "**/api/gacha/quote",
+      async (route) => {
+        request.resolve()
+        await response.promise
+        await route.fallback()
+      },
+      { times: 1 },
+    )
+    await page.clock.install()
+    try {
+      await page.goto("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      if (lastPress === "market") {
+        const releaseGacha = await holdPayload(page, "/")
+        try {
+          await page.goto("/market?lang=en")
+          await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+          await drawLink(page).click()
+          await page.clock.fastForward(26_500)
+        } finally {
+          releaseGacha()
+        }
+        await request.promise
+        await page.clock.fastForward(4_500)
+        response.resolve()
+        await expect(page.getByText("Can’t check now", { exact: true })).toBeVisible()
+        expect(calls.signatures).toHaveLength(0)
+      } else {
+        await panel(page).click()
+        await request.promise
+        await menu("/market").click()
+        response.resolve()
+        await expect.poll(() => control.quoted.length).toBe(1)
+        await page.clock.runFor(500)
+        await page.clock.fastForward(41_000)
+        if (lastPress === "draw") {
+          const opening = page.locator('[data-route-skeleton="/market"]')
+          await expect(opening.locator(".draw-cost-fee .sk")).toHaveCount(1)
+          await opening.locator("a[data-free-draw]").click()
+        } else await menu("/").click()
+        await expect.poll(() => calls.signatures.length).toBe(1)
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-draw-confirmation",
+          lastPress === "draw" ? "shown" : "hidden",
+        )
+      }
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      response.resolve()
+      releaseMenu()
+    }
+  })
+
+for (const { from, path, early, pack } of [
+  { from: "Profile before its scripts", path: "/profile", early: true, pack: "#p-wallet" },
+  { from: "the opening screen over Gacha", path: "/profile", early: false, pack: "#p-wallet" },
+  { from: "Market before its scripts", path: "/market", early: true, pack: ".pack-link" },
+  {
+    from: "the Market opening screen over Gacha",
+    path: "/market",
+    early: false,
+    pack: ".pack-link",
+  },
+  { from: "a coin before its scripts", path: "/coins/10", early: true, pack: ".pack-link" },
 ] as const)
   test(`a press on ${from} draws once and keeps the confirmation`, async ({ page }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
@@ -854,9 +965,7 @@ for (const { from, path, early } of [
         })
         await page.goto(path + "?lang=en", { waitUntil: "commit" })
       } else await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
-      const scene = page.locator(
-        `${early ? "" : `[data-route-skeleton="${path}"] `}${path === "/profile" ? "#p-wallet" : ".pack-link"}`,
-      )
+      const scene = page.locator(`${early ? "" : `[data-route-skeleton="${path}"] `}${pack}`)
       await expect(scene.locator(".draw-cost-fee .sk")).toHaveCount(1)
       await scene.locator("a[data-free-draw]").click({ noWaitAfter: true })
       await expect(page).toHaveURL("/?lang=en")

@@ -64,6 +64,10 @@ export function installFreeDrawIntent(
   if (doc.stopFreeDraw) return doc.stopFreeDraw
   const life = new AbortController()
   const forget = () => forgetDrawRecord(doc, key)
+  const cancel = () => {
+    forget()
+    doc.dispatchEvent(new Event("luster-draw-cancel"))
+  }
   const discard = (id = doc.linkedDraw?.id) => {
     if (id && doc.linkedDraw?.id === id) forget()
   }
@@ -86,8 +90,8 @@ export function installFreeDrawIntent(
     )
       return
     // An earlier document of this tab can have left its press in storage. Only the last link pressed counts.
+    if (!link.hasAttribute("data-free-draw")) return cancel()
     forget()
-    if (!link.hasAttribute("data-free-draw")) return
     try {
       const destination = new URL(link.href)
       if (destination.origin !== location.origin || destination.pathname !== "/") return
@@ -150,11 +154,11 @@ export function installFreeDrawIntent(
     },
     { signal },
   )
-  window.addEventListener("popstate", forget, { signal })
+  window.addEventListener("popstate", cancel, { signal })
   window.addEventListener(
     "pageshow",
     (event) => {
-      if (event.persisted) forget()
+      if (event.persisted) cancel()
     },
     { signal },
   )

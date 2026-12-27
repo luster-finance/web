@@ -6,12 +6,13 @@
 import { emit, receipt } from "../analytics/browser"
 import type { BlockCheck } from "../gacha/block-check"
 import { drawPrice } from "../gacha/draw-price"
+import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
 import { purchaseFlow } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { noPress } from "../menu-press"
+import { noPress, pressedMenu } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
 import { showToast } from "../toast"
@@ -308,6 +309,17 @@ export default function market(signal: AbortSignal) {
   }
   window.addEventListener("pagehide", leave, { signal })
   document.addEventListener("luster-leave", leave, { signal })
+  document.addEventListener(
+    "luster-draw-cancel",
+    () => {
+      if (
+        awaitingClaim ||
+        (drawWhenReady && drawWhenReady !== drawing && "id" in drawWhenReady.press)
+      )
+        dropDraw()
+    },
+    { signal },
+  )
   window.addEventListener(
     "popstate",
     () => {
@@ -345,7 +357,7 @@ export default function market(signal: AbortSignal) {
     if (!ready) return
     manuallyPressed = true
     if (event) pressed = { event, button: event.currentTarget }
-    if (answeredByPurchase(event?.isTrusted)) return
+    if (answeredByPurchase(shown, event?.isTrusted)) return
     const account =
       walletScope() ??
       ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
@@ -359,10 +371,11 @@ export default function market(signal: AbortSignal) {
     continueDraw()
   }
   /** Whether the purchase on the page answers a press by itself, so that the press starts no other. */
-  function answeredByPurchase(activate?: boolean) {
+  function answeredByPurchase(shown: ShownDrawAmounts | undefined, activate?: boolean) {
     // The press that is choosing a wallet goes on by itself.
     if (drawWhenReady?.handoff) return true
     if (!flow || current !== walletScope()) return false
+    flow.noteDrawAmounts(shown)
     if (resumePurchase(false, activate) || state?.own || state?.checking) return true
     // Only a reload can start another purchase. The same notice answers the press.
     if (state?.quoteIssue !== "reload") return false
@@ -644,9 +657,13 @@ export default function market(signal: AbortSignal) {
             ...progress,
             // A page pressed in the menu ends this one, unless the buyer takes the press back.
             async canStart(wait) {
-              const signal = wait?.signal ?? flowSignal
+              const { signal, when } = wait
+              const stays = () => !signal.aborted && !flowSignal.aborted && progress.canStart(wait)
+              if (when === "quoteReceived") return stays()
+              if (when === "openingWallet") return !pressedMenu() && stays()
+              if (!stays()) return false
               await noPress(signal)
-              return !signal.aborted && !flowSignal.aborted && progress.canStart(wait)
+              return stays()
             },
           }),
         connectWallet(walletOpens) {
@@ -1073,7 +1090,7 @@ export default function market(signal: AbortSignal) {
       reloadFailedSource()
       // The press made its speaker the one that plays, so a purchase already under way needs it too.
       drawAudio = takeLinkedDrawAudio() ?? drawAudio
-      if (answeredByPurchase()) {
+      if (answeredByPurchase(intent.shown)) {
         if (!state?.own && !drawWhenReady?.handoff) restDrawAudio()
         return
       }

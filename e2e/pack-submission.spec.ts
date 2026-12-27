@@ -718,3 +718,23 @@ for (const end of ["the result", "Skip", "Escape", "Close", "a failure"] as cons
     await page.goBack()
     await expect(page).toHaveURL((url) => url.pathname === "/market")
   })
+
+// If this breaks, Forward can bring back an extra stop after the purchase has already finished.
+for (const backFirst of [false, true])
+  test(`one Back leaves Gacha even after Forward to a finished pack (${backFirst ? "Back before the result" : "result first"})`, async ({
+    page,
+  }) => {
+    await beginFromMarket(page, { wait: "2" })
+    if (backFirst) await backOnPage(page)
+    await expect(pack(page)).toBeVisible()
+    await skip(page).click()
+    await expect(result(page)).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await onOwnEntry(page)
+    await page.reload()
+    await expect(pack(page)).toHaveCount(0)
+    await page.goForward()
+    await onOwnEntry(page)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+  })

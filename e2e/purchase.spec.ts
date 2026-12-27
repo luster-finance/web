@@ -484,27 +484,53 @@ test("after six seconds in the wallet, the first Back keeps the pack", async ({ 
   expect(chain.calls.sent).toBe(1)
 })
 
-// If this breaks, a buyer who waits at the wallet cannot leave with Back or find the original pack on return.
-test("after more than nine seconds in the wallet, Back before touching the pack leaves Gacha", async ({
-  page,
-}) => {
-  const { chain, signed, control } = await serve(page)
-  control.signing = () => new Promise((resolve) => setTimeout(resolve, 10_500))
-  await connectFromMarket(page)
-  await button(page).click()
-  await expect(pack(page)).toHaveAttribute("data-phase", "idle")
-  const id = await pack(page).getAttribute("data-opening-id")
-  await page.goBack()
-  await expect(page).toHaveURL((url) => url.pathname === "/market")
-  await expect(pack(page)).toHaveCount(0)
-  await chain.settle()
-  await connect(page)
-  await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
-  await pack(page).getByRole("button", { name: "Skip" }).click()
-  await expect(page.locator(".result-card")).toBeVisible()
-  expect(signed).toHaveLength(1)
-  expect(chain.calls.sent).toBe(1)
-})
+const lateApprovalCases = {
+  untouched: "the first Back keeps the pack",
+  pressed: "a press refreshes the added entry",
+  skipped: "skipping the added entry resumes the same pack",
+} as const
+for (const [input, outcome] of Object.entries(lateApprovalCases)) {
+  // A delayed approval must still protect an opening. If the browser skips the entry, the same purchase must reopen.
+  test(`after a late approval, ${outcome}`, async ({ page }) => {
+    const { chain, signed, control } = await serve(page)
+    control.signing = () => new Promise((resolve) => setTimeout(resolve, 10_500))
+    await connectFromMarket(page)
+    await button(page).click()
+    await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+    const id = await pack(page).getAttribute("data-opening-id")
+    if (input === "pressed") {
+      const entry = () => page.evaluate(() => history.state?.lusterPack as number)
+      const initial = await entry()
+      await pack(page).getByRole("button", { name: "Open the pack" }).press("Enter")
+      await expect.poll(entry).toBeGreaterThan(initial)
+      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    }
+    if (input === "skipped") {
+      // Model browser UI traversal that passes over a history entry. Playwright's goBack visits it.
+      await expect.poll(() => onPackEntry(page)).toBe(true)
+      await page.evaluate(() => history.go(-2))
+      await expect(page).toHaveURL((url) => url.pathname === "/market")
+      await expect(pack(page)).toHaveCount(0)
+      await chain.settle()
+      await connect(page)
+    } else {
+      await page.goBack()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+      await chain.settle()
+    }
+    if (input !== "pressed") {
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+      await pack(page).getByRole("button", { name: "Skip" }).click()
+    }
+    await expect(page.locator(".result-card")).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+}
 
 // If this breaks, opening a pack moves the buyer away from the part of Gacha they were reading.
 for (const hash of ["", "#content"])

@@ -92,6 +92,11 @@ again then works as in the live site. With `fee=pending` the press lets the fee 
 With `fee=unavailable` no purchase starts and a notice says that the page can't check now. Both also open with
 `login=email`.
 
+`/profile?pack=unopened&coins=none` is a first-time buyer who has not opened a pack, and
+`/profile?pack=unopened&check=matched` is one who already has a coin. A press on the pack opens it at Gacha, and Profile
+no longer shows it after the coin is seen. The sample saves nothing: a reload brings the pack back, and another tab
+never hears of it. `e2e/draw-account.spec.ts` covers those with saved records.
+
 The list also opens the result's expanded Proof with `?draw-proof=checking`,
 `?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.
 

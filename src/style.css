@@ -738,6 +738,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prize {height:100%;gap:6px}
 .prize-img {background:var(--neutral);border-radius:var(--r-md)}
 .prize-img img {width:76%}
+/* No tier, so no dot. The square crops only the empty space above and below the pack in its picture. */
+.prize-pack .tier-label::before {content:none}
+.prize-pack .prize-img img {aspect-ratio:1;object-fit:cover}
+.prize-pack .link-button,#p-pulls .rows a.link-button {color:var(--on-surface);font:500 14px/1.4 var(--sans);white-space:nowrap}
+#p-pulls .rows a.link-button {line-height:20px}
 .prize[data-tier=grail] {border-color:var(--tier-grail)}
 .prize-name {height:auto;min-height:36px;white-space:normal}
 .prize.gone {opacity:.57;border-style:dashed}

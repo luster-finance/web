@@ -49,22 +49,8 @@ const { rpc, genesisHash, programId } = clusters.devnet
 const recordOf = (wallet: string) =>
   purchaseRecord(localStorage, { program: programId, buyer: wallet })
 
-/** The buyer's finished purchases in this browser, newest first. */
+/** The buyer's purchases in this browser: the finished ones newest first, and the one still to be opened. */
 export const savedPurchases = (wallet: string) => recordOf(wallet).read()
-
-/** Opening a saved result in Pulls also catches up a purchase whose pack never reached its result. */
-export async function seeSavedPurchase(wallet: string, ticket: string) {
-  const record = recordOf(wallet)
-  const result = record
-    .read()
-    .results.find((entry) => entry.ticket === ticket && entry.buyer === wallet)
-  if (!result) return
-  try {
-    await record.deliver(ticket, result, true)
-  } catch (error) {
-    reportError(error)
-  }
-}
 
 /** One purchase at a time for a buyer, across tabs. The other tab holds the lock while its wallet is open. */
 const lock = <T>(key: string, run: () => Promise<T>) =>

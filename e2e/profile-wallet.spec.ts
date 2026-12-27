@@ -72,7 +72,6 @@ test("an old Pulls row cannot open a result while the wallet is changing", async
   await walletChanging(page)
   await pull.click()
   await expect(page.locator("dialog[open] .result-card")).toHaveCount(0)
-  await expect(page.locator("html")).not.toHaveAttribute("data-review-seen")
 })
 
 async function openAccountCopy(page: Page, name: string) {

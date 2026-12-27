@@ -7,7 +7,7 @@ import {
   type WalletAccess,
   type WalletConnection,
 } from "../../src/wallet-access"
-import { fixtureWallet } from "../design-review/data"
+import { firstTimeWallet, fixtureWallet } from "../design-review/data"
 import { balances, isBalance, isDrawProof } from "./purchase-scenarios"
 
 const anonymous: Session = {
@@ -59,6 +59,14 @@ export function mountPrivy() {
   else if (scenario === "creating") publish({ kind: "creating", account: null, signer: null })
   else if (["ready", "slow", "unavailable", "different", "cancelled"].includes(scenario ?? ""))
     publish(disconnected)
+  // The wallet stays signed in at Gacha, where the link to the pack leads without these parameters.
+  if (query.get("pack") === "unopened") {
+    const buyer = connectedWallet(
+      query.get("coins") === "none" ? firstTimeWallet : fixtureWallet,
+      wallet.label,
+    )
+    publish({ kind: "connected", account: buyer, signer: buyer })
+  }
 }
 export async function signIn() {
   throw new Error("Sign-in is disabled in PR previews.")

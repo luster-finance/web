@@ -258,7 +258,14 @@ function sampleServices(
     async readPurchase() {
       if (approvedAt === undefined) {
         if (delivers && !resultHeld)
-          return { delivered: { ...sample, serial: delivers, buyer }, close }
+          return {
+            delivered: { ...sample, serial: delivers, buyer },
+            close,
+            seen: async () => {
+              unopened = false
+              return true
+            },
+          }
         if (start.checking) return never
         if (start.own?.unread) return unavailable()
         // The purchase of a held review pack is not part of `start`. It is still being drawn.
@@ -363,6 +370,11 @@ function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?
   )
 }
 
+/**
+ * `pack=unopened` starts Profile with a pack to open. It lasts until Gacha shows the coin or the page is loaded again:
+ * a sample saves nothing, so another tab never hears of it.
+ */
+let unopened = new URLSearchParams(location.search).get("pack") === "unopened"
 let opened = false
 export async function purchaseSource({
   wallet,
@@ -372,6 +384,7 @@ export async function purchaseSource({
   const options = { ...params(), price }
   // The sample coin belongs to the first wallet. The one after a switch has bought nothing.
   if (opened) options.delivers = undefined
+  else if (unopened) options.delivers = 62
   const buyer = wallet ?? sample.buyer
   const state = startOf(
     scenario ?? (isScenario(options.scenario) ? options.scenario : "ready"),
@@ -437,15 +450,24 @@ export async function purchaseSource({
   }
 }
 
-/** One finished sample purchase, and one paid back with `ending=refunded`. */
-export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" | "refunds"> {
+/** One finished sample purchase, one paid back with `ending=refunded`, and one still to open with `pack=unopened`. */
+export function savedPurchases(wallet: string): PurchaseRecord {
   const { check, ending, paid = drawPrice()! } = params()
   const history = new URLSearchParams(location.search).get("review") === "history"
   const refunds =
     ending === "refunded"
       ? [{ ticket: "5".repeat(44), paid, at: Date.now() - 3_600_000, signature: "4".repeat(88) }]
       : []
-  if (!check && !history) return { results: [], refunds }
+  const open = unopened
+    ? {
+        requestId: "0".repeat(32),
+        ticket: "6".repeat(44),
+        paid,
+        signature: "2".repeat(88),
+        lastValidBlockHeight: 1,
+      }
+    : undefined
+  if (!check && !history) return { open, results: [], refunds }
   const answer = sampleCheck(check ?? "matched")
   const result = {
     ...sample,
@@ -453,10 +475,5 @@ export function savedPurchases(wallet: string): Pick<PurchaseRecord, "results" |
     ...(history && { serial: 10 }),
     ...(answer.kind !== "checking" && { check: answer }),
   }
-  return { results: [result], refunds }
-}
-
-/** A marker for the fixture's history path. The preview has no persisted purchases. */
-export function seeSavedPurchase() {
-  document.documentElement.dataset.reviewSeen = ""
+  return { open, results: [result], refunds }
 }

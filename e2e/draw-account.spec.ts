@@ -6,6 +6,7 @@ import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
 import { markDocument } from "./same-document"
+import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
 
 test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the local draw-account fixture build")
 
@@ -1020,3 +1021,158 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
       expect(control.quoted).toEqual([BigInt(price)])
     })
 }
+
+/** Signs Alice in to Profile with a paid pack this browser has not opened. Its coin has already arrived. */
+async function unopenedPack(page: Page, { coins = 0 } = {}) {
+  const { chain, control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const result = savedPurchase(alice.address)
+  const { ticket, signature } = result
+  await savePurchases(page, alice.address, [result], [], {
+    requestId: "0".repeat(32),
+    ticket,
+    signature,
+    lastValidBlockHeight: 300,
+    paid: price,
+  })
+  const inventory = {
+    unavailable: false,
+    waiting: undefined as Promise<void> | undefined,
+  }
+  await page.route("**/api/v3/inventory?*owner=*", async (route) => {
+    await inventory.waiting
+    if (inventory.unavailable) return route.fulfill({ status: 503, json: {} })
+    if (coins) return route.fallback()
+    await route.fulfill({
+      json: { index: {}, items: [], total: 0, pages: 1 },
+    })
+  })
+  const nothingPaid = () => {
+    expect(control.asked.quote ?? 0).toBe(0)
+    expect(calls.signatures).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  }
+  return { ticket, inventory, nothingPaid }
+}
+const packLinks = (page: Page) =>
+  page.locator("#p-coins, #p-pulls").getByRole("link", { name: /Luster Coin Pack|^Open the pack$/ })
+const packCard = (page: Page) =>
+  page.locator("#p-coins").getByRole("link", { name: "Unopened Luster Coin Pack Open" })
+const packRow = (page: Page) =>
+  page.locator("#p-pulls").getByRole("link", { name: "Open the pack", exact: true })
+const show = (page: Page, tab: "Coins" | "Pulls") =>
+  page.locator(".tabs").getByText(tab, { exact: true }).click()
+
+for (const [from, coins] of [
+  ["Coins", 0],
+  ["Pulls", 1],
+] as const)
+  test(`one press in ${from} opens the pack a buyer of ${coins} coins left, and pays nothing`, async ({
+    page,
+  }) => {
+    const { ticket, nothingPaid } = await unopenedPack(page, { coins })
+    await page.goto("/profile?lang=en")
+    // The coins have been read, so nothing else is coming into the list.
+    await expect(page.locator("#p-coins .sk")).toHaveCount(0)
+    await expect(page.locator("#p-coins li")).toHaveCount(1 + coins)
+    await expect(page.locator("#p-coins li").first().getByRole("link")).toHaveAccessibleName(
+      "Unopened Luster Coin Pack Open",
+    )
+    await expect(page.locator("#p-coins")).not.toContainText("No coins yet")
+    await show(page, "Pulls")
+    // The coin inside has arrived. Its row would give it away.
+    await expect(page.locator("#p-pulls li")).toHaveCount(1)
+    await expect(page.locator("#p-pulls")).not.toContainText("No pulls from this browser yet")
+    await show(page, from)
+    await (from === "Coins" ? packCard(page) : packRow(page)).click()
+
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toHaveAttribute("data-opening-id", ticket)
+    await pack.getByRole("button", { name: "Skip" }).click()
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await result.getByRole("button", { name: "Close", exact: true }).click()
+    await expect(result).toHaveCount(0)
+    await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+    await show(page, "Pulls")
+    await expect(page.locator("#p-pulls li").getByRole("button")).toBeVisible()
+    await expect(packLinks(page)).toHaveCount(0)
+    nothingPaid()
+  })
+
+test("a press on a pack that another tab has just opened buys nothing", async ({ page }) => {
+  const { nothingPaid } = await unopenedPack(page)
+  await page.goto("/profile?lang=en")
+  await expect(packCard(page)).toBeVisible()
+  // The other tab's write has not been announced here yet.
+  await page.evaluate((key) => localStorage.removeItem(key), purchaseKey(alice.address))
+  await packCard(page).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  nothingPaid()
+})
+
+for (const change of ["another wallet", "sign-out"] as const)
+  test(`a pack leaves Profile with its wallet (${change})`, async ({ page }) => {
+    await unopenedPack(page)
+    await page.goto("/profile?lang=en")
+    await expect(packCard(page)).toBeVisible()
+    if (change === "sign-out") {
+      await leaveAccount(page)
+      await expect(page.locator("#p-coins")).toContainText("Sign in to see your coins")
+    } else {
+      await changeWallet(page, changedWallet)
+      await expect(page.locator("#p-coins")).toContainText("No coins yet")
+    }
+    await expect(packLinks(page)).toHaveCount(0)
+  })
+
+for (const event of ["storage", "pageshow"] as const)
+  test(`a pack opened elsewhere leaves Profile (${event}), and a late coin list keeps it away`, async ({
+    context,
+    page,
+  }) => {
+    const { inventory } = await unopenedPack(page)
+    const reply = Promise.withResolvers<void>()
+    inventory.waiting = reply.promise
+    try {
+      await page.goto("/profile?lang=en")
+      await expect(packCard(page)).toBeVisible()
+      const opened = (key: string) => {
+        const { open: _, ...rest } = JSON.parse(localStorage.getItem(key)!)
+        localStorage.setItem(key, JSON.stringify(rest))
+      }
+      const key = purchaseKey(alice.address)
+      if (event === "storage") {
+        const other = await context.newPage()
+        await other.goto("/robots.txt")
+        await other.evaluate(opened, key)
+      } else {
+        await page.evaluate(opened, key)
+        await page.evaluate(() =>
+          window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+        )
+      }
+      await expect(packLinks(page)).toHaveCount(0)
+      reply.resolve()
+      await expect(page.locator("#p-coins")).toContainText("No coins yet")
+      await expect(packLinks(page)).toHaveCount(0)
+      await show(page, "Pulls")
+      await expect(page.locator("#p-pulls li").getByRole("button")).toBeVisible()
+    } finally {
+      reply.resolve()
+    }
+  })
+
+test("a pack stays within reach while the coins cannot be read", async ({ page }) => {
+  const { ticket, inventory } = await unopenedPack(page)
+  inventory.unavailable = true
+  await page.goto("/profile?lang=en")
+  await expect(page.locator("#p-coins").getByRole("alert")).toBeVisible()
+  await packCard(page).click()
+  await expect(page.getByRole("dialog", { name: "Open your pack" })).toHaveAttribute(
+    "data-opening-id",
+    ticket,
+  )
+})

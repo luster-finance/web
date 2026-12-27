@@ -105,7 +105,11 @@ await mock.module("../../src/edition/coin-sheet", () => ({
 }))
 await mock.module("../../src/edition/machine", () => ({ pullItem() {}, openResultSheet() {} }))
 await mock.module("../../src/edition/purchase-result", () => ({ purchaseResultCard() {} }))
-await mock.module("../../src/edition/sheet", () => ({ topSheet: () => null, openSheet() {} }))
+await mock.module("../../src/edition/sheet", () => ({
+  topSheet: () => null,
+  openSheet() {},
+  restoreSheetFocus() {},
+}))
 await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
 await mock.module("../../src/edition/deposit", () => ({
   invalidateBalance() {},

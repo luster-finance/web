@@ -103,7 +103,8 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       copyButton({
         value: openedFor.address,
         attrs: { role: "menuitem", tabIndex: -1 },
-        isCurrent: () => !!openedSiteMenu() && walletScope() === openedFor && !signal.aborted,
+        isCurrent: () => walletScope() === openedFor && !signal.aborted,
+        getContext: openedSiteMenu,
         onCopied: closeSiteMenu,
       }),
       balance,

@@ -323,6 +323,8 @@ dialog.sheet .copy-button:not(.btn):hover { background: var(--surface) }
 .coin-top { display: flex; align-items: center; gap: 12px; height: 20px; padding-right: 44px }
 .coin-info h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .coin-kind { font-size: 14px; line-height: 20px; color: var(--secondary) }
+/* English writes a coin's kind mid-phrase in lower case. The text itself stays the key of its translations. */
+.coin-kind > :last-child:lang(en) { text-transform: lowercase }
 .coin-price { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--secondary) }
 .coin-price b { font: 400 40px/44px var(--mono); color: var(--on-surface); font-feature-settings: "tnum" 1 }
 .chart-slot { height: 236px }

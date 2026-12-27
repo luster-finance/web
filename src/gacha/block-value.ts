@@ -26,6 +26,10 @@ export const savedBlockValue = ({ slotHash }: EcvrfDelivery) => shown(slotHash)
 /** Without an answer in this time a request counts as unreadable. */
 export const BLOCK_READ_MS = 10_000
 
+/** The account keeps the values of the last 512 blocks, at least 3 minutes. A slot without a block takes no row. */
+const KEPT_ROWS = 512
+const SLOT_MS = 400
+
 type ReadAccount = Connection["getAccountInfoAndContext"]
 const sysvarOwner = new PublicKey("Sysvar1111111111111111111111111111111111111")
 
@@ -33,6 +37,8 @@ const sysvarOwner = new PublicKey("Sysvar1111111111111111111111111111111111111")
 class Provider extends Connection {
   readonly #slot: string
   #answer?: Awaited<ReturnType<ReadAccount>>
+  /** The earliest time the value can leave the network, once this provider has returned it. */
+  gone = Infinity
 
   constructor(rpc: string, slot: string) {
     super(rpc, { disableRetryOnRateLimit: true })
@@ -47,12 +53,20 @@ class Provider extends Connection {
     const { status } = findEcvrfSlotHash(read.value.data, this.#slot)
     // A provider that is behind may still get the value, and a malformed reply is no answer.
     if (status !== "pending" && status !== "malformed") this.#answer = read
+    if (status === "found") {
+      let newer = 0
+      while (read.value.data.readBigUInt64LE(8 + newer * 40) !== BigInt(this.#slot)) newer++
+      this.gone = Date.now() + (KEPT_ROWS - newer - 1) * SLOT_MS
+    }
     return read
   }
 }
 
-/** One round: asks the providers that have not answered yet, one request each, and compares the answers. */
-export type ReadBlockValue = () => Promise<EcvrfSlotHashCheck>
+/**
+ * One round: asks the providers that have not answered yet, one request each, and compares the answers.
+ * `gone` is when the value can leave the network, if a provider has returned it.
+ */
+export type ReadBlockValue = () => Promise<EcvrfSlotHashCheck & { gone?: number }>
 /** `saved` is what the page saved with the draw. */
 function blockValueReader(slot: number, saved: string): ReadBlockValue {
   const sources = Object.entries(providers).map(([name, rpc]) => ({
@@ -60,7 +74,10 @@ function blockValueReader(slot: number, saved: string): ReadBlockValue {
     connection: new Provider(rpc, String(slot)),
   }))
   const recorded = Buffer.from(bs58.decode(saved)).toString("hex")
-  return () => readEcvrfSlotHash(sources, String(slot), recorded)
+  return async () => {
+    const check = await readEcvrfSlotHash(sources, String(slot), recorded)
+    return { ...check, gone: Math.min(...sources.map(({ connection }) => connection.gone)) }
+  }
 }
 
 function answer({ status, sources }: EcvrfSlotHashCheck): BlockAnswer {
@@ -72,9 +89,6 @@ function answer({ status, sources }: EcvrfSlotHashCheck): BlockAnswer {
 
 const ATTEMPTS = 6
 const WAIT_MS = 15_000
-/** The network keeps the values of about the last 512 slots, a little over 3 minutes. */
-const KEPT_SLOTS = 512
-const SLOT_MS = 400
 
 /**
  * Asks until both providers have answered or the value has left the network, at most for about two and a half minutes.
@@ -88,7 +102,6 @@ export async function checkBlockValue(
     active,
   }: { read?: ReadBlockValue; sleep?: (ms: number) => Promise<void>; active: () => boolean },
 ): Promise<BlockAnswer | null> {
-  let gone = Infinity
   for (let attempt = 1; ; attempt++) {
     const check = await read()
     // A page the buyer left keeps no answer, so the next visit can still ask.
@@ -98,11 +111,7 @@ export async function checkBlockValue(
     const over =
       check.status === "conflict" || check.sources.some(({ status }) => status === "expired")
     if (result.kind !== "unchecked" || over || attempt === ATTEMPTS) return result
-    // The provider that answered is not asked again, so its slot tells how long the other one can still answer.
-    const found = check.sources.find(({ status }) => status === "found")
-    if (found?.contextSlot)
-      gone = Math.min(gone, Date.now() + (slot + KEPT_SLOTS - found.contextSlot) * SLOT_MS)
-    if (Date.now() + WAIT_MS > gone) return result
+    if (Date.now() + WAIT_MS > (check.gone ?? Infinity)) return result
     await sleep(WAIT_MS)
   }
 }

@@ -4001,7 +4001,11 @@ describe("the block value", () => {
   type Answer = "found" | "other" | "missing" | "expired" | "pending" | "silent" | Broken | Error
   const limited = new Error("429 Too Many Requests: ")
   const accepted = 1_000
-  const askProviders = async (script: Record<"solana" | "onfinality", Answer[]>, age = 40) => {
+  /** `skipped` of the `age` slots since the draw had no block. */
+  const askProviders = async (
+    script: Record<"solana" | "onfinality", Answer[]>,
+    { age = 40, skipped = 0 } = {},
+  ) => {
     const asked = { solana: 0, onfinality: 0 }
     const slotHashes = (answer: Exclude<Answer, Error | "silent">) => {
       const rows = answer === "pending" ? 1 : 512
@@ -4009,9 +4013,11 @@ describe("the block value", () => {
       const data = Buffer.alloc(8 + 512 * 40)
       data.writeBigUInt64LE(BigInt(rows))
       for (let row = 0; row < rows; row++) {
-        // A slot without a block has no row, so the rows after it move down by one.
-        const skipped = answer === "missing" && newest - row <= accepted ? 1 : 0
-        data.writeBigUInt64LE(BigInt(newest - row - skipped), 8 + row * 40)
+        // A slot without a block has no row, so older slots move up.
+        let slot = newest - row
+        if (slot <= accepted + skipped) slot -= skipped
+        if (answer === "missing" && slot <= accepted) slot -= 1
+        data.writeBigUInt64LE(BigInt(slot), 8 + row * 40)
         data.fill(answer === "other" ? 2 : 1, 16 + row * 40, 48 + row * 40)
       }
       return data
@@ -4095,10 +4101,31 @@ describe("the block value", () => {
       asked: { solana: 1, onfinality: 1 },
     })
     // The value was 440 slots old when the first provider answered: about 29 seconds are left.
-    expect(await askProviders({ solana: ["found"], onfinality: [limited] }, 440)).toEqual({
+    expect(await askProviders({ solana: ["found"], onfinality: [limited] }, { age: 440 })).toEqual({
       check: unchecked,
       asked: { solana: 1, onfinality: 2 },
     })
+  })
+
+  test("keeps asking while the value still has a row, however many slots had no block", async () => {
+    // 520 slots old, but only 460 newer rows: 51 more blocks fit, about 20 seconds.
+    const old = { age: 520, skipped: 60 }
+    expect(await askProviders({ solana: ["found"], onfinality: [limited, "found"] }, old)).toEqual({
+      check: { kind: "matched" },
+      asked: { solana: 1, onfinality: 2 },
+    })
+    expect(await askProviders({ solana: ["found"], onfinality: [limited] }, old)).toEqual({
+      check: unchecked,
+      asked: { solana: 1, onfinality: 2 },
+    })
+    // With 37 more blocks the value leaves 14.8 seconds from now, before the next request.
+    for (const [age, onfinality] of [
+      [533, 2],
+      [534, 1],
+    ] as const)
+      expect(
+        await askProviders({ solana: ["found"], onfinality: [limited] }, { age, skipped: 60 }),
+      ).toEqual({ check: unchecked, asked: { solana: 1, onfinality } })
   })
 
   test("does not ask providers that disagree again until they match", async () => {

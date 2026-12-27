@@ -7,7 +7,7 @@ import { proofLimits } from "../gacha/purchase-view"
 //
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
 // (holder, proof, activity) and the price history arrive into placeholders of the final size.
-import { displayYen as yen, display, setText } from "../i18n/browser"
+import { displayYen as yen, setText } from "../i18n/browser"
 import { asset, coinDisplayName } from "../inventory/v3.ts"
 import { priceHistory } from "../market/prices.ts"
 import { session } from "../privy.ts"
@@ -161,13 +161,7 @@ export function openCoin(
     if (!root)
       info.replaceChildren(
         h("div", { className: "coin-top" }, tierLabel(prize.tier, prize.tierName), status),
-        h(
-          "p",
-          { className: "coin-kind" },
-          coin.metal,
-          " ",
-          display().locale === "en" ? coin.denomination.toLowerCase() : coin.denomination,
-        ),
+        h("p", { className: "coin-kind" }, coin.metal, " ", h("span", {}, coin.denomination)),
         h(
           "p",
           { className: "coin-price" },

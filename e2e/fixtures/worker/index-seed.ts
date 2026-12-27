@@ -31,8 +31,28 @@ const fetchMetadata = async (uri: string) =>
 const unfinished = sqlite.query<{ n: number }, []>(
   "SELECT (SELECT COUNT(*) FROM v3_queue) + (SELECT COUNT(*) FROM v3_assets WHERE metadata IS NULL) AS n",
 )
-do await runIndex({ db, rpc: chain.rpc, config, fetchMetadata, pause: async () => {} })
-while (unfinished.get()!.n)
+// The first pass discovers the chain. Every later pass must finish some of that work.
+let previous = Infinity
+while (previous) {
+  await runIndex({ db, rpc: chain.rpc, config, fetchMetadata, pause: async () => {} })
+  const { n } = unfinished.get()!
+  if (n >= previous) {
+    const queued = sqlite
+      .query<{ signature: string }, []>("SELECT signature FROM v3_queue ORDER BY slot, signature")
+      .all()
+      .map(({ signature }) => signature)
+    const missing = sqlite
+      .query<{ serial: number; uri: string | null }, []>(
+        "SELECT serial, uri FROM v3_assets WHERE metadata IS NULL ORDER BY serial",
+      )
+      .all()
+      .map(({ serial, uri }) => (uri ? `#${serial} (${uri})` : `#${serial}`))
+    throw new Error(
+      `The test index stopped making progress.\nQueued transactions: ${queued.join(", ") || "none"}\nMissing metadata: ${missing.join(", ") || "none"}`,
+    )
+  }
+  previous = n
+}
 
 const literal = (value: string | number | null) =>
   typeof value === "string" ? `'${value.replaceAll("'", "''")}'` : String(value ?? "NULL")

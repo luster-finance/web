@@ -158,18 +158,18 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 必須CIのE2Eは、公開中のデータを読まない。見張る道は3つある。
 
-- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。索引のデータベースは、配信と同じ`scripts/prepare-index.ts`で準備し、失敗したら起動しない。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。この入口は写したWorkerにだけ足すので、配布物には入らない。
+- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。索引のデータベースは、配信と同じ`scripts/prepare-index.ts`で準備し、失敗したら起動しない。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。起動確認には記録を消費しない`/api/e2e/ready`を使う。どちらの入口も試験用に写したWorkerにだけ足す。
 - 画面: [e2e/test.ts](../e2e/test.ts)の`test`が、手元以外への通信をすべて試験用のproxyに通す。アプリが自分で読む保管料、Privyの公開設定、ウォレットの一覧には[e2e/outside.ts](../e2e/outside.ts)の固定の返事を返す。返事を1つも持たない宛先は、つないだ時点で記録する。試験ごとの返事は、今までどおり`page.route`で書く。
-- 試験のコード: `e2e/test.ts`が、Nodeの`fetch`のうち手元以外へのものを断り、記録する。
+- 試験のコード: `e2e/test.ts`が、Nodeの`fetch`のうち手元以外へのものを断り、転送先も記録する。手元の`GET`と`HEAD`の転送は自動で追う。ほかのメソッドで手元の転送を使う試験は、確認する転送先を明示する。
 
-記録が残った試験は、試験の名前と宛先を出して落ちる。外への通信を許す宛先はない。ブラウザーが自分でつなぐ宛先(Chromiumの`accounts.google.com`と、製品版のChromeの`content-autofill.googleapis.com`)は、つないだだけでは落とさず、要求が届いたら落とす。実際に見えた宛先だけを、理由と一緒に`e2e/test.ts`の`ownConnections`に書く。
+記録が残った試験は、試験の名前と宛先を出して落ちる。手元のプレビューを指定した時はそのWorkerも確認し、`afterAll`の後にも記録を回収する。外への通信を許す宛先はない。ブラウザーが自分でつなぐ宛先(Chromiumの`accounts.google.com`と、製品版のChromeの`content-autofill.googleapis.com`)は、つないだだけでは落とさず、要求が届いたら落とす。実際に見えた宛先だけを、理由と一緒に`e2e/test.ts`の`ownConnections`に書く。
 
 次の通信は見張れない。どれも今のアプリと試験にはない。使う変更では、見張りも足す。
 
 - 試験のコードの`node:http`、`node:https`、`node:net`
 - Workerの`cloudflare:sockets`と`node:net`の接続。`new WebSocket`は失敗するが、記録されない
 - 固定の返事を持つ宛先と、`ownConnections`に書いた宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
-- 最後の試験が終わった後に届いた通信。画面と試験のコードの通信は止まり、Workerの`fetch`も失敗するが、報告する試験がない
+- `afterAll`が終わり、見張りを片付けた後でWorkerに残った通信。Workerの`fetch`は失敗するが、報告する試験がない
 - 固定の返事を持つ宛先への要求のうち、試験が終わってから次の試験が始まるまでに届いたもの。返事がなくても数えない。Playwrightは、`page.route`が答えている途中の要求を、ページを閉じる時に外へ流すため
 
 同じ漏れは、通信中のページを試験の途中で閉じた時や読み込み直した時にも起きる。その場合は試験が落ちる。

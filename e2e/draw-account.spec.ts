@@ -621,7 +621,6 @@ for (const [name, selector] of [
   test(`pressing ${name} during sign-in restoration leaves Gacha ready`, async ({ page }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
     const calls = await installSession(page, alice, null)
-    await page.clock.install()
     await page.goto("/?lang=en")
     await expect(account(page)).toBeVisible()
     const scripts = Promise.withResolvers<void>()
@@ -643,7 +642,7 @@ for (const [name, selector] of [
       await changeWallet(page, alice)
       await expect(account(page)).toBeVisible()
       await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
-      await page.clock.runFor(500)
+      await page.waitForTimeout(500)
       await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
       expect(control.quoted).toHaveLength(0)
       expect(calls.signatures).toHaveLength(0)

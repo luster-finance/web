@@ -1055,11 +1055,11 @@ test.describe("submitted pack opening", () => {
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(resultDialog(page)).toBeVisible()
     const switched = await resultDialog(page).evaluate((dialog) => {
-      const account = document.querySelector(".account-trigger")
+      const avatar = document.querySelector(".account-avatar")
       document.dispatchEvent(new Event("design-review:switch-wallet"))
-      return { accountReplaced: account?.isConnected === false, resultClosed: !dialog.isConnected }
+      return { avatarReplaced: avatar?.isConnected === false, resultClosed: !dialog.isConnected }
     })
-    expect(switched.accountReplaced, "The fixture wallet change reached the account header").toBe(
+    expect(switched.avatarReplaced, "The fixture wallet change reached the account header").toBe(
       true,
     )
     expect(switched.resultClosed, "The previous wallet's result closed during the switch").toBe(
@@ -1068,7 +1068,7 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
+    await expect(page.getByRole("menu", { name: "Menu" })).toContainText("cGf")
   })
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
@@ -2197,6 +2197,49 @@ test.describe("submitted pack opening", () => {
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)
     await expect(result(page)).toHaveCount(0)
+  })
+
+  // If this breaks, a swipe beside the pack goes to the browser, which can take it as Back and leave the opening.
+  test("the browser takes no finger that is dragged across the page while the pack is open", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
+    test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+    const id = await visit(page, "pack-common")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    // A browser that starts its own pan or swipe ends the page's pointer with this event.
+    await page.evaluate(() => {
+      const taken: number[] = []
+      Object.assign(window, { takenFingers: taken })
+      document.addEventListener("pointercancel", (event) => taken.push(event.clientX), true)
+    })
+    const scene = (await opening(page).locator(".scene").boundingBox())!
+    const url = page.url()
+    const client = await page.context().newCDPSession(page)
+    // Leftwards first: a drag that starts beside the pack leaves it closed.
+    for (const [from, to] of [
+      [388, 2],
+      [2, 388],
+    ] as const)
+      for (const y of [scene.y + scene.height * 0.1, scene.y - 30, scene.y + scene.height + 60]) {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [{ x: from, y }],
+        })
+        for (let i = 1; i <= 12; i++)
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [{ x: from + ((to - from) * i) / 12, y }],
+          })
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+    await client.detach()
+    expect(await page.evaluate(() => Reflect.get(window, "takenFingers"))).toEqual([])
+    expect(page.url()).toBe(url)
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await swipe(page, 0.92, true)
+    await proof(page, id, "common")
   })
 
   test("measurement returns the seal from a full touch drag and records only releases", async ({

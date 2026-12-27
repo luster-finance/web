@@ -161,7 +161,7 @@ test("a fee that cannot be read shows a dash and leaves its draw button as it wa
   }
 })
 
-test("the coin's own page shows its cost in the first HTML", async () => {
+test("the coin's own page shows its cost in the first HTML and changes language whole", async () => {
   // Keep server-module mocks out of the rest of the unit suite.
   const run = Bun.spawn(
     [process.execPath, "test", fileURLToPath(new URL("./fixtures/coin-page.tsx", import.meta.url))],

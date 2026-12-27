@@ -420,24 +420,85 @@ for (const held of [undefined, "mouse", "finger"] as const) {
     await openDeposit(page, "en", "pointer")
     await depositSheet(page, "en").getByRole("button", { name: "Copy address" }).click()
     await expect(page.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
-    // Hold the exit where it starts, so the tap lands inside it at any machine speed.
-    await page.evaluate(() => {
-      const hold = () => {
-        const sheet = document.querySelector("dialog.sheet[data-closing]")
-        if (!sheet) return requestAnimationFrame(hold)
-        for (const motion of sheet.getAnimations({ subtree: true }))
-          if (motion instanceof CSSTransition) motion.pause()
+    const exit = await depositSheet(page, "en").evaluateHandle((element) => {
+      const sheet = element as HTMLDialogElement
+      const motions: CSSTransition[] = []
+      const paused = Promise.withResolvers<string | undefined>()
+      const requested = new WeakSet<CSSTransition>()
+      let surface: CSSTransition | undefined
+      let backdrop: CSSTransition | undefined
+      let frame = 0
+      const describe = (motion: CSSTransition | undefined) =>
+        `found=${!!motion}, playState=${motion?.playState ?? "n/a"}, pending=${motion?.pending ?? "n/a"}`
+      const finish = (reason?: string) => {
+        closing.disconnect()
+        cancelAnimationFrame(frame)
+        clearTimeout(deadline)
+        paused.resolve(
+          reason &&
+            `${reason}. data-closing=${sheet.hasAttribute("data-closing")}. ` +
+              `Sheet transform (${describe(surface)}). Backdrop opacity (${describe(backdrop)}).`,
+        )
       }
-      requestAnimationFrame(hold)
+      const hold = () => {
+        if (!sheet.open || !sheet.isConnected) return finish("Add SOL closed before both pauses")
+        const transitions = sheet.getAnimations({ subtree: true })
+        surface = transitions.find(
+          (motion): motion is CSSTransition =>
+            motion instanceof CSSTransition &&
+            motion.transitionProperty === "transform" &&
+            (motion.effect as KeyframeEffect | null)?.target === sheet,
+        )
+        backdrop = transitions.find((motion): motion is CSSTransition => {
+          if (!(motion instanceof CSSTransition) || motion.transitionProperty !== "opacity")
+            return false
+          const effect = motion.effect as KeyframeEffect | null
+          // WebKit can report the backdrop on the dialog. At wider widths, distinguish the sheet's own fade.
+          return effect?.pseudoElement === "::backdrop" || effect?.target === sheet
+        })
+        for (const motion of [surface, backdrop]) {
+          if (!motion || requested.has(motion)) continue
+          motion.pause()
+          requested.add(motion)
+        }
+        if (
+          surface?.playState === "paused" &&
+          !surface.pending &&
+          backdrop?.playState === "paused" &&
+          !backdrop.pending
+        ) {
+          motions.push(surface, backdrop)
+          return finish()
+        }
+        frame = requestAnimationFrame(hold)
+      }
+      // Observe closing before sending Escape and keep sampling until both pauses take effect.
+      const closing = new MutationObserver(() => {
+        if (!sheet.hasAttribute("data-closing")) return
+        closing.disconnect()
+        hold()
+      })
+      closing.observe(sheet, { attributeFilter: ["data-closing"] })
+      const deadline = window.setTimeout(
+        () => finish("Add SOL did not pause both transitions within 5s"),
+        5_000,
+      )
+      return { sheet, motions, paused: paused.promise }
     })
     await page.keyboard.press("Escape")
+    const failure = await exit.evaluate(({ paused }) => paused)
+    expect(failure, failure).toBeUndefined()
     const closing = page.locator("dialog.sheet[data-closing]")
     const button = closing.locator(".operation-toast").getByRole("button", { name: "Close" })
-    const presses = await button.evaluateHandle((element) => {
-      const count = { value: 0 }
-      element.addEventListener("click", () => count.value++)
-      return count
-    })
+    const presses = await button.evaluateHandle((element, { sheet }) => {
+      const clicks = { count: 0, whileClosing: false }
+      element.addEventListener("click", () => {
+        clicks.count++
+        clicks.whileClosing =
+          sheet.open && sheet.hasAttribute("data-closing") && sheet.contains(element)
+      })
+      return clicks
+    }, exit)
     if (held) {
       await button.hover()
       const { x, y, width, height } = (await button.boundingBox())!
@@ -448,22 +509,23 @@ for (const held of [undefined, "mouse", "finger"] as const) {
           touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
         })
       else await page.mouse.down()
-      await closing.evaluate(async (sheet) => {
-        const motions = sheet.getAnimations({ subtree: true })
-        for (const motion of motions) if (motion instanceof CSSTransition) motion.finish()
-        // Time for the page to take the sheet away.
+      await exit.evaluate(async ({ motions }) => {
+        for (const motion of motions) motion.finish()
+        await Promise.all(motions.map((motion) => motion.finished))
+        // Keep the pointer down through the next frame and any delayed sheet removal.
         await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 50)))
       })
+      await expect(closing).toBeVisible()
       if (touch) await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
       else await page.mouse.up()
     } else await button.click()
-    await expect.poll(() => presses.evaluate((count) => count.value)).toBe(1)
+    await expect.poll(() => presses.jsonValue()).toEqual({ count: 1, whileClosing: true })
     await expect(page.locator(".operation-toast")).toHaveCount(0)
     if (!held) {
       // Dismissing the notice does not cut the exit short.
       await expect(closing).toBeVisible()
-      await closing.evaluate((sheet) => {
-        for (const motion of sheet.getAnimations({ subtree: true })) motion.play()
+      await exit.evaluate(({ motions }) => {
+        for (const motion of motions) motion.play()
       })
     }
     await expect(page.locator("dialog.sheet")).toHaveCount(0)
@@ -898,4 +960,76 @@ test("long notices take two lines, keep their full text and expire at the eight-
   await page.clock.runFor(800)
   await expect(notice).toHaveCount(0)
   await expect(page.locator(".operation-toast").getByRole("alert")).toHaveCount(2)
+})
+
+test("a pending address copy leaves a reopened menu alone", async ({ page }) => {
+  await visit(page, "signed-in", "en")
+  const clipboard = await page.evaluateHandle(() => {
+    const pending = Promise.withResolvers<void>()
+    const writes: string[] = []
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText(value: string) {
+          writes.push(value)
+          return writes.length === 1 ? pending.promise : Promise.resolve()
+        },
+      },
+    })
+    return { writes, finish: pending.resolve }
+  })
+  const account = trigger(page)
+  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const copy = menu.getByRole("menuitem", { name: "Copy address" })
+  const notices = page.locator(".operation-toast")
+
+  await account.press("Enter")
+  await expect(copy).toBeFocused()
+  await page.keyboard.press("Enter")
+  expect(await clipboard.evaluate(({ writes }) => writes)).toHaveLength(1)
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#site-menu-panel")).toBeHidden()
+  await expect(account).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(copy).toBeFocused()
+
+  await clipboard.evaluate(({ finish }) => finish())
+  await expect(copy).toBeFocused({ timeout: 3000 })
+  await expect(notices).toHaveCount(0)
+
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeHidden()
+  await expect(account).toBeFocused()
+  await expect(notices.getByRole("status")).toContainText("Address copied")
+})
+
+test("focus returns to the menu when resizing hides every notification", async ({
+  page,
+  isMobile,
+}) => {
+  const width = isMobile ? 390 : 1440
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.setViewportSize({ width, height: 1000 })
+  await visit(page, "notices", "en")
+  await page.getByRole("button", { name: "Show sample notifications" }).press("Enter")
+  const notices = page.locator(".operation-toast")
+  await trigger(page).press("Enter")
+  const menu = page.getByRole("menu", { name: "Menu", exact: true })
+  const firstRow = menu.getByRole("menuitem", { name: "Copy address" })
+  await expect(firstRow).toBeFocused()
+  const close = notices.first().getByRole("button", { name: "Close" })
+  await close.focus()
+  await expect(close).toBeFocused()
+
+  await page.setViewportSize({ width, height: 664 })
+  await expect(notices).toHaveCount(0)
+  await expect(firstRow).toBeFocused({ timeout: 3000 })
+  await page.keyboard.press("ArrowDown")
+  const add = menu.getByRole("menuitem", { name: "Add SOL" })
+  await expect(add).toBeFocused()
+
+  await page.setViewportSize({ width, height: 1000 })
+  await expect(close).toBeVisible()
+  await page.setViewportSize({ width, height: 664 })
+  await expect(notices).toHaveCount(0)
+  await expect(add).toBeFocused()
 })

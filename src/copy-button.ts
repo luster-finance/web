@@ -41,6 +41,7 @@ function showCopyToast(kind: "success" | "error", title: string, detail: string)
 type CopyButtonOptions = {
   value: string
   isCurrent: () => boolean
+  getContext?: () => object | null
   variant?: "icon" | "filled"
   className?: string
   attrs?: { role: "menuitem"; tabIndex: -1 }
@@ -50,6 +51,7 @@ type CopyButtonOptions = {
 export function copyButton({
   value,
   isCurrent,
+  getContext,
   variant = "icon",
   className,
   attrs,
@@ -68,9 +70,11 @@ export function copyButton({
         .join(" "),
       ariaLabel: "Copy address",
       onclick: async (event: MouseEvent) => {
-        if (!isCurrent()) return
+        const context = getContext?.()
+        if (context === null || !isCurrent()) return
         const request = ++latest
-        const active = () => request === latest && button.isConnected && isCurrent()
+        const active = () =>
+          request === latest && button.isConnected && isCurrent() && getContext?.() === context
         clearTimeout(timer)
         delete button.dataset.copied
         try {

@@ -2,6 +2,7 @@ import { topSheet } from "./edition/sheet"
 import { setText, textNode, translateDynamic } from "./i18n/browser"
 import { message } from "./i18n/messages"
 import type { Locale } from "./i18n/preferences"
+import { focusMenuRow, menuRows } from "./site-menu"
 import { h } from "./ui"
 
 export type ToastVisibility = "visible" | "waiting" | "dismissed"
@@ -163,7 +164,8 @@ function layout() {
       sheet?.querySelector<HTMLButtonElement>(
         ":scope > .sheet-close, :scope > .sheet-heading .sheet-close",
       )
-    next?.focus({ preventScroll: true })
+    if (next) next.focus({ preventScroll: true })
+    else if (menu) focusMenuRow(menu, menuRows(menu)[0])
   }
   for (const entry of entries) {
     entry.syncTimer()

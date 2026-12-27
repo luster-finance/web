@@ -2232,8 +2232,14 @@ test.describe("submitted pack opening", () => {
 
   test("navigation during an opening cannot reveal a stale coin", async ({ page }) => {
     await page.goto(new URL("/profile?lang=en", review).href)
-    await visit(page, "pack-grail")
+    const id = await visit(page, "pack-grail")
+    await expect(modal(page).getByRole("button", { name: "Open the pack" })).toBeFocused()
+    await page.keyboard.down("Space")
     await modal(page).getByRole("button", { name: "Skip" }).click()
+    await page.keyboard.up("Space")
+    await page.goBack()
+    await expect(opening(page)).toBeVisible()
+    await expect(opening(page)).toHaveAttribute("data-opening-id", id)
     await page.goBack()
     await expect(page).toHaveURL(/\/profile\?lang=en$/)
     await expect(opening(page)).toHaveCount(0)

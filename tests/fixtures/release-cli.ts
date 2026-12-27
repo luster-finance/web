@@ -56,6 +56,12 @@ function candidate() {
   return next
 }
 const fail = () => process.exit(1)
+if (
+  scenario === "queue-env" &&
+  (cli === "gh" || cli === "wrangler") &&
+  !process.env.RELEASE_FIXTURE_TOKEN
+)
+  fail()
 /** Ends when the test removes its files, so that a killed release leaves no process behind. */
 const resumed = async () => {
   while (!existsSync(join(root, "continue"))) {
@@ -251,8 +257,12 @@ if (cli === "git") {
     if (scenario === "restore-reports-failure" && target === id(1)) fail()
   } else fail()
 } else if (cli === "bun") {
-  if (args[0] === "install") process.exit(0)
+  if (args[0] === "install") {
+    if (process.env.FAKE_QUEUED) event("queue install")
+    process.exit(0)
+  }
   if (args[1] === "deploy:dry") {
+    if (process.env.FAKE_QUEUED) event("queue build")
     if (process.env.VITE_RELEASE_FIXTURE) fail()
     cpSync(fixture, "dist", { recursive: true })
     writeFileSync(join("dist", "server/wrangler.json"), JSON.stringify(candidate()))
@@ -289,6 +299,10 @@ if (cli === "git") {
     }
   } else if (args[0].endsWith("/checks.ts")) {
     const check = args[1]
+    if (process.env.FAKE_QUEUED) {
+      if (!process.env.LUSTER_RELEASE_CHECK_DIR) fail()
+      event(`queue ${check}`)
+    }
     event(`check ${check}`)
     if (check === "local" && scenario === "local-wrangler-scratch") {
       const tmp = join(args[2], "bridge/dist/server/.wrangler/tmp")

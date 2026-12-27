@@ -29,25 +29,65 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chrome webkit
 
-      - name: Run the original Japanese test against the isolated fixture
+      - name: Build and start the design-review Worker
         shell: bash
-        env:
-          BASE_URL: http://127.0.0.1:5180
-          DESIGN_REVIEW_URL: http://127.0.0.1:5180
-          PLAYWRIGHT_CHROMIUM_CHANNEL: chrome
-          AUTH_HEADER_FOCUS_DIAGNOSTIC: "1"
         run: |
+          port=5180
           CLOUDFLARE_VITE_WRANGLER_CONFIG_PATH=scripts/design-review/wrangler.pack.jsonc bunx vite build --mode design-review
-          node e2e/serve.ts --port 5180 > "$RUNNER_TEMP/auth-header-worker.log" 2>&1 &
-          worker=$!
-          trap 'kill "$worker" 2>/dev/null || true; wait "$worker" 2>/dev/null || true' EXIT
+          base_url="http://127.0.0.1:$port"
+          {
+            echo "BASE_URL=$base_url"
+            echo "DESIGN_REVIEW_URL=$base_url"
+            echo "PLAYWRIGHT_CHROMIUM_CHANNEL=chrome"
+          } >> "$GITHUB_ENV"
+          nohup node e2e/serve.ts --port "$port" > "$RUNNER_TEMP/auth-header-worker.log" 2>&1 &
           for _ in {1..30}; do
-            if curl -fsS "$BASE_URL/api/e2e/outbound" -o /dev/null; then break; fi
-            kill -0 "$worker"
+            if curl -fsS "$base_url/api/e2e/outbound" -o /dev/null; then exit 0; fi
             sleep 1
           done
-          curl -fsS "$BASE_URL/api/e2e/outbound" -o /dev/null
-          bunx playwright test auth-header.spec.ts --project=desktop-chromium \
-            --grep 'the address menu opens and closes the deposit sheet in ja$' \
-            --workers=1 --retries=0 --repeat-each=1 --reporter=line --trace=off
+          echo "::error::The design-review Worker did not start."
+          exit 1
+
+      - name: List the original 78 tests in execution order
+        shell: bash
+        run: |
+          bunx playwright test auth-header.spec.ts --list | tee "$RUNNER_TEMP/auth-header-list.log"
+          grep -Fxq 'Total: 78 tests in 1 file' "$RUNNER_TEMP/auth-header-list.log"
+
+      - name: Run the full auth-header spec once
+        id: auth-header
+        shell: bash
+        env:
+          AUTH_HEADER_FOCUS_DIAGNOSTIC: "1"
+        run: |
+          status=0
+          bunx playwright test auth-header.spec.ts | tee "$RUNNER_TEMP/auth-header-results.log" || status=$?
+          awk '
+            /^[[:space:]]*[0-9]+ passed([[:space:]]|$)/ { passed = $1 }
+            /^[[:space:]]*[0-9]+ failed([[:space:]]|$)/ { failed = $1 }
+            /^[[:space:]]*[0-9]+ skipped([[:space:]]|$)/ { skipped = $1 }
+            END {
+              if (passed + failed + skipped != 78) {
+                print "The Playwright summary did not account for all 78 selected tests."
+                exit 1
+              }
+              printf "Auth header: %d passed, %d failed, %d skipped\n", passed, failed, skipped
+            }
+          ' "$RUNNER_TEMP/auth-header-results.log"
+          exit "$status"
+
+      - name: Keep failed fixture tests' traces and screenshots
+        if: failure() && steps.auth-header.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: auth-header-fixture-results
+          path: |
+            test-results/**/trace.zip
+            test-results/**/test-failed-*.png
+          if-no-files-found: ignore
+          retention-days: 5

@@ -256,10 +256,12 @@ for (const lang of locales) {
   test(`the address menu opens and closes the deposit sheet in ${lang}`, async ({
     context,
     isMobile,
-  }) => {
+  }, { project }) => {
     const page = await fixturePages(context)()
     const finishTrace =
-      process.env.AUTH_HEADER_FOCUS_DIAGNOSTIC === "1" && lang === "ja"
+      process.env.AUTH_HEADER_FOCUS_DIAGNOSTIC === "1" &&
+      project.name === "desktop-chromium" &&
+      lang === "ja"
         ? await recordAuthHeaderFocus(page)
         : undefined
     try {

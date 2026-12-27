@@ -935,6 +935,22 @@ test("a buyer who signed in by email goes from Draw now and Draw again straight 
   expect(await signatures()).toBe("2")
 })
 
+test.describe(() => {
+  test.use({ hasTouch: true })
+
+  for (const [index, input] of ["Enter", "Space", "tap"].entries())
+    test(`handles sign-in updates (${27 + index})`, async ({ page }) => {
+      await open(page, { purchase: "ready", login: "email" })
+      const { action, button, wallet, signatures } = panel(page)
+      await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+      if (input === "tap") await button.tap()
+      else await button.press(input)
+      await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+      await expect(wallet).toHaveCount(0)
+      expect(await signatures()).toBe("1")
+    })
+})
+
 for (const fee of ["late", "raised"])
   test(`a buyer who signed in by email approves a fee that is ${fee}`, async ({ page }) => {
     await open(page, { purchase: "ready", login: "email", fee })

@@ -740,11 +740,11 @@ const fee = (page: Page, from: string) =>
   from === "/" ? page.locator("#m-action .network-cost dd") : page.locator(".draw-cost-fee").first()
 const press = (page: Page, from: string) => (from === "/" ? panel(page) : drawLink(page))
 
-for (const [index, { from, external, initial, next, confirmation, shift }] of [
+for (const [index, { from, external, initial, next, confirmation, shift, clickOnly }] of [
   { from: "/profile", initial: alice, next: bob },
   { from: "/profile", initial: alice, next: changedWallet, external: true },
   { from: "/market", initial: alice, next: bob, external: true },
-  { from: "/coins/10", initial: alice, next: changedWallet },
+  { from: "/coins/10", initial: alice, next: changedWallet, clickOnly: true },
   { from: "/", initial: alice, next: bob },
   { from: "/", initial: alice, next: changedWallet, external: true },
   { from: "/profile", next: alice, confirmation: "shown" },
@@ -797,13 +797,13 @@ for (const [index, { from, external, initial, next, confirmation, shift }] of [
       expect(control.quoted).toHaveLength(0)
       expect(calls.signatures).toHaveLength(0)
       expect(chain.calls.sent).toBe(0)
-      if (index === 3) await button.evaluate((control) => (control as HTMLElement).click())
+      if (clickOnly) await button.evaluate((control) => (control as HTMLElement).click())
       else await button.press("Enter")
     }
     await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
     await expect(html).toHaveAttribute(
       "data-draw-confirmation",
-      confirmation ?? (external ? "shown" : "hidden"),
+      confirmation ?? (external || clickOnly ? "shown" : "hidden"),
     )
     expect(calls.logins).toBe(0)
     expect(control.quoted).toEqual([BigInt(price)])
@@ -904,6 +904,67 @@ test.describe(() => {
     expect(control.quoted).toEqual([BigInt(price)])
     expect(chain.calls.sent).toBe(0)
   })
+})
+
+for (const [index, input] of ["Enter with Space", "Space", "Enter"].entries())
+  test(`handles sign-in updates (${20 + index})`, async ({ page, browserName }) => {
+    test.skip(input === "Space" && browserName !== "webkit")
+    const { chain, control } = await serve(page, testChain({ buyer: b }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    const button = panel(page)
+    const ready = async () => {
+      await expect(button).toHaveAttribute("data-look", "draw")
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+    }
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await ready()
+    await button.evaluate((control) => {
+      control.addEventListener("keydown", (event) => {
+        const key = event as KeyboardEvent
+        if (key.key === "Enter" && key.repeat)
+          document.documentElement.dataset.drawAccountHandled = String(key.defaultPrevented)
+      })
+    })
+    await button.focus()
+    if (input !== "Enter") await page.keyboard.down("Space")
+    if (input !== "Space") await page.keyboard.down("Enter")
+    await changeWallet(page, bob)
+    await ready()
+    const quotes = control.quoted.length
+    if (input === "Space") {
+      await page.keyboard.press("Tab")
+      await page.keyboard.press("Shift+Tab")
+      await expect(button).toBeFocused()
+    } else {
+      await page.keyboard.down("Enter")
+      await page.keyboard.up("Enter")
+    }
+    if (input !== "Enter") await page.keyboard.up("Space")
+
+    if (input === "Space") {
+      await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+      await expect.poll(() => calls.signatures).toEqual([{ address: bob.address }])
+      expect(control.quoted).toHaveLength(quotes + 1)
+    } else {
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-handled", "true")
+      expect(control.quoted).toHaveLength(quotes)
+      expect(calls.signatures.filter((call) => call.address === bob.address)).toEqual([])
+    }
+    expect(chain.calls.sent).toBe(0)
+  })
+
+test("handles sign-in updates (23)", async ({ page }) => {
+  const { chain, control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  await page.goto("/?lang=en")
+  await expect(account(page)).toBeVisible()
+  await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+  await panel(page).press("Enter")
+  await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+  await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "hidden")
+  expect(control.quoted).toEqual([BigInt(price)])
+  expect(chain.calls.sent).toBe(0)
 })
 
 /** Answers the rent read, which the fee is made of, only as the test says. */

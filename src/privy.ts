@@ -533,11 +533,7 @@ async function connectInjected() {
   const account = accounts.find((a) => a.chains.includes(CHAIN))
   if (!account) throw new Error("No Devnet account was returned.")
   direct = { wallet, account }
-  const signer = connectedWallet(
-    account.address,
-    wallet.name + " (direct, not Privy)",
-    account.chains,
-  )
+  const signer = connectedWallet(account.address, wallet.name + " (direct, not Privy)")
   publish({
     ready: true,
     authenticated: true,

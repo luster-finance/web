@@ -44,7 +44,7 @@ async function setup(
   page: Page,
   wallets = [linked(buyer)],
   email?: string,
-  activeNetwork?: "solana:mainnet" | "solana:devnet",
+  activeNetwork?: "solana:mainnet",
 ) {
   const { chain, control } = await serve(page, testChain({ buyer }), { injectSigner: false })
   await page.route("**/api/v3/inventory?*", (route) => {
@@ -254,23 +254,27 @@ async function expectExternalDeposit(sheet: Locator, back: "Back to draw" | "Bac
   await expect(sheet.getByRole("button")).toHaveText(["×", back])
 }
 
-for (const active of ["solana:devnet", "solana:mainnet", "disconnected"] as const)
-  test(`external SIWS Add SOL gives only the notice and return controls (${active})`, async ({
+for (const scenario of ["connected on Mainnet", "disconnected after reload"] as const)
+  test(`external SIWS Add SOL gives only the notice and return controls (${scenario})`, async ({
     page,
   }, info) => {
+    const mainnet = scenario === "connected on Mainnet"
     const { control, requests } = await setup(
       page,
       [linked(other, 10, "privy"), linked(buyer)],
       undefined,
-      active === "disconnected" ? undefined : active,
+      mainnet ? "solana:mainnet" : undefined,
     )
     const written = await recordClipboard(page)
     await signIn(page)
     await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
-    if (active === "disconnected") {
+    const html = page.locator("html")
+    await expect(html).toHaveAttribute("data-wallet-test-connected", address)
+    if (!mainnet) {
       await page.reload()
       await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
-    } else await expect(page.locator("html")).toHaveAttribute("data-wallet-test-network", active)
+      await expect(html).not.toHaveAttribute("data-wallet-test-connected")
+    } else await expect(html).toHaveAttribute("data-wallet-test-network", "solana:mainnet")
     control.balance = 0
     await page.locator("#main-navigation").getByRole("link", { name: "Gacha" }).click()
     await expect(page).toHaveURL("/?lang=en")

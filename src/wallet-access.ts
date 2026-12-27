@@ -11,7 +11,7 @@ export const isEmbeddedClient = (client: string | undefined) =>
   client === "privy" || client === "privy-v2"
 
 /** A wallet currently available to the signer in this document. */
-export type ConnectedWallet = DisplayWallet & { connected: true; chains?: readonly string[] }
+export type ConnectedWallet = DisplayWallet & { connected: true }
 
 export type WalletAccess =
   | { kind: "none" | "creating" | "unselected"; account: null; signer: null }
@@ -108,10 +108,6 @@ export function confirmedLoginWallet(
   return null
 }
 
-export function connectedWallet(
-  address: string,
-  label: string,
-  chains?: readonly string[],
-): ConnectedWallet {
-  return { address, label, connected: true, ...(chains && { chains }) }
+export function connectedWallet(address: string, label: string): ConnectedWallet {
+  return { address, label, connected: true }
 }

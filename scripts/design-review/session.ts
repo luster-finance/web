@@ -1,13 +1,13 @@
 // Replaces the wallet provider in this build. It cannot sign or send transactions.
 import "./review.css"
-import { clusters, SOLANA_DEVNET } from "../../src/clusters"
+import { clusters } from "../../src/clusters"
 import { showOperationFailure } from "../../src/operation-notice"
 import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
 import { fixtureWallet } from "./data"
 
 const wallet = {
-  ...connectedWallet(fixtureWallet, "Simulated wallet", [SOLANA_DEVNET]),
+  ...connectedWallet(fixtureWallet, "Simulated wallet"),
   client: "privy",
 }
 const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }

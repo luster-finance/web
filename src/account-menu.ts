@@ -69,21 +69,14 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
 
-  const showBalance = () => {
-    const shown = balance
-    const openedFor = scope
-    if (!shown || !openedFor) return
+  const paintBalance = () => {
+    if (!balance || walletScope() !== scope || !openedSiteMenu()) return
     const known = walletBalance()
-    if (known === null)
-      shown.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
-    else setText(shown, solBalance(known))
-    void readBalance(openedFor.address, true, { signal })
-      .catch(walletBalance)
-      .then((value) => {
-        if (!signal.aborted && walletScope() === openedFor)
-          setText(shown, solBalance(value ?? walletBalance()))
-      })
+    if (known === undefined)
+      balance.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
+    else setText(balance, solBalance(known))
   }
+  document.addEventListener("luster-balance", paintBalance, { signal })
 
   const memberRows = () => {
     const openedFor = scope
@@ -157,7 +150,10 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
 
   const syncMenu = () => {
     trigger?.setAttribute("aria-expanded", String(!!openedSiteMenu()))
-    if (openedSiteMenu()) showBalance()
+    if (openedSiteMenu() && scope) {
+      paintBalance()
+      void readBalance(scope.address, true, { signal }).catch(() => {})
+    }
   }
   const stopMenu = onSiteMenu(syncMenu)
   const stopSession = onSession((session) => {

@@ -84,14 +84,7 @@ function signingAccount(wallet: Actions["wallets"][number]) {
 function readConnectedWallets(wallets: Actions["wallets"]) {
   return wallets
     .filter(signingAccount)
-    .map((wallet) =>
-      connectedWallet(
-        wallet.address,
-        wallet.standardWallet.name,
-        wallet.standardWallet.accounts.find((account) => account.address === wallet.address)
-          ?.chains,
-      ),
-    )
+    .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name))
 }
 
 const walletClientName = (name: string) => name.toLowerCase().replaceAll(" ", "_")

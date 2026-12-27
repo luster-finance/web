@@ -12,18 +12,36 @@ import { isEmbeddedClient } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
 import { openSheet, type SheetHandoff } from "./sheet"
 
-const balances = new WeakMap<
-  NonNullable<ReturnType<typeof walletScope>>,
-  {
-    cache: ReadCache<number>
-    rpc: string
-    value: number | null
-  }
->()
+type Scope = NonNullable<ReturnType<typeof walletScope>>
+type BalanceReading = { value: number }
+type BalanceEntry = {
+  cache: ReadCache<BalanceReading>
+  rpc: string
+  reading?: BalanceReading | null
+}
+const balances = new WeakMap<Scope, BalanceEntry>()
+
+/** No answer yet is undefined; a failed read is null. */
 export function walletBalance() {
   const scope = walletScope()
   const entry = scope && balances.get(scope)
-  return entry?.rpc === clusters.devnet.rpc ? entry.value : null
+  const reading = entry?.rpc === clusters.devnet.rpc ? entry.reading : undefined
+  return reading === null ? null : reading?.value
+}
+
+function balanceEntry(scope: Scope, rpc: string) {
+  const current = balances.get(scope)
+  if (current?.rpc === rpc) return current
+  const entry: BalanceEntry = { cache: new ReadCache<BalanceReading>(3000), rpc }
+  balances.set(scope, entry)
+  return entry
+}
+
+function storeSheetBalance(scope: Scope, rpc: string, reading: BalanceReading | null) {
+  const cache = new ReadCache<BalanceReading>(3000)
+  if (reading) void cache.read(rpc, async () => reading)
+  balances.set(scope, { cache, rpc, reading })
+  document.dispatchEvent(new Event("luster-balance"))
 }
 
 export function invalidateBalance(address: string) {
@@ -53,39 +71,40 @@ async function fetchBalance(rpc: string, address: string, signal: AbortSignal) {
 export async function readBalance(
   address: string,
   reuse = true,
-  { signal, onFailure }: { signal?: AbortSignal; onFailure?: () => void } = {},
+  { signal }: { signal?: AbortSignal } = {},
 ) {
   const scope = walletScope()
   if (scope?.address !== address) return null
   const rpc = clusters.devnet.rpc
-  let entry = balances.get(scope)
-  if (entry?.rpc !== rpc) {
-    entry = { cache: new ReadCache<number>(3000), rpc, value: null }
-    balances.set(scope, entry)
-  }
+  const entry = balanceEntry(scope, rpc)
   const accepts = () =>
     !signal?.aborted &&
     walletScope() === scope &&
     clusters.devnet.rpc === rpc &&
     balances.get(scope) === entry
-  let value: number
+  let reading: BalanceReading
   try {
-    value = await entry.cache.read(
+    reading = await entry.cache.read(
       rpc,
-      () => fetchBalance(rpc, address, AbortSignal.timeout(SHARED_READ_MS)),
+      async () => ({
+        value: await fetchBalance(rpc, address, AbortSignal.timeout(SHARED_READ_MS)),
+      }),
       reuse,
     )
   } catch (error) {
     if (!accepts()) return null
-    onFailure?.()
+    if (entry.reading !== null) {
+      entry.reading = null
+      document.dispatchEvent(new Event("luster-balance"))
+    }
     throw error
   }
   if (!accepts()) return null
-  if (entry.value !== value) {
-    entry.value = value
+  if (entry.reading !== reading) {
+    entry.reading = reading
     document.dispatchEvent(new Event("luster-balance"))
   }
-  return value
+  return reading.value
 }
 
 export function solAmount(lamports: number | null) {
@@ -341,14 +360,13 @@ export function openDeposit(
     const cancelTimer = () => clearTimeout(timer)
     requestSignal.addEventListener("abort", cancelTimer, { once: true })
     const accepts = () => pending === request && isCurrent()
+    const entry = balanceEntry(scope, rpc)
+    const previous = entry.reading
     try {
       // This is a new read, independent of the menu and purchase caches. Closing this sheet only cancels its read.
       const value = await fetchBalance(rpc, scope.address, requestSignal)
       if (!accepts()) return
-      const cache = new ReadCache<number>(3000)
-      void cache.read(rpc, async () => value)
-      balances.set(scope, { cache, rpc, value })
-      document.dispatchEvent(new Event("luster-balance"))
+      storeSheetBalance(scope, rpc, { value })
       showBalance(value)
       const baseline = initial
       initial ??= value
@@ -381,6 +399,9 @@ export function openDeposit(
         )
     } catch {
       if (!accepts()) return
+      // A newer verified read, even of the same amount, supersedes this failure.
+      if (balances.get(scope) === entry && entry.reading === previous && previous !== null)
+        storeSheetBalance(scope, rpc, null)
       showBalance(null)
       setText(
         status,

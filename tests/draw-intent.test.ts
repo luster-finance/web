@@ -27,6 +27,7 @@ import {
   drawIntentSettings,
   freeDrawIntentScript,
   installFreeDrawIntent,
+  type ObservedDrawAccount,
 } from "../src/edition/free-draw-intent"
 import type { ShownDrawAmounts } from "../src/gacha/draw-wallet-ui"
 import { memoryStorage, tabLocks } from "./purchase-fixture"
@@ -485,7 +486,7 @@ type ActivationCase = {
   start: { live?: Buyer; tab?: Buyer; shared?: Buyer; shell?: boolean }
   release: Buyer
   expected: "draw" | "confirm" | "cancel"
-  updates?: (DrawAccount | null)[]
+  updates?: Exclude<ObservedDrawAccount, undefined>[]
   shared?: DrawAccount | null
   input?: "Enter" | " " | "other" | "none"
 }
@@ -570,6 +571,28 @@ const activationCases: ActivationCase[] = [
   },
   { start: { shared: account }, shared: null, release: null, expected: "confirm", input: "other" },
   { start: { live: account }, release: nextAddress, expected: "confirm", input: "none" },
+  ...[{ live: account }, { tab: account }, { shared: account }].flatMap(
+    (start): ActivationCase[] => [
+      {
+        start,
+        updates: [{ user: account.user, address: undefined }],
+        release: account,
+        expected: "shared" in start ? "confirm" : "draw",
+      },
+      {
+        start,
+        updates: [{ user: account.user, address: undefined }],
+        release: undefined,
+        expected: "confirm",
+      },
+      {
+        start,
+        updates: [{ user: nextUser.user, address: undefined }],
+        release: account,
+        expected: "cancel",
+      },
+    ],
+  ),
 ]
 for (const [
   index,
@@ -589,7 +612,7 @@ for (const [
         )
       else if (input !== "none") down(input === "other" ? new Button() : button)
       for (const update of updates ?? []) {
-        rememberTabAccount(update)
+        rememberTabAccount(update && { user: update.user, address: update.address ?? null })
         document.dispatchEvent(new CustomEvent("luster-draw-account", { detail: update }))
       }
       if (shared !== undefined) rememberDrawAccount(shared)

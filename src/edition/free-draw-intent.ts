@@ -15,6 +15,12 @@ import { packSpeaker, type PackSpeaker } from "./pack-opening/audio-context"
 let primed: PackSpeaker | undefined
 let expiry: ReturnType<typeof setTimeout> | undefined
 
+export type ObservedDrawAccount =
+  | DrawAccount
+  | { user: string; address: undefined }
+  | null
+  | undefined
+
 export function takeLinkedDrawAudio() {
   clearTimeout(expiry)
   const speaker = primed
@@ -117,15 +123,16 @@ export function installFreeDrawIntent(
     if (account === undefined && !doc.linkedDrawAccount) return { ...press, shared }
     return press
   }
-  const observeBuyer = (press: Press, account: DrawAccount | null | undefined) => {
+  const observeBuyer = (press: Press, account: ObservedDrawAccount) => {
     if (press.cancelled || account === undefined) return
     const before = press.account
+    const address = account === null ? null : account.address
     if (
       (before?.user != null && before.user !== account?.user) ||
-      (before?.address && before.address !== account?.address)
+      (before?.address && address !== undefined && before.address !== address)
     ) {
       press.cancelled = true
-    } else if (account) {
+    } else if (account && account.address !== undefined) {
       press.account = {
         user: before?.user ?? account.user,
         address: before?.address ?? account.address,
@@ -136,7 +143,7 @@ export function installFreeDrawIntent(
   doc.addEventListener(
     "luster-draw-account",
     (event) => {
-      const account = (event as CustomEvent<DrawAccount | null>).detail
+      const account = (event as CustomEvent<ObservedDrawAccount>).detail
       for (const press of Object.values(presses)) if (press) observeBuyer(press, account)
     },
     { signal: life.signal },

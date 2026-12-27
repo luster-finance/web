@@ -1488,6 +1488,7 @@ async function checkGachaLoading(
   let newsreaderRequested = false
   const inventory = Promise.withResolvers<void>()
   const firstPaintTimeout = 10_000
+  const newsreaderRequestTimeout = 5_000
   const errors: string[] = []
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text())
@@ -1603,7 +1604,12 @@ async function checkGachaLoading(
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
-    expect(newsreaderRequested, "captured a Newsreader request before releasing it").toBe(true)
+    await expect
+      .poll(() => newsreaderRequested, {
+        message: "captured a Newsreader request before releasing it",
+        timeout: newsreaderRequestTimeout,
+      })
+      .toBe(true)
     newsreader.resolve()
     await page.locator("#machine-title").evaluate(async (title) => {
       // Even a failed request must reach the assertion for the font actually used.

@@ -1055,11 +1055,11 @@ test.describe("submitted pack opening", () => {
     await page.goto(new URL("/?review=result&lang=en", review).href)
     await expect(resultDialog(page)).toBeVisible()
     const switched = await resultDialog(page).evaluate((dialog) => {
-      const account = document.querySelector(".account-trigger")
+      const avatar = document.querySelector(".account-avatar")
       document.dispatchEvent(new Event("design-review:switch-wallet"))
-      return { accountReplaced: account?.isConnected === false, resultClosed: !dialog.isConnected }
+      return { avatarReplaced: avatar?.isConnected === false, resultClosed: !dialog.isConnected }
     })
-    expect(switched.accountReplaced, "The fixture wallet change reached the account header").toBe(
+    expect(switched.avatarReplaced, "The fixture wallet change reached the account header").toBe(
       true,
     )
     expect(switched.resultClosed, "The previous wallet's result closed during the switch").toBe(
@@ -1068,7 +1068,7 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    await expect(page.getByRole("menu", { name: "Account" })).toContainText("cGf")
+    await expect(page.getByRole("menu", { name: "Menu" })).toContainText("cGf")
   })
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {

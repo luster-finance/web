@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
-import { openLanguageMenu } from "./site-menu"
+import { languageRow, openMenu } from "./site-menu"
 import { injectWallet } from "./wallet"
 
 // Phones use overlay scrollbars. Without mobile emulation, desktop Chromium on Linux keeps a 15px classic scrollbar
@@ -80,10 +80,12 @@ async function expectHeader(page: Page, width: number, locale: string) {
   const nav = page.locator("#main-navigation")
   await expectNoOverlap(page)
   await expect(menu).toBeVisible()
-  await openLanguageMenu(page)
+  await openMenu(page)
   const panel = page.locator("#site-menu-panel")
   await expect(panel).toHaveCSS("transform", "none")
   await expectJoinedPanel(page, width)
+  await expect(panel.getByRole("menuitem").first()).toBeFocused()
+  await languageRow(page).click()
   const languages = [
     ["en", "English", "Language"],
     ["ja", "日本語", "言語"],
@@ -98,8 +100,6 @@ async function expectHeader(page: Page, width: number, locale: string) {
     offered.map(([, name]) => name),
     { timeout: 3000 },
   )
-  await expect(choices.first()).toBeFocused()
-  await expect(group.getByRole("img", { name: groupName, exact: true })).toHaveCount(1)
   for (const [index, [tag]] of offered.entries())
     await expect(choices.nth(index)).toHaveAttribute("lang", tag)
   for (const link of await nav.getByRole("link").all()) await expect(link).toBeVisible()
@@ -124,9 +124,7 @@ test("the logo stays left and the menu stays right at each header breakpoint", a
     await expectRightControls(page)
   }
   await menu.click()
-  await expect(page.getByRole("menuitem", { name: "日本語", exact: true })).toBeFocused({
-    timeout: 3000,
-  })
+  await expect(page.getByRole("menuitem", { name: /^Docs/ })).toBeFocused({ timeout: 3000 })
   await page.mouse.click(4, 24)
   await expect(menu).toHaveAttribute("aria-expanded", "false")
   await expect(menu).toBeFocused()
@@ -215,7 +213,7 @@ test("on a low screen the panel stops above the tab bar and scrolls to the focus
   await page.setViewportSize({ width: 390, height: 240 })
   await page.goto("/?lang=en")
   const panel = page.locator("#site-menu-panel")
-  await openLanguageMenu(page)
+  await openMenu(page)
   await expect(panel).toHaveCSS("transform", "none")
   expect((await box(page, "#site-menu-panel")).bottom).toBeCloseTo(
     (await box(page, "#main-navigation")).top,

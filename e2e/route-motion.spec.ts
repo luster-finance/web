@@ -19,7 +19,12 @@ import {
 } from "./motion-recorder"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
-import { openLanguageMenu, pressVisibleMenuControl, readMenuPosition } from "./site-menu"
+import {
+  languageRow,
+  openLanguageMenu,
+  pressVisibleMenuControl,
+  readMenuPosition,
+} from "./site-menu"
 
 type MenuPath = "/" | "/market" | "/profile"
 const h1 = { "/": "Luster Coin Pack", "/market": "Market", "/profile": "Profile" } as const
@@ -2681,9 +2686,7 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   const before = await readMenuPosition(page, "Japanese")
   await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
   await expect(panel).toHaveCSS("transform", "none")
-  await expect(
-    page.locator("#site-menu-panel").getByRole("menuitem", { name: "English", exact: true }),
-  ).toBeVisible()
+  await openLanguages(page, hasTouch)
   await pressVisibleMenuControl(page, '.site-menu-panel button[lang="en"]', hasTouch)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(trigger).toBeFocused()
@@ -2707,6 +2710,15 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   expect(warnings).toEqual([])
 })
 
+async function openLanguages(page: Page, touch: boolean) {
+  await pressVisibleMenuControl(page, '[aria-controls="site-menu-languages"]', touch)
+  await expect(languageRow(page)).toHaveAttribute("aria-expanded", "true")
+  // The rows below move until the languages are open.
+  await page
+    .locator(".menu-languages")
+    .evaluate((list) => Promise.all(list.getAnimations().map((motion) => motion.finished)))
+}
+
 for (const start of ["top", "scrolled"] as const) {
   for (const input of ["pointer", "keyboard"] as const) {
     test(`opening the language menu keeps the ${start} position with ${input} input`, async ({
@@ -2716,6 +2728,7 @@ for (const start of ["top", "scrolled"] as const) {
       await page.goto("/?lang=en")
       const trigger = page.locator(".menu-trigger")
       const panel = page.getByRole("menu", { name: "Menu", exact: true })
+      const first = panel.getByRole("menuitem", { name: /^Docs/ })
       const japanese = panel.getByRole("menuitem", { name: "日本語", exact: true })
       await expect(trigger).toBeEnabled()
       await expect(page.locator("#content .coin-filters")).toBeVisible()
@@ -2740,7 +2753,7 @@ for (const start of ["top", "scrolled"] as const) {
         else await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
         states.push(await readMenuPosition(page, "menu-open"))
         await expect(trigger).toHaveAttribute("aria-expanded", "true")
-        await expect(japanese).toBeFocused()
+        await expect(first).toBeFocused()
         await expect(panel).toHaveCSS("transform", "none")
         states.push(await readMenuPosition(page, "menu-open-settled"))
 
@@ -2762,12 +2775,16 @@ for (const start of ["top", "scrolled"] as const) {
 
         if (input === "keyboard") {
           await page.keyboard.press("Enter")
+          await expect(first).toBeFocused()
+          await page.keyboard.press("End")
+          await page.keyboard.press("Enter")
+          await page.keyboard.press("ArrowDown")
           await expect(japanese).toBeFocused()
           await page.keyboard.press("Space")
         } else {
           await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)
           await expect(panel).toHaveCSS("transform", "none")
-          await expect(japanese).toBeVisible()
+          await openLanguages(page, hasTouch)
           await pressVisibleMenuControl(page, '.site-menu-panel button[lang="ja"]', hasTouch)
         }
         states.push(await readMenuPosition(page, "japanese-selected"))

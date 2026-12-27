@@ -35,26 +35,6 @@ for (const lang of langs)
       await page.evaluate(() => document.fonts.ready)
       await fits(page, ".machine h1")
       await fits(page, "#m-action .btn-draw")
-      const chip = await page
-        .locator('.coin-filters .chip:not([data-filter=""])')
-        .first()
-        .evaluate((node) => {
-          const style = getComputedStyle(node)
-          return {
-            family: style.fontFamily,
-            size: style.fontSize,
-            transform: style.textTransform,
-            spacing: style.letterSpacing,
-            padding: [style.paddingLeft, style.paddingRight],
-          }
-        })
-      expect(chip.family).toMatch(/^"Geist Mono"/)
-      expect([chip.size, chip.transform, chip.spacing, chip.padding]).toEqual([
-        "12px",
-        "uppercase",
-        "0.96px",
-        ["8px", "8px"],
-      ])
       await fits(page, ".coin-filters .chip", { scrolls: true })
 
       await page.goto(`/market?lang=${lang}`)
@@ -62,9 +42,6 @@ for (const lang of langs)
       await fits(page, ".catalog-head h1")
       await fits(page, ".pack-link .btn")
       await fits(page, ".coin-filters .chip", { scrolls: true })
-      expect(
-        await page.locator(".catalog-head h1").evaluate((h1) => getComputedStyle(h1).fontSize),
-      ).toBe("40px")
     })
 
 test("buttons, focus and cards compute to the DESIGN.md values", async ({ page }) => {

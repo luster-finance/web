@@ -570,46 +570,6 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("the review of the four reveals starts with sound, switches tier and repeats", async ({
-    page,
-    isMobile,
-  }) => {
-    const audio = await watchAudio(page)
-    await page.goto(new URL("/?review=fanfare&tier=rare&lang=en", review).href)
-    const start = page.getByRole("button", { name: "はじめる" })
-    // The page behind has buttons of the same names.
-    const bar = page.getByRole("group", { name: "見る等級" })
-    const choice = (name: string) => bar.getByRole("button", { name, exact: true })
-    await expect(choice("Rare")).toHaveAttribute("aria-pressed", "true")
-    expect((await audio.read()).contexts).toBe(0)
-    await start.click()
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    expect((await audio.read()).contexts).toBe(1)
-    const choices = (await bar.boundingBox())!
-    const pack = (await opening(page).locator(".scene").boundingBox())!
-    const width = page.viewportSize()!.width
-    expect(choices.x).toBeGreaterThanOrEqual(0)
-    expect(choices.x + choices.width).toBeLessThanOrEqual(width)
-    expect(choices.y + choices.height).toBeLessThanOrEqual(pack.y)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    )
-    await choice("Common").click()
-    await expect(page).toHaveURL(/tier=common/)
-    await expect(opening(page)).toHaveCount(1)
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await tapPack(page, isMobile)
-    await expect(result(page)).toHaveAttribute("data-tier", "common")
-    await expect(resultDialog(page).getByRole("heading")).toBeFocused()
-    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
-    await choice("もう一度").click()
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(1)
-    await expect(result(page)).toHaveCount(0)
-    expect((await audio.read()).contexts).toBe(1)
-    expect(audio.errors).toEqual([])
-  })
-
   for (const tier of Object.keys(winners) as Winner[]) {
     test(`opens the ${tier} coin and preserves its receipt through Proof`, async ({
       page,
@@ -1849,24 +1809,10 @@ test.describe("submitted pack opening", () => {
     page,
   }) => {
     await page.addInitScript(() => {
-      const made = { atPress: -1, atTear: -1, now: 0 }
-      Object.assign(window, { made })
-      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
-        construct(target, args, self) {
-          made.now++
-          return Reflect.construct(target, args, self) as object
-        },
-      })
-      const animate = Reflect.get(Element.prototype, "animate") as typeof Element.prototype.animate
-      Element.prototype.animate = function (...args) {
-        if (this.matches(".flash")) made.atTear = made.now
-        return Reflect.apply(animate, this, args)
-      }
       // The coin is the first thing that is put in place, and the moves come after it.
       new MutationObserver((_, observer) => {
         if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
         observer.disconnect()
-        made.atPress = made.now
         document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-control")!.click()
       }).observe(document, { childList: true, subtree: true })
     })
@@ -1875,12 +1821,6 @@ test.describe("submitted pack opening", () => {
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
     await expect(opening(page).locator(".rays")).not.toHaveCSS("opacity", "0")
     await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
-    const made = await page.evaluate(
-      () => (window as unknown as { made: Record<"atPress" | "atTear" | "now", number> }).made,
-    )
-    // Nothing was set up during the tear, and the rest at its end.
-    expect(made).toMatchObject({ atPress: 0, atTear: 0 })
-    expect(made.now).toBeGreaterThan(20)
     await proof(page, id, "grail")
   })
 

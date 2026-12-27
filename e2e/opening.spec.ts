@@ -1374,29 +1374,69 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "rare", false)
   })
 
-  for (const [broken, shows] of [
-    ["the copy for the show", true],
-    ["the picture of the result", false],
-  ] as const)
-    test(`the result ${shows ? "keeps" : "goes without"} its coin when only ${broken} cannot be read`, async ({
-      page,
-    }) => {
+  for (const broken of ["the copy for the show", "the picture of the result"])
+    test(`the result keeps its coin when only ${broken} cannot be read`, async ({ page }) => {
       await page.addInitScript((copyFails) => {
         // Both come from one address, so a failed request would break them together.
         const cloneNode = Reflect.get(Node.prototype, "cloneNode") as Node["cloneNode"]
         HTMLImageElement.prototype.cloneNode = function (deep) {
           const copy = cloneNode.call(this, deep) as HTMLImageElement
-          if (this.src.endsWith("/inventory/images/laureate.webp"))
-            (copyFails ? copy : this).src = "data:image/webp,broken"
+          if (this.src.endsWith("/inventory/images/laureate.webp")) {
+            ;(copyFails ? copy : this).src = "data:image/webp,broken"
+            Object.assign(window, { pictureBroken: true })
+          }
           return copy
         }
-      }, shows)
+      }, broken === "the copy for the show")
       const id = await visit(page, "pack-rare")
       await packButton(page).press("Enter")
-      await proof(page, id, "rare", shows)
+      await proof(page, id, "rare")
+      expect(await page.evaluate(() => "pictureBroken" in window)).toBe(true)
       const coin = result(page).getByRole("img")
-      await expect(coin).toHaveCount(shows ? 1 : 0)
-      if (shows) await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+      await expect(coin).toHaveCount(1)
+      await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+    })
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const)
+    test(`the coin shows after a preload of its picture failed, with motion ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion })
+      // The page can read the picture ahead by itself too, before or after the preload below.
+      let offline = true
+      await page.route("**/inventory/images/laureate.webp", (route) =>
+        offline ? route.abort() : route.continue(),
+      )
+      const id = await visit(page, "pack-rare&result=held")
+      // The page of a coin asks for its picture like this, and the first page reads that page ahead.
+      // Chrome gives the failure to the next picture of the same address, without a request.
+      await page.evaluate(async () => {
+        const link = document.createElement("link")
+        Object.assign(link, { rel: "preload", as: "image" })
+        link.imageSrcset =
+          "/images/coins/laureate-320.webp 1w, /inventory/images/laureate.webp 600w"
+        link.imageSizes = "600px"
+        const failed = new Promise((resolve) => link.addEventListener("error", resolve))
+        document.head.append(link)
+        await failed
+        // With reduced motion the coin of the show is there for a moment only.
+        new MutationObserver(() => {
+          if (document.querySelector(".coin-spin img")) Object.assign(window, { coinShown: true })
+        }).observe(document.body, { subtree: true, childList: true })
+      })
+      offline = false
+      await page.evaluate(() =>
+        document.dispatchEvent(new CustomEvent("purchase-preview", { detail: { deliver: true } })),
+      )
+      await packButton(page).press("Enter")
+      await proof(page, id, "rare")
+      expect(await page.evaluate(() => "coinShown" in window)).toBe(true)
+      const coin = result(page).getByRole("img")
+      await expect(coin).toHaveCount(1)
+      await expect(coin).not.toHaveJSProperty("naturalWidth", 0)
+      await expect(coin).toHaveAttribute("alt", /illustrative photo of a fictional coin$/)
+      await expect(coin).toHaveAttribute("width", "320")
+      await expect(coin).toHaveAttribute("height", "320")
     })
 
   for (const [action, delay] of [

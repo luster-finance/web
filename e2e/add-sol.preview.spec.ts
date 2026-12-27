@@ -231,10 +231,12 @@ for (const [lang, labels] of Object.entries({
     expect(faucetRequests).toEqual([])
     const link = dialog.getByRole("link", { name: new RegExp(faucet) })
     await expect(link).toHaveAttribute("rel", "noopener noreferrer")
+    await expect(link).toHaveAttribute("target", "_blank")
     const popup = context.waitForEvent("page")
     await link.click()
     const tab = await popup
     await expect(tab).toHaveURL("https://faucet.solana.com/")
+    await expect(tab.locator("body")).toHaveText("Isolated Faucet fixture")
     expect(faucetRequests).toEqual(["GET"])
     await tab.close()
   })

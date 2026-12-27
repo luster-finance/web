@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react"
 
-import { restoreSheetFocus } from "./edition/sheet"
+import * as sheet from "./edition/sheet"
 
 type Press = MouseEvent | KeyboardEvent
 /** What opened the header's menu, and whether a key did. */
@@ -32,7 +32,7 @@ export function closeSiteMenu(event?: Press, pressed?: HTMLElement) {
   if (!opened) return
   const opener = pressed ?? opened.opener
   // Signing in or out replaces the account's button.
-  restoreSheetFocus(
+  sheet.restoreSheetFocus(
     opener.isConnected
       ? opener
       : document.querySelector<HTMLElement>(".account > button, .menu-trigger"),

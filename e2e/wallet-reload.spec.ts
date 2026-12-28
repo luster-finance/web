@@ -914,8 +914,8 @@ async function holdProfile(page: Page, fetched?: () => void) {
 }
 
 for (const width of [1440, 390]) {
-  /** Opens Profile over Gacha and moves the pointer onto its Draw now. Profile itself arrives with `arrive`. */
-  async function aimOverGacha(
+  /** Opens Profile and moves the pointer onto its Draw now. Profile itself arrives with `arrive`. */
+  async function aimAtOpening(
     page: Page,
     prepare?: (site: Site) => void | Promise<void>,
     from = "/?lang=en",
@@ -951,7 +951,7 @@ for (const width of [1440, 390]) {
   test(`Draw now held over Gacha while Profile arrives asks for one signature at ${width}px`, async ({
     page,
   }) => {
-    const { control, requests, arrive } = await aimOverGacha(page)
+    const { control, requests, arrive } = await aimAtOpening(page)
     await page.mouse.down()
     await arrive()
     expect(requests.signatures).toBe(0)
@@ -972,7 +972,7 @@ for (const width of [1440, 390]) {
     // Intercept the prefetch too, so both presses land before Gacha.
     const gacha = Promise.withResolvers<void>()
     const asked = Promise.withResolvers<void>()
-    const { control, requests, arrive } = await aimOverGacha(
+    const { control, requests, arrive } = await aimAtOpening(
       page,
       async () => {
         await page.route(
@@ -1011,7 +1011,7 @@ for (const width of [1440, 390]) {
   test(`Draw now over Gacha released outside after Profile arrives does nothing at ${width}px`, async ({
     page,
   }) => {
-    const { control, requests, arrive } = await aimOverGacha(page)
+    const { control, requests, arrive } = await aimAtOpening(page)
     await page.mouse.down()
     await arrive()
     const opening = page.locator('[data-route-skeleton="/profile"]')
@@ -1029,7 +1029,7 @@ for (const width of [1440, 390]) {
 
   if (width === 1440)
     test("Profile becomes usable if the window loses focus during a press", async ({ page }) => {
-      const { control, requests, arrive } = await aimOverGacha(page)
+      const { control, requests, arrive } = await aimAtOpening(page)
       await page.mouse.down()
       await arrive()
       await expect(page.locator('[data-route-skeleton="/profile"]')).toBeVisible()
@@ -1040,11 +1040,46 @@ for (const width of [1440, 390]) {
       expect(control.asked.quote).toBeUndefined()
     })
 
+  if (width === 1440)
+    for (const navigation of ["the keyboard", "Back"] as const)
+      test(`Market settings open after leaving Profile with ${navigation}`, async ({
+        browserName,
+        page,
+      }) => {
+        const market = "/market?lang=en"
+        const { control, requests, arrive } = await aimAtOpening(page, undefined, market)
+        await page.mouse.down()
+        await arrive()
+        await expect(page.locator('[data-route-skeleton="/profile"]')).toBeVisible()
+
+        if (navigation === "Back") await page.evaluate(() => history.back())
+        else {
+          const nav = page.locator("#main-navigation")
+          const marketLink = nav.getByRole("link", { name: "Market" })
+          await nav.getByRole("link", { name: "Gacha" }).focus()
+          const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab"
+          await page.keyboard.press(tab)
+          await expect(marketLink).toBeFocused()
+          await page.keyboard.press("Enter")
+        }
+
+        await expect(page).toHaveURL(market)
+        const settings = page.locator("#market-sort-filter")
+        await expect(settings).toBeEnabled({ timeout: 5_000 })
+        await settings.press("Enter")
+        await expect(page.getByRole("dialog", { name: "Sort & filter" })).toBeVisible()
+        await page.mouse.up()
+        await expect(page).toHaveURL(market)
+        expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+        expect(requests).toEqual({ connects: 1, signatures: 0 })
+        expect(control.asked.quote).toBeUndefined()
+      })
+
   for (const reason of ["closed", "short of SOL"] as const)
     test(`Draw now held over Gacha while Profile arrives opens no wallet when the draw is ${reason} at ${width}px`, async ({
       page,
     }) => {
-      const { control, requests, arrive } = await aimOverGacha(page, ({ control }) => {
+      const { control, requests, arrive } = await aimAtOpening(page, ({ control }) => {
         if (reason === "closed") control.intake = "stopped"
         else control.balance = 0
       })

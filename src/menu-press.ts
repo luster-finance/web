@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react"
 
 import type { DrawAccount } from "./edition/draw-intent"
-import { asPagePath, pages } from "./routes"
+import { asPagePath, pages, type PagePath } from "./routes"
 
 export type MenuPath = keyof typeof pages
 
@@ -39,6 +39,10 @@ function endHold(remount = false) {
   hold = undefined
   held = { active: false, revision: held.revision + Number(remount) }
   notify()
+}
+
+export function openingNavigation(path: PagePath | null) {
+  if (path !== "/profile") endHold(true)
 }
 
 export function holdOpening(event: PointerEvent) {

@@ -12,6 +12,7 @@ export const drawIntentPageScript = `try{const press=sessionStorage.getItem(${JS
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
+type DrawActivation = "draw" | "confirm" | "cancel"
 export type DrawPress = {
   at: number
   account: DrawAccount | null
@@ -30,6 +31,7 @@ export type LinkedDraw = DrawPress & {
 }
 type UsedPress = [id: string, deadline: number]
 type Tab = Document & {
+  drawActivation?: (event: MouseEvent, account: DrawAccount | null | undefined) => DrawActivation
   linkedDrawAccount?: () => DrawAccount | null | undefined
   linkedDrawAmounts?: (button: Element) => ShownDrawAmounts | undefined
   /** The last complete session of this document. */

@@ -37,8 +37,7 @@ export function primeLinkedDrawAudio() {
   expiry = setTimeout(restLinkedDrawAudio, 30_000)
 }
 
-// A coin document can receive a click before the wallet shell mounts. Both entry
-// points own the same listener so one click creates exactly one Gacha intent.
+// The head and the wallet shell share the same listener.
 export const drawIntentSettings = {
   key: drawIntentKey,
   accountKey: drawAccountKey,
@@ -65,10 +64,53 @@ export function installFreeDrawIntent(
   const discard = (id = doc.linkedDraw?.id) => {
     if (id && doc.linkedDraw?.id === id) forget()
   }
+  const readTabAccount = (): DrawAccount | null | undefined => {
+    if (doc.tabAccount !== undefined) return doc.tabAccount
+    try {
+      const saved: DrawAccount | null = JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null")
+      if (
+        (typeof saved?.user === "string" || saved?.user === null) &&
+        (typeof saved.address === "string" || saved.address === null)
+      )
+        return saved
+    } catch {}
+  }
+  const controlOf = (event: Event) =>
+    event.target instanceof Element &&
+    event.target.closest("a[data-free-draw][href], #m-action > button, #draw-bar > button")
+  const pressAccount = () => {
+    const live = doc.linkedDrawAccount?.()
+    const account = live === undefined ? readTabAccount() : live
+    return account ? { ...account } : undefined
+  }
+  type Input = "pointer" | "Enter" | " "
+  type Press = { control: Element; account?: DrawAccount }
+  const presses: Partial<Record<Input, Press>> = {}
+  const expire = (input: Input) => {
+    const press = presses[input]
+    setTimeout(() => {
+      if (presses[input] === press) delete presses[input]
+    })
+  }
+  const drawActivation: NonNullable<typeof doc.drawActivation> = (event, account) => {
+    const control = controlOf(event)
+    const input = event.detail > 0 ? "pointer" : presses.Enter?.control === control ? "Enter" : " "
+    const press = presses[input]
+    if (input === "pointer" || press?.control === control) delete presses[input]
+    const before = press?.control === control ? press?.account : undefined
+    if (!before || account === undefined) return "confirm"
+    if (
+      (before.user !== null && before.user !== account?.user) ||
+      (before.address && before.address !== account?.address)
+    )
+      return "cancel"
+    return before.user && before.address ? "draw" : "confirm"
+  }
+  doc.drawActivation = drawActivation
+
   let handled: MouseEvent | undefined
   const requestDraw = (event: MouseEvent) => {
     if (event === handled) return
-    handled = event
     const link =
       event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a[href]")
     if (
@@ -83,35 +125,42 @@ export function installFreeDrawIntent(
       event.altKey
     )
       return
+    const draws = link.hasAttribute("data-free-draw")
+    if (draws && !doc.linkedDrawAccount && /^\/market\/?$/.test(location.pathname)) return
+    handled = event
     // An earlier document of this tab can have left its press in storage. Only the last link pressed counts.
     forget()
-    if (!link.hasAttribute("data-free-draw")) return
+    if (!draws) return
     try {
       const destination = new URL(link.href)
       if (destination.origin !== location.origin || destination.pathname !== "/") return
       const live = doc.linkedDrawAccount?.()
       const hint = document.documentElement.dataset.sessionHint
+      if (!doc.linkedDrawAccount && hint !== "in" && /^\/profile\/?$/.test(location.pathname))
+        return
       const guestBeforeShell =
         !doc.linkedDrawAccount &&
         (hint === "out" ||
           (hint !== "in" && !Object.keys(localStorage).some((key) => key.startsWith("privy:"))))
-      const tabAccount: DrawAccount | null | undefined =
-        doc.tabAccount === undefined
-          ? (JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null") ?? undefined)
-          : doc.tabAccount
+      const tabAccount = readTabAccount()
       const account = accountAtDrawPress(
         live,
         live === undefined ? localStorage.getItem(accountKey) : null,
         guestBeforeShell,
         tabAccount,
       )
+      const activation = drawActivation(event, account)
+      if (activation === "cancel") {
+        event.preventDefault()
+        return
+      }
       const intent: LinkedDraw = {
         id: crypto.randomUUID(),
         at: Date.now(),
         account: account ?? null,
         tabAccount,
         ...(account === undefined && { noticeOnly: true }),
-        shown: doc.linkedDrawAmounts?.(link),
+        shown: activation === "draw" ? doc.linkedDrawAmounts?.(link) : undefined,
         source: location.href,
         target: destination.href,
         route: "document",
@@ -127,10 +176,61 @@ export function installFreeDrawIntent(
       })
     } catch {}
   }
+  const capture = { capture: true, signal: life.signal }
   const { signal } = life
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!event.isPrimary) return
+      const control = event.button === 0 && controlOf(event)
+      presses.pointer = control ? { control, account: pressAccount() } : undefined
+    },
+    capture,
+  )
+  window.addEventListener(
+    "pointercancel",
+    (event) => {
+      if (event.isPrimary) delete presses.pointer
+    },
+    capture,
+  )
+  window.addEventListener(
+    "keydown",
+    (event) => {
+      const { key, repeat } = event
+      if (key !== "Enter" && key !== " ") return
+      const control = controlOf(event)
+      if (!control || (key === " " && !(control instanceof HTMLButtonElement))) return
+      if (repeat) {
+        if (key === "Enter") event.preventDefault()
+        return
+      }
+      presses[key] = { control, account: pressAccount() }
+      if (key === "Enter") expire(key)
+    },
+    capture,
+  )
+  window.addEventListener(
+    "keyup",
+    (event) => {
+      if (event.key === " ") expire(" ")
+    },
+    capture,
+  )
+  const clear = (event: Event) => {
+    for (const input of ["pointer", "Enter", " "] as const)
+      if (
+        event.type === "pagehide" ||
+        event.target === window ||
+        (input !== "pointer" && event.target === presses[input]?.control)
+      )
+        delete presses[input]
+  }
+  window.addEventListener("blur", clear, capture)
+  window.addEventListener("pagehide", clear, { signal })
   let navigation: { id: string; stateReplaced: boolean } | undefined
   // React stops a click at document while it is still hydrating the link, so this has to come before React.
-  window.addEventListener("click", requestDraw, { capture: true, signal })
+  window.addEventListener("click", requestDraw, capture)
   // React can also finish hydrating inside a click and install this only after the click has passed window.
   doc.addEventListener("click", requestDraw, { signal })
   doc.addEventListener(
@@ -172,6 +272,7 @@ export function installFreeDrawIntent(
   )
   doc.stopFreeDraw = () => {
     life.abort()
+    delete doc.drawActivation
     delete doc.linkedDrawAccount
     delete doc.linkedDrawAmounts
     delete doc.stopFreeDraw

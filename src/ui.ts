@@ -56,10 +56,10 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 export const short = (value?: string | null) =>
   value ? value.slice(0, 4) + "…" + value.slice(-4) : ""
-export const ext = (href: string, text: string) =>
+export const ext = (href: string, text: string, cls = "ext") =>
   h(
     "a",
-    { href, target: "_blank", rel: "noopener noreferrer", className: "ext" },
+    { href, target: "_blank", rel: "noopener noreferrer", className: cls },
     text,
     h("span", { className: "sr-only" }, " (opens in a new tab)"),
     h("span", { ariaHidden: "true" }, " ↗"),

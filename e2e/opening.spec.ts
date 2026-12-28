@@ -2471,6 +2471,86 @@ test.describe("submitted pack opening", () => {
     })
   }
 
+  for (const surface of ["on the pack", "outside the pack"] as const) {
+    test(`pinching after a partial tear with the second finger ${surface} reseals the same pack`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+      await page.setViewportSize({ width: 390, height: 664 })
+      const id = await visit(page, "pack-common")
+      const dialog = opening(page)
+      await expect(dialog).toHaveAttribute("data-phase", "idle")
+      const scene = (await dialog.locator(".scene").boundingBox())!
+      const y = scene.y + scene.height * 0.1
+      const start = Math.round(scene.x + 8)
+      const partial = Math.round(start + scene.width * 0.55)
+      const second = surface === "on the pack" ? partial - 60 : Math.round(scene.x - 30)
+      const left = surface === "on the pack" ? second - 70 : 5
+      const url = page.url()
+      const scale = () => page.evaluate(() => window.visualViewport!.scale)
+      const originalScale = await scale()
+      const client = await page.context().newCDPSession(page)
+      const primary = (x: number) => ({ id: 0, x, y })
+      const secondary = (x: number) => ({ id: 1, x, y })
+      try {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [primary(start)],
+        })
+        for (let step = 1; step <= 10; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [primary(start + ((partial - start) * step) / 10)],
+          })
+        }
+        await expect(dialog).toHaveAttribute("data-phase", "drag")
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [primary(partial), secondary(second)],
+        })
+        for (let step = 1; step <= 12; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [
+              primary(partial + (50 * step) / 12),
+              secondary(second + ((left - second) * step) / 12),
+            ],
+          })
+        }
+        await expect.poll(scale, { timeout: 3_000 }).toBeGreaterThan(originalScale + 0.1)
+        // Hold past the flick window, so releasing can only open the pack by crossing the tear threshold.
+        await page.waitForTimeout(210)
+        if (surface === "outside the pack") {
+          // Lift only the outside finger, then continue moving the first one past the opening threshold.
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [secondary(left)],
+          })
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [primary(start + scene.width * 0.98)],
+          })
+          await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1_500 })
+        }
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1_500 })
+        await expect(dialog).toHaveAttribute("data-opening-id", id)
+        await expect(result(page)).toHaveCount(0)
+        expect(page.url()).toBe(url)
+        if (surface === "outside the pack") {
+          await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: originalScale })
+          await expect.poll(scale).toBeCloseTo(originalScale)
+          await swipe(page, 0.92, true)
+          await proof(page, id, "common")
+        }
+      } finally {
+        await client.detach()
+      }
+    })
+  }
+
   test("measurement returns the seal from a full touch drag and records only releases", async ({
     page,
     browserName,

@@ -1167,6 +1167,23 @@ export function playOpening(
 
   pack.addEventListener("blur", () => delete pack.dataset.pointerFocus, { signal })
   let press: { id: number; x: number; y: number; moved: boolean; down: boolean } | undefined
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.pointerType !== "touch" || event.isPrimary || (!pointer && !press?.down)) return
+      // A pinch can start outside the pack or zoom without cancelling the first pointer.
+      const dragging = pointer !== undefined
+      releasePointer()
+      if (press?.down) {
+        press.moved = true
+        press.down = false
+        if (pack.hasPointerCapture(press.id)) pack.releasePointerCapture(press.id)
+      }
+      if (outcome === "stopped") void fail("failed")
+      else if (dragging) void resetTear()
+    },
+    { capture: true, passive: true, signal },
+  )
   pack.addEventListener(
     "pointerdown",
     (event) => {

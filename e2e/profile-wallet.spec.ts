@@ -633,6 +633,54 @@ test("a second Add SOL failure discards the older menu balance", async ({ page }
   }
 })
 
+for (const next of ["checking again", "reopening the Account menu"] as const)
+  test(`a late Add SOL success keeps the newer shared balance when ${next}`, async ({ page }) => {
+    const profileReply = Promise.withResolvers<void>()
+    const sheetReply = Promise.withResolvers<void>()
+    let reads = 0
+    await page.route("**/api/design-rpc?**", async (route) => {
+      if (route.request().postDataJSON().method !== "getBalance") return route.fallback()
+      const read = ++reads
+      if (read === 1) await profileReply.promise
+      if (read === 2) await sheetReply.promise
+      const value = [420_000_000, 999_000_000, 500_000_000][read - 1]
+      await route.fulfill({ json: { result: { value } } })
+    })
+    try {
+      await profile(page, "en")
+      const balance = wallet(page).locator(".wallet-balance")
+      await expect.poll(() => reads).toBe(1)
+      await wallet(page).getByRole("button", { name: "Add SOL", exact: true }).click()
+      const sheet = page.getByRole("dialog", { name: "Add SOL" })
+      const amount = sheet.locator(".deposit-balance b")
+      const status = sheet.locator(".deposit-status")
+      const check = sheet.getByRole("button", { name: "Check balance" })
+      const back = sheet.getByRole("button", { name: "Back to page" })
+      await expect.poll(() => reads).toBe(2)
+      profileReply.resolve()
+      await expect(balance).toHaveText("0.4200 SOL")
+      sheetReply.resolve()
+      await expect(check).not.toHaveAttribute("aria-disabled", "true")
+      await expect(amount).toHaveText("0.42 SOL")
+      await expect(status).toBeEmpty()
+      await expect(balance).toHaveText("0.4200 SOL")
+
+      if (next === "checking again") {
+        await check.click()
+        await expect(status).toHaveText("Balance increased by 0.08 SOL.")
+        await expect(amount).toHaveText("0.5 SOL")
+        await expect(balance).toHaveText("0.5000 SOL")
+      } else {
+        await back.click()
+        await page.getByRole("button", { name: "Account", exact: true }).click()
+        await expect(page.locator("#account-balance")).toHaveText("0.4200 SOL")
+      }
+    } finally {
+      profileReply.resolve()
+      sheetReply.resolve()
+    }
+  })
+
 test("a late Add SOL failure keeps the balance just verified on Profile", async ({ page }) => {
   const profileReply = Promise.withResolvers<void>()
   const sheetReply = Promise.withResolvers<void>()

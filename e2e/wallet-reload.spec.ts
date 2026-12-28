@@ -44,7 +44,7 @@ async function setup(
   page: Page,
   wallets = [linked(buyer)],
   email?: string,
-  activeNetwork?: "solana:mainnet",
+  buyerChain: "solana:devnet" | "solana:mainnet" = "solana:devnet",
 ) {
   const { chain, control } = await serve(page, testChain({ buyer }), { injectSigner: false })
   await page.route("**/api/v3/inventory?*", (route) => {
@@ -64,20 +64,17 @@ async function setup(
   await page.exposeFunction("countWalletConnection", () => ++requests.connects)
   await page.exposeFunction("countWalletSignature", () => ++requests.signatures)
   await page.addInitScript(
-    ({ wallets, email, choices, activeNetwork }) => {
+    ({ wallets, email, choices, buyerChain }) => {
       if (window !== window.top) return
       sessionStorage.setItem("wallet-reload-test", JSON.stringify({ linked: wallets, email }))
       const browser = window as unknown as WalletEventsWindow & {
         countWalletConnection(): Promise<number>
         countWalletSignature(): Promise<number>
       }
-      const chains: readonly ("solana:devnet" | "solana:mainnet")[] = activeNetwork
-        ? ["solana:devnet", "solana:mainnet"]
-        : ["solana:devnet"]
-      const initial = choices.map(({ address, bytes }) => ({
+      const initial = choices.map(({ address, bytes }, index) => ({
         address,
         publicKey: new Uint8Array(bytes),
-        chains,
+        chains: [index === 0 ? buyerChain : "solana:devnet"] as const,
         features: ["solana:signTransaction"] as const,
       }))
       const embedded = wallets.find((wallet) => wallet.walletClientType === "privy")
@@ -96,15 +93,10 @@ async function setup(
             if (mode === "locked") throw new Error("The wallet is locked")
             if (mode === "cancel") throw new Error("User rejected the request.")
             const accounts =
-              mode === "many"
-                ? [initial[1]!, initial[0]!]
-                : mode === "mainnet"
-                  ? [{ ...initial[0]!, chains: ["solana:mainnet"] as const }]
-                  : [initial[mode === "wrong" ? 1 : 0]!]
+              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
             if (mode !== "no-signer") {
               connected = accounts
               document.documentElement.dataset.walletTestConnected = accounts[0]!.address
-              if (activeNetwork) document.documentElement.dataset.walletTestNetwork = activeNetwork
               listeners.forEach((handler) => handler({ accounts }))
             }
             return { accounts }
@@ -136,7 +128,8 @@ async function setup(
         name: "Reload test wallet",
         version: "1.0.0",
         icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
-        chains,
+        chains:
+          buyerChain === "solana:mainnet" ? ["solana:devnet", "solana:mainnet"] : ["solana:devnet"],
         get accounts() {
           return connected
         },
@@ -169,7 +162,7 @@ async function setup(
     {
       wallets,
       email,
-      activeNetwork,
+      buyerChain,
       choices: [buyer, wrong, other].map((key) => ({
         address: key.toBase58(),
         bytes: [...key.toBytes()],
@@ -254,7 +247,26 @@ async function expectExternalDeposit(sheet: Locator, back: "Back to draw" | "Bac
   await expect(sheet.getByRole("button")).toHaveText(["×", back])
 }
 
-for (const scenario of ["connected on Mainnet", "disconnected after reload"] as const)
+const connectedAccounts = (page: Page) =>
+  page.evaluate(() => {
+    const accounts: { address: string; chains: readonly string[] }[] = []
+    const api: WindowAppReadyEventAPI = {
+      register(...wallets) {
+        for (const wallet of wallets)
+          if (wallet.name === "Reload test wallet")
+            accounts.push(...wallet.accounts.map(({ address, chains }) => ({ address, chains })))
+        return () => {}
+      },
+    }
+    window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }))
+    return accounts
+  })
+
+for (const scenario of [
+  "connected on Mainnet",
+  "connected on Devnet",
+  "disconnected after reload",
+] as const)
   test(`external SIWS Add SOL gives only the notice and return controls (${scenario})`, async ({
     page,
   }, info) => {
@@ -268,13 +280,16 @@ for (const scenario of ["connected on Mainnet", "disconnected after reload"] as 
     const written = await recordClipboard(page)
     await signIn(page)
     await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
-    const html = page.locator("html")
-    await expect(html).toHaveAttribute("data-wallet-test-connected", address)
-    if (!mainnet) {
+    const connected = [{ address, chains: [mainnet ? "solana:mainnet" : "solana:devnet"] }]
+    await expect.poll(() => connectedAccounts(page)).toEqual(connected)
+    const disconnected = scenario === "disconnected after reload"
+    if (disconnected) {
       await page.reload()
       await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
-      await expect(html).not.toHaveAttribute("data-wallet-test-connected")
-    } else await expect(html).toHaveAttribute("data-wallet-test-network", "solana:mainnet")
+    }
+    const accountsAtEntry = disconnected
+      ? [{ address: other.toBase58(), chains: ["solana:devnet"] }]
+      : connected
     control.balance = 0
     await page.locator("#main-navigation").getByRole("link", { name: "Gacha" }).click()
     await expect(page).toHaveURL("/?lang=en")
@@ -293,6 +308,8 @@ for (const scenario of ["connected on Mainnet", "disconnected after reload"] as 
     await account(page).press("Enter")
     await page.getByRole("menuitem", { name: "Add SOL" }).press("Enter")
     await expectExternalDeposit(sheet, "Back to page")
+    const menuAccounts = await connectedAccounts(page)
+    expect(menuAccounts).toEqual(accountsAtEntry)
     const menuReads = control.asked.getBalance
     await page.evaluate(() => window.dispatchEvent(new Event("focus")))
     await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
@@ -303,6 +320,8 @@ for (const scenario of ["connected on Mainnet", "disconnected after reload"] as 
 
     await opener.press("Enter")
     await expectExternalDeposit(sheet, "Back to draw")
+    const drawAccounts = await connectedAccounts(page)
+    expect(drawAccounts).toEqual(accountsAtEntry)
     const drawReads = control.asked.getBalance
     await page.evaluate(() => window.dispatchEvent(new Event("focus")))
     await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
@@ -310,8 +329,8 @@ for (const scenario of ["connected on Mainnet", "disconnected after reload"] as 
     await expect(opener).toBeFocused()
     const returned = await drawPosition(page)
     expect(returned).toEqual(before)
-    await info.attach("draw-positions", {
-      body: JSON.stringify({ before, returned }),
+    await info.attach("external-add-sol", {
+      body: JSON.stringify({ menuAccounts, drawAccounts, before, returned }),
       contentType: "application/json",
     })
     expect(control.asked.getBalance).toBe(drawReads)

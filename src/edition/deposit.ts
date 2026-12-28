@@ -362,10 +362,18 @@ export function openDeposit(
     const accepts = () => pending === request && isCurrent()
     const entry = balanceEntry(scope, rpc)
     const previous = entry.reading
+    const canPublish = () => balances.get(scope) === entry && entry.reading === previous
     try {
       // This is a new read, independent of the menu and purchase caches. Closing this sheet only cancels its read.
       const value = await fetchBalance(rpc, scope.address, requestSignal)
       if (!accepts()) return
+      if (!canPublish()) {
+        const shared = walletBalance() ?? null
+        showBalance(shared)
+        initial ??= shared
+        setText(status, "")
+        return
+      }
       storeSheetBalance(scope, rpc, { value })
       showBalance(value)
       const baseline = initial
@@ -400,8 +408,7 @@ export function openDeposit(
     } catch {
       if (!accepts()) return
       // A newer verified read, even of the same amount, supersedes this failure.
-      if (balances.get(scope) === entry && entry.reading === previous)
-        storeSheetBalance(scope, rpc, null)
+      if (canPublish()) storeSheetBalance(scope, rpc, null)
       showBalance(null)
       setText(
         status,

@@ -62,7 +62,6 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 :focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
 [data-pack-result-heading]:focus-visible, [data-pack-pointer-focus]:focus-visible { outline: none }
 .fine { font-size: 13px; color: var(--secondary) }
-.muted { color: var(--secondary); font-size: 14px }
 .warn { color: var(--negative) }
 
 /* Placeholders: the final size, a quiet pulse, no text. Filling one never moves its neighbours. */
@@ -70,7 +69,6 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 .sk > * { visibility: hidden }
 @keyframes sk { to { opacity: .55 } }
 .sk-pill { display: block; width: 104px; height: 40px; border-radius: var(--r-full) }
-.sk-button { display: block; height: 56px; border-radius: var(--r-full) }
 
 /* Header */
 @media (max-width: 767px) { :root { --header: 64px } }
@@ -169,13 +167,9 @@ html[data-scrolled=at-once] .bar nav { transition: none }
   .operation-toast .toast-card { animation: notice-in 220ms var(--ease-out) both !important }
   .operation-toast[data-closing] .toast-card { animation: notice-out 150ms var(--ease-out) both !important }
 }
-.loading { display: flex; align-items: center; gap: 8px; color: var(--secondary); font-size: 14px }
-.actions { display: flex; gap: 8px; flex-wrap: wrap }
 .notice { border-radius: var(--r-md); padding: 8px 12px; background: var(--neutral); border: 1px solid var(--outline); font-size: 13px }
 .notice.error { border-color: var(--error); color: var(--error); background: #fbf3f0 }
 .index-unreachable:lang(ko) { word-break: keep-all }
-.notice.warn { border-color: var(--tertiary) }
-.notice.ok { border-color: var(--positive); color: var(--positive); background: #f1f6f3 }
 .notice .link-button { margin-left: 8px }
 .notice .btn { margin-top: 8px }
 
@@ -232,15 +226,6 @@ button.pull:hover { border-color: var(--primary) }
 .market-grid { display: grid; gap: 24px; align-items: start }
 .machine { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); padding: 16px }
 .stage { display: grid; place-items: center; height: 216px; border-radius: var(--r-md); background: radial-gradient(circle at 50% 42%, #fff, var(--neutral) 72%); overflow: hidden }
-.stage-coin { width: 188px; height: 188px; filter: drop-shadow(0 14px 14px rgba(22, 20, 15, .14)) }
-.machine-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px }
-.machine-head p { width: fit-content; font-size: 13px; line-height: 20px; color: var(--secondary) }
-.machine-head h1 { margin-bottom: 4px; white-space: nowrap }
-.machine-head > div { min-width: 0 }
-.machine-head #m-left { white-space: nowrap }
-.machine-head .ev { flex: none; width: 116px; text-align: right }
-.ev b { display: block; min-block-size: 36px; font: 400 34px/36px var(--serif); letter-spacing: -.02em; color: var(--primary); font-feature-settings: "tnum" 1 }
-.ev span { display: block; font-size: 12px; line-height: 16px }
 .tabs input { position: absolute; opacity: 0; pointer-events: none }
 .action { display: grid; gap: 10px }
 .odds h2 { font: 500 13px/20px var(--sans); letter-spacing: 0; color: var(--secondary) }
@@ -255,9 +240,6 @@ button.pull:hover { border-color: var(--primary) }
 
 /* Prize cards (Market pool and Profile coins) */
 .pool { min-width: 0 }
-.pool-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px }
-.pool-head .btn { flex: none }
-.pool-head p { font-size: 13px; color: var(--secondary) }
 .prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0 }
 .prize { display: grid; gap: 4px; width: 100%; min-width: 0; padding: 24px; text-align: left; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg); cursor: pointer; transition: border-color 200ms var(--ease) }
 .prize:hover { border-color: var(--primary) }
@@ -289,8 +271,6 @@ dialog.sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
 .sheet-close { position: sticky; top: 12px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin: 12px 12px -48px auto; border: 0; border-radius: var(--r-full); background: var(--neutral); font-size: 22px; line-height: 1; cursor: pointer }
 .sheet-body { display: grid; gap: 16px; padding: 24px }
 .sheet-body > h2:first-child { padding-right: 40px }
-.how { margin: 0; padding-left: 1.2em; display: grid; gap: 12px; font-size: 14px; color: var(--secondary) }
-.how b { color: var(--on-surface); font-weight: 500 }
 /* Coin detail: image and its ten serials on one side; identity, value, action, chart and tabs on the other. */
 dialog.sheet:has(.coin-view) { width: min(960px, calc(100vw - 32px)); inset-block: max(6svh, calc((100svh - 780px) / 2)) auto; margin: 0 auto }
 dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
@@ -389,8 +369,6 @@ dd { overflow-wrap: anywhere }
 .rows .thumb { width: 40px; height: 40px; flex: none; object-fit: contain }
 .rows .grow { flex: 1; min-width: 8em }
 .rows time, .rows small { color: var(--secondary); font-size: 13px }
-.rows.compact { border: 0; border-radius: 0 }
-.rows.compact li { min-height: 0; padding: 8px 0; font-size: 13px }
 
 .coin-activity { min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: var(--r-lg) }
 .coin-activity-grid { display: grid; grid-template-columns: minmax(0,1.4fr) repeat(3,minmax(0,1fr)) auto }
@@ -471,7 +449,6 @@ dd { overflow-wrap: anywhere }
 .proof .facts { margin-top: 8px }
 
 .facts small { color: var(--secondary) }
-.attribution, .expiry { font-size: 12px; color: var(--secondary); margin-top: 8px }
 .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
 select, .text-input { height: 48px; max-width: 100%; min-width: 0; padding: 0 16px; border: 1px solid var(--outline); background: var(--surface); color: var(--primary); border-radius: var(--r-full); font: inherit }
 /* Controls are pills (lp DESIGN.md). The chevron is ours: 16px, 1.5px stroke, 20px from the right, so the 48px right padding keeps text clear of it. */
@@ -480,11 +457,6 @@ select:hover:enabled { border-color: var(--primary) }
 select:focus-visible { outline: 2px solid var(--tertiary); outline-offset: 5px }
 select:disabled { cursor: not-allowed; opacity: .55 }
 .hint { font-size: 13px; color: var(--secondary) }
-.draws { list-style: none; padding: 0; margin: 8px 0 0 }
-.draws li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--outline); font-size: 13px }
-.draws .no { color: var(--secondary); min-width: 2.6em }
-.draws .what { display: grid; flex: 1; min-width: 0 }
-.draws small { color: var(--secondary) }
 
 /* Profile */
 .profile { display: grid; gap: 16px }

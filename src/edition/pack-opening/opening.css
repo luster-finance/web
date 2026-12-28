@@ -167,7 +167,7 @@ dialog.pack-opening .pack-control {
   border: 0;
   background: transparent;
   outline: none;
-  touch-action: none;
+  touch-action: pinch-zoom;
   cursor: pointer;
 }
 dialog.pack-opening .pack-control::after {
@@ -431,7 +431,7 @@ dialog.pack-opening .hit {
   top: -24px;
   bottom: 50%;
   pointer-events: auto;
-  touch-action: none;
+  touch-action: pinch-zoom;
   cursor: grab;
 }
 dialog.pack-opening[data-phase="drag"] .hit {
@@ -1038,8 +1038,7 @@ dialog.pack-opening[data-rm="1"]
   height: auto;
   transform-origin: top left;
 }
-dialog.sheet[data-pack-handoff="move"] .result-img img,
-dialog.sheet[data-pack-handoff="move"] .plate img {
+dialog.sheet[data-pack-handoff="move"] .result-img img {
   visibility: hidden;
 }
 

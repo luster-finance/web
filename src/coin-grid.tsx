@@ -119,7 +119,6 @@ export function CoinGrid({
               data-serial={coin.serial}
               data-value={prize.valueJpy}
               data-tier={prize.tier}
-              data-design={coin.design}
               data-metal={coin.metal}
               data-culture={coin.culture}
               data-period={coin.period}

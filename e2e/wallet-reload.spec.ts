@@ -267,7 +267,7 @@ for (const scenario of [
   "connected on Devnet",
   "disconnected after reload",
 ] as const)
-  test(`external SIWS Add SOL gives only the notice and return controls (${scenario})`, async ({
+  test(`external SIWS Add SOL shows only the notice and restores the desktop Add SOL row or mobile avatar (${scenario})`, async ({
     page,
   }, info) => {
     const mainnet = scenario === "connected on Mainnet"
@@ -305,8 +305,9 @@ for (const scenario of [
     expect(before.scrollY).toBeGreaterThan(0)
     expect(before.coin).toBeTruthy()
 
+    const add = page.getByRole("menuitem", { name: "Add SOL", exact: true })
     await account(page).press("Enter")
-    await page.getByRole("menuitem", { name: "Add SOL" }).press("Enter")
+    await add.press("Enter")
     await expectExternalDeposit(sheet, "Back to page")
     const menuAccounts = await connectedAccounts(page)
     expect(menuAccounts).toEqual(accountsAtEntry)
@@ -314,6 +315,11 @@ for (const scenario of [
     await page.evaluate(() => window.dispatchEvent(new Event("focus")))
     await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
     await expect(sheet).toHaveCount(0)
+    if (!narrow) {
+      await expect(add).toBeVisible()
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Escape")
+    }
     await expect(account(page)).toBeFocused()
     expect(control.asked.getBalance).toBe(menuReads)
     expect(await drawPosition(page)).toEqual(before)
@@ -346,6 +352,30 @@ for (const scenario of [
     expect(control.asked.quote).toBe(1)
     expect(control.asked.sendTransaction).toBeUndefined()
   })
+
+test("closing desktop Add SOL without an exit transition keeps the keyboard return row until an outside click", async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, "Desktop Account menu")
+  await setup(page)
+  await signIn(page)
+  await page.addStyleTag({
+    content: "dialog.sheet, dialog.sheet::backdrop { transition: none !important }",
+  })
+  const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  const add = page.getByRole("menuitem", { name: "Add SOL", exact: true })
+  await account(page).press("Enter")
+  await add.press("Enter")
+  await expectExternalDeposit(sheet, "Back to page")
+  await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
+  await expect(sheet).toHaveCount(0)
+  await expect(add).toBeVisible({ timeout: 3_000 })
+  await expect(add).toBeFocused()
+
+  await page.getByRole("heading", { level: 1 }).click()
+  await expect(account(page)).toHaveAttribute("aria-expanded", "false")
+  await expect(add).toBeHidden()
+})
 
 // A press on the Profile that the Worker rendered, before any script of the page has run.
 async function pressBeforeStart(page: Page, options?: Parameters<Locator["click"]>[0]) {

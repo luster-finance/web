@@ -151,6 +151,11 @@ export function SiteMenu({
       if (!(event.target instanceof Element)) return
       if (triggerOf(event.target) || event.target.closest(".operation-toast")) return
       if (menu.current?.contains(event.target)) return
+      // A sheet can close synchronously and reopen the menu before this click reaches the document.
+      const fromClosedSheet = event
+        .composedPath()
+        .some((target) => target instanceof Element && target.matches("dialog.sheet:not([open])"))
+      if (fromClosedSheet) return
       close(event)
     }
     const escape = (event: KeyboardEvent) => {

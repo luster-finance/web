@@ -189,7 +189,11 @@ export function bindSheet(
       // A quickly dismissed handoff may expose the old sheet while it is still exiting.
       if (returnTo && previous?.hasAttribute("data-closing") && !previous.contains(returnTo))
         pendingFocus.set(previous, { opener: returnTo, event: input })
-      else if (previous || !handoff?.restoreFocus?.(input)) restoreSheetFocus(returnTo, input)
+      else if (previous || !handoff?.restoreFocus?.(input)) {
+        // WebKit can keep the page inert after closing a modal while a stylesheet is loading.
+        if (modal && returnTo !== document.activeElement) void returnTo?.getClientRects()
+        restoreSheetFocus(returnTo, input)
+      }
     }
     onClose?.()
     if (handoff && transfer && handoff.trigger.isConnected && !handoff.trigger.matches(":disabled"))

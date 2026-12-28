@@ -2421,6 +2421,56 @@ test.describe("submitted pack opening", () => {
     await proof(page, id, "common")
   })
 
+  for (const [surface, height] of [
+    ["pack body", 0.75],
+    ["tear surface", 0.25],
+  ] as const) {
+    test(`pinching on the ${surface} zooms without opening the pack`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+      const id = await visit(page, "pack-common")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      const scene = (await opening(page).locator(".scene").boundingBox())!
+      const center = scene.x + scene.width / 2
+      const y = scene.y + scene.height * height
+      const scale = () => page.evaluate(() => window.visualViewport!.scale)
+      const originalScale = await scale()
+      const url = page.url()
+      const client = await page.context().newCDPSession(page)
+      const fingers = (distance: number) => [
+        { id: 0, x: center - distance, y },
+        { id: 1, x: center + distance, y },
+      ]
+      const pinch = async (from: number, to: number) => {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: fingers(from),
+        })
+        for (let step = 1; step <= 12; step++)
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: fingers(from + ((to - from) * step) / 12),
+          })
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+      try {
+        await pinch(24, 80)
+        await expect.poll(scale, { timeout: 3_000 }).toBeGreaterThan(originalScale + 0.1)
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await pinch(80, 8)
+        await expect.poll(scale, { timeout: 3_000 }).toBeCloseTo(originalScale)
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+        expect(page.url()).toBe(url)
+      } finally {
+        await client.detach()
+      }
+    })
+  }
+
   test("measurement returns the seal from a full touch drag and records only releases", async ({
     page,
     browserName,

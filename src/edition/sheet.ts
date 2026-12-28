@@ -7,6 +7,8 @@ export type SheetHandoff = {
   trigger: HTMLElement
   open(event: MouseEvent): void
   onPress?(): void
+  /** Handles focus after a dismissal when the original control lives inside a closed menu. */
+  restoreFocus?(event?: MouseEvent | KeyboardEvent): boolean
 }
 
 export interface Sheet {
@@ -187,7 +189,7 @@ export function bindSheet(
       // A quickly dismissed handoff may expose the old sheet while it is still exiting.
       if (returnTo && previous?.hasAttribute("data-closing") && !previous.contains(returnTo))
         pendingFocus.set(previous, { opener: returnTo, event: input })
-      else restoreSheetFocus(returnTo, input)
+      else if (previous || !handoff?.restoreFocus?.(input)) restoreSheetFocus(returnTo, input)
     }
     onClose?.()
     if (handoff && transfer && handoff.trigger.isConnected && !handoff.trigger.matches(":disabled"))

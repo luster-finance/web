@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
 import { serve } from "./draw-chain"
+import { useTestWallet } from "./read-only-wallet"
 import { languageRow, openMenu } from "./site-menu"
 import { test } from "./test"
 import { injectWallet } from "./wallet"
@@ -9,6 +10,181 @@ import { injectWallet } from "./wallet"
 // Phones use overlay scrollbars. Without mobile emulation, desktop Chromium on Linux keeps a 15px classic scrollbar
 // gutter (html has scrollbar-gutter: stable), so the header would be measured 15px narrower than any phone renders it.
 test.use({ isMobile: true, hasTouch: true })
+
+async function headerSample(page: Page, member = true) {
+  const preview = process.env.PR_PREVIEW_URL
+  if (preview && preview === process.env.BASE_URL) {
+    await page.goto(member ? "/market?lang=en&purchase=ready" : "/market?lang=en")
+  } else {
+    if (member) {
+      await useTestWallet(page)
+      await page.route("https://api.devnet.solana.com/**", (route) => {
+        const { id, method } = route.request().postDataJSON()
+        if (method !== "getBalance") return route.fallback()
+        return route.fulfill({ json: { jsonrpc: "2.0", id, result: { value: 420_000_000 } } })
+      })
+    }
+    await page.goto("/market?lang=en&signer=injected")
+    if (member) await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  }
+  const account = page.getByRole("button", { name: "Account", exact: true })
+  const menu = page.getByRole("button", { name: "Menu", exact: true })
+  if (member) await expect(account).toBeVisible()
+  await expect(menu).toBeEnabled()
+  return { account, menu }
+}
+
+test("desktop Account and Menu switch with one press and follow their triggers", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { account, menu } = await headerSample(page)
+  const wallet = page.getByRole("menu", { name: "Account", exact: true })
+  const site = page.getByRole("menu", { name: "Menu", exact: true })
+  const first = wallet.getByRole("menuitem", { name: "Copy address" })
+  const docs = site.getByRole("menuitem", { name: /^Docs/ })
+  const heading = page.getByRole("heading", { level: 1 }).first()
+  const content = await heading.boundingBox()
+  const assertOpen = async (trigger: typeof account, panel: typeof wallet, closed: typeof menu) => {
+    await expect(trigger).toHaveAttribute("aria-expanded", "true")
+    await expect(closed).toHaveAttribute("aria-expanded", "false")
+    await expect(panel).toHaveAttribute("id", (await trigger.getAttribute("aria-controls"))!)
+    await expect(page.getByRole("menu")).toHaveCount(1)
+    const opener = (await trigger.boundingBox())!
+    const bounds = (await panel.boundingBox())!
+    expect(bounds.x + bounds.width).toBeCloseTo(opener.x + opener.width, 0)
+    expect(bounds.x).toBeGreaterThanOrEqual(0)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(1440)
+    expect(await heading.boundingBox()).toEqual(content)
+  }
+
+  await account.click()
+  await assertOpen(account, wallet, menu)
+  await expect(wallet.getByRole("menuitem")).toHaveCount(4)
+  await expect(wallet.getByRole("menuitem", { name: "Your coins" })).toHaveAttribute(
+    "href",
+    "/profile?lang=en",
+  )
+  await expect(first).toBeFocused()
+  await menu.click()
+  await assertOpen(menu, site, account)
+  await expect(docs).toBeFocused()
+  await expect(site.getByRole("menuitem")).toHaveCount(5)
+  await expect(docs).toHaveAttribute("href", "https://docs.luster.finance")
+  await expect(docs).toHaveAttribute("target", "_blank")
+  await expect(site.getByRole("menuitem", { name: /^About Luster/ })).toBeVisible()
+  await expect(site.getByRole("menuitem", { name: /^X\b/ })).toBeVisible()
+  await expect(site.getByRole("menuitem", { name: "Contact" })).toHaveAttribute("href", /^mailto:/)
+  const language = site.getByRole("menuitem", { name: "Language English" })
+  await expect(language).toHaveAttribute("aria-expanded", "false")
+  await language.click()
+  await expect(site.getByRole("menuitem", { name: "日本語" })).toBeVisible()
+  await account.click()
+  await expect(first).toBeFocused()
+  await account.click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(account).toBeFocused()
+
+  await page.keyboard.press("Enter")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(menu).toBeFocused()
+  await page.keyboard.press("Space")
+  await expect(docs).toBeFocused()
+  await expect(language).toHaveAttribute("aria-expanded", "false")
+  await page.keyboard.press("Shift+Tab")
+  await expect(account).toBeFocused()
+  await page.keyboard.press("Space")
+  await expect(first).toBeFocused()
+  await page.keyboard.press("Escape")
+  await expect(account).toBeFocused()
+  await menu.press("Enter")
+  await expect(docs).toBeFocused()
+  await page.mouse.click(4, 24)
+  await expect(site).toBeHidden()
+  await expect(menu).toBeFocused()
+
+  await account.press("Enter")
+  await expect(first).toBeFocused()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(account).toBeFocused()
+  await menu.tap()
+  await expect(site.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(menu).toBeFocused()
+})
+
+test("desktop keyboard Add SOL resumes its menu item and survives a smaller viewport", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { account } = await headerSample(page)
+  const wallet = page.getByRole("menu", { name: "Account", exact: true })
+  const add = wallet.getByRole("menuitem", { name: "Add SOL", exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  await account.press("Enter")
+  await expect(wallet.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(add).toBeFocused()
+  await page.keyboard.press("Space")
+  await expect(deposit).toBeVisible()
+  await expect(wallet).toBeHidden()
+  await page.keyboard.press("Escape")
+  await expect(deposit).toBeHidden()
+  await expect(add).toBeFocused()
+  await page.keyboard.press("ArrowDown")
+  await expect(wallet.getByRole("menuitem", { name: "Your coins" })).toBeFocused()
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("Enter")
+  await expect(deposit).toBeVisible()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.keyboard.press("Escape")
+  await expect(deposit).toBeHidden()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(account).toBeFocused()
+})
+
+test("390px guest and member retain the combined menu, its order and Add SOL return", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { menu } = await headerSample(page, false)
+  const panel = page.getByRole("menu", { name: "Menu", exact: true })
+  await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible()
+  await menu.tap()
+  await expect(panel.getByRole("menuitem")).toHaveCount(5)
+  await page.keyboard.press("Escape")
+
+  const { account } = await headerSample(page)
+  for (const trigger of [menu, account]) {
+    await trigger.tap()
+    await expect(menu).toHaveAttribute("aria-expanded", "true")
+    await expect(account).toHaveAttribute("aria-expanded", "true")
+    const items = panel.getByRole("menuitem")
+    await expect(items).toHaveCount(9)
+    for (const [index, name] of [
+      "Copy address",
+      "Add SOL",
+      "Your coins",
+      /^Docs/,
+      /^About Luster/,
+      /^X\b/,
+      "Contact",
+      "Language English",
+      "Sign out",
+    ].entries())
+      await expect(items.nth(index)).toHaveAccessibleName(name)
+    await items.nth(1).tap()
+    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    await expect(deposit).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(deposit).toBeHidden()
+    await expect(panel).toBeHidden()
+    await expect(trigger).toBeFocused()
+  }
+})
 
 // Header parts sit side by side without one covering another (a covered pill would hand its taps to its neighbour).
 async function expectNoOverlap(page: Page) {

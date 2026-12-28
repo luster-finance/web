@@ -3,8 +3,10 @@ import { Keypair } from "@solana/web3.js"
 import { createElement } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
+import { sampleCost } from "../scripts/pr-preview/purchase-scenarios"
 import { drawPrice } from "../src/gacha/draw-price"
-import { sol } from "../src/gacha/purchase-view"
+import { aboutSol, sol } from "../src/gacha/purchase-view"
+import { message } from "../src/i18n/messages"
 import { SiteLinks } from "../src/site-links"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
@@ -342,17 +344,22 @@ test("changing the language reformats an existing Profile pull timestamp", async
   const at = Date.UTC(2026, 10, 20, 10, 30)
   const address = wallet.publicKey.toBase58()
   await savePurchases(page, address, [savedPurchase(address, { serial: 62, at })])
-  await page.route("https://api.devnet.solana.com/**", (route) =>
-    route.fulfill({
+  await page.route("https://api.devnet.solana.com/**", (route) => {
+    const { id, method } = route.request().postDataJSON() as { id: unknown; method: string }
+    // The browser's shared fixture supplies rent. This test only supplies a balance for the injected wallet.
+    if (method !== "getBalance") return route.fallback()
+    return route.fulfill({
       json: {
         jsonrpc: "2.0",
-        id: route.request().postDataJSON().id,
+        id,
         result: { context: { slot: 1 }, value: 100000000 },
       },
-    }),
-  )
+    })
+  })
   await page.goto("/profile?lang=ja&signer=injected")
   await page.locator(".account button").click()
+  const fee = page.locator("#profile-draw-cost .draw-cost-fee:not(:has(.sk))")
+  const cost = aboutSol(sampleCost())
   await page.locator("label:has(input[value=pulls])").click()
   const timestamp = page.locator("#p-pulls time")
   const label = (locale: string) =>
@@ -362,9 +369,11 @@ test("changing the language reformats an existing Profile pull timestamp", async
       { locale, at },
     )
   await expect(timestamp).toHaveText(await label("ja"))
+  await expect(fee).toHaveText(message(cost, "ja"))
   await openLanguageMenu(page)
   await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
   await expect(timestamp).toHaveText(await label("en"))
+  await expect(fee).toHaveText(message(cost, "en"))
 })
 
 test("each alternate leads to a self-canonical document in the advertised language", async ({

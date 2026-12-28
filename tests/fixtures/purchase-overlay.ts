@@ -61,6 +61,7 @@ class Document extends EventTarget {
   readonly elements = new Map<string, Element>()
   readonly body = new Element()
   readonly documentElement = { lang: "en", dataset: {} }
+  readonly drawActivation = () => "draw" as const
   activeElement = this.body
   hidden = false
   linkedDraw?: LinkedDraw
@@ -238,6 +239,9 @@ function opening(
   })
   const instance = {
     done: finished.promise,
+    get visible() {
+      return !signal.aborted
+    },
     unread(_unread: boolean) {},
     startClose(reason: PackExit) {
       closing = reason
@@ -358,7 +362,7 @@ await mock.module("../../src/toast", () => ({
   },
 }))
 await mock.module("../../src/edition/purchase-source", () => ({
-  async purchaseSource({ wallet }: { wallet: string | null }) {
+  async purchaseSource({ wallet, signal }: { wallet: string | null; signal: AbortSignal }) {
     loads++
     if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
     if (authenticated && sourceReady) await sourceReady
@@ -375,7 +379,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
       canPay: async () => funded,
       embeddedSession: () => true,
       async buy({ canStart, walletOpens, signed, submitted, hideWalletUI }) {
-        if (!(await canStart())) return "abandoned"
+        if (!(await canStart({ signal }))) return "abandoned"
         quotes++
         if (outdated) return "reload"
         if (unprepared) {
@@ -384,7 +388,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         }
         walletOpens()
         signatures++
-        hidden.push(hideWalletUI)
+        hidden.push(hideWalletUI())
         if (answering) await answering
         if (signatureFailure) return signatureFailure
         signed(signature, ticket)
@@ -424,10 +428,27 @@ beforeEach(() => {
   doc = new Document()
   win = new EventTarget()
   location = new URL("https://example.test/?lang=en")
+  let priorState: unknown = null
   Object.assign(globalThis, {
     document: doc,
     window: win,
     location,
+    history: {
+      state: null as unknown,
+      pushState(state: unknown) {
+        priorState = this.state
+        this.state = state
+      },
+      replaceState(state: unknown) {
+        this.state = state
+      },
+      back() {
+        this.state = priorState
+        win.dispatchEvent(new Event("popstate"))
+      },
+    },
+    scrollX: 0,
+    scrollY: 0,
     sessionStorage: { getItem: () => null, removeItem() {} },
     localStorage: { getItem: () => null, setItem() {} },
     Node: Element,
@@ -498,8 +519,9 @@ afterEach(async () => {
   jest.useRealTimers()
 })
 
-async function begin() {
+async function begin(beforeDraw?: () => void) {
   await boot()
+  beforeDraw?.()
   await draw()
   accepted.resolve(true)
   await settle()
@@ -617,8 +639,16 @@ test("without a seen result a card dismissed during handoff can be reopened", as
   expect(signatures).toBe(1)
 })
 
-test("a same-page popstate releases the pack without losing the result", async () => {
-  await begin()
+test("the first Back keeps the pack, and one more on the same page releases it without losing the result", async () => {
+  await begin(() => {
+    history.replaceState({ lusterPage: 1 }, "")
+    history.pushState({ lusterPack: 1 }, "")
+  })
+  const opening = mockOpening!
+  history.back()
+  await settle()
+  expect(mockOpening).toBe(opening)
+  expect(opening.visible).toBe(true)
   location.hash = "#content"
   win.dispatchEvent(new Event("popstate"))
   await afterRead(delivered)
@@ -855,20 +885,46 @@ for (const seen of [true, false])
     expect(signatures).toBe(1)
   })
 
-test("Draw again goes by the price and fee beside it on the result", async () => {
+test("handles sign-in updates (22)", async () => {
   await begin()
   await afterRead(delivered)
   expect(resultSheet?.isOpen).toBe(true)
-  expect(resultFee?.aborted).toBe(false)
-  amounts = { price: 120_000, cost: 3_000_000 }
+  const stale = drawAgain.onclick!
+  const before = quotes
   read = () => ({ stage: "drawing" })
-  drawAgain.click()
-  drawAgain.click()
+  buyerId = "another user"
+  publishSession()
   await settle()
   expect(resultSheet?.isOpen).toBe(false)
-  expect(hidden).toEqual([false, true])
-  expect(signatures).toBe(2)
+  let readButton = false
+  stale({
+    get currentTarget() {
+      readButton = true
+      return drawAgain
+    },
+    isTrusted: false,
+  } as unknown as MouseEvent)
+  await settle()
+  expect(readButton).toBe(false)
+  expect(quotes).toBe(before)
+  expect(signatures).toBe(1)
 })
+
+for (const twice of [false, true])
+  test(`Draw again uses the amounts at the ${twice ? "second" : "first"} press`, async () => {
+    await begin()
+    await afterRead(delivered)
+    expect(resultSheet?.isOpen).toBe(true)
+    expect(resultFee?.aborted).toBe(false)
+    amounts = { price: 120_000, cost: 3_000_000 }
+    read = () => ({ stage: "drawing" })
+    drawAgain.click()
+    if (twice) drawAgain.click()
+    await settle()
+    expect(resultSheet?.isOpen).toBe(false)
+    expect(hidden).toEqual([false, !twice])
+    expect(signatures).toBe(2)
+  })
 
 for (const [missing, atPress] of [
   ["neither its price nor its fee", undefined],

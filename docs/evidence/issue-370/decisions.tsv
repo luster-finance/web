@@ -1,0 +1,8 @@
+ts	phase	decision	why	evidence	result
+2026-12-27T07:49:39Z	start	メニューとDrawで同じAdd SOLシートを使う	購入の操作を変えずにDevnet SOLの準備と復帰を提供する	https://github.com/luster-finance/web/issues/370	main 607cdc20上の独立PR
+2026-12-27T07:49:39Z	purchase	購入の残高ガードからlamportsを渡す	シート内の再計算では費用と残高が同じ購入の判定になる保証がない	tests/purchase.test.ts	1 lamportケースが実装前に失敗し実装後に通過
+2026-12-27T07:49:39Z	wallet	ウォレットの選択とシートの入口をそのまま使う	メール・Google・SIWSで受取先と実取引の選択を揃え、#372のopener引き継ぎを保つ	src/wallet-access.ts; src/edition/deposit.ts	未選択と別チェーンでは資金の案内を止める
+2026-12-27T07:49:39Z	verification	コピー結果をパネル内に表示する	WebKitで全文を表示するとシートが高くなり、共通通知が非表示になった	e2e/profile-wallet.spec.ts; cd103735-ae4d-476a-b173-b4885263c681.log	影響ケースを再検証中
+2026-12-27T08:04:35Z	verification	WebKitの別タブを試験用プロキシの固定応答で受ける	Playwrightが遷移を置き換える前にWebKitがプロキシ接続を始めたため	e2e/outside.ts; e2e/add-sol.preview.spec.ts	GETの固定応答だけを返し、公開Faucetには接続しない
+2026-12-27T08:04:35Z	evidence	同じ固定データで両入口の変更前後を撮る	公開Devnetの資金や実機アカウントに依存せず画面と復帰を確認する	browser.json; before-draw-390.webp; after-draw-390.webp	両幅でメニュー・Draw・コピー・復帰を確認。署名0件、確認中のボタン移動0件
+2026-12-27T08:04:35Z	preview	固定プレビューの発行をTech Leadに依頼する	隔離WorkerでPRのheadと証跡を揃え、公開環境の切替を避ける	docs/PR-PREVIEW.md	ローカルの本番dry-runと隔離プレビューを確認済み。固定URLは発行後に照合

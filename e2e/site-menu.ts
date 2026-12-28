@@ -2,6 +2,9 @@ import { expect, type Page } from "@playwright/test"
 
 export const openMenu = (page: Page) => page.locator(".menu-trigger").click()
 
+/** Open header panel, when a journey runs at either viewport width. */
+export const headerMenu = (page: Page) => page.getByRole("menu", { name: /^(Account|Menu)$/ })
+
 /** The row that opens the languages in place. */
 export const languageRow = (page: Page) => page.locator('[aria-controls="site-menu-languages"]')
 

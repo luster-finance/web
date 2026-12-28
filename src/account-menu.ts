@@ -6,6 +6,7 @@ import { onSession, signIn, signOut } from "./privy"
 import {
   closeSiteMenu,
   focusMenuRow,
+  headerMenuView,
   leaveSiteMenu,
   menuRows,
   onSiteMenu,
@@ -69,20 +70,15 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   let scope: ReturnType<typeof walletScope>
   let state: "waiting" | "guest" | "member" | undefined
 
-  const showBalance = () => {
-    const shown = balance
-    const openedFor = scope
-    if (!shown || !openedFor) return
+  const paintBalance = () => {
+    const opened = openedSiteMenu()
+    if (!balance || walletScope() !== scope || !opened || opened.view === "site") return
     const known = walletBalance()
-    if (known === null)
-      shown.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
-    else setText(shown, solBalance(known))
-    void readBalance(openedFor.address)
-      .catch(walletBalance)
-      .then((value) => {
-        if (walletScope() === openedFor) setText(shown, solBalance(value))
-      })
+    if (known === undefined)
+      balance.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
+    else setText(balance, solBalance(known))
   }
+  document.addEventListener("luster-balance", paintBalance, { signal })
 
   const memberRows = () => {
     const openedFor = scope
@@ -93,38 +89,32 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       h("span", {}, "Your coins"),
       lineIcon("onward", "menu-end"),
     )
-    if (!openedFor) return [profile]
-    balance = h("span", { className: "data menu-end", id: "account-balance", ariaLive: "polite" })
-    const identity = h(
-      "div",
-      { className: "menu-row", role: "presentation" },
-      lineIcon("wallet"),
-      h("span", { className: "data" }, short(openedFor.address)),
-      copyButton({
-        value: openedFor.address,
-        attrs: { role: "menuitem", tabIndex: -1 },
-        isCurrent: () => walletScope() === openedFor && !signal.aborted,
-        getContext: openedSiteMenu,
-        onCopied: closeSiteMenu,
-      }),
-      balance,
-    )
     const add = h(
       "button",
       {
         ...menuItem,
         type: "button",
-        ariaDescribedby: "account-balance",
+        ariaDescribedby: openedFor ? "account-balance" : undefined,
         onclick: (event: MouseEvent) => {
-          const from = openedSiteMenu()?.opener
-          if (!from) return
+          const opened = openedSiteMenu()
+          if (!opened) return
+          const { opener: from, view } = opened
+          const resumeItem = view === "account" && event.detail === 0
+          const current = () => !signal.aborted && walletScope() === openedFor && from.isConnected
           leaveSiteMenu()
           openDeposit(event, {
             trigger: from,
             // A press on the button behind the leaving sheet opens the menu again.
             open(press) {
-              if (!signal.aborted && walletScope() === openedFor) openSiteMenu(from, press)
+              if (current()) openSiteMenu(from, press)
             },
+            restoreFocus: resumeItem
+              ? (press) => {
+                  if (!current() || headerMenuView(from) !== "account") return false
+                  openSiteMenu(from, press, add)
+                  return true
+                }
+              : undefined,
           })
         },
       },
@@ -132,7 +122,26 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       h("span", {}, "Add SOL"),
       lineIcon("onward", "menu-end"),
     )
-    return [identity, add, profile]
+    if (!openedFor) return [add, profile]
+    balance = h("span", { className: "data menu-end", id: "account-balance", ariaLive: "polite" })
+    return [
+      h(
+        "div",
+        { className: "menu-row", role: "presentation" },
+        lineIcon("wallet"),
+        h("span", { className: "data" }, short(openedFor.address)),
+        copyButton({
+          value: openedFor.address,
+          attrs: { role: "menuitem", tabIndex: -1 },
+          isCurrent: () => walletScope() === openedFor && !signal.aborted,
+          getContext: openedSiteMenu,
+          onCopied: closeSiteMenu,
+        }),
+        balance,
+      ),
+      add,
+      profile,
+    ]
   }
 
   const signOutButton = () =>
@@ -152,8 +161,13 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     )
 
   const syncMenu = () => {
-    trigger?.setAttribute("aria-expanded", String(!!openedSiteMenu()))
-    if (openedSiteMenu()) showBalance()
+    const opened = openedSiteMenu()
+    const showAccount = !!opened && opened.view !== "site"
+    trigger?.setAttribute("aria-expanded", String(showAccount))
+    if (showAccount && scope) {
+      paintBalance()
+      void readBalance(scope.address, true, { signal }).catch(() => {})
+    }
   }
   const stopMenu = onSiteMenu(syncMenu)
   const stopSession = onSession((session) => {
@@ -199,6 +213,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       trigger.replaceChildren(avatar(scope, signal))
       if (!trigger.isConnected) account.replaceChildren(trigger)
     }
+    if (next !== "member" && openedSiteMenu()?.view === "account") closeSiteMenu()
     syncMenu()
     if (restoreRow && openedSiteMenu()) focusMenuRow(panel, menuRows(panel)[0])
   })

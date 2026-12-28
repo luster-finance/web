@@ -4,6 +4,8 @@ import { join, resolve } from "node:path"
 
 /** Where a test Worker lists the outside addresses it asked for, and forgets them. */
 export const outboundPath = "/api/e2e/outbound"
+/** Whether the copied Worker is serving requests. This leaves its outside addresses in place. */
+export const readyPath = "/api/e2e/ready"
 
 /** Copies the built Worker into `dir` and returns its Wrangler config, ready to change and save there. */
 export async function copyWorker(dir: string) {
@@ -93,7 +95,9 @@ import { offlineRead, reached } from "./test-outbound.js"
 import app from "./index.js"
 export * from "./index.js"
 export default { ...app, async fetch(request, env, ctx) {
-  if (new URL(request.url).pathname === "${outboundPath}") return Response.json(reached.splice(0))
+  const path = new URL(request.url).pathname
+  if (path === "${readyPath}") return new Response(null, { status: 204 })
+  if (path === "${outboundPath}") return Response.json(reached.splice(0))
   const cf = { ...request.cf, country: "JP" }
   const original = await app.fetch(new Request(request, { cf }), env, ctx)
   if (offlineRead.authenticated === null) return original

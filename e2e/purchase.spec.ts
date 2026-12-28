@@ -18,6 +18,7 @@ import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { servePrivy } from "./phantom"
+import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -34,8 +35,8 @@ const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" }
 /** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
 const press = (page: Page) => button(page).dispatchEvent("click")
 
-async function connect(page: Page) {
-  await page.goto("/?lang=en&signer=injected")
+async function connect(page: Page, hash = "") {
+  await page.goto("/?lang=en&signer=injected" + hash)
   await page.locator(".account button").click()
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
@@ -418,6 +419,229 @@ test("reloading before opening the pack presents the same purchased coin", async
   await expect(pack).toHaveAttribute("data-opening-id", id!)
   await pack.getByRole("button", { name: "Skip" }).click()
   await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+const onPackEntry = (page: Page) => page.evaluate(() => !!history.state?.lusterPack)
+
+// If this breaks, a buyer whose phone goes Back past an open pack cannot find the coin again, or pays for it twice.
+test("Back past an open pack and Forward lead to the same coin for one payment", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
+  await page.goto("/market?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(pack(page)).toBeVisible()
+  const id = (await pack(page).getAttribute("data-opening-id"))!
+  await expect.poll(() => onPackEntry(page)).toBe(true)
+
+  await page.evaluate(() => history.back())
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id)
+  await page.keyboard.press("Tab")
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  await expect(pack(page)).toHaveCount(0)
+
+  await chain.settle()
+  await page.goForward()
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id)
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
+/** Gacha with a page behind it, and a wallet whose approval is outside Gacha. */
+async function connectFromMarket(page: Page, hash?: string) {
+  await page.goto("/market?lang=en")
+  await connect(page, hash)
+}
+
+for (const backFirst of [false, true])
+  test(`one Back leaves Gacha even after Forward to a finished pack (${backFirst ? "Back before the result" : "result first"})`, async ({
+    page,
+  }) => {
+    const { chain, signed, control } = await serve(page)
+    await connectFromMarket(page)
+    await button(page).click()
+    await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+    await expect.poll(() => onPackEntry(page)).toBe(true)
+
+    const id = await pack(page).getAttribute("data-opening-id")
+    if (backFirst) {
+      await page.goBack()
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+    }
+    await chain.settle()
+    await pack(page).getByRole("button", { name: "Skip" }).click()
+    await expect(page.locator(".result-card")).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await expect.poll(() => onPackEntry(page)).toBe(false)
+
+    // Take Forward before the reloaded page's client code can mount, as on a slow reload.
+    const scripts = "**/_next/static/chunks/*.js"
+    const client = Promise.withResolvers<void>()
+    const heldScripts = new Set<Request>()
+    await page.route(scripts, async (route) => {
+      heldScripts.add(route.request())
+      await client.promise
+      heldScripts.delete(route.request())
+      await route.continue()
+    })
+    try {
+      const sameDocument = await markDocument(page)
+      heldScripts.clear()
+      await page.reload({ waitUntil: "commit" })
+      // Chromium can report commit before its page is ready for a history command.
+      await expect.poll(sameDocument).toBe(false)
+      await expect(page.locator("#content")).toBeAttached()
+      await expect
+        .poll(() => heldScripts.size, { message: "Client scripts are held before Forward" })
+        .toBeGreaterThan(0)
+      await page.goForward({ waitUntil: "commit" })
+    } finally {
+      client.resolve()
+    }
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    await expect.soft.poll(() => onPackEntry(page), { timeout: 5_000 }).toBe(false)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market", { timeout: 5_000 })
+    await page.goForward()
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    await expect(pack(page)).toHaveCount(0)
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+
+// If this breaks, a buyer who takes a few seconds to approve in the wallet loses the pack to the first stray Back.
+test("after six seconds in the wallet, the first Back keeps the pack", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  control.signing = () => new Promise((resolve) => setTimeout(resolve, 6_000))
+  await connectFromMarket(page)
+  await button(page).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+  const id = await pack(page).getAttribute("data-opening-id")
+  await page.evaluate(() => history.back())
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+  await chain.settle()
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
+const lateApprovalCases = {
+  untouched: "the first Back keeps the pack",
+  pressed: "a press refreshes the added entry",
+  skipped: "skipping the added entry resumes the same pack",
+} as const
+for (const [input, outcome] of Object.entries(lateApprovalCases)) {
+  // A delayed approval must still protect an opening. If the browser skips the entry, the same purchase must reopen.
+  test(`after a late approval, ${outcome}`, async ({ page }) => {
+    const { chain, signed, control } = await serve(page)
+    control.signing = () => new Promise((resolve) => setTimeout(resolve, 10_500))
+    await connectFromMarket(page)
+    await button(page).click()
+    await expect(pack(page)).toHaveAttribute("data-phase", "idle")
+    const id = await pack(page).getAttribute("data-opening-id")
+    if (input === "pressed") {
+      const entry = () => page.evaluate(() => history.state?.lusterPack as number)
+      const initial = await entry()
+      await pack(page).getByRole("button", { name: "Open the pack" }).press("Enter")
+      await expect.poll(entry).toBeGreaterThan(initial)
+      await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+    }
+    if (input === "skipped") {
+      // Model browser UI traversal that passes over a history entry. Playwright's goBack visits it.
+      await expect.poll(() => onPackEntry(page)).toBe(true)
+      await page.evaluate(() => history.go(-2))
+      await expect(page).toHaveURL((url) => url.pathname === "/market")
+      await expect(pack(page)).toHaveCount(0)
+      await chain.settle()
+      await connect(page)
+    } else {
+      await page.goBack()
+      await expect(page).toHaveURL((url) => url.pathname === "/")
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+      await chain.settle()
+    }
+    if (input !== "pressed") {
+      await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+      await pack(page).getByRole("button", { name: "Skip" }).click()
+    }
+    await expect(page.locator(".result-card")).toBeVisible()
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await page.goBack()
+    await expect(page).toHaveURL((url) => url.pathname === "/market")
+    expect(signed).toHaveLength(1)
+    expect(chain.calls.sent).toBe(1)
+  })
+}
+
+// If this breaks, opening a pack moves the buyer away from the part of Gacha they were reading.
+for (const hash of ["", "#content"])
+  test(`opening a pack keeps the page position ${hash ? "with #content" : "without a hash"}`, async ({
+    page,
+  }) => {
+    const { chain, control } = await serve(page)
+    const asked = Promise.withResolvers<void>()
+    const answered = Promise.withResolvers<void>()
+    control.signing = () => {
+      asked.resolve()
+      return answered.promise
+    }
+    await connectFromMarket(page, hash)
+    await button(page).click()
+    await asked.promise
+    await page.evaluate(() => scrollTo(0, 350))
+    const position = () => page.evaluate(() => scrollY)
+    await expect.poll(position).toBe(350)
+    answered.resolve()
+    await expect(pack(page)).toBeVisible()
+    await expect.poll(() => onPackEntry(page)).toBe(true)
+    await chain.settle()
+    await pack(page).getByRole("button", { name: "Skip" }).click()
+    await expect(page.locator(".result-card")).toBeVisible()
+    await expect.poll(() => onPackEntry(page)).toBe(false)
+    await page.getByRole("button", { name: "Close", exact: true }).click()
+    await expect(page.locator(".result-card")).toHaveCount(0)
+    await expect.poll(position).toBe(350)
+  })
+
+// If this breaks, a buyer who reloads during the opening has to press Back twice to leave Gacha.
+test("after a reload with the pack open, one Back still leaves Gacha", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await page.goto("/market?lang=en")
+  await connect(page)
+  await button(page).click()
+  await expect.poll(() => chain.calls.sent).toBe(1)
+  await chain.settle()
+  await expect.poll(() => onPackEntry(page)).toBe(true)
+  const id = await pack(page).getAttribute("data-opening-id")
+  await page.reload()
+  await page.locator(".account button").click()
+  await expect(pack(page)).toHaveAttribute("data-opening-id", id!)
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(page.locator(".result-card")).toBeVisible()
+  await page.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(page.locator(".result-card")).toHaveCount(0)
+  await expect.poll(() => onPackEntry(page)).toBe(false)
+  await page.goBack()
+  await expect(page).toHaveURL((url) => url.pathname === "/market")
   expect(signed).toHaveLength(1)
   expect(chain.calls.sent).toBe(1)
 })
@@ -1724,26 +1948,76 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   expect(control.quoted).toHaveLength(0)
 })
 
-test("one lamport decides between buying and adding SOL", async ({ page }) => {
-  const { signed, control } = await serve(page)
+async function externalDrawDeposit(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(sheet.locator(".deposit-body")).toHaveText(
+    "You can’t add SOL from this screen with an external wallet.",
+  )
+  await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
+  await expect(sheet.getByRole("button")).toHaveText(["×", "Back to draw"])
+  return sheet
+}
+
+test("one lamport short stops an external wallet until the buyer presses Draw again", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
   const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)
   await button(page).click()
-  const sheet = page.getByRole("dialog", { name: "Add SOL" })
-  await expect(sheet).toContainText(`${sol(needed)} to draw`)
+  const sheet = await externalDrawDeposit(page)
   expect(signed).toHaveLength(0)
-  // SOL arrives while the sheet is open. It says so, and the wallet still waits for the buyer.
+  // The balance changes while the sheet is open. Only a new draw can use it.
   control.balance = needed
-  await expect(sheet).toContainText("arrived")
-  await page.keyboard.press("Escape")
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(sheet.getByRole("button", { name: "Back to draw", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
   await expect(sheet).toHaveCount(0)
+  await expect(button(page)).toBeFocused()
   await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(control.asked.getLatestBlockhash ?? 0).toBe(0)
   expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
   await button(page).click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
+})
+
+test("opening Add SOL from the menu ends a pending draw", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  await connect(page)
+  const waiting = Promise.withResolvers<void>()
+  control.waitForBalance = waiting.promise
+  const balanceReads = control.asked.getBalance ?? 0
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+
+  try {
+    await button(page).click()
+    await atStep(page, "preparing")
+    await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(balanceReads)
+    await page.locator(".account-trigger").click()
+    await page.getByRole("menuitem", { name: "Add SOL" }).click()
+    await expect(sheet).toBeVisible()
+  } finally {
+    waiting.resolve()
+  }
+
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 5_000 })
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+
+  await sheet.getByRole("button", { name: "Back to page" }).click()
+  await expect(sheet).toHaveCount(0)
+  await button(page).click()
+  await atStep(page, "drawing")
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
 })
 
 test("one Draw now press during Add SOL exit works after Draw again", async ({ page }) => {
@@ -1755,21 +2029,24 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await chain.settle()
   await page.getByRole("button", { name: "Skip", exact: true }).click()
 
+  const blockhashes = control.asked.getLatestBlockhash
   control.balance = 0
   await page.getByRole("button", { name: "Draw again", exact: true }).click()
-  const deposit = page.getByRole("dialog", { name: "Add SOL" })
+  const deposit = await externalDrawDeposit(page)
   await expect(deposit).toHaveCSS("opacity", "1")
   const target = (await button(page).boundingBox())!
-  expect(signed).toHaveLength(1)
 
   control.balance = 1_000_000_000
-  await expect(deposit).toContainText("arrived")
   // Give a trusted press a full exit transition to reach the backdrop under test.
   await page.addStyleTag({
     content: "dialog.sheet[data-closing] { transition-duration: 1s !important }",
   })
   await page.keyboard.press("Escape")
   await expect(deposit).toHaveAttribute("data-closing", "")
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.getLatestBlockhash).toBe(blockhashes)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   await expect(deposit).toHaveCount(0)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 5_000 })

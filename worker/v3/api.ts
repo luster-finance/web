@@ -19,12 +19,11 @@ const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
 
 // api.devnet.solana.com and devnet.rpcpool.com refuse requests from Cloudflare Workers (CF-Worker header, HTTP 403);
-// set V3_RPC_URLS (secret) to a keyed endpoint for production. Local dev reaches every endpoint.
+// set V3_RPC_URLS (secret) to a keyed endpoint for production. There is no default: the public
+// endpoints limit the requests of an address, and buyers' browsers need them to check the block value of a draw.
 export const v3Config = (env: IndexEnv) => ({
   programId: env.V3_PROGRAM_ID || clusters.devnet.programId,
-  rpc:
-    env.V3_RPC_URLS ||
-    "https://solana-devnet.api.onfinality.io/public,https://api.devnet.solana.com",
+  rpc: env.V3_RPC_URLS ?? "",
 })
 
 export class NotFound extends Error {}

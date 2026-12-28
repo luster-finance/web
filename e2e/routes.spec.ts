@@ -1484,7 +1484,11 @@ async function checkGachaLoading(
   const { rates, max } = gachaPrices[lang]
   await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
+  const newsreader = Promise.withResolvers<void>()
+  let newsreaderRequested = false
   const inventory = Promise.withResolvers<void>()
+  const firstPaintTimeout = 10_000
+  const newsreaderRequestTimeout = 5_000
   const errors: string[] = []
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text())
@@ -1492,6 +1496,11 @@ async function checkGachaLoading(
   page.on("pageerror", (error) => errors.push(error.message))
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
+    await route.continue()
+  })
+  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
+    newsreaderRequested = true
+    await newsreader.promise
     await route.continue()
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
@@ -1561,7 +1570,7 @@ async function checkGachaLoading(
   const boxes = () =>
     page
       .locator(
-        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+        ".site-header, #main-navigation, #content, #machine-title, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
           ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
           (lang === "ja" ? ", .coin-filters .chip" : ""),
       )
@@ -1582,9 +1591,55 @@ async function checkGachaLoading(
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     await expect(expectedValue).toHaveText("—")
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length > 0),
+        {
+          message: "Gacha should record first-contentful-paint before releasing Newsreader",
+          timeout: firstPaintTimeout,
+        },
+      )
+      .toBe(true)
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
+    await expect
+      .poll(() => newsreaderRequested, {
+        message: "captured a Newsreader request before releasing it",
+        timeout: newsreaderRequestTimeout,
+      })
+      .toBe(true)
+    newsreader.resolve()
+    await page.locator("#machine-title").evaluate(async (title) => {
+      // Even a failed request must reach the assertion for the font actually used.
+      await Promise.allSettled([
+        document.fonts.load(
+          getComputedStyle(title).fontSize + " Newsreader",
+          title.textContent ?? "",
+        ),
+      ])
+    })
+    const afterNewsreader = await boxes()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("DOM.enable")
+    await cdp.send("CSS.enable")
+    const { root } = await cdp.send("DOM.getDocument")
+    const { nodeId: titleNode } = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: "#machine-title",
+    })
+    const { fonts: titleFonts } = await cdp.send("CSS.getPlatformFontsForNode", {
+      nodeId: titleNode,
+    })
+    expect(titleFonts, "#machine-title should render in Newsreader").toContainEqual(
+      expect.objectContaining({
+        familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+        isCustomFont: true,
+      }),
+    )
+    expect(afterNewsreader, "rectangles after Newsreader").toEqual(before)
+    expect(await shifts(), "layout shifts after Newsreader").toEqual([])
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
         fonts.resolve()
@@ -1611,10 +1666,6 @@ async function checkGachaLoading(
         }),
       ),
     ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("DOM.enable")
-    await cdp.send("CSS.enable")
-    const { root } = await cdp.send("DOM.getDocument")
     // Names and times are set in Geist; the price is data, set in Geist Mono (lp DESIGN.md).
     for (const [selector, familyName] of [
       [".pull-text b", "Geist"],
@@ -1632,6 +1683,7 @@ async function checkGachaLoading(
     }
     expect(errors).toEqual([])
   } finally {
+    newsreader.resolve()
     fonts.resolve()
     inventory.resolve()
   }
@@ -1849,11 +1901,11 @@ if (designReview) {
       await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
-      const address = await copy.locator("code").innerText()
+      const address = (await sheet.locator(".deposit-address code").textContent())!
       // Keyboard copy keeps focus on the button (WebKit does not focus a clicked button).
       await copy.focus()
       await page.keyboard.press("Enter")
-      await expect(sheet).toContainText("Waiting for SOL")
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("0 SOL")
       await expect(copy).toHaveAttribute("data-copied", "")
       await expect(copy).toBeFocused()
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")
@@ -1866,12 +1918,13 @@ if (designReview) {
         })
       })
       await copy.click()
-      await expect(page.getByRole("alert").filter({ hasText: "Copy failed" })).toContainText(
-        address,
+      await expect(sheet.locator(".deposit-copy-status").filter({ visible: true })).toHaveText(
+        "Copy failed",
       )
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(address)
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
-      await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
+      await sheet.getByRole("button", { name: "Check balance" }).click()
+      await expect(sheet).toContainText("Balance increased by 0.42 SOL.")
       await visit("funded")
       const accountTrigger = page.locator(".account-trigger")
       const balance = page.locator("#account-balance")
@@ -1882,8 +1935,9 @@ if (designReview) {
       )
       await page.keyboard.press("Escape")
       await expect(sheet).toBeHidden()
-      await expect(page.locator("#m-action")).not.toContainText("SOL")
-      const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+      const draw = page.locator("#m-action > button")
+      await expect(draw).toHaveText("Draw now")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
       await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
       await draw.click()

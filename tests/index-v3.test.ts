@@ -9,7 +9,7 @@ import { settlements } from "../src/edition/recent-draws"
 import { short } from "../src/ui"
 import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
 import { holder, wasDrawn } from "../src/v3/view"
-import { handleV3 } from "../worker/v3/api.ts"
+import { handleV3, indexRun } from "../worker/v3/api.ts"
 import {
   availableSerials,
   CORE_PROGRAM,
@@ -1300,6 +1300,59 @@ describe("index updates", () => {
       }),
     )
   }
+
+  test(
+    "without V3_RPC_URLS nothing is asked, and the last stock stays with a failed update",
+    withIndexApi(async ({ env, post, chain }) => {
+      // The update that a local read starts runs at the current time.
+      const at = Date.now() - 200_000
+      await post(at)
+      const before = await api(env(), "/inventory", at)
+      const { V3_RPC_URLS: _, ...unset } = env()
+      const calls = chain.calls
+      const log = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        const tasks: Promise<unknown>[] = []
+        const read = (now: number) =>
+          handleV3(
+            new Request("http://localhost/api/v3/inventory"),
+            unset,
+            { local: true, waitUntil: (task) => void tasks.push(task) },
+            now,
+          )
+        // A local server updates on a stale read, production on its cron. Both go through the same run.
+        await read(at + 200_000)
+        expect(tasks).toHaveLength(1)
+        await Promise.all(tasks)
+        expect(
+          await indexRun(unset, { clock: () => at + 300_000 }).catch(
+            (error: Error) => error.message,
+          ),
+        ).toContain("V3_RPC_URLS")
+
+        const after = await api(unset, "/inventory", at + 300_000)
+        expect(chain.calls).toBe(calls)
+        expect(after.items).toEqual(before.items)
+        expect(after.index).toMatchObject({
+          indexedAt: before.index.indexedAt,
+          ageMs: 300_000,
+          lastError: "The index could not update. Try again in a moment.",
+          lastErrorAt: at + 300_000,
+        })
+        expect(JSON.stringify(after)).not.toMatch(/RPC|\.env/)
+        // The server's log says what to set.
+        expect(log.mock.calls).toEqual([
+          [
+            "Index update failed",
+            "local update",
+            expect.stringContaining("V3_RPC_URLS is not set"),
+          ],
+        ])
+      } finally {
+        log.mockRestore()
+      }
+    }),
+  )
 
   test(
     "an unavailable update has a stable answer and a later update can start",

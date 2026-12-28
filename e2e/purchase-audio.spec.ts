@@ -139,6 +139,8 @@ for (const browser of [
     await page.mouse.up()
     await expect(page.locator(".result-card")).toBeVisible()
     expect((await audio()).otherResumes).toBe(0)
+    // End the page's background reads while its routes are still active.
+    await page.goto("about:blank")
   })
 
 test("other pages never prepare the sound", async ({ page }) => {

@@ -47,6 +47,8 @@ class Provider extends Connection {
 
   override async getAccountInfoAndContext(...request: Parameters<ReadAccount>) {
     if (this.#answer) return this.#answer
+    // The rows were read at some time after this, so a late answer never makes the value look younger.
+    const asked = Date.now()
     const read = await within(BLOCK_READ_MS, super.getAccountInfoAndContext(...request))
     // The SDK reads a reply without the account, or with another owner, as no answer.
     if (!read.value?.owner.equals(sysvarOwner)) return read
@@ -56,7 +58,7 @@ class Provider extends Connection {
     if (status === "found") {
       let newer = 0
       while (read.value.data.readBigUInt64LE(8 + newer * 40) !== BigInt(this.#slot)) newer++
-      this.gone = Date.now() + (KEPT_ROWS - newer - 1) * SLOT_MS
+      this.gone = asked + (KEPT_ROWS - newer - 1) * SLOT_MS
     }
     return read
   }

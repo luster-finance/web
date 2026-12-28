@@ -6,7 +6,10 @@ import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
 import { fixtureWallet } from "./data"
 
-const wallet = connectedWallet(fixtureWallet, "Simulated wallet")
+const wallet = {
+  ...connectedWallet(fixtureWallet, "Simulated wallet"),
+  client: "privy",
+}
 const secondWallet = { ...wallet, address: "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN" }
 const listeners = new Set<(s: Session) => void>()
 let current: Session = {
@@ -18,6 +21,7 @@ let current: Session = {
 let failLogin = false
 let failLogout = false
 let lateLogin = false
+let reviewBalance = 0
 export const session = () => current
 function connected(active: boolean, account: typeof wallet | null = wallet) {
   current = {
@@ -70,9 +74,17 @@ export async function signTransaction(): Promise<never> {
   throw new Error("Simulated wallet cannot sign transactions.")
 }
 export function setReviewBalance(value: number) {
-  clusters.devnet.rpc = location.origin + "/api/design-rpc?lamports=" + value
+  reviewBalance = value
 }
 export function mountPrivy() {
+  // Keep the sheet's RPC context fixed while changing only the fixture worker's reply.
+  const rpc = (clusters.devnet.rpc = location.origin + "/api/design-rpc")
+  const { fetch } = globalThis
+  globalThis.fetch = Object.assign(
+    (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      fetch(input === rpc ? `${rpc}?lamports=${reviewBalance}` : input, init),
+    fetch,
+  )
   const state = new URLSearchParams(location.search).get("review")
   failLogin = state === "auth-error"
   failLogout = state === "logout-error"

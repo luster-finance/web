@@ -20,29 +20,20 @@ function subscribe(listener: () => void) {
 }
 export const usePressedMenu = () => useSyncExternalStore(subscribe, pressedMenu, () => null)
 
-/** Resolves when no press is pending. A page module that arrives while another page is on its way waits here,
- * so it never binds to that page's opening screen; the commit aborts `signal` and it never runs. */
+/** Resolves when the menu press ends or the caller stops waiting. */
 export function noPress(signal: AbortSignal) {
-  if (pressed === null) return Promise.resolve()
+  if (pressed === null || signal.aborted) return Promise.resolve()
   return new Promise<void>((resolve) => {
-    const stop = subscribe(() => {
-      if (pressed !== null) return
+    const done = () => {
       stop()
+      signal.removeEventListener("abort", done)
       resolve()
+    }
+    const stop = subscribe(() => {
+      if (pressed === null) done()
     })
-    signal.addEventListener("abort", stop, { once: true })
+    signal.addEventListener("abort", done, { once: true })
   })
-}
-
-/** Resolves once no press is pending or `signal` aborts, for a caller that has to end with its page. */
-export function pressEnded(signal: AbortSignal) {
-  if (signal.aborted) return Promise.resolve()
-  return Promise.race([
-    noPress(signal),
-    new Promise<void>((resolve) =>
-      signal.addEventListener("abort", () => resolve(), { once: true }),
-    ),
-  ])
 }
 
 export function menuPathOf(link: HTMLAnchorElement): MenuPath | null {

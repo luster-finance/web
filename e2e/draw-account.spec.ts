@@ -579,6 +579,121 @@ test("a menu press while an early draw press is on its way opens that menu page 
   }
 })
 
+test("a later menu press ends a draw before Gacha is ready", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const { hold, release } = await holdGachaScript(page)
+  const scripts = Promise.withResolvers<void>()
+  await page.goto("/coins/10?lang=en")
+  await expect(account(page)).toBeVisible()
+  hold.shell = scripts
+  try {
+    await drawLink(page).evaluate((link) => link.setAttribute("rel", "external"))
+    await drawLink(page).click({ noWaitAfter: true })
+    await expect(page).toHaveURL("/?lang=en")
+    const pending = () =>
+      page.evaluate((key) => sessionStorage.getItem(key) !== null, drawIntentKey)
+    expect(await pending()).toBe(true)
+    const menu = page.locator('#main-navigation a[data-locale-path="/market"]')
+    await menu.evaluate((link) => {
+      link.setAttribute("rel", "external")
+      link.addEventListener("click", (event) => event.preventDefault(), { once: true })
+    })
+    await menu.click()
+    expect(await pending()).toBe(false)
+    scripts.resolve()
+    release()
+    await expect(account(page)).toBeVisible()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+  } finally {
+    scripts.resolve()
+    release()
+  }
+})
+
+for (const entry of ["Profile", "the menu"])
+  test(`opening Add SOL from ${entry} returns to a fresh draw`, async ({ page }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const resume = await holdGacha(page)
+    const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    try {
+      await page.goto("/profile?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/profile")).toHaveText(/^≈0\.\d+ SOL$/)
+      await expect(fee(page, "/profile").locator(".sk")).toHaveCount(0)
+      await drawLink(page).click({ noWaitAfter: true })
+
+      if (entry === "Profile") {
+        await page.locator("#p-wallet").getByRole("button", { name: "Add SOL" }).click()
+      } else {
+        await account(page).click()
+        await page.getByRole("menuitem", { name: "Add SOL" }).click()
+      }
+      await expect(sheet).toBeVisible()
+      await sheet.getByRole("button", { name: "Back to page" }).click()
+      await expect(sheet).toHaveCount(0)
+
+      resume()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      await expect(fee(page, "/").locator(".sk")).toHaveCount(0)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await page.waitForTimeout(500)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+
+      await panel(page).click()
+      await expect.poll(() => calls.signatures.length).toBe(1)
+      expect(control.quoted).toHaveLength(1)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      resume()
+    }
+  })
+
+for (const [name, selector] of [
+  ["the logo", ".brand"],
+  ["the Gacha menu", '#main-navigation a[data-locale-path="/"]'],
+] as const)
+  test(`pressing ${name} during sign-in restoration leaves Gacha ready`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    const scripts = Promise.withResolvers<void>()
+    await page.route("**/_next/static/chunks/*.js", async (route) => {
+      await scripts.promise
+      await route.fallback().catch(() => {})
+    })
+    try {
+      await page.goto("/market?lang=en", { waitUntil: "commit" })
+      await page.evaluate(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+      await drawLink(page).click({ noWaitAfter: true })
+      await expect(page).toHaveURL("/?lang=en")
+      const pending = () => page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)
+      expect(await pending()).not.toBeNull()
+      scripts.resolve()
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+      await expect.poll(pending).toBeNull()
+      await page.locator(selector).click()
+      await changeWallet(page, alice)
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      await page.waitForTimeout(500)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+    } finally {
+      scripts.resolve()
+    }
+  })
+
 for (const [way, move] of [
   [
     "Back within the page",
@@ -779,6 +894,7 @@ for (const [index, { from, external, initial, next, confirmation, shift, clickOn
     await changeWallet(page, { ...next, external })
     await expect(html).toHaveAttribute("data-session", "in")
     await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+    if (confirmation === "hidden") await expect(fee(page, from).locator(".sk")).toHaveCount(0)
     if (!confirmation) {
       await button.evaluate((control) => {
         control.addEventListener(
@@ -797,6 +913,10 @@ for (const [index, { from, external, initial, next, confirmation, shift, clickOn
       expect(control.quoted).toHaveLength(0)
       expect(calls.signatures).toHaveLength(0)
       expect(chain.calls.sent).toBe(0)
+      if (from === "/" && !external) {
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+        await expect(fee(page, from).locator(".sk")).toHaveCount(0)
+      }
       if (clickOnly) await button.evaluate((control) => (control as HTMLElement).click())
       else await button.press("Enter")
     }
@@ -959,13 +1079,151 @@ test("handles sign-in updates (23)", async ({ page }) => {
   const calls = await installSession(page, alice, null)
   await page.goto("/?lang=en")
   await expect(account(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+  await expect(fee(page, "/").locator(".sk")).toHaveCount(0)
   await panel(page).press("Enter")
   await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
   await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "hidden")
   expect(control.quoted).toEqual([BigInt(price)])
   expect(chain.calls.sent).toBe(0)
 })
+
+const newTabs = ["/market", "/coins/10", "/profile"].flatMap((path) =>
+  [false, true].flatMap((early) => [false, true].map((change) => ({ path, early, change }))),
+)
+
+for (const [index, { path, early, change }] of newTabs.entries())
+  test(`handles sign-in updates (${38 + index})`, async ({ page, context }) => {
+    const next = change ? bob : alice
+    const chain = testChain({ buyer: change ? b : a })
+    await serve(page, chain)
+    await installSession(page, alice, null)
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    const { control } = await serve(tab, chain)
+    const calls = await installSession(tab, alice, null)
+    await tab.addInitScript(() => sessionStorage.setItem("draw-account-delay-session", "1"))
+    const scripts = Promise.withResolvers<void>()
+    if (early)
+      await tab.route("**/_next/static/chunks/*.js", async (route) => {
+        await scripts.promise
+        await route.fallback().catch(() => {})
+      })
+    const html = tab.locator("html")
+    const source = path + "?lang=en"
+    const shared = () =>
+      tab.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), drawAccountKey)
+    try {
+      await tab.goto(source, { waitUntil: "commit" })
+      const button = drawLink(tab)
+      await expect(button).toBeVisible()
+      if (early) {
+        await expect(fee(tab, path).locator(".sk")).toHaveCount(1)
+        await expect(html).not.toHaveAttribute("data-draw-account-started", "true")
+      } else {
+        await expect(html).toHaveAttribute("data-draw-account-started", "true")
+        await expect(html).toHaveAttribute("data-session", "unknown")
+      }
+      expect(await tab.evaluate((key) => sessionStorage.getItem(key), tabAccountKey)).toBeNull()
+      await expect.poll(shared).toEqual({ user: alice.id, address: alice.address })
+      await button.scrollIntoViewIfNeeded()
+      const box = (await button.boundingBox())!
+      await tab.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      await tab.mouse.down()
+      if (change) {
+        await changeWallet(page, next)
+        await expect.poll(shared).toEqual({ user: next.id, address: next.address })
+      }
+      await tab.mouse.up()
+      await expect(tab).toHaveURL(change ? source : "/?lang=en")
+      scripts.resolve()
+      await expect(html).toHaveAttribute("data-draw-account-started", "true")
+      await changeWallet(tab, next)
+      if (change) {
+        await expect(html).toHaveAttribute("data-session", "in")
+        await expect(tab).toHaveURL(source)
+        expect(control.quoted).toHaveLength(0)
+        expect(calls.signatures).toHaveLength(0)
+        await button.click()
+        await expect(tab).toHaveURL("/?lang=en")
+      }
+      await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+      if (!change) await expect(html).toHaveAttribute("data-draw-confirmation", "shown")
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      scripts.resolve()
+    }
+  })
+
+for (const [index, { saved, change }] of [
+  { saved: true, change: false },
+  { saved: true, change: true },
+  { saved: false, change: false },
+  { saved: false, change: true },
+].entries())
+  test(`handles sign-in updates (${50 + index})`, async ({ page, context }) => {
+    const next = change ? changedWallet : alice
+    const chain = testChain({ buyer: change ? b : a })
+    const { control } = await serve(page, chain)
+    const calls = await installSession(page, saved ? { ...alice, address: null } : alice, null)
+    const source = "/market?lang=en"
+    const html = page.locator("html")
+    const tabAccount = () =>
+      page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "null"), tabAccountKey)
+    const sharedAccount = () =>
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "null"), drawAccountKey)
+    const delaySession = () => sessionStorage.setItem("draw-account-delay-session", "1")
+    let other: Page | undefined
+    if (saved) {
+      await page.goto(source)
+      await expect.poll(tabAccount).toEqual({ user: alice.id, address: null })
+      await page.evaluate(delaySession)
+      other = await context.newPage()
+      await serve(other, chain)
+      await installSession(other, alice, null)
+      await other.goto("/?lang=en")
+      await expect.poll(sharedAccount).toEqual({ user: alice.id, address: alice.address })
+      await page.reload()
+    } else {
+      await page.addInitScript(delaySession)
+      await page.goto(source)
+    }
+    await expect(html).toHaveAttribute("data-draw-account-started", "true")
+    await expect(html).toHaveAttribute("data-session", "unknown")
+    expect(await tabAccount()).toEqual(saved ? { user: alice.id, address: null } : null)
+    const button = drawLink(page)
+    await button.scrollIntoViewIfNeeded()
+    const box = (await button.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    if (other) {
+      if (change) await changeWallet(other, next)
+      await expect.poll(sharedAccount).toEqual({ user: next.id, address: next.address })
+    } else {
+      await changeWallet(page, alice)
+      await expect.poll(tabAccount).toEqual({ user: alice.id, address: alice.address })
+      if (change) await changeWallet(page, next)
+      await expect.poll(tabAccount).toEqual({ user: next.id, address: next.address })
+    }
+    await page.mouse.up()
+    if (change) {
+      await expect(page).toHaveURL(source)
+      if (other) await changeWallet(page, next)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      await button.click()
+    }
+    await expect(page).toHaveURL("/?lang=en")
+    if (other) await changeWallet(page, next)
+    await expect.poll(() => calls.signatures).toEqual([{ address: next.address }])
+    if (!change) await expect(html).toHaveAttribute("data-draw-confirmation", "shown")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(chain.calls.sent).toBe(0)
+  })
 
 test.describe(() => {
   test.use({ hasTouch: true })
@@ -1071,13 +1329,90 @@ for (const [from, width] of [
       }
     })
 
-for (const from of ["Profile before its scripts", "the opening screen over Gacha"] as const)
+for (const [lastPress, label] of [
+  ["draw", "a draw on the Market opening screen keeps the confirmation"],
+  ["menu", "returning to Gacha keeps the same purchase"],
+  ["market", "a slow quote lets the buyer draw again"],
+] as const)
+  test(label, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const menu = (path: string) => page.locator(`#main-navigation a[data-locale-path="${path}"]`)
+    const releaseMenu = await holdPayload(page, "/market")
+    const request = Promise.withResolvers<void>()
+    const response = Promise.withResolvers<void>()
+    await page.route(
+      "**/api/gacha/quote",
+      async (route) => {
+        request.resolve()
+        await response.promise
+        await route.fallback()
+      },
+      { times: 1 },
+    )
+    await page.clock.install()
+    try {
+      await page.goto("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      if (lastPress === "market") {
+        const releaseGacha = await holdPayload(page, "/")
+        try {
+          await page.goto("/market?lang=en")
+          await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+          await drawLink(page).click()
+          await page.clock.fastForward(26_500)
+        } finally {
+          releaseGacha()
+        }
+        await request.promise
+        await page.clock.fastForward(4_500)
+        response.resolve()
+        await expect(page.getByText("Can’t check now", { exact: true })).toBeVisible()
+        expect(calls.signatures).toHaveLength(0)
+      } else {
+        await panel(page).click()
+        await request.promise
+        await menu("/market").click()
+        response.resolve()
+        await expect.poll(() => control.quoted.length).toBe(1)
+        await page.clock.runFor(500)
+        await page.clock.fastForward(41_000)
+        if (lastPress === "draw") {
+          const opening = page.locator('[data-route-skeleton="/market"]')
+          await expect(opening.locator(".draw-cost-fee .sk")).toHaveCount(1)
+          await opening.locator("a[data-free-draw]").click()
+        } else await menu("/").click()
+        await expect.poll(() => calls.signatures.length).toBe(1)
+        await expect(page.locator("html")).toHaveAttribute(
+          "data-draw-confirmation",
+          lastPress === "draw" ? "shown" : "hidden",
+        )
+      }
+      expect(control.quoted).toEqual([BigInt(price)])
+    } finally {
+      response.resolve()
+      releaseMenu()
+    }
+  })
+
+for (const { from, path, early, pack } of [
+  { from: "Profile before its scripts", path: "/profile", early: true, pack: "#p-wallet" },
+  { from: "the opening screen over Gacha", path: "/profile", early: false, pack: "#p-wallet" },
+  { from: "Market before its scripts", path: "/market", early: true, pack: ".pack-link" },
+  {
+    from: "the Market opening screen over Gacha",
+    path: "/market",
+    early: false,
+    pack: ".pack-link",
+  },
+  { from: "a coin before its scripts", path: "/coins/10", early: true, pack: ".pack-link" },
+] as const)
   test(`a press on ${from} draws once and keeps the confirmation`, async ({ page }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
     const calls = await installSession(page, alice, null)
     const scripts = Promise.withResolvers<void>()
-    const early = from === "Profile before its scripts"
-    // Profile stays on its way, also when Gacha asks for it ahead of the press.
+    // The menu page stays on its way, also when Gacha asks for it ahead of the press.
     if (!early)
       await page.route(
         (url) => url.searchParams.has("_rsc"),
@@ -1093,14 +1428,16 @@ for (const from of ["Profile before its scripts", "the opening screen over Gacha
           await scripts.promise
           await route.fallback().catch(() => {})
         })
-        await page.goto("/profile?lang=en", { waitUntil: "commit" })
-      } else await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
-      const wallet = page.locator(`${early ? "" : "[data-route-skeleton] "}#p-wallet`)
-      await expect(wallet.locator(".draw-cost-fee .sk")).toHaveCount(1)
-      await wallet.locator("a[data-free-draw]").click({ noWaitAfter: true })
+        await page.goto(path + "?lang=en", { waitUntil: "commit" })
+      } else await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
+      const scene = page.locator(`${early ? "" : `[data-route-skeleton="${path}"] `}${pack}`)
+      await expect(scene.locator(".draw-cost-fee .sk")).toHaveCount(1)
+      await scene.locator("a[data-free-draw]").click({ noWaitAfter: true })
       await expect(page).toHaveURL("/?lang=en")
       scripts.resolve()
-      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      await expect
+        .poll(() => calls.signatures, { timeout: 4_000 })
+        .toEqual([{ address: alice.address }])
       await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
       expect(control.quoted).toEqual([BigInt(price)])
     } finally {

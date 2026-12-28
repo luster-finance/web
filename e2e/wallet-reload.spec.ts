@@ -5,6 +5,7 @@ import { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 
 import { clusters } from "../src/clusters"
+import { drawAccountKey, drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
 import { purchaseRecord } from "../src/gacha/purchase-record"
 import { short } from "../src/ui"
 import { testChain } from "../tests/purchase-fixture"
@@ -45,8 +46,11 @@ async function setup(
   wallets = [linked(buyer)],
   email?: string,
   buyerChain: "solana:devnet" | "solana:mainnet" = "solana:devnet",
+  quoteBuyer = buyer,
 ) {
-  const { chain, control } = await serve(page, testChain({ buyer }), { injectSigner: false })
+  const { chain, control } = await serve(page, testChain({ buyer: quoteBuyer }), {
+    injectSigner: false,
+  })
   await page.route("**/api/v3/inventory?*", (route) => {
     const owner = new URL(route.request().url()).searchParams.get("owner")
     const items = owner === address ? [{ serial: 1, id: address, minted: true, owner }] : []
@@ -92,8 +96,8 @@ async function setup(
               )
             if (mode === "locked") throw new Error("The wallet is locked")
             if (mode === "cancel") throw new Error("User rejected the request.")
-            const accounts =
-              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
+            const selected = mode === "other" ? initial[2]! : initial[mode === "wrong" ? 1 : 0]!
+            const accounts = mode === "many" ? [initial[1]!, initial[0]!] : [selected]
             if (mode !== "no-signer") {
               connected = accounts
               document.documentElement.dataset.walletTestConnected = accounts[0]!.address
@@ -221,6 +225,17 @@ test("Profile, Market and Gacha restore without a wallet prompt, then one press 
   expect(requests.connects).toBe(2)
   expect(control.asked.quote).toBe(1)
   expect(control.asked.sendTransaction).toBeUndefined()
+})
+
+test("an unfunded address opens Add SOL before opening the wallet", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  control.balance = 0
+  await page.goto("/?lang=en")
+  await draw(page).click()
+  await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toBeVisible()
+  expect(requests).toEqual({ connects: 1, signatures: 0 })
+  expect(control.asked.quote).toBeUndefined()
 })
 
 const drawPosition = (page: Page) =>
@@ -377,18 +392,23 @@ test("closing desktop Add SOL without an exit transition keeps the keyboard retu
   await expect(add).toBeHidden()
 })
 
-// A press on the Profile that the Worker rendered, before any script of the page has run.
-async function pressBeforeStart(page: Page, options?: Parameters<Locator["click"]>[0]) {
+async function holdPageScripts(page: Page) {
   const scripts = Promise.withResolvers<void>()
   await page.route("**/_next/static/chunks/*.js", async (route) => {
     await scripts.promise
     await route.fallback().catch(() => {})
   })
+  return scripts.resolve
+}
+
+// A press on the Profile that the Worker rendered, before any script of the page has run.
+async function pressBeforeStart(page: Page, options?: Parameters<Locator["click"]>[0]) {
+  const start = await holdPageScripts(page)
   await page.goto("/profile?lang=en", { waitUntil: "commit" })
   await profile(page)
     .getByRole("link", { name: "Draw now", exact: true })
     .click({ noWaitAfter: true, ...options })
-  return scripts.resolve
+  return start
 }
 
 for (const clickCount of [1, 2])
@@ -926,6 +946,111 @@ for (const press of ["an old", "a new-tab", "a signed-out"] as const)
     )
     expect(requests).toEqual({ connects, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
+  })
+
+for (const [index, { path, selected }] of [
+  { path: "/", selected: buyer },
+  { path: "/", selected: other },
+  { path: "/market", selected: buyer },
+  { path: "/market", selected: other },
+].entries())
+  test(`handles sign-in updates (${index + 1})`, async ({ context, page }) => {
+    const wallets = [linked(other), linked(buyer)]
+    await setup(page, wallets)
+    await signIn(page)
+    await expect(reconnect(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    const { control, requests } = await setup(tab, wallets, undefined, undefined, selected)
+    await tab.goto(path + "?lang=en")
+    await expect(account(tab)).toBeVisible()
+    await reconnect(page).click()
+    await connect(page).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    const readAccount = (storage: "localStorage" | "sessionStorage", key: string) =>
+      tab.evaluate(({ storage, key }) => JSON.parse(window[storage].getItem(key) ?? "null"), {
+        storage,
+        key,
+      })
+    await expect.poll(() => readAccount("localStorage", drawAccountKey)).toMatchObject({ address })
+    expect(await readAccount("sessionStorage", tabAccountKey)).toMatchObject({ address: null })
+    if (selected === other)
+      await tab.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+
+    const button = path === "/" ? draw(tab) : tab.getByRole("link", { name: "Draw now" }).first()
+    await button.click()
+    await expect(connect(tab)).toBeVisible({ timeout: 5_000 })
+    expect(requests).toEqual({ connects: 0, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    await connect(tab).click()
+    await expect(tab.locator("html")).toHaveAttribute(
+      "data-wallet-test-connected",
+      selected.toBase58(),
+    )
+    if (selected === other) {
+      await expect(action(tab)).toHaveAttribute("data-purchase-step", "ready")
+      expect(requests.signatures).toBe(0)
+      expect(control.asked.quote).toBeUndefined()
+      await draw(tab).click()
+    }
+    await expect.poll(() => requests.signatures, { timeout: 5_000 }).toBe(1)
+    expect(requests.connects).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+for (const [index, path] of ["/market", "/coins/10"].entries())
+  test(`handles sign-in updates (${index + 5})`, async ({ context, page }) => {
+    const wallets = [linked(other), linked(buyer)]
+    const { control, requests } = await setup(page, wallets, undefined, undefined, other)
+    await signIn(page)
+    await expect(reconnect(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    await setup(tab, wallets)
+    await tab.goto("/profile?lang=en")
+    await expect(reconnect(tab)).toBeVisible()
+    await reconnect(page).click()
+    await connect(page).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await tab.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+    await reconnect(tab).click()
+    await connect(tab).click()
+    await expect(balance(tab)).toHaveText("1.0000 SOL")
+
+    const selected = other.toBase58()
+    await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+    const connectionsBeforeDraw = requests.connects
+    const start = await holdPageScripts(page)
+    try {
+      await page.goto(path + "?lang=en", { waitUntil: "commit" })
+      const saved = await page.evaluate(
+        ({ shared, local }) => ({
+          shared: JSON.parse(localStorage.getItem(shared) ?? "null"),
+          local: JSON.parse(sessionStorage.getItem(local) ?? "null"),
+        }),
+        { shared: drawAccountKey, local: tabAccountKey },
+      )
+      expect(saved).toMatchObject({ shared: { address: selected }, local: { address } })
+      await page
+        .getByRole("link", { name: "Draw now", exact: true })
+        .first()
+        .click({ noWaitAfter: true })
+      await expect(page).toHaveURL(/\/\?lang=en(?:#.*)?$/, { timeout: 5_000 })
+      const intent = await page.evaluate(
+        (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
+        drawIntentKey,
+      )
+      expect(intent).toMatchObject({ account: { address: selected } })
+      expect(intent.shown).toBeUndefined()
+    } finally {
+      start()
+    }
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-connected", selected)
+    expect(requests.connects - connectionsBeforeDraw).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
   })
 
 test("choosing the first wallet requires a readable balance before it can sign", async ({

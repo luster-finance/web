@@ -6,6 +6,7 @@ import {
   READ_MS,
   SLOW_PURCHASE_READ_MS,
   type BuyOutcome,
+  type DrawShortfall,
   type PurchaseEnd,
   type PurchaseRead,
   type PurchaseServices,
@@ -30,7 +31,7 @@ function setup(
 ) {
   page = new AbortController()
   const chain = { pool: "open", intake: "open", cost: 3_000_000, funded: true } as {
-    funded: Answer<boolean | null> | (() => Promise<boolean | null>)
+    funded: Answer<boolean | DrawShortfall | null> | (() => Promise<boolean | DrawShortfall | null>)
     pool: Answer<"open" | "busy" | "soldOut" | "notOpen">
     intake: Answer<"open" | "paused">
     cost: Answer<number>
@@ -83,6 +84,7 @@ function setup(
   }
   const states: PurchaseState[] = []
   const delivered: string[] = []
+  const shortfalls: (DrawShortfall | undefined)[] = []
   let show = () => {}
   let wait = Promise.withResolvers<void>()
   let waited = 0
@@ -95,7 +97,10 @@ function setup(
       delivered.push(result)
       show = seen
     },
-    onShort: () => calls.short++,
+    onShort(shortfall) {
+      calls.short++
+      shortfalls.push(shortfall)
+    },
     signal: page.signal,
     hidden: () => tab.hidden,
     sleep(ms) {
@@ -110,6 +115,7 @@ function setup(
     reuses,
     tab,
     delivered,
+    shortfalls,
     flow,
     view,
     steps: () => states.map((state) => purchaseView(state).step),
@@ -626,6 +632,15 @@ describe("a press", () => {
     await p.press()
     expect(p.view().step).toBe("busy")
     expect(p.calls.short).toBe(1)
+  })
+
+  test("passes the one-lamport shortfall from the purchase check without opening the wallet", async () => {
+    const p = setup()
+    await settle()
+    p.chain.funded = { balance: 3_499_999, required: 3_500_000 }
+    await p.press()
+    expect(p.shortfalls).toEqual([{ balance: 3_499_999, required: 3_500_000 }])
+    expect(p.calls).toMatchObject({ balance: 1, buy: 0, wallet: 0 })
   })
 
   describe("when the balance is unreadable", () => {

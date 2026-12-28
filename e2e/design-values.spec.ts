@@ -332,27 +332,6 @@ for (const [width, reducedMotion] of [
     }
   })
 
-test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
-  await page.goto("/?lang=en")
-  await page.evaluate(() => document.fonts.ready)
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 })
-    const overflow = await page.evaluate(() => {
-      const dialog = document.createElement("dialog")
-      dialog.className = "sheet framed-sheet"
-      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
-        <div class="sheet-body"><p class="deposit-balance"><b>1,234.123456789 SOL</b></p></div>`
-      document.body.append(dialog)
-      dialog.showModal()
-      const body = dialog.querySelector(".sheet-body")!
-      const result = body.scrollWidth - body.clientWidth
-      dialog.remove()
-      return result
-    })
-    expect(overflow, `at ${width}px`).toBe(0)
-  }
-})
-
 test("a long balance keeps one line inside Add SOL on a phone", async ({ page }) => {
   await page.goto("/?lang=en")
   await page.evaluate(() => document.fonts.ready)
@@ -362,10 +341,10 @@ test("a long balance keeps one line inside Add SOL on a phone", async ({ page })
       const dialog = document.createElement("dialog")
       dialog.className = "sheet framed-sheet"
       dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
-        <div class="sheet-body"><p class="deposit-balance"><b style="--characters:19">1,234.123456789 SOL</b></p></div>`
+        <div class="sheet-body"></div><div class="deposit-footer sheet-actions"><p class="deposit-balance"><span class="fine">Balance</span><b>1,234.123456789 SOL</b></p></div>`
       document.body.append(dialog)
       dialog.showModal()
-      const body = dialog.querySelector(".sheet-body")!
+      const body = dialog.querySelector(".deposit-footer")!
       const result = {
         overflow: body.scrollWidth - body.clientWidth,
         height: dialog.querySelector(".deposit-balance")!.getBoundingClientRect().height,
@@ -373,7 +352,8 @@ test("a long balance keeps one line inside Add SOL on a phone", async ({ page })
       dialog.remove()
       return result
     })
-    expect(balance, `at ${width}px`).toEqual({ overflow: 0, height: 52 })
+    expect(balance.overflow, `the balance at ${width}px fits`).toBe(0)
+    expect(balance.height, `the balance at ${width}px stays on one line`).toBeLessThan(25)
   }
 })
 

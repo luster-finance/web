@@ -1468,6 +1468,48 @@ const gachaPrices = {
   ko: { rates: { JPY: 1, KRW: 14.2531 }, max: "₩28,506" },
 } satisfies Record<Locale, { rates: Rates; max: string }>
 
+async function holdNewsreader(page: Page) {
+  const response = Promise.withResolvers<void>()
+  let requested = false
+  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
+    requested = true
+    await response.promise
+    await route.continue()
+  })
+  return {
+    async waitForFirstPaint() {
+      await expect
+        .poll(
+          () => page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length),
+          {
+            message: "first-contentful-paint before releasing Newsreader",
+            timeout: 10_000,
+          },
+        )
+        .toBeGreaterThan(0)
+      await expect
+        .poll(() => requested, {
+          message: "captured a Newsreader request before releasing it",
+          timeout: 5_000,
+        })
+        .toBe(true)
+    },
+    release: response.resolve,
+  }
+}
+
+async function waitForNewsreader(page: Page, selector: string) {
+  await page.locator(selector).evaluate(async (heading) => {
+    // A failed request must still reach the assertion for the font actually used.
+    await Promise.allSettled([
+      document.fonts.load(
+        getComputedStyle(heading).fontSize + " Newsreader",
+        heading.textContent ?? "",
+      ),
+    ])
+  })
+}
+
 async function checkGachaLoading(
   page: Page,
   lang: Locale,
@@ -1479,11 +1521,8 @@ async function checkGachaLoading(
   const { rates, max } = gachaPrices[lang]
   await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
-  const newsreader = Promise.withResolvers<void>()
-  let newsreaderRequested = false
+  const newsreader = await holdNewsreader(page)
   const inventory = Promise.withResolvers<void>()
-  const firstPaintTimeout = 10_000
-  const newsreaderRequestTimeout = 5_000
   const errors: string[] = []
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text())
@@ -1491,11 +1530,6 @@ async function checkGachaLoading(
   page.on("pageerror", (error) => errors.push(error.message))
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
-    await route.continue()
-  })
-  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
-    newsreaderRequested = true
-    await newsreader.promise
     await route.continue()
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
@@ -1586,35 +1620,12 @@ async function checkGachaLoading(
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     await expect(expectedValue).toHaveText("—")
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length > 0),
-        {
-          message: "Gacha should record first-contentful-paint before releasing Newsreader",
-          timeout: firstPaintTimeout,
-        },
-      )
-      .toBe(true)
+    await newsreader.waitForFirstPaint()
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
-    await expect
-      .poll(() => newsreaderRequested, {
-        message: "captured a Newsreader request before releasing it",
-        timeout: newsreaderRequestTimeout,
-      })
-      .toBe(true)
-    newsreader.resolve()
-    await page.locator("#machine-title").evaluate(async (title) => {
-      // Even a failed request must reach the assertion for the font actually used.
-      await Promise.allSettled([
-        document.fonts.load(
-          getComputedStyle(title).fontSize + " Newsreader",
-          title.textContent ?? "",
-        ),
-      ])
-    })
+    newsreader.release()
+    await waitForNewsreader(page, "#machine-title")
     const afterNewsreader = await boxes()
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("DOM.enable")
@@ -1678,7 +1689,7 @@ async function checkGachaLoading(
     }
     expect(errors).toEqual([])
   } finally {
-    newsreader.resolve()
+    newsreader.release()
     fonts.resolve()
     inventory.resolve()
   }
@@ -1701,6 +1712,79 @@ for (const lang of locales) {
         await checkGachaLoading(page, lang, width, first)
       })
     }
+  }
+}
+
+for (const path of ["/market", "/profile", "/__font-test-not-found", "/coins/01"]) {
+  for (const width of [390, 1440]) {
+    test(`Japanese heading at ${path} stays in place at ${width}px when Newsreader arrives`, async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== "chromium", "Requires Chromium's platform font data")
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const scripts = Promise.withResolvers<void>()
+      await page.route("**/_next/static/chunks/*.js", async (route) => {
+        await scripts.promise
+        await route.continue()
+      })
+      const newsreader = await holdNewsreader(page)
+      const selector = "#content h1"
+      const heading = page.locator(selector)
+      const textTops = () =>
+        heading.evaluate(async (element) => {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          )
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return Array.from(range.getClientRects(), ({ top }) => top)
+        })
+      try {
+        await page.goto(path + "?lang=ja", { waitUntil: "commit" })
+        await expect(heading).toBeVisible()
+        await newsreader.waitForFirstPaint()
+        const before = await textTops()
+        newsreader.release()
+        await waitForNewsreader(page, selector)
+        const after = await textTops()
+        // Newsreader has no Japanese glyphs. Shape a Latin glyph using the same heading stack
+        // outside the measured heading to verify that Chromium actually renders with Newsreader.
+        const probeSelector = "#heading-font-probe"
+        await heading.evaluate((element) => {
+          const probe = document.createElement("span")
+          probe.id = "heading-font-probe"
+          probe.textContent = "A"
+          probe.style.font = getComputedStyle(element).font
+          probe.style.position = "fixed"
+          probe.style.left = "-10000px"
+          document.body.append(probe)
+        })
+        await waitForNewsreader(page, probeSelector)
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send("DOM.enable")
+        await cdp.send("CSS.enable")
+        const { root } = await cdp.send("DOM.getDocument")
+        const { nodeId } = await cdp.send("DOM.querySelector", {
+          nodeId: root.nodeId,
+          selector: probeSelector,
+        })
+        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+        expect(fonts, "the heading stack should render Latin in Newsreader").toContainEqual(
+          expect.objectContaining({
+            familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+            isCustomFont: true,
+            glyphCount: 1,
+          }),
+        )
+        expect(before.length).toBeGreaterThan(0)
+        expect(after, "heading text top after Newsreader").toEqual(before)
+      } finally {
+        newsreader.release()
+        scripts.resolve()
+      }
+    })
   }
 }
 

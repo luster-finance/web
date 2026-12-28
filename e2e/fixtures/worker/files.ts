@@ -41,9 +41,7 @@ export async function closeWorker(
   config.main = "test-entry.js"
   let chain = "null"
   if (config.d1_databases?.length) {
-    config.vars.V3_RPC_URLS = emptyIndex
-      ? "https://offline.quiknode.pro/test-token"
-      : "https://chain.invalid"
+    config.vars.V3_RPC_URLS = emptyIndex ? "https://offline.invalid/" : "https://chain.invalid/"
     if (!emptyIndex) {
       const migrations = join(dir, "test-migrations")
       await cp("migrations", migrations, { recursive: true })
@@ -62,7 +60,7 @@ export async function closeWorker(
 // The app is imported after this module, so everything it loads finds this `fetch`.
 const outbound = (chain: string, fxAvailable: boolean) => `
 const chain = ${chain}
-export const offlineRead = { authenticated: null }
+export const offlineRead = { reached: false }
 export const reached = []
 const answers = {
   "api.frankfurter.dev"() {
@@ -71,9 +69,9 @@ const answers = {
       .map(([quote, rate]) => ({ date, base: "EUR", quote, rate }))
     return ${fxAvailable ? "Response.json(rows)" : "new Response(null, { status: 503 })"}
   },
-  "offline.quiknode.pro"(request) {
-    offlineRead.authenticated = request.headers.get("x-token") === "test-token"
-    return new Response(null, { status: offlineRead.authenticated ? 503 : 401 })
+  "offline.invalid"() {
+    offlineRead.reached = true
+    return new Response(null, { status: 503 })
   },
   async "chain.invalid"(request) {
     const { id, method } = await request.json()
@@ -100,9 +98,9 @@ export default { ...app, async fetch(request, env, ctx) {
   if (path === "${outboundPath}") return Response.json(reached.splice(0))
   const cf = { ...request.cf, country: "JP" }
   const original = await app.fetch(new Request(request, { cf }), env, ctx)
-  if (offlineRead.authenticated === null) return original
+  if (!offlineRead.reached) return original
   const response = new Response(original.body, original)
-  response.headers.set("x-test-rpc-authenticated", String(offlineRead.authenticated))
+  response.headers.set("x-test-rpc-reached", "true")
   return response
 } }
 `

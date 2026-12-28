@@ -26,7 +26,6 @@ import { copyWorker } from "./fixtures/worker/files.ts"
 import { test } from "./test"
 
 const RPC_HOST = "chain.example"
-const RPC_KEY = "rpc-url-key"
 const SETTLER_HOST = "settler.example"
 const requestId = "0123456789abcdef"
 const signer = Keypair.generate()
@@ -62,7 +61,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
   globalThis.fetch = (async (...input: Parameters<typeof fetch>) => {
     const request = new Request(...input)
     const { hostname, pathname } = new URL(request.url)
-    if (hostname === RPC_HOST && pathname === "/" + RPC_KEY) {
+    if (hostname === RPC_HOST && pathname === "/") {
       chainReads++
       const { id, params } = (await request.json()) as { id: number; params: [string] }
       const value = chain.get(params[0]) ?? null
@@ -86,7 +85,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
   Object.assign(config.vars, {
     QUOTE_BUYERS: "*",
     QUOTE_SIGNING_KEY: signerSecret,
-    V3_RPC_URLS: `https://${RPC_HOST}/${RPC_KEY}`,
+    V3_RPC_URLS: `https://${RPC_HOST}/`,
   })
   const settlerName = "luster-settler"
   config.services = [{ binding: "SETTLER", service: settlerName, entrypoint: "SettlerEntrypoint" }]
@@ -192,7 +191,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     for (const word of ["draw-stopped", "draw-unavailable", "draw-limited"])
       expect(logs).toContain(word)
     const visible = logs + replies.join()
-    for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, eager])
+    for (const secret of [signerSecret, RPC_HOST, buyer, eager])
       expect(visible).not.toContain(secret)
     expect(replies.join()).not.toContain("funds")
     expect(outside).toEqual([])

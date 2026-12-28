@@ -131,7 +131,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(ev.locator("[aria-hidden]")).toHaveText("EV")
   await expect(ev.locator(".sr-only")).toHaveText("Expected value")
   await expect(page.locator("#m-ev")).toHaveText(/^[$¥][\d.,]+$|^—$/)
-  await expect(page.locator(".prize[data-design]")).toHaveCount(100)
+  await expect(page.locator(".prize[data-serial]")).toHaveCount(100)
   const price = page.locator("#m-price")
   await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
   await expect(page.locator(".network-cost dt")).toHaveText(
@@ -1347,7 +1347,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     }
     // The prize pool is in the first HTML, with its images' dimensions.
     await page.goto("/")
-    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(100)
+    await expect(page.locator(".prize[data-serial] img[width][height]")).toHaveCount(100)
     await page.goto("/coins/01?lang=en")
     await expect(page.locator("#coin-page h1")).toHaveText("Theron Owl")
   } finally {

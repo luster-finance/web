@@ -37,9 +37,13 @@ describe("poolOdds", () => {
     // The live pool after the first three Devnet draws: serials 10, 15 and 62 are gone.
     const odds = poolOdds(all.filter((s) => ![10, 15, 62].includes(s)))
     expect(odds.left).toBe(97)
-    const owl = odds.tiers.flatMap((t) => t.designs).find((d) => d.id === "owl")!
-    expect(owl.left).toHaveLength(9)
-    expect(owl.rate).toBeCloseTo(9 / 97, 12)
+    expect(odds.tiers.map((t) => [t.id, t.left])).toEqual([
+      ["grail", 10],
+      ["rare", 19],
+      ["scarce", 28],
+      ["common", 40],
+    ])
+    expect(odds.tiers[1].rate).toBeCloseTo(19 / 97, 12)
     expect(odds.tiers.reduce((sum, t) => sum + t.rate, 0)).toBeCloseTo(1, 12)
     expect(odds.expectedJpy).toBeCloseTo((52000 - 300 - 800 - 360) / 97, 9)
   })

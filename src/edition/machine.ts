@@ -27,8 +27,8 @@ export interface RecentDraw {
 export function pullItem(
   draw: RecentDraw,
   open: (serial: number, opener: HTMLButtonElement) => void,
-  now = Date.now(),
 ) {
+  const now = Date.now()
   const coin = asset(draw.serial),
     prize = prizeOf(draw.serial),
     name = coinDisplayName(coin),

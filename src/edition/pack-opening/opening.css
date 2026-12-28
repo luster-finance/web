@@ -1038,8 +1038,7 @@ dialog.pack-opening[data-rm="1"]
   height: auto;
   transform-origin: top left;
 }
-dialog.sheet[data-pack-handoff="move"] .result-img img,
-dialog.sheet[data-pack-handoff="move"] .plate img {
+dialog.sheet[data-pack-handoff="move"] .result-img img {
   visibility: hidden;
 }
 

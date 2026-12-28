@@ -1504,14 +1504,15 @@ async function holdNewsreader(page: Page) {
 }
 
 async function waitForNewsreader(page: Page, selector: string) {
-  await page.locator(selector).evaluate(async (heading) => {
-    // A failed request must still reach the assertion for the font actually used.
-    await Promise.allSettled([
+  return page.locator(selector).evaluate(async (heading) => {
+    // Let the callers that inspect rendered fonts reach their assertions even on a load failure.
+    const [result] = await Promise.allSettled([
       document.fonts.load(
         getComputedStyle(heading).fontSize + " Newsreader",
         heading.textContent ?? "",
       ),
     ])
+    return result.status === "fulfilled" ? result.value.length : 0
   })
 }
 
@@ -1752,7 +1753,10 @@ for (const path of ["/market", "/profile", "/__font-test-not-found", "/coins/01"
         await newsreader.waitForFirstPaint()
         const before = await textTops()
         newsreader.release()
-        await waitForNewsreader(page, selector)
+        expect(
+          await waitForNewsreader(page, selector),
+          "Newsreader must load a face for the heading text",
+        ).toBeGreaterThan(0)
         const after = await textTops()
         // Newsreader has no Japanese glyphs. Shape a Latin glyph using the same heading stack
         // outside the measured heading to verify that Chromium actually renders with Newsreader.

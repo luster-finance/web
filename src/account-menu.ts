@@ -97,8 +97,6 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
           const from = openedSiteMenu()?.opener
           if (!from) return
           leaveSiteMenu()
-          clearLinkedDrawIntent()
-          document.dispatchEvent(new Event("luster-deposit-from-menu"))
           openDeposit(event, {
             trigger: from,
             // A press on the button behind the leaving sheet opens the menu again.

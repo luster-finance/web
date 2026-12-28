@@ -614,6 +614,49 @@ test("a later menu press ends a draw before Gacha is ready", async ({ page }) =>
   }
 })
 
+for (const entry of ["Profile", "the menu"])
+  test(`opening Add SOL from ${entry} returns to a fresh draw`, async ({ page }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }))
+    const calls = await installSession(page, alice, null)
+    const resume = await holdGacha(page)
+    const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+    try {
+      await page.goto("/profile?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/profile")).toHaveText(/^≈0\.\d+ SOL$/)
+      await expect(fee(page, "/profile").locator(".sk")).toHaveCount(0)
+      await drawLink(page).click({ noWaitAfter: true })
+
+      if (entry === "Profile") {
+        await page.locator("#p-wallet").getByRole("button", { name: "Add SOL" }).click()
+      } else {
+        await account(page).click()
+        await page.getByRole("menuitem", { name: "Add SOL" }).click()
+      }
+      await expect(sheet).toBeVisible()
+      await sheet.getByRole("button", { name: "Back to page" }).click()
+      await expect(sheet).toHaveCount(0)
+
+      resume()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      await expect(fee(page, "/").locator(".sk")).toHaveCount(0)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await page.waitForTimeout(500)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+
+      await panel(page).click()
+      await expect.poll(() => calls.signatures.length).toBe(1)
+      expect(control.quoted).toHaveLength(1)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      resume()
+    }
+  })
+
 for (const [name, selector] of [
   ["the logo", ".brand"],
   ["the Gacha menu", '#main-navigation a[data-locale-path="/"]'],

@@ -312,7 +312,7 @@ export default function market(signal: AbortSignal) {
   }
   window.addEventListener("pagehide", leave, { signal })
   document.addEventListener("luster-leave", leave, { signal })
-  document.addEventListener("luster-deposit-from-menu", leave, { signal })
+  document.addEventListener("luster-deposit-press", leave, { signal })
   document.addEventListener(
     "luster-draw-cancel",
     () => {

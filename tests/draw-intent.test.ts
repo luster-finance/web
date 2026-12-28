@@ -1,7 +1,5 @@
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
 import { runInThisContext } from "node:vm"
-
-import { renderToStaticMarkup } from "react-dom/server"
 
 import {
   accountAtDrawPress,
@@ -28,6 +26,7 @@ import {
   installFreeDrawIntent,
 } from "../src/edition/free-draw-intent"
 import type { ShownDrawAmounts } from "../src/gacha/draw-wallet-ui"
+import { renderLayout } from "./fixtures/layout"
 import { memoryStorage, tabLocks } from "./purchase-fixture"
 
 const account = { user: "buyer", address: "wallet" }
@@ -538,19 +537,7 @@ for (const [number, { tabAccount, reload = false, expected }] of [
     }))
 
 test("a press reaches only the page its link opens", async () => {
-  await mock.module("cloudflare:workers", () => ({ env: {} }))
-  await mock.module("next/headers", () => ({ headers: async () => new Headers() }))
-  const mode = process.env.MODE
-  // The design fixtures read no exchange rates.
-  process.env.MODE = "design-review"
-  let page: string
-  try {
-    const { default: Layout } = await import("../src/app/layout")
-    page = renderToStaticMarkup(await Layout({ children: null }))
-  } finally {
-    if (mode === undefined) delete process.env.MODE
-    else process.env.MODE = mode
-  }
+  const page = await renderLayout()
   const head = /<script>([\s\S]*?)<\/script>/.exec(page)![1]!
   await withTab(async ({ load, press, saved }) => {
     load(coin)

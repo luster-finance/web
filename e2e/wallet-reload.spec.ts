@@ -328,6 +328,9 @@ for (const scenario of [
     expect(menuAccounts).toEqual(accountsAtEntry)
     const menuReads = control.asked.getBalance
     await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await expect(sheet).toBeVisible()
+    // A reopened desktop Account menu can refresh an expired balance after the notice closes.
+    expect(control.asked.getBalance).toBe(menuReads)
     await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
     await expect(sheet).toHaveCount(0)
     if (!narrow) {
@@ -336,7 +339,6 @@ for (const scenario of [
       await page.keyboard.press("Escape")
     }
     await expect(account(page)).toBeFocused()
-    expect(control.asked.getBalance).toBe(menuReads)
     expect(await drawPosition(page)).toEqual(before)
 
     await opener.press("Enter")

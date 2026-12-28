@@ -910,7 +910,7 @@ for (const preference of ["no-preference", "reduce"] as const) {
 }
 
 for (const opener of ["Account", "Menu"] as const)
-  test(`design review Add SOL gives focus back to ${opener}, which opened the menu`, async ({
+  test(`design review Add SOL from ${opener} returns desktop keyboard focus to its row and otherwise to the opener`, async ({
     page,
     isMobile,
   }) => {

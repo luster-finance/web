@@ -1849,11 +1849,11 @@ if (designReview) {
       await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
-      const address = await copy.locator("code").innerText()
+      const address = (await sheet.locator(".deposit-address code").textContent())!
       // Keyboard copy keeps focus on the button (WebKit does not focus a clicked button).
       await copy.focus()
       await page.keyboard.press("Enter")
-      await expect(sheet).toContainText("Waiting for SOL")
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("0 SOL")
       await expect(copy).toHaveAttribute("data-copied", "")
       await expect(copy).toBeFocused()
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")
@@ -1866,12 +1866,13 @@ if (designReview) {
         })
       })
       await copy.click()
-      await expect(page.getByRole("alert").filter({ hasText: "Copy failed" })).toContainText(
-        address,
+      await expect(sheet.locator(".deposit-copy-status").filter({ visible: true })).toHaveText(
+        "Copy failed",
       )
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(address)
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
-      await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
+      await sheet.getByRole("button", { name: "Check balance" }).click()
+      await expect(sheet).toContainText("Balance increased by 0.42 SOL.")
       await visit("funded")
       const accountTrigger = page.locator(".account-trigger")
       const balance = page.locator("#account-balance")
@@ -1882,8 +1883,9 @@ if (designReview) {
       )
       await page.keyboard.press("Escape")
       await expect(sheet).toBeHidden()
-      await expect(page.locator("#m-action")).not.toContainText("SOL")
-      const draw = page.locator("#m-action").getByRole("button", { name: "Draw now" })
+      const draw = page.locator("#m-action > button")
+      await expect(draw).toHaveText("Draw now")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
       await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
       await draw.click()

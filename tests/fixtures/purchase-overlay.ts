@@ -61,6 +61,7 @@ class Document extends EventTarget {
   readonly elements = new Map<string, Element>()
   readonly body = new Element()
   readonly documentElement = { lang: "en", dataset: {} }
+  readonly drawActivation = () => "draw" as const
   activeElement = this.body
   hidden = false
   linkedDraw?: LinkedDraw
@@ -883,6 +884,31 @@ for (const seen of [true, false])
     await draw()
     expect(signatures).toBe(1)
   })
+
+test("handles sign-in updates (22)", async () => {
+  await begin()
+  await afterRead(delivered)
+  expect(resultSheet?.isOpen).toBe(true)
+  const stale = drawAgain.onclick!
+  const before = quotes
+  read = () => ({ stage: "drawing" })
+  buyerId = "another user"
+  publishSession()
+  await settle()
+  expect(resultSheet?.isOpen).toBe(false)
+  let readButton = false
+  stale({
+    get currentTarget() {
+      readButton = true
+      return drawAgain
+    },
+    isTrusted: false,
+  } as unknown as MouseEvent)
+  await settle()
+  expect(readButton).toBe(false)
+  expect(quotes).toBe(before)
+  expect(signatures).toBe(1)
+})
 
 test("Draw again goes by the price and fee beside it on the result", async () => {
   await begin()

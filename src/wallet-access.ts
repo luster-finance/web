@@ -1,5 +1,5 @@
 /** An address the authenticated user has registered. Reads do not need a live connection. */
-export type DisplayWallet = { address: string; label: string }
+export type DisplayWallet = { address: string; label: string; client?: string }
 export type LinkedWallet = DisplayWallet & {
   client: string | undefined
   verifiedAt: number | undefined

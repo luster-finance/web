@@ -6,23 +6,30 @@ import {
 } from "../../../src/privy"
 import { connectedWallet } from "../../../src/wallet-access"
 
-export type FixtureAccount = { id: string; address: string | null }
+export type FixtureAccount = { id: string; address: string | null; external?: boolean }
 const accountKey = "privy:draw-account-fixture"
 const nextKey = "draw-account-next"
 
 function update() {
   const account = JSON.parse(localStorage.getItem(accountKey) ?? "null") as FixtureAccount | null
-  const wallet = account?.address ? connectedWallet(account.address, "Test embedded wallet") : null
+  const wallet = account?.address ? connectedWallet(account.address, "Test wallet") : null
   publishProviderSession(
     {
       ready: !sessionStorage.getItem("draw-account-loading"),
       authenticated: !!account,
       user: account ? { id: account.id, email: `${account.id}@example.test` } : null,
-      onlyEmbeddedWallets: !!account,
+      onlyEmbeddedWallets: !!account && !account.external,
       wallets: wallet ? [wallet] : [],
     },
     wallet
-      ? [{ address: wallet.address, label: wallet.label, client: "privy", verifiedAt: undefined }]
+      ? [
+          {
+            address: wallet.address,
+            label: wallet.label,
+            client: account?.external ? "test_wallet" : "privy",
+            verifiedAt: undefined,
+          },
+        ]
       : [],
   )
 }

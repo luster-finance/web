@@ -65,13 +65,16 @@ export type PurchaseSubmission = {
   accepted: Promise<boolean>
 }
 
+/** The balance and the rounded requirement from the same purchase check, in lamports. */
+export type DrawShortfall = { balance: number; required: number }
+
 export interface PurchaseServices<Result> {
   readPool(scope?: PurchaseRpcRead): Promise<Exclude<Pool, "unreadable">>
   readIntake(): Promise<Exclude<Intake, "unreadable">>
   /** Lamports besides the price, at the chain's current rates. `reuse` accepts what a screen read a moment ago. */
   readCost(reuse?: boolean): Promise<number>
   /** Whether the wallet can pay the price and this cost and keep what the network requires. */
-  canPay(cost: number): Promise<boolean | null>
+  canPay(cost: number): Promise<boolean | DrawShortfall | null>
   /** Whether the buyer of this purchase is still the one signed in, without an external wallet. */
   embeddedSession(): boolean
   /** Waits for a connection if the signing wallet is absent. An existing connection needs no prompt. */
@@ -150,7 +153,7 @@ export function purchaseFlow<Result>({
   onDelivered: (result: Result, seen: () => void) => void
   onSubmitted?: (submission: PurchaseSubmission) => void
   /** The buyer pressed without enough SOL. The wallet did not open. */
-  onShort: () => void
+  onShort: (shortfall?: DrawShortfall) => void
   onConnectionFailure?: (result: "unavailable" | "mismatch") => void
   signal: AbortSignal
   /** Whether nobody can see the page. It then stops asking whether the buyer can draw, until `resume`. */
@@ -326,9 +329,9 @@ export function purchaseFlow<Result>({
     const afterFunding = guard()
     if (afterFunding) return abandon(afterFunding)
     if (funded === null) return answer(read, { after: { kind: "unprepared" } })
-    if (!funded) {
+    if (funded !== true) {
       answer(read)
-      return onShort()
+      return onShort(funded || undefined)
     }
     // The page shows the cost of this purchase before the wallet asks for it.
     set(read)

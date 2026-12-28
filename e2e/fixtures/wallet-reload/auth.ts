@@ -87,7 +87,18 @@ export function PrivyProvider({ children }: { children: ReactNode }) {
     current &&
       createElement(
         "div",
-        { role: "dialog", "aria-label": "Test wallet connection" },
+        {
+          role: "dialog",
+          "aria-label": "Test wallet connection",
+          // Privy renders the wallet picker in an overlay above the page.
+          style: {
+            position: "fixed",
+            inset: 0,
+            zIndex: 999999,
+            display: "grid",
+            placeContent: "center",
+          },
+        },
         current.failed && createElement("p", { role: "alert" }, "Test wallet connection refused"),
         createElement(
           "button",

@@ -426,10 +426,17 @@ for (const held of [undefined, "mouse", "finger"] as const) {
     )
     await page.setViewportSize({ width: 390, height: 844 })
     await visit(page, "signed-in", "en")
-    await openDeposit(page, "en", "pointer")
-    await depositSheet(page, "en").getByRole("button", { name: "Copy address" }).click()
+    // The account menu announces copy failures globally. Add SOL reports them inside the sheet.
+    await trigger(page).click()
+    await page.getByRole("menuitem", { name: "Copy address" }).click()
     await expect(page.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
-    const exit = await depositSheet(page, "en").evaluateHandle((element) => {
+    await page.getByRole("menuitem", { name: "Add SOL" }).click()
+    const opened = depositSheet(page, "en")
+    await expect(opened.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
+    await opened.evaluate((sheet) =>
+      Promise.allSettled(sheet.getAnimations().map((motion) => motion.finished)),
+    )
+    const exit = await opened.evaluateHandle((element) => {
       const sheet = element as HTMLDialogElement
       const motions: CSSTransition[] = []
       const paused = Promise.withResolvers<string | undefined>()

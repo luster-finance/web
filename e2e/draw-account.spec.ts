@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { drawAccountKey, drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
@@ -73,7 +73,7 @@ async function leaveAccount(page: Page) {
   await expect(signIn(page)).toBeVisible()
 }
 
-async function changeWallet(page: Page, next: FixtureAccount) {
+async function changeWallet(page: Page, next: FixtureAccount | null) {
   await page.evaluate((next) => {
     localStorage.setItem("privy:draw-account-fixture", JSON.stringify(next))
     window.dispatchEvent(new Event("draw-account-test-changed"))
@@ -855,6 +855,12 @@ const fee = (page: Page, from: string) =>
   from === "/" ? page.locator("#m-action .network-cost dd") : page.locator(".draw-cost-fee").first()
 const press = (page: Page, from: string) => (from === "/" ? panel(page) : drawLink(page))
 
+async function waitForDraw(button: Locator, amount: Locator) {
+  await expect(button).toBeEnabled()
+  await expect(amount.locator(".sk")).toHaveCount(0)
+  await expect(amount).toHaveText(/^≈0\.\d+ SOL$/)
+}
+
 for (const [index, { from, external, initial, next, confirmation, shift, clickOnly }] of [
   { from: "/profile", initial: alice, next: bob },
   { from: "/profile", initial: alice, next: changedWallet, external: true },
@@ -885,7 +891,7 @@ for (const [index, { from, external, initial, next, confirmation, shift, clickOn
     await page.goto(from + "?lang=en")
     await expect(html).toHaveAttribute("data-draw-account-started", "true")
     const button = press(page, from)
-    if (from === "/") await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+    if (from === "/") await waitForDraw(button, fee(page, from))
     await button.scrollIntoViewIfNeeded()
     const box = (await button.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
@@ -948,7 +954,7 @@ for (const [index, { bar, next, shift }] of [
     const button = bar ? page.locator("#draw-bar > button") : panel(page)
     const amounts = bar ? page.locator("#draw-bar .draw-cost-fee") : fee(page, "/")
     await expect(button).toBeVisible()
-    await expect(amounts).toHaveText(/^≈0\.\d+ SOL$/)
+    await waitForDraw(button, amounts)
     await button.evaluate((control) => {
       control.addEventListener(
         "click",
@@ -1017,7 +1023,7 @@ test.describe(() => {
     const calls = await installSession(page, alice, null)
     await page.goto("/market?lang=en")
     await expect(account(page)).toBeVisible()
-    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await waitForDraw(drawLink(page), fee(page, "/market"))
     await drawLink(page).tap()
     await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
     await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "hidden")
@@ -1034,7 +1040,7 @@ for (const [index, input] of ["Enter with Space", "Space", "Enter"].entries())
     const button = panel(page)
     const ready = async () => {
       await expect(button).toHaveAttribute("data-look", "draw")
-      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      await waitForDraw(button, fee(page, "/"))
     }
     await page.goto("/?lang=en")
     await expect(account(page)).toBeVisible()
@@ -1241,7 +1247,7 @@ test.describe(() => {
       await page.goto(path + "?lang=en")
       await expect(account(page)).toBeVisible()
       const button = press(page, path)
-      await expect(fee(page, path)).toHaveText(/^≈0\.\d+ SOL$/)
+      await waitForDraw(button, fee(page, path))
       await button.focus()
       const modifier = path === "/" ? "" : "Alt+"
       await page.keyboard.press(modifier + "Shift+Tab")
@@ -1314,7 +1320,7 @@ for (const [from, width] of [
         await page.goto(from + "?lang=en")
         await expect(account(page)).toBeVisible()
         if (width) await expect(page.locator(".pack-link .draw-cost")).toHaveCSS("height", "36px")
-        if (seen) await expect(fee(page, from)).toHaveText(/^≈0\.\d+ SOL$/)
+        if (seen) await waitForDraw(press(page, from), fee(page, from))
         else await expect(fee(page, from).locator(".sk")).toHaveCount(1)
         await press(page, from).click()
         rent.release()
@@ -1445,6 +1451,87 @@ for (const { from, path, early, pack } of [
     }
   })
 
+/** Opens Profile over Gacha and presses its Draw now without letting go. Profile itself arrives with `arrive`. */
+async function holdOverGacha(page: Page) {
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/profile" && url.searchParams.has("_rsc"),
+    async (route) => {
+      await arrival.promise
+      await route.fallback().catch(() => {})
+    },
+  )
+  await page.goto("/?lang=en")
+  await expect(account(page)).toBeVisible()
+  await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+  await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+  await page.locator("[data-route-skeleton] a[data-free-draw]").hover()
+  await page.mouse.down()
+  return async () => {
+    arrival.resolve()
+    await expect(page).toHaveURL("/profile?lang=en")
+    await expect(page.locator("#content > .profile")).toBeAttached()
+  }
+}
+
+for (const [name, next] of [
+  ["sign-in switch", bob],
+  ["sign-out", null],
+] as const)
+  test(`Profile handles ${name}`, async ({ page }) => {
+    const { control } = await serve(page, testChain({ buyer: b }))
+    const calls = await installSession(page, alice, null)
+    const arrive = await holdOverGacha(page)
+    if (!next) await arrive()
+    await changeWallet(page, next)
+    await expect(page.locator("html")).toHaveAttribute("data-session", next ? "in" : "out")
+    if (next) await arrive()
+    await page.mouse.up()
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(await page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)).toBeNull()
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    expect(calls.logins).toBe(0)
+  })
+
+test("Profile handles a sign-in update", async ({ page }) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const arrive = await holdOverGacha(page)
+  await arrive()
+  const opening = page.locator("[data-route-skeleton]")
+  await expect(opening).toBeVisible()
+
+  const tabAccount = () =>
+    page.evaluate((key) => JSON.parse(sessionStorage.getItem(key) ?? "null"), tabAccountKey)
+  await changeWallet(page, { ...alice, address: null })
+  await expect.poll(tabAccount).toEqual({ user: alice.id, address: null })
+  await expect(opening).toHaveCount(0)
+  await page.mouse.up()
+  await changeWallet(page, alice)
+  await expect.poll(tabAccount).toEqual({ user: alice.id, address: alice.address })
+
+  await expect(page).toHaveURL("/profile?lang=en")
+  expect(await page.evaluate((key) => sessionStorage.getItem(key), drawIntentKey)).toBeNull()
+  expect(control.quoted).toHaveLength(0)
+  expect(calls.signatures).toHaveLength(0)
+})
+
+test("a press held over Gacha while Profile arrives draws once with the buyer who pressed", async ({
+  page,
+}) => {
+  const { control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const arrive = await holdOverGacha(page)
+  await arrive()
+  await page.mouse.up()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+  await expect(page.locator("html")).toHaveAttribute("data-draw-confirmation", "shown")
+  expect(control.quoted).toEqual([BigInt(price)])
+})
+
 /** How far the fee's text lies over the end of its own name, and the amounts past either end of their row, in CSS pixels. */
 const crowding = (page: Page) =>
   page.locator(".pack-link .draw-cost").evaluate((row) => {
@@ -1490,7 +1577,7 @@ for (const [amount, crowded, width, scale] of [
     await page.setViewportSize({ width, height: 664 })
     await page.goto("/market?lang=en")
     await expect(account(page)).toBeVisible()
-    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await waitForDraw(drawLink(page), fee(page, "/market"))
     await page.evaluate(() => document.fonts.ready)
     if (scale !== 1) await enlargeText(page, scale)
     expect((await crowding(page))[crowded]).toBeGreaterThan(1)
@@ -1513,7 +1600,7 @@ for (const [name, selector, shift, only] of [
     await page.setViewportSize({ width: 390, height: 664 })
     await page.goto("/market?lang=en")
     await expect(account(page)).toBeVisible()
-    await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+    await waitForDraw(drawLink(page), fee(page, "/market"))
     await page.evaluate(() => document.fonts.ready)
     await drawLink(page).scrollIntoViewIfNeeded()
     await page.locator(`.pack-link ${selector}`).evaluate((amount, shift) => {
@@ -1545,7 +1632,7 @@ test("a Market press beside a fee half under the header keeps the confirmation",
   await page.goto("/market?lang=en")
   await expect(account(page)).toBeVisible()
   const amount = fee(page, "/market")
-  await expect(amount).toHaveText(/^≈0\.\d+ SOL$/)
+  await waitForDraw(drawLink(page), amount)
   // The upper part of the digits goes under the header, and their middle stays in view.
   const covered = await amount.evaluate((node) => {
     const header = document.querySelector(".bar")!

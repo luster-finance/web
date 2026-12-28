@@ -9,7 +9,7 @@ import { display as currentDisplay } from "./i18n/browser"
 import { whenIdle } from "./idle"
 import { MarketCatalog } from "./market-catalog"
 import { MarketPage } from "./market-page"
-import { usePressedMenu, type MenuPath } from "./menu-press"
+import { holdOpening, useHeldOpening, usePressedMenu, type MenuPath } from "./menu-press"
 import { ProfilePage } from "./profile-page"
 import { asPagePath, pages } from "./routes"
 
@@ -17,17 +17,20 @@ import { asPagePath, pages } from "./routes"
 const openingCards = () => (matchMedia("(max-width: 639px)").matches ? 6 : OPENING)
 
 // The main region. From the press until the router commits, it shows the pressed page's opening screen,
-// rendered from the same components as the Worker, so the swap moves nothing.
+// rendered from the same components as the Worker, so the swap moves nothing. While Draw now on that screen is held
+// down, the swap waits for the release.
 export function PageFrame({ drawBar, children }: { drawBar: ReactNode; children: ReactNode }) {
   const path = asPagePath(usePathname() ?? "")
   const pressed = usePressedMenu()
   const pending = pressed === path ? null : pressed
+  const held = useHeldOpening()
+  const opening = pending ?? (held.active && path === "/profile" ? path : null)
   useEffect(rehearse, [])
   return (
     <>
-      <main id="content" tabIndex={-1} data-pending={pending ?? undefined}>
+      <main id="content" tabIndex={-1} data-pending={opening ?? undefined}>
         {children}
-        {pending && <OpeningScreen path={pending} />}
+        {opening && <OpeningScreen key={held.revision} path={opening} />}
       </main>
       <div className="draw-bar-motion">{(path === "/" || pending === "/") && drawBar}</div>
     </>
@@ -42,8 +45,15 @@ function OpeningScreen({ path }: { path: MenuPath }) {
   }
   const first = openingCards()
   const rentReturns = !!document.documentElement.dataset.rentReturns
+  // Give Profile's tabs their own radio group while the committed Profile is also mounted.
+  const Frame = path === "/profile" ? "form" : "div"
   return (
-    <div data-route-skeleton={path}>
+    <Frame
+      data-route-skeleton={path}
+      onPointerDown={
+        path === "/profile" ? ({ nativeEvent }) => holdOpening(nativeEvent) : undefined
+      }
+    >
       {path === "/" ? (
         <MarketPage display={display} first={first} rentReturns={rentReturns} />
       ) : path === "/market" ? (
@@ -51,7 +61,7 @@ function OpeningScreen({ path }: { path: MenuPath }) {
       ) : (
         <ProfilePage display={display} rentReturns={rentReturns} />
       )}
-    </div>
+    </Frame>
   )
 }
 
@@ -62,8 +72,8 @@ function rehearse() {
   const next = () => {
     const path = left.pop()
     if (!path) return
-    // A form gives these radio buttons their own groups. Otherwise they uncheck the ones on the page.
-    const stage = document.createElement("form")
+    // Profile already isolates its tabs; the two other rehearsals also have radio controls.
+    const stage = document.createElement(path === "/profile" ? "div" : "form")
     stage.className = "rehearsal"
     const root = createRoot(stage)
     flushSync(() => root.render(<OpeningScreen path={path} />))

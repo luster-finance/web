@@ -4,6 +4,7 @@ import { request as requestHTTPS } from "node:https"
 import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
+import { clusters } from "../src/clusters"
 import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
 import { drawPrice } from "../src/gacha/draw-price"
 import { solAmount } from "../src/gacha/purchase-view"
@@ -11,6 +12,7 @@ import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
 import { installRecorder, record, type Recorder } from "./motion-recorder"
+import { answer } from "./outside"
 import { answerRent } from "./rent"
 import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
@@ -19,6 +21,63 @@ import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
+
+test("signed-out Gacha keeps its pool available while the fee RPC asks it to wait", async ({
+  page,
+}) => {
+  await page.clock.install()
+  let rentReads = 0
+  let intakeReads = 0
+  await page.route("**/api/gacha/status", (route) => {
+    intakeReads++
+    return route.fulfill({ json: { state: "open" } })
+  })
+  await page.route(clusters.devnet.rpc + "**", (route) => {
+    const request = route.request()
+    const fixture = answer(request.method(), new URL(request.url()), request.postData() ?? "")
+    if (!fixture) return route.fallback()
+    rentReads++
+    return rentReads === 1 || rentReads === 3
+      ? route.fulfill({
+          status: 429,
+          headers: {
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "retry-after",
+            ...(rentReads === 1 && { "retry-after": "45" }),
+          },
+        })
+      : route.fulfill({ contentType: fixture.type, body: fixture.body })
+  })
+
+  await page.goto("/?lang=en")
+  await expect(page.locator("html")).toHaveAttribute("data-session", "out")
+  await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
+  await expect(page.locator("#m-left")).toHaveText("90/100")
+  await expect.poll(() => rentReads).toBe(1)
+
+  await page.clock.fastForward(44_000)
+  await expect.poll(() => intakeReads).toBeGreaterThan(1)
+  const fee = page.locator("#m-action .network-cost dd")
+  await expect(fee).toHaveText("—", { timeout: 5_000 })
+  expect(rentReads).toBe(1)
+  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled()
+
+  await page.clock.fastForward(6_000)
+  await expect(fee).toHaveText("≈0.003 SOL")
+  expect(rentReads).toBe(2)
+  await page.clock.fastForward(54_000)
+  await expect.poll(() => intakeReads).toBeGreaterThan(3)
+  expect(rentReads).toBe(2)
+  await page.clock.fastForward(11_000)
+  await expect.poll(() => rentReads).toBe(3)
+  await expect(fee).toHaveText("—")
+  await page.clock.fastForward(28_000)
+  await expect.poll(() => intakeReads).toBeGreaterThan(5)
+  expect(rentReads).toBe(3)
+  await page.clock.fastForward(7_000)
+  await expect(fee).toHaveText("≈0.003 SOL")
+  expect(rentReads).toBe(4)
+})
 
 test("the site is Gacha, Market and Profile, and retired addresses redirect to them", async ({
   page,

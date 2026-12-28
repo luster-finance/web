@@ -93,6 +93,7 @@ export async function purchaseSource({
       start: { pool: indexedPool(), cost: displayCost },
       services: {
         ...shared,
+        displayOnlyCost: true,
         readPool: async () => indexedPool(),
         canPay: async () => false,
         embeddedSession: () => false,

@@ -38,6 +38,11 @@ export const answers: Record<string, (request: Request) => Answer | null> = {
   // The list of wallets in Privy's sign-in window.
   "explorer-api.walletconnect.com": ({ method, path }) =>
     method === "GET" && path === "/v3/wallets" ? json({ listings: {}, count: 0, total: 0 }) : null,
+  // WebKit can establish a proxy connection before Playwright intercepts the new tab's navigation.
+  "faucet.solana.com": ({ method, path }) =>
+    method === "GET" && path === "/"
+      ? { type: "text/plain", body: "Isolated Faucet fixture" }
+      : null,
   "luster.finance": ({ method, path }) =>
     method === "GET" && path === "/brand/avatar-ink-400.png"
       ? { type: "image/png", body: readFileSync("public/brand/apple-touch-icon.png") }

@@ -61,6 +61,11 @@ export function balanceForDraw(price: number, { cost, reserve }: NetworkCost) {
   return Math.ceil(exact / unit) * unit
 }
 
+export function drawFunding(balance: number, price: number, cost: NetworkCost) {
+  const required = balanceForDraw(price, cost)
+  return balance >= required ? true : { balance, required }
+}
+
 /** The same at the price on the page. Rejects when it cannot be known. */
 export async function readBalanceForDraw() {
   const price = drawPrice()

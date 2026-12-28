@@ -41,7 +41,11 @@ function showCopyToast(kind: "success" | "error", title: string, detail: string)
 type CopyButtonOptions = {
   value: string
   isCurrent: () => boolean
-  variant?: "icon" | "filled"
+  getContext?: () => object | null
+  label?: string
+  showAddress?: () => HTMLElement
+  onResult?: (copied: boolean) => void
+  signal?: AbortSignal
   className?: string
   attrs?: { role: "menuitem"; tabIndex: -1 }
   onCopied?: (event: MouseEvent) => void
@@ -50,56 +54,60 @@ type CopyButtonOptions = {
 export function copyButton({
   value,
   isCurrent,
-  variant = "icon",
+  getContext,
+  label,
+  showAddress,
+  onResult,
+  signal,
   className,
   attrs,
   onCopied,
 }: CopyButtonOptions) {
-  const address = variant === "filled" ? h("code", {}, value) : null
   let latest = 0
   let timer: ReturnType<typeof setTimeout> | undefined
+  signal?.addEventListener("abort", () => clearTimeout(timer), { once: true })
   const button = h(
     "button",
     {
       type: "button",
       ...attrs,
-      className: ["copy-button", address && "btn btn-primary deposit-copy", className]
-        .filter(Boolean)
-        .join(" "),
-      ariaLabel: "Copy address",
+      className: ["copy-button", label && "btn", className].filter(Boolean).join(" "),
+      ariaLabel: label ?? "Copy address",
       onclick: async (event: MouseEvent) => {
-        if (!isCurrent()) return
+        const context = getContext?.()
+        if (context === null || !isCurrent()) return
         const request = ++latest
-        const active = () => request === latest && button.isConnected && isCurrent()
+        const active = () =>
+          request === latest && button.isConnected && isCurrent() && getContext?.() === context
         clearTimeout(timer)
         delete button.dataset.copied
         try {
           await navigator.clipboard.writeText(value)
         } catch {
           if (!active()) return
+          const address = showAddress?.()
           if (address) {
-            button.dataset.copyFailed = ""
             const range = document.createRange()
             range.selectNodeContents(address)
             const selection = document.getSelection()
             selection?.removeAllRanges()
             selection?.addRange(range)
           }
-          showCopyToast("error", "Copy failed", value)
+          if (onResult) onResult(false)
+          else showCopyToast("error", "Copy failed", value)
           return
         }
         if (!active()) return
-        if (address) {
-          delete button.dataset.copyFailed
+        if (showAddress && document.getSelection()?.toString() === value)
           document.getSelection()?.removeAllRanges()
-        }
         button.dataset.copied = ""
         timer = setTimeout(() => delete button.dataset.copied, 2000)
         onCopied?.(event)
-        showCopyToast("success", "Address copied", short(value))
+        if (onResult) onResult(true)
+        else showCopyToast("success", "Address copied", short(value))
       },
     },
-    address,
+    label,
     h(
       "span",
       { className: "copy-button-glyph", ariaHidden: "true" },

@@ -935,6 +935,61 @@ test("a buyer who signed in by email goes from Draw now and Draw again straight 
   expect(await signatures()).toBe("2")
 })
 
+test.describe(() => {
+  test.use({ hasTouch: true })
+
+  for (const [index, input] of ["Enter", "Space", "tap"].entries())
+    test(`handles sign-in updates (${27 + index})`, async ({ page }) => {
+      await open(page, { purchase: "ready", login: "email" })
+      const { action, button, wallet, signatures } = panel(page)
+      await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+      if (input === "tap") await button.tap()
+      else await button.press(input)
+      await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible()
+      await expect(wallet).toHaveCount(0)
+      expect(await signatures()).toBe("1")
+    })
+})
+
+test.describe(() => {
+  test.use({ hasTouch: true })
+  test.skip(({ browserName }) => browserName !== "webkit")
+
+  for (const [index, { path, tap }] of [
+    { path: "/", tap: false },
+    { path: "/", tap: true },
+    { path: "/market", tap: false },
+    { path: "/market", tap: true },
+  ].entries())
+    test(`handles sign-in updates (${34 + index})`, async ({ page }) => {
+      const params = { purchase: "ready", login: "email" }
+      await open(page, params, path)
+      const { action, button, wallet, signatures } = panel(page)
+      const control = path === "/" ? button : page.locator("#content a[data-free-draw]").first()
+      if (path === "/") await expect(action.locator(".network-cost dd")).toHaveText(expectedFee.en)
+      else {
+        await expect(page.locator(".draw-cost-fee").first()).toHaveText(expectedFee.en)
+        await control.evaluate((link, params) => {
+          const url = new URL((link as HTMLAnchorElement).href)
+          for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+          link.setAttribute("href", url.href)
+        }, params)
+      }
+      await control.focus()
+      const modifier = path === "/" ? "" : "Alt+"
+      await page.keyboard.press(modifier + "Shift+Tab")
+      await page.keyboard.press(modifier + "Tab")
+      await expect(control).toBeFocused()
+      if (tap) await control.tap()
+      else await control.click()
+      await expect(page.getByRole("dialog", { name: "Open your pack" })).toBeVisible({
+        timeout: 8_000,
+      })
+      await expect(wallet).toHaveCount(0)
+      expect(await signatures()).toBe("1")
+    })
+})
+
 for (const fee of ["late", "raised"])
   test(`a buyer who signed in by email approves a fee that is ${fee}`, async ({ page }) => {
     await open(page, { purchase: "ready", login: "email", fee })
@@ -1202,7 +1257,7 @@ for (const [balance, opens] of [
   test(`a wallet with ${balance} SOL ${opens ? "is asked to add some" : "goes on to the wallet"}`, async ({
     page,
   }) => {
-    await open(page, { purchase: "ready", balance })
+    await open(page, { purchase: "ready", balance, ...(opens && { login: "email" }) })
     const { button, wallet, signatures } = panel(page)
     const sheet = page.getByRole("dialog", { name: "Add SOL" })
     await button.click()
@@ -1210,16 +1265,18 @@ for (const [balance, opens] of [
     await expect(opens ? wallet : sheet).toHaveCount(0)
     expect(await signatures()).toBe(opens ? "0" : "1")
     if (!opens) return
-    await expect(sheet).toContainText("0.0035 SOL to draw")
-    await expect(sheet).not.toContainText("Ready to draw")
+    await expect(sheet).toContainText(
+      `You need ${balance === "short" ? "0.000000001 SOL" : "0.0035 SOL"} more to draw.`,
+    )
     await expect(button).toHaveText("Draw now")
     for (const width of [360, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 })
       const line = await sheet.locator(".deposit-balance").evaluate((p) => ({
         height: p.getBoundingClientRect().height,
-        fits: p.firstElementChild!.getBoundingClientRect().width <= p.clientWidth,
+        fits: p.scrollWidth <= p.clientWidth,
       }))
-      expect(line, `the balance at ${width}px`).toEqual({ height: 52, fits: true })
+      expect(line.fits, `the balance at ${width}px fits`).toBe(true)
+      expect(line.height, `the balance at ${width}px stays on one line`).toBeLessThan(25)
     }
     await page.keyboard.press("Escape")
     await expect(button).toBeFocused()

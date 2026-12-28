@@ -7,7 +7,7 @@ import { emit, receipt } from "../analytics/browser"
 import type { BlockCheck } from "../gacha/block-check"
 import { drawPrice } from "../gacha/draw-price"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
-import { purchaseFlow } from "../gacha/purchase"
+import { purchaseFlow, type DrawShortfall } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
@@ -30,6 +30,7 @@ import {
   claimLinkedDraw,
   drawDeadline,
   drawInteractiveWaitMs,
+  drawTab,
   pressIsCurrent,
   sameDrawAccount,
   sameTabUser,
@@ -41,6 +42,7 @@ import {
 import { takeLinkedDrawAudio } from "./free-draw-intent"
 import { pullItem, type RecentDraw } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
+import { backGuard } from "./pack-opening/back-guard"
 import {
   presentPackReveal,
   type PackDraw,
@@ -121,6 +123,7 @@ export default function market(signal: AbortSignal) {
   let buyerId: string | null | undefined
   let buyerLifetime = new AbortController()
   prepareDrawAudio(signal)
+  const back = backGuard(signal, linkedIntent?.route === "client" ? linkedIntent.at : undefined)
   const restDrawAudio = () => drawAudio.rest()
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
     "change",
@@ -340,17 +343,25 @@ export default function market(signal: AbortSignal) {
   })
 
   /** One press: signs in, and comes back here, or starts the purchase. */
-  function draw(event?: MouseEvent, shown = shownDrawAmounts(event?.currentTarget)) {
+  function draw(event?: MouseEvent, shown?: DrawPress["shown"]) {
     const { ready, authenticated, user, wallet } = session()
     if (!ready) return
-    manuallyPressed = true
-    if (event) pressed = { event, button: event.currentTarget }
-    if (answeredByPurchase(event?.isTrusted)) return
     const account =
       walletScope() ??
       ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
         ? { user: user.id, address: null }
         : null)
+    if (event) {
+      const activation = drawTab().drawActivation?.(event, account)
+      if (activation === "cancel") {
+        event.preventDefault()
+        return
+      }
+      if (activation === "draw") shown = shownDrawAmounts(event.currentTarget)
+      pressed = { event, button: event.currentTarget }
+    }
+    manuallyPressed = true
+    if (answeredByPurchase(event?.isTrusted)) return
     if (authenticated && !account) return
     clearTimeout(walletWaitTimer)
     reloadFailedSource()
@@ -375,10 +386,13 @@ export default function market(signal: AbortSignal) {
     startFlow(true)
   }
   /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
-  function addSol() {
+  function addSol(shortfall?: DrawShortfall) {
     const { event, button } = pressed
-    const trigger = button instanceof HTMLElement ? button : machine.querySelector("button")!
-    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() })
+    const trigger =
+      button instanceof HTMLElement && button.isConnected && button.getClientRects().length
+        ? button
+        : (drawBar.getClientRects().length ? drawBar : machine).querySelector("button")!
+    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() }, { shortfall })
   }
   function continueDraw() {
     const pending = drawWhenReady
@@ -928,6 +942,7 @@ export default function market(signal: AbortSignal) {
       let check: BlockCheck = result.check ?? { kind: "checking" }
       let card: ReturnType<typeof purchaseResultCard> | undefined
       const again = (event: MouseEvent) => {
+        if (!active()) return
         const shown = shownDrawAmounts(event.currentTarget)
         reveal?.close()
         if (event.isTrusted) drawAudio.activate()
@@ -991,6 +1006,7 @@ export default function market(signal: AbortSignal) {
     drawAudio = packSpeaker()
     const opening = presentPackReveal(draw, {
       speaker,
+      back,
       isCurrent,
       focusControl,
       onFallback,

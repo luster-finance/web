@@ -17,7 +17,12 @@ export function ProfilePage({ display, rentReturns }: { display: Display; rentRe
   return (
     <div className="profile">
       <h1>{copy("Profile")}</h1>
-      <section id="p-wallet" className="wallet-card" {...attrs({ "aria-label": "Wallet" })}>
+      <section
+        id="p-wallet"
+        className="wallet-card"
+        tabIndex={-1}
+        {...attrs({ "aria-label": "Wallet" })}
+      >
         <div className="session-out">
           <div>
             <p className="wallet-address">{copy("Not signed in")}</p>

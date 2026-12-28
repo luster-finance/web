@@ -81,6 +81,12 @@ function signingAccount(wallet: Actions["wallets"][number]) {
   )
 }
 
+function readConnectedWallets(wallets: Actions["wallets"]) {
+  return wallets
+    .filter(signingAccount)
+    .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name))
+}
+
 const walletClientName = (name: string) => name.toLowerCase().replaceAll(" ", "_")
 
 function linkedWallets(user: ReturnType<typeof usePrivy>["user"]): LinkedWallet[] {
@@ -177,9 +183,7 @@ function Bridge() {
         ready: ready && (!authenticated || (!!user && (walletsReady || externalOnly))),
         authenticated,
         onlyEmbeddedWallets: onlyEmbeddedWallets(user?.linkedAccounts ?? []),
-        wallets: wallets
-          .filter(signingAccount)
-          .map((wallet) => connectedWallet(wallet.address, wallet.standardWallet.name)),
+        wallets: readConnectedWallets(wallets),
         user:
           authenticated && user
             ? {

@@ -8,7 +8,7 @@ export const tabAccountKey = "luster-tab-account"
 const usedIntentsKey = "luster-used-draw-intents"
 const intentsCheckedKey = "luster-draw-intents-checked-at"
 /** Runs in the head of every document. A press belongs to the page its link opens, and any other page ends it. */
-export const drawIntentPageScript = `try{const press=sessionStorage.getItem(${JSON.stringify(drawIntentKey)});if(press&&JSON.parse(press)?.target!==location.href)sessionStorage.removeItem(${JSON.stringify(drawIntentKey)})}catch{}`
+export const drawIntentPageScript = `try{const key=${JSON.stringify(drawIntentKey)};const press=sessionStorage.getItem(key);if(press&&JSON.parse(press)?.target!==location.href)(${forgetDrawRecord.toString()})(document,key)}catch{}`
 export const drawInteractiveWaitMs = 5 * 60_000
 
 export type DrawAccount = { user: string | null; address: string | null }
@@ -41,6 +41,13 @@ type Tab = Document & {
   stopFreeDraw?: () => void
 }
 export const drawTab = () => document as Tab
+
+export function forgetDrawRecord(tab: Tab, key: string) {
+  delete tab.linkedDraw
+  try {
+    sessionStorage.removeItem(key)
+  } catch {}
+}
 
 export function drawDeadline(press: DrawPress, connectionMs = 0) {
   return press.at + (press.account === null ? drawInteractiveWaitMs : 30_000 + connectionMs)
@@ -114,8 +121,7 @@ export function discardLinkedDraw(which: "all" | "signedIn" = "all") {
   try {
     const pending = tab.linkedDraw ?? JSON.parse(sessionStorage.getItem(drawIntentKey) ?? "null")
     if (!pending || (which === "signedIn" && !pending.account)) return false
-    delete tab.linkedDraw
-    sessionStorage.removeItem(drawIntentKey)
+    forgetDrawRecord(tab, drawIntentKey)
     return true
   } catch {}
   return false
@@ -156,10 +162,8 @@ export function routeLinkedDraw(
 export function takeLinkedDraw(): LinkedDraw | undefined {
   const tab = drawTab()
   const current = tab.linkedDraw
-  delete tab.linkedDraw
   try {
     const raw = sessionStorage.getItem(drawIntentKey)
-    sessionStorage.removeItem(drawIntentKey)
     if (!raw) return
     const intent: LinkedDraw | null = JSON.parse(raw)
     if (
@@ -195,6 +199,8 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
       return { ...intent, shown: undefined }
   } catch {
     // Storage and referrer can be unavailable. The draw button is still usable.
+  } finally {
+    forgetDrawRecord(tab, drawIntentKey)
   }
 }
 

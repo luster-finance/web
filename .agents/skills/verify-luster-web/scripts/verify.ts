@@ -223,7 +223,7 @@ async function probe(url: string, mode: Mode) {
     inventoryReady:
       mode === "pr-preview"
         ? catalog?.ok === true && Array.isArray(body?.items)
-        : body?.edition === "V3",
+        : body?.edition === "V3" && !!body.items?.length,
   }
 }
 
@@ -259,26 +259,12 @@ async function up() {
   mkdirSync(evidence, { recursive: true })
   mkdirSync(scratch, { recursive: true })
   const log = openSync(join(evidence, "preview.log"), "w")
-  const child = spawn(
-    "bun",
-    [
-      "--no-env-file",
-      "run",
-      "start",
-      "--mode",
-      mode,
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
-    {
-      cwd: root,
-      detached: true,
-      stdio: ["ignore", log, log],
-    },
-  )
+  // The browser tests' server: fixed data, so the lists have coins and nothing reads Devnet.
+  const child = spawn("node", ["e2e/serve.ts", "--port", String(port)], {
+    cwd: root,
+    detached: true,
+    stdio: ["ignore", log, log],
+  })
   closeSync(log)
   const url = `http://127.0.0.1:${port}`
   const run: Run = { runId, pid: child.pid!, members: [], port, url, evidence, mode }
@@ -474,6 +460,24 @@ async function look() {
       ? { ...devices["iPhone 14"], viewport: { width, height: 844 } }
       : { viewport: { width, height: 900 } },
   )
+  // The local run stays on fixed data: the page's own outside requests get the browser tests' answers, or none.
+  const refused: string[] = []
+  if (!flag("--base")) {
+    const { answer }: typeof import("../../../../e2e/outside.ts") = await import(
+      join(root, "e2e/outside.ts")
+    )
+    await context.route(
+      (url) => url.origin !== origin,
+      async (route) => {
+        const request = route.request()
+        const url = new URL(request.url())
+        const found = answer(request.method(), url, request.postData() ?? "")
+        if (found) return route.fulfill({ contentType: found.type, body: found.body })
+        refused.push(`${request.method()} ${url.origin}${url.pathname}`)
+        await route.abort()
+      },
+    )
+  }
   const page = await context.newPage()
   const consoleMessages: ConsoleEntry[] = []
   const pageErrors: string[] = []
@@ -596,6 +600,7 @@ async function look() {
     consoleMessages,
     pageErrors,
     badResponses,
+    refused,
   }
   writeFileSync(join(evidence, "look", slug + ".json"), JSON.stringify(report, null, 2))
   await browser.close()

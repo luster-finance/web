@@ -98,6 +98,10 @@ test("long coin Activity scrolls between the fixed heading and draw action", asy
   const heading = dialog.getByRole("heading", { level: 2, name: "Nerissa Dolphin Nymph" })
   const draw = dialog.getByRole("button", { name: "Draw now" })
   await expect(draw).toBeInViewport()
+  // The viewport check confirms the open sheet has rendered and started any entrance motion.
+  await dialog.evaluate(async (sheet) => {
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished))
+  })
   const before = [await heading.boundingBox(), await draw.boundingBox()]
   const body = dialog.locator(".sheet-body")
   const showMore = dialog.getByRole("button", { name: "Show more" })

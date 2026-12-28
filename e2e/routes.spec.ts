@@ -1484,7 +1484,11 @@ async function checkGachaLoading(
   const { rates, max } = gachaPrices[lang]
   await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
+  const newsreader = Promise.withResolvers<void>()
+  let newsreaderRequested = false
   const inventory = Promise.withResolvers<void>()
+  const firstPaintTimeout = 10_000
+  const newsreaderRequestTimeout = 5_000
   const errors: string[] = []
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text())
@@ -1492,6 +1496,11 @@ async function checkGachaLoading(
   page.on("pageerror", (error) => errors.push(error.message))
   await page.route(/\/fonts\/Geist(?:Mono)?(?:-latin)?\.woff2$/, async (route) => {
     await fonts.promise
+    await route.continue()
+  })
+  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
+    newsreaderRequested = true
+    await newsreader.promise
     await route.continue()
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
@@ -1561,7 +1570,7 @@ async function checkGachaLoading(
   const boxes = () =>
     page
       .locator(
-        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+        ".site-header, #main-navigation, #content, #machine-title, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
           ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
           (lang === "ja" ? ", .coin-filters .chip" : ""),
       )
@@ -1582,9 +1591,55 @@ async function checkGachaLoading(
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     await expect(expectedValue).toHaveText("—")
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length > 0),
+        {
+          message: "Gacha should record first-contentful-paint before releasing Newsreader",
+          timeout: firstPaintTimeout,
+        },
+      )
+      .toBe(true)
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
+    await expect
+      .poll(() => newsreaderRequested, {
+        message: "captured a Newsreader request before releasing it",
+        timeout: newsreaderRequestTimeout,
+      })
+      .toBe(true)
+    newsreader.resolve()
+    await page.locator("#machine-title").evaluate(async (title) => {
+      // Even a failed request must reach the assertion for the font actually used.
+      await Promise.allSettled([
+        document.fonts.load(
+          getComputedStyle(title).fontSize + " Newsreader",
+          title.textContent ?? "",
+        ),
+      ])
+    })
+    const afterNewsreader = await boxes()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("DOM.enable")
+    await cdp.send("CSS.enable")
+    const { root } = await cdp.send("DOM.getDocument")
+    const { nodeId: titleNode } = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: "#machine-title",
+    })
+    const { fonts: titleFonts } = await cdp.send("CSS.getPlatformFontsForNode", {
+      nodeId: titleNode,
+    })
+    expect(titleFonts, "#machine-title should render in Newsreader").toContainEqual(
+      expect.objectContaining({
+        familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+        isCustomFont: true,
+      }),
+    )
+    expect(afterNewsreader, "rectangles after Newsreader").toEqual(before)
+    expect(await shifts(), "layout shifts after Newsreader").toEqual([])
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
         fonts.resolve()
@@ -1611,10 +1666,6 @@ async function checkGachaLoading(
         }),
       ),
     ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("DOM.enable")
-    await cdp.send("CSS.enable")
-    const { root } = await cdp.send("DOM.getDocument")
     // Names and times are set in Geist; the price is data, set in Geist Mono (lp DESIGN.md).
     for (const [selector, familyName] of [
       [".pull-text b", "Geist"],
@@ -1632,6 +1683,7 @@ async function checkGachaLoading(
     }
     expect(errors).toEqual([])
   } finally {
+    newsreader.resolve()
     fonts.resolve()
     inventory.resolve()
   }

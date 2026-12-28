@@ -23,4 +23,4 @@ In **Sort & filter**, changing a metal updates the preview count while leaving t
 
 ## Gotchas
 
-- A regular local load can show placeholders or unavailable stock while the local index waits for public Devnet reads. [The route suite's inventory fixtures](../../../../e2e/routes.spec.ts) cover odds, stock changes and the unavailable state.
+- `up` serves fixed coins. A server started with `bun run start` lists none until `V3_RPC_URLS` is set. [The route suite's inventory fixtures](../../../../e2e/routes.spec.ts) cover odds, stock changes and the unavailable state.

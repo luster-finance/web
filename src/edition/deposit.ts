@@ -10,6 +10,7 @@ import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { ext, h, short } from "../ui"
 import { isEmbeddedClient } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
+import { clearLinkedDrawIntent } from "./free-draw-intent"
 import { openSheet, type SheetHandoff } from "./sheet"
 
 type Scope = NonNullable<ReturnType<typeof walletScope>>
@@ -244,6 +245,10 @@ export function openDeposit(
   handoff?: SheetHandoff,
   draw?: { shortfall?: DrawShortfall },
 ) {
+  if (!draw) {
+    clearLinkedDrawIntent()
+    document.dispatchEvent(new Event("luster-deposit-press"))
+  }
   const scope = walletScope()
   const kind = depositWallet(scope)
   const { authenticated, user } = session()

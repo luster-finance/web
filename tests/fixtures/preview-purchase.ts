@@ -155,6 +155,19 @@ test("the sample fee that is late stays read after the first press", async () =>
   expect(shown.state.cost).toBe(sampleCost())
 })
 
+test("a menu press during the sample preparation ends it before wallet approval", async () => {
+  const { flow, shown } = await open("purchase=ready")
+  let leaving = false
+  void flow.draw(() => (leaving ? "differentAccount" : null))
+  await time(400)
+  expect(purchaseView(shown.state).step).toBe("preparing")
+  leaving = true
+  await time(1_000)
+  expect(approvals).toHaveLength(0)
+  expect(action.dataset.signatures).toBe("0")
+  expect(purchaseView(shown.state).step).toBe("ready")
+})
+
 for (const [query, early, late] of [
   // Time to read the first sentence before the page knows that the buyer can draw again.
   [

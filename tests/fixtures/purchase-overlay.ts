@@ -362,7 +362,7 @@ await mock.module("../../src/toast", () => ({
   },
 }))
 await mock.module("../../src/edition/purchase-source", () => ({
-  async purchaseSource({ wallet }: { wallet: string | null }) {
+  async purchaseSource({ wallet, signal }: { wallet: string | null; signal: AbortSignal }) {
     loads++
     if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
     if (authenticated && sourceReady) await sourceReady
@@ -379,7 +379,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
       canPay: async () => funded,
       embeddedSession: () => true,
       async buy({ canStart, walletOpens, signed, submitted, hideWalletUI }) {
-        if (!(await canStart())) return "abandoned"
+        if (!(await canStart({ signal }))) return "abandoned"
         quotes++
         if (outdated) return "reload"
         if (unprepared) {
@@ -388,7 +388,7 @@ await mock.module("../../src/edition/purchase-source", () => ({
         }
         walletOpens()
         signatures++
-        hidden.push(hideWalletUI)
+        hidden.push(hideWalletUI())
         if (answering) await answering
         if (signatureFailure) return signatureFailure
         signed(signature, ticket)
@@ -910,20 +910,21 @@ test("handles sign-in updates (22)", async () => {
   expect(signatures).toBe(1)
 })
 
-test("Draw again goes by the price and fee beside it on the result", async () => {
-  await begin()
-  await afterRead(delivered)
-  expect(resultSheet?.isOpen).toBe(true)
-  expect(resultFee?.aborted).toBe(false)
-  amounts = { price: 120_000, cost: 3_000_000 }
-  read = () => ({ stage: "drawing" })
-  drawAgain.click()
-  drawAgain.click()
-  await settle()
-  expect(resultSheet?.isOpen).toBe(false)
-  expect(hidden).toEqual([false, true])
-  expect(signatures).toBe(2)
-})
+for (const twice of [false, true])
+  test(`Draw again uses the amounts at the ${twice ? "second" : "first"} press`, async () => {
+    await begin()
+    await afterRead(delivered)
+    expect(resultSheet?.isOpen).toBe(true)
+    expect(resultFee?.aborted).toBe(false)
+    amounts = { price: 120_000, cost: 3_000_000 }
+    read = () => ({ stage: "drawing" })
+    drawAgain.click()
+    if (twice) drawAgain.click()
+    await settle()
+    expect(resultSheet?.isOpen).toBe(false)
+    expect(hidden).toEqual([false, !twice])
+    expect(signatures).toBe(2)
+  })
 
 for (const [missing, atPress] of [
   ["neither its price nor its fee", undefined],

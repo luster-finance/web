@@ -52,13 +52,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />
-        <link
-          rel="preload"
-          href="/fonts/Newsreader-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+        {/* Preloading both fonts can delay Market's first paint by several seconds on a slow connection in macOS WebKit. */}
         <link
           rel="preload"
           href="/fonts/Geist-latin.woff2"

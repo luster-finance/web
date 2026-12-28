@@ -348,6 +348,11 @@ export function openDeposit(
           : "For your draw",
       )
   }
+  function showSharedBalance(value: number | null) {
+    showBalance(value)
+    initial ??= value
+    setText(status, "")
+  }
   async function confirm(opening = false, returning = false) {
     update()
     if (!scope || (pending && !returning) || !isCurrent()) return
@@ -372,10 +377,7 @@ export function openDeposit(
       const value = await fetchBalance(rpc, scope.address, requestSignal)
       if (!accepts()) return
       if (!canPublish()) {
-        const shared = walletBalance() ?? null
-        showBalance(shared)
-        initial ??= shared
-        setText(status, "")
+        showSharedBalance(walletBalance() ?? null)
         return
       }
       storeSheetBalance(scope, rpc, { value })
@@ -413,6 +415,13 @@ export function openDeposit(
       if (!accepts()) return
       // A newer verified read, even of the same amount, supersedes this failure.
       if (canPublish()) storeSheetBalance(scope, rpc, null)
+      else {
+        const shared = walletBalance()
+        if (typeof shared === "number") {
+          showSharedBalance(shared)
+          return
+        }
+      }
       showBalance(null)
       setText(
         status,

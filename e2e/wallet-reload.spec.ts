@@ -368,6 +368,48 @@ for (const scenario of [
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
+test("Back to draw restores keyboard focus while a stylesheet is loading", async ({ page }) => {
+  const { control } = await setup(
+    page,
+    [linked(other, 10, "privy"), linked(buyer)],
+    undefined,
+    "solana:mainnet",
+  )
+  await signIn(page)
+  control.balance = 0
+  await page.locator("#main-navigation").getByRole("link", { name: "Gacha" }).click()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+
+  const requested = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  await page.route("**/held-draw-focus.css", async (route) => {
+    requested.resolve()
+    await release.promise
+    await route.fulfill({ contentType: "text/css", body: "" })
+  })
+  const opener = draw(page)
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  try {
+    // A late stylesheet can still be pending when the modal leaves the top layer.
+    await page.evaluate(() => {
+      const stylesheet = document.createElement("link")
+      stylesheet.rel = "stylesheet"
+      stylesheet.href = "/held-draw-focus.css"
+      document.head.append(stylesheet)
+    })
+    await requested.promise
+    await opener.press("Enter")
+    await expectExternalDeposit(sheet, "Back to draw")
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
+    await expect(sheet).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  } finally {
+    release.resolve()
+  }
+})
+
 test("closing desktop Add SOL without an exit transition keeps the keyboard return row until an outside click", async ({
   page,
 }) => {

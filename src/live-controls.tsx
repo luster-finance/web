@@ -11,7 +11,14 @@ import { discardLinkedDraw, drawTab, routeLinkedDraw } from "./edition/draw-inte
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
-import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import {
+  cancelOpening,
+  menuPathOf,
+  openingNavigation,
+  pressedMenu,
+  pressMenu,
+  usePressedMenu,
+} from "./menu-press"
 import { routeMenuPresses } from "./menu-press-entry"
 import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
@@ -110,7 +117,9 @@ export function ShellControls() {
       )
         return
       const to = new URL(link.href)
-      if (to.origin !== location.origin || !asPagePath(to.pathname)) return
+      const path = asPagePath(to.pathname)
+      if (to.origin !== location.origin || !path) return
+      openingNavigation(path)
       const here = to.pathname === location.pathname && to.search === location.search
       const opening = pressedMenu()
       // Draw now on a menu opening screen over Gacha goes back to the Gacha already on screen.
@@ -208,8 +217,10 @@ export function ShellControls() {
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
     const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
-    const release = () => {
+    const release = (event: PopStateEvent) => {
       cancelDeferred()
+      if (event.isTrusted) cancelOpening()
+      else openingNavigation(asPagePath(location.pathname))
       pressMenu(null)
       committed()
     }

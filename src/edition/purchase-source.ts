@@ -17,7 +17,7 @@ import {
 } from "../privy"
 import { refreshAfterDraw } from "../v3/api"
 import { readBalance } from "./deposit"
-import { balanceForDraw, cachedNetworkCost, networkCost } from "./draw-balance"
+import { cachedNetworkCost, drawFunding, networkCost } from "./draw-balance"
 
 export type PurchaseSource = {
   /** What is already known before the first read. */
@@ -107,9 +107,10 @@ export async function purchaseSource({
       ...shared,
       embeddedSession: () => embeddedWalletSession(wallet),
       async canPay(cost) {
+        const fees = current
         const balance = await readBalance(wallet, false)
-        if (balance === null || !current) return null
-        return balance >= balanceForDraw(price, { ...current, cost })
+        if (balance === null || !fees) return null
+        return drawFunding(balance, price, { reserve: fees.reserve, cost })
       },
       ...chain.purchaseChain({
         connection: new Connection(rpc, options),

@@ -18,6 +18,7 @@ import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
 import { servePrivy } from "./phantom"
+import { markDocument } from "./same-document"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -489,12 +490,23 @@ for (const backFirst of [false, true])
     // Take Forward before the reloaded page's client code can mount, as on a slow reload.
     const scripts = "**/_next/static/chunks/*.js"
     const client = Promise.withResolvers<void>()
+    const heldScripts = new Set<Request>()
     await page.route(scripts, async (route) => {
+      heldScripts.add(route.request())
       await client.promise
+      heldScripts.delete(route.request())
       await route.continue()
     })
     try {
+      const sameDocument = await markDocument(page)
+      heldScripts.clear()
       await page.reload({ waitUntil: "commit" })
+      // Chromium can report commit before its page is ready for a history command.
+      await expect.poll(sameDocument).toBe(false)
+      await expect(page.locator("#content")).toBeAttached()
+      await expect
+        .poll(() => heldScripts.size, { message: "Client scripts are held before Forward" })
+        .toBeGreaterThan(0)
       await page.goForward({ waitUntil: "commit" })
     } finally {
       client.resolve()
@@ -1113,7 +1125,7 @@ for (const oldAnswer of ["times out", "arrives late"] as const) {
 for (const earlier of ["available", "unavailable"] as const) {
   test(`a delivered coin updates the pool and recent pulls with an earlier ${earlier} read`, async ({
     page,
-  }, info) => {
+  }) => {
     const { chain } = await serve(page)
     let draw: Awaited<ReturnType<typeof chain.settle>> | undefined
     let requests = 0,
@@ -1182,22 +1194,18 @@ for (const earlier of ["available", "unavailable"] as const) {
     )
     await connect(page)
     await expect(page.locator("#m-left")).toHaveText("100/100")
-    await page.screenshot({ path: info.outputPath("pool-before.png") })
     await button(page).click()
     await atStep(page, "drawing")
     draw = await chain.settle()
-    const settledAt = Date.now()
     const pack = page.getByRole("dialog", { name: "Open your pack" })
     await expect(pack).toBeVisible()
     await expect.poll(() => requests).toBe(1)
-    const revealedAfterMs = performance.now() - sentAt[0]
     await expect.poll(() => !!earlierRequest).toBe(true)
     await pack.getByRole("button", { name: "Skip" }).click()
     await expect(page.locator(".result-card")).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.locator("#m-left")).toHaveText("99/100", { timeout: 20_000 })
     await expect(page.locator("#m-recent > li:not([aria-hidden])")).toHaveCount(1)
-    const listsAfterMs = Date.now() - settledAt
     expect(sentAt).toHaveLength(2)
     const followUpMs = sentAt[1] - initialReplyAt
     expect(followUpMs).toBeGreaterThanOrEqual(retryAfterMs)
@@ -1217,17 +1225,6 @@ for (const earlier of ["available", "unavailable"] as const) {
     await expect(page.locator("#m-left")).toHaveText("99/100")
     await expect(page.locator("#m-fresh")).toBeEmpty()
     expect(sentAt).toHaveLength(2)
-    await page.screenshot({ path: info.outputPath("pool-after.png") })
-    await info.attach("delivery timing", {
-      body: JSON.stringify({
-        retryAfterMs,
-        followUpMs,
-        revealedAfterMs,
-        listsAfterMs,
-        requests,
-      }),
-      contentType: "application/json",
-    })
   })
 }
 
@@ -1940,26 +1937,76 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
   expect(control.quoted).toHaveLength(0)
 })
 
-test("one lamport decides between buying and adding SOL", async ({ page }) => {
-  const { signed, control } = await serve(page)
+async function externalDrawDeposit(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(sheet.locator(".deposit-body")).toHaveText(
+    "You can’t add SOL from this screen with an external wallet.",
+  )
+  await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
+  await expect(sheet.getByRole("button")).toHaveText(["×", "Back to draw"])
+  return sheet
+}
+
+test("one lamport short stops an external wallet until the buyer presses Draw again", async ({
+  page,
+}) => {
+  const { chain, signed, control } = await serve(page)
   const cost = (381 + 505 + 2 * 128) * RENT_PER_BYTE + 10_002
   const needed = balanceForDraw(price, { cost, reserve: 128 * RENT_PER_BYTE })
   control.balance = needed - 1
   await connect(page)
   await button(page).click()
-  const sheet = page.getByRole("dialog", { name: "Add SOL" })
-  await expect(sheet).toContainText(`${sol(needed)} to draw`)
+  const sheet = await externalDrawDeposit(page)
   expect(signed).toHaveLength(0)
-  // SOL arrives while the sheet is open. It says so, and the wallet still waits for the buyer.
+  // The balance changes while the sheet is open. Only a new draw can use it.
   control.balance = needed
-  await expect(sheet).toContainText("arrived")
-  await page.keyboard.press("Escape")
+  await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(sheet.getByRole("button", { name: "Back to draw", exact: true })).toBeFocused()
+  await page.keyboard.press("Enter")
   await expect(sheet).toHaveCount(0)
+  await expect(button(page)).toBeFocused()
   await expect(button(page)).toHaveText("Draw now")
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(control.asked.getLatestBlockhash ?? 0).toBe(0)
   expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
   await button(page).click()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
   expect(signed).toHaveLength(1)
+})
+
+test("opening Add SOL from the menu ends a pending draw", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  await connect(page)
+  const waiting = Promise.withResolvers<void>()
+  control.waitForBalance = waiting.promise
+  const balanceReads = control.asked.getBalance ?? 0
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+
+  try {
+    await button(page).click()
+    await atStep(page, "preparing")
+    await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(balanceReads)
+    await page.locator(".account-trigger").click()
+    await page.getByRole("menuitem", { name: "Add SOL" }).click()
+    await expect(sheet).toBeVisible()
+  } finally {
+    waiting.resolve()
+  }
+
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 5_000 })
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+
+  await sheet.getByRole("button", { name: "Back to page" }).click()
+  await expect(sheet).toHaveCount(0)
+  await button(page).click()
+  await atStep(page, "drawing")
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
 })
 
 test("one Draw now press during Add SOL exit works after Draw again", async ({ page }) => {
@@ -1971,21 +2018,24 @@ test("one Draw now press during Add SOL exit works after Draw again", async ({ p
   await chain.settle()
   await page.getByRole("button", { name: "Skip", exact: true }).click()
 
+  const blockhashes = control.asked.getLatestBlockhash
   control.balance = 0
   await page.getByRole("button", { name: "Draw again", exact: true }).click()
-  const deposit = page.getByRole("dialog", { name: "Add SOL" })
+  const deposit = await externalDrawDeposit(page)
   await expect(deposit).toHaveCSS("opacity", "1")
   const target = (await button(page).boundingBox())!
-  expect(signed).toHaveLength(1)
 
   control.balance = 1_000_000_000
-  await expect(deposit).toContainText("arrived")
   // Give a trusted press a full exit transition to reach the backdrop under test.
   await page.addStyleTag({
     content: "dialog.sheet[data-closing] { transition-duration: 1s !important }",
   })
   await page.keyboard.press("Escape")
   await expect(deposit).toHaveAttribute("data-closing", "")
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.getLatestBlockhash).toBe(blockhashes)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
   await page.mouse.click(target.x + target.width / 2, target.y + target.height / 2)
   await expect(deposit).toHaveCount(0)
   await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing", { timeout: 5_000 })

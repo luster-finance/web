@@ -38,9 +38,7 @@ const heights = (row: Locator) =>
   })
 
 for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
-  test(`result draw costs use the same space in every fee state (${lang})`, async ({
-    browser,
-  }, info) => {
+  test(`result draw costs use the same space in every fee state (${lang})`, async ({ browser }) => {
     for (const viewport of screens) {
       const isMobile = viewport.width < 640
       const context = await browser.newContext({
@@ -105,11 +103,6 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
                   ].join(" "),
                 )
             }
-            if (process.env.A2_RESULT_SCREENSHOTS)
-              await info.attach(`${viewport.width}×${viewport.height}-${fee}`, {
-                body: await page.screenshot({ animations: "disabled" }),
-                contentType: "image/png",
-              })
           }
         } finally {
           resume.resolve()
@@ -120,7 +113,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
     }
   })
 
-test("the coin lands at the result image while the fee resolves", async ({ page }, info) => {
+test("the coin lands at the result image while the fee resolves", async ({ page }) => {
   const errors: string[] = []
   page.on("pageerror", (error) => errors.push(error.message))
   await page.setViewportSize({ width: 360, height: 664 })
@@ -178,11 +171,6 @@ test("the coin lands at the result image while the fee resolves", async ({ page 
     await expect(sheet.locator(".proof")).toHaveJSProperty("open", true)
     expect(await heights(row)).toEqual(before)
     expect(errors).toEqual([])
-    if (process.env.A2_RESULT_SCREENSHOTS)
-      await info.attach("Two-line title with provenance and ownership information", {
-        body: await page.screenshot({ animations: "disabled" }),
-        contentType: "image/png",
-      })
   } finally {
     resume.resolve()
   }

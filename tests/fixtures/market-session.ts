@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from "bun:test"
 
 import { drawDeadline, drawIntentKey, type LinkedDraw } from "../../src/edition/draw-intent"
+import type { PurchaseServices } from "../../src/gacha/purchase"
 import { purchaseView, type PurchaseState } from "../../src/gacha/purchase-view"
 import type { LoginAccount, Session } from "../../src/privy"
 import { connectedWallet, noWallet } from "../../src/wallet-access"
@@ -121,7 +122,7 @@ await mock.module("../../src/edition/pack-opening/audio-context", () => ({
 }))
 await mock.module("../../src/edition/pack-opening/opening", () => ({ playOpening() {} }))
 await mock.module("../../src/edition/purchase-source", () => ({
-  async purchaseSource() {
+  async purchaseSource({ signal }: { signal: AbortSignal }) {
     loads.push(session.user?.id)
     if (sourceFails) throw new Error("Fixture source failed")
     return {
@@ -131,15 +132,11 @@ await mock.module("../../src/edition/purchase-source", () => ({
         readIntake: async () => "open",
         readCost: async () => 3_000_000,
         canPay: async () => true,
-        async buy(request: {
-          walletOpens: () => void
-          hideWalletUI: boolean
-          canStart: () => Promise<boolean>
-        }) {
+        async buy(request: Parameters<PurchaseServices<unknown>["buy"]>[0]) {
           beforeSignature?.()
-          if (!(await request.canStart())) return "abandoned"
+          if (!(await request.canStart({ signal }))) return "abandoned"
           request.walletOpens()
-          unconfirmed.push(request.hideWalletUI)
+          unconfirmed.push(request.hideWalletUI())
           signatures.push(session.wallet.signer?.address)
           restsBeforeSigning ??= rests
           return outcome

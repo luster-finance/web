@@ -1,4 +1,5 @@
 import { emit, onceThisSession } from "./analytics/browser"
+import { SOLANA_DEVNET } from "./clusters"
 import { showOperationFailure } from "./operation-notice"
 import {
   connectedWallet,
@@ -19,7 +20,7 @@ type Identity = {
 }
 export type Session = Identity & { wallet: WalletAccess }
 type ProviderSession = Identity & { wallets: ConnectedWallet[]; onlyEmbeddedWallets?: boolean }
-export const CHAIN = "solana:devnet"
+export const CHAIN = SOLANA_DEVNET
 
 const listeners = new Set<(s: Session) => void>()
 let state: Session = {

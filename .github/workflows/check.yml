@@ -170,6 +170,7 @@ jobs:
             tests: |
               bunx playwright test purchase.preview.spec.ts result-draw-cost.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
+              bunx playwright test add-sol.preview.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: draw from another page
             server: draw-account
             browsers: chromium webkit
@@ -222,7 +223,7 @@ jobs:
           echo "BASE_URL=http://127.0.0.1:$port" >> "$GITHUB_ENV"
           nohup node e2e/serve.ts --port "$port" > "$RUNNER_TEMP/server.log" 2>&1 &
           for _ in {1..30}; do
-            curl -fsS "http://127.0.0.1:$port/api/e2e/outbound" >/dev/null && exit 0
+            curl -fsS "http://127.0.0.1:$port/api/e2e/ready" >/dev/null && exit 0
             sleep 1
           done
           echo "::error::The $SERVER Worker did not start on port $port"

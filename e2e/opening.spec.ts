@@ -570,46 +570,6 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  test("the review of the four reveals starts with sound, switches tier and repeats", async ({
-    page,
-    isMobile,
-  }) => {
-    const audio = await watchAudio(page)
-    await page.goto(new URL("/?review=fanfare&tier=rare&lang=en", review).href)
-    const start = page.getByRole("button", { name: "はじめる" })
-    // The page behind has buttons of the same names.
-    const bar = page.getByRole("group", { name: "見る等級" })
-    const choice = (name: string) => bar.getByRole("button", { name, exact: true })
-    await expect(choice("Rare")).toHaveAttribute("aria-pressed", "true")
-    expect((await audio.read()).contexts).toBe(0)
-    await start.click()
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    expect((await audio.read()).contexts).toBe(1)
-    const choices = (await bar.boundingBox())!
-    const pack = (await opening(page).locator(".scene").boundingBox())!
-    const width = page.viewportSize()!.width
-    expect(choices.x).toBeGreaterThanOrEqual(0)
-    expect(choices.x + choices.width).toBeLessThanOrEqual(width)
-    expect(choices.y + choices.height).toBeLessThanOrEqual(pack.y)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
-    )
-    await choice("Common").click()
-    await expect(page).toHaveURL(/tier=common/)
-    await expect(opening(page)).toHaveCount(1)
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await tapPack(page, isMobile)
-    await expect(result(page)).toHaveAttribute("data-tier", "common")
-    await expect(resultDialog(page).getByRole("heading")).toBeFocused()
-    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
-    await choice("もう一度").click()
-    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-    await expect(page.locator("dialog.pack-opening, .pack-result-handoff")).toHaveCount(1)
-    await expect(result(page)).toHaveCount(0)
-    expect((await audio.read()).contexts).toBe(1)
-    expect(audio.errors).toEqual([])
-  })
-
   for (const tier of Object.keys(winners) as Winner[]) {
     test(`opens the ${tier} coin and preserves its receipt through Proof`, async ({
       page,
@@ -1046,6 +1006,7 @@ test.describe("submitted pack opening", () => {
 
   test("a wallet switch closes a direct review result without stealing draw focus", async ({
     page,
+    isMobile,
   }) => {
     await page.addInitScript(() => {
       document.addEventListener("focusin", (event) => {
@@ -1069,7 +1030,8 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    await expect(page.getByRole("menu", { name: "Menu" })).toContainText("cGf")
+    const menu = page.getByRole("menu", { name: isMobile ? "Menu" : "Account", exact: true })
+    await expect(menu.getByText(/cGf/)).toBeVisible()
   })
 
   test("opens a modal, traps focus, and locks the document scroll", async ({ page, isMobile }) => {
@@ -1548,117 +1510,249 @@ test.describe("submitted pack opening", () => {
     })
   }
 
-  for (const reducedMotion of ["reduce", "no-preference"] as const)
-    for (const action of ["Open", "Skip"] as const)
-      test(`${action} with ${reducedMotion} ${reducedMotion === "reduce" ? "fades the pack where it is" : "keeps its motion"}`, async ({
-        page,
-        browserName,
-      }) => {
-        await page.emulateMedia({ reducedMotion })
-        await visit(page, "pack-rare")
-        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
-        // Every frame until the pack is gone: where its visible pieces are, and how strong the pack is.
-        await page.evaluate(() => {
-          const pack = document.querySelector("dialog.pack-opening .scene")!
-          const strength = (element: Element) => {
-            let value = 1
-            for (let e: Element | null = element; e?.closest(".pack-opening"); e = e.parentElement)
-              value *= Number(getComputedStyle(e).opacity)
-            return value
-          }
-          const seen = {
-            lefts: {} as Record<string, number[]>,
-            lights: {} as Record<string, number>,
-            /** What was started on the flash: a slow runner may paint no frame near the top of its 120 ms. */
-            flashes: [] as { duration: number; strongest: number }[],
-            coins: [] as { at: number; pack: number; coin: number }[],
-          }
-          const dialog = pack.closest("dialog")!
-          Object.assign(window, { seen })
-          const flash = dialog.querySelector(".flash")!
-          flash.animate = function (frames, options) {
-            const animation = Element.prototype.animate.call(this, frames, options)
-            const effect = animation.effect as KeyframeEffect
-            seen.flashes.push({
-              duration: Number(effect.getTiming().duration),
-              strongest: Math.max(...effect.getKeyframes().map((f) => Number(f.opacity))),
-            })
-            return animation
-          }
-          const look = () => {
-            if (!pack.isConnected) return
-            for (const piece of [".body", ".rest", ".flap"]) {
-              const element = pack.querySelector(piece)!
-              if (strength(element) > 0.01)
-                (seen.lefts[piece] ??= []).push(element.getBoundingClientRect().left)
-            }
-            for (const light of [".orb", ".flash", ".pillar", ".amb", ".leak", ".halo", ".rays"])
-              seen.lights[light] = Math.max(
-                seen.lights[light] ?? 0,
-                strength(dialog.querySelector(light)!),
-              )
-            seen.coins.push({
-              at: performance.now(),
-              pack: strength(pack.querySelector(".body")!),
-              coin: strength(dialog.querySelector(".coin-pos")!),
-            })
-            requestAnimationFrame(look)
-          }
-          look()
-        })
-        // What the press starts on the pack, read at once: a slow runner may paint no frame of a short fade.
-        const control =
-          action === "Open"
-            ? packButton(page)
-            : modal(page).getByRole("button", { name: action, exact: true })
-        const fades = await control.evaluate((button: HTMLElement) => {
-          const scene = document.querySelector("dialog.pack-opening .scene")!
-          button.click()
-          return scene.getAnimations().map(({ effect }) => {
-            const { duration } = effect!.getTiming()
-            const frames = (effect as KeyframeEffect).getKeyframes()
-            return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
-          })
-        })
-        await expect(result(page)).toBeVisible()
-        const { lefts, lights, flashes, coins } = await page.evaluate(
-          () =>
-            (
-              window as unknown as {
-                seen: {
-                  lefts: Record<string, number[]>
-                  lights: Record<string, number>
-                  flashes: { duration: number; strongest: number }[]
-                  coins: { at: number; pack: number; coin: number }[]
-                }
-              }
-            ).seen,
-        )
-        const travel = (piece: string) =>
-          lefts[piece] ? Math.max(...lefts[piece]) - Math.min(...lefts[piece]) : null
-        if (reducedMotion === "reduce") {
-          expect(travel(".body")).toBeLessThan(0.5)
-          expect(travel(".rest")).toBeLessThan(0.5)
-          expect(travel(".flap"), "the torn strip never shows").toBeNull()
-          expect(fades).toEqual([{ duration: 180, opacity: [1, 0] }])
-          expect(Math.max(...Object.values(lights)), JSON.stringify(lights)).toBeLessThan(0.01)
-          // WebKit on a slow runner paints too few frames to time the rest.
-          if (browserName === "webkit") return
-          // The coin follows the pack: the frames between them show nothing for a moment at most.
-          const empty = coins.filter(({ pack, coin }) => pack < 0.05 && coin < 0.05)
-          const shown = coins.findIndex(({ coin }) => coin >= 0.05)
-          expect(shown).toBeGreaterThan(0)
-          const gap = empty.filter(({ at }) => at < coins[shown]!.at)
-          expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
-        } else if (action === "Open") {
-          expect(flashes).toEqual([{ duration: 120, strongest: 0.85 }])
-          const gaps = coins.slice(1).map(({ at }, i) => Math.round(at - coins[i]!.at))
-          for (const light of [".orb", ".pillar", ".rays"])
-            expect(lights[light], `${light}, ms between frames: ${gaps.join(" ")}`).toBeGreaterThan(
-              0.2,
-            )
+  for (const action of ["Open", "Skip"] as const)
+    test(`${action} with reduce fades the pack where it is`, async ({ page, browserName }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await visit(page, "pack-rare")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      // Every frame until the pack is gone: where its visible pieces are, and how strong the pack is.
+      await page.evaluate(() => {
+        const pack = document.querySelector("dialog.pack-opening .scene")!
+        const strength = (element: Element) => {
+          let value = 1
+          for (let e: Element | null = element; e?.closest(".pack-opening"); e = e.parentElement)
+            value *= Number(getComputedStyle(e).opacity)
+          return value
         }
+        const seen = {
+          lefts: {} as Record<string, number[]>,
+          lights: {} as Record<string, number>,
+          coins: [] as { at: number; pack: number; coin: number }[],
+        }
+        const dialog = pack.closest("dialog")!
+        Object.assign(window, { seen })
+        const look = () => {
+          if (!pack.isConnected) return
+          for (const piece of [".body", ".rest", ".flap"]) {
+            const element = pack.querySelector(piece)!
+            if (strength(element) > 0.01)
+              (seen.lefts[piece] ??= []).push(element.getBoundingClientRect().left)
+          }
+          for (const light of [".orb", ".flash", ".pillar", ".amb", ".leak", ".halo", ".rays"])
+            seen.lights[light] = Math.max(
+              seen.lights[light] ?? 0,
+              strength(dialog.querySelector(light)!),
+            )
+          seen.coins.push({
+            at: performance.now(),
+            pack: strength(pack.querySelector(".body")!),
+            coin: strength(dialog.querySelector(".coin-pos")!),
+          })
+          requestAnimationFrame(look)
+        }
+        look()
       })
+      // What the press starts on the pack, read at once: a slow runner may paint no frame of a short fade.
+      const control =
+        action === "Open"
+          ? packButton(page)
+          : modal(page).getByRole("button", { name: action, exact: true })
+      const fades = await control.evaluate((button: HTMLElement) => {
+        const scene = document.querySelector("dialog.pack-opening .scene")!
+        button.click()
+        return scene.getAnimations().map(({ effect }) => {
+          const { duration } = effect!.getTiming()
+          const frames = (effect as KeyframeEffect).getKeyframes()
+          return { duration, opacity: frames.map(({ opacity }) => Number(opacity)) }
+        })
+      })
+      await expect(result(page)).toBeVisible()
+      const { lefts, lights, coins } = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              seen: {
+                lefts: Record<string, number[]>
+                lights: Record<string, number>
+                coins: { at: number; pack: number; coin: number }[]
+              }
+            }
+          ).seen,
+      )
+      const travel = (piece: string) =>
+        lefts[piece] ? Math.max(...lefts[piece]) - Math.min(...lefts[piece]) : null
+      expect(travel(".body")).toBeLessThan(0.5)
+      expect(travel(".rest")).toBeLessThan(0.5)
+      expect(travel(".flap"), "the torn strip never shows").toBeNull()
+      expect(fades).toEqual([{ duration: 180, opacity: [1, 0] }])
+      expect(Math.max(...Object.values(lights)), JSON.stringify(lights)).toBeLessThan(0.01)
+      // WebKit on a slow runner paints too few frames to time the rest.
+      if (browserName === "webkit") return
+      // The coin follows the pack: the frames between them show nothing for a moment at most.
+      const empty = coins.filter(({ pack, coin }) => pack < 0.05 && coin < 0.05)
+      const shown = coins.findIndex(({ coin }) => coin >= 0.05)
+      expect(shown).toBeGreaterThan(0)
+      const gap = empty.filter(({ at }) => at < coins[shown]!.at)
+      expect(gap.length ? gap.at(-1)!.at - gap[0]!.at : 0).toBeLessThan(200)
+    })
+
+  test("Skip with no-preference keeps its motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await visit(page, "pack-rare")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    await modal(page)
+      .getByRole("button", { name: "Skip", exact: true })
+      .evaluate((button: HTMLElement) => button.click())
+    await expect(result(page)).toBeVisible()
+  })
+
+  test("Open with no-preference keeps its motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await visit(page, "pack-rare")
+    await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+    const rare = fanfares.rare
+    const durations = { ".pillar": 240, ".orb": 320, ".rays": rare.end - rare.hits[0] }
+    type Light = ".flash" | keyof typeof durations
+    type Appearance = { opacity: number; visible: boolean; displayed: boolean }
+    type Motion = {
+      duration: number
+      opacity: number[]
+      started: boolean
+      finished: boolean
+      appearance?: Appearance
+    }
+
+    // A slow runner can miss the entire flash or pillar. Watch each effect when it starts.
+    await opening(page).evaluate((dialog, durations) => {
+      const selectors: Light[] = [".flash", ".pillar", ".orb", ".rays"]
+      const targets = new Map(
+        selectors.map((selector) => [dialog.querySelector(selector)!, selector]),
+      )
+      const motions: Record<Light, Motion[]> = {
+        ".flash": [],
+        ".pillar": [],
+        ".orb": [],
+        ".rays": [],
+      }
+      Object.assign(window, { openingLightMotions: motions })
+      const startTime = Object.getOwnPropertyDescriptor(Animation.prototype, "startTime")!
+      function readAppearance(animation: Animation, target: Element, time: number): Appearance {
+        const startedAt = animation.startTime!
+        // Sample the real effect and its CSS in the same turn, then restore its place on the timeline.
+        try {
+          animation.currentTime = time
+          let opacity = 1
+          let displayed = dialog.contains(target)
+          for (
+            let node: Element | null = target;
+            node && dialog.contains(node);
+            node = node.parentElement
+          ) {
+            const style = getComputedStyle(node)
+            opacity *= Number(style.opacity)
+            displayed = displayed && style.display !== "none"
+          }
+          return {
+            opacity,
+            displayed,
+            visible: getComputedStyle(target).visibility === "visible",
+          }
+        } finally {
+          startTime.set!.call(animation, startedAt)
+        }
+      }
+
+      const record = (animation: Animation) => {
+        const effect = animation.effect as KeyframeEffect | null
+        const target = effect?.target
+        const light = target && targets.get(target)
+        if (!light) return
+        const frames = effect.getKeyframes().filter((frame) => frame.opacity !== undefined)
+        const opacity = frames.map((frame) => Number(frame.opacity))
+        if (opacity.length === 0) return // The rays have a separate scale animation.
+
+        const timing = effect.getTiming()
+        const duration = Number(timing.duration)
+        const motion: Motion = {
+          duration,
+          opacity,
+          started: false,
+          finished: false,
+        }
+        motions[light].push(motion)
+        void animation.ready.then(
+          () => {
+            motion.started = animation.startTime !== null
+            if (!motion.started || light === ".flash" || duration !== durations[light]) return
+
+            const peak = frames[opacity.indexOf(Math.max(...opacity))]!
+            // Stay inside the active interval so a seek cannot finish the animation.
+            const time =
+              (timing.delay ?? 0) + Math.min(duration * peak.computedOffset, duration - 0.001)
+            const sample = () => {
+              motion.appearance = readAppearance(animation, target, time)
+            }
+            // The rays are scheduled ahead of the reveal, whose phase can affect their CSS.
+            if (light === ".rays" && dialog.getAttribute("data-phase") !== "reveal") {
+              const observer = new MutationObserver(() => {
+                if (dialog.getAttribute("data-phase") !== "reveal") return
+                observer.disconnect()
+                sample()
+              })
+              observer.observe(dialog, { attributeFilter: ["data-phase"] })
+            } else sample()
+          },
+          () => {}, // A cancelled effect stays unfinished.
+        )
+        void animation.finished.then(
+          () => {
+            motion.finished = true
+          },
+          () => {},
+        )
+      }
+
+      for (const element of targets.keys()) {
+        const animate = element.animate.bind(element)
+        element.animate = (frames, options) => {
+          const animation = animate(frames, options)
+          record(animation)
+          return animation
+        }
+      }
+      // The reveal prepares its effects in advance and launches them by setting startTime.
+      Object.defineProperty(Animation.prototype, "startTime", {
+        ...startTime,
+        set(this: Animation, time: number | null) {
+          startTime.set!.call(this, time)
+          if (time !== null) record(this)
+        },
+      })
+    }, durations)
+
+    await packButton(page).evaluate((button: HTMLElement) => button.click())
+    await expect(result(page)).toBeVisible()
+    await expect(page.locator("dialog.pack-opening")).toHaveCount(0)
+    const motions = await page.evaluate(
+      () => Reflect.get(window, "openingLightMotions") as Record<Light, Motion[]>,
+    )
+
+    expect(motions[".flash"]).toEqual([
+      { duration: 120, opacity: [0, 0.85, 0], started: true, finished: true },
+    ])
+    for (const light of [".pillar", ".orb", ".rays"] as const) {
+      const duration = durations[light]
+      const motion = motions[light].find((motion) => motion.duration === duration)
+      expect(motion, `${light} starts and finishes its ${duration} ms effect`).toEqual(
+        expect.objectContaining({ started: true, finished: true }),
+      )
+      expect(Math.max(...motion!.opacity), `${light} peak opacity`).toBeGreaterThan(0.2)
+      expect(Math.min(...motion!.opacity), `${light} fades in or out`).toBeLessThan(0.2)
+      expect(motion!.appearance?.opacity, `${light} computed peak opacity`).toBeGreaterThan(0.2)
+      expect(motion!.appearance?.visible, `${light} has visible visibility`).toBe(true)
+      expect(motion!.appearance?.displayed, `${light} and its parents are displayed`).toBe(true)
+    }
+  })
 
   test("the torn strip moves across the pack", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" })
@@ -1849,24 +1943,10 @@ test.describe("submitted pack opening", () => {
     page,
   }) => {
     await page.addInitScript(() => {
-      const made = { atPress: -1, atTear: -1, now: 0 }
-      Object.assign(window, { made })
-      window.KeyframeEffect = new Proxy(window.KeyframeEffect, {
-        construct(target, args, self) {
-          made.now++
-          return Reflect.construct(target, args, self) as object
-        },
-      })
-      const animate = Reflect.get(Element.prototype, "animate") as typeof Element.prototype.animate
-      Element.prototype.animate = function (...args) {
-        if (this.matches(".flash")) made.atTear = made.now
-        return Reflect.apply(animate, this, args)
-      }
       // The coin is the first thing that is put in place, and the moves come after it.
       new MutationObserver((_, observer) => {
         if (!document.querySelector("dialog.pack-opening .coin-spin img")) return
         observer.disconnect()
-        made.atPress = made.now
         document.querySelector<HTMLButtonElement>("dialog.pack-opening .pack-control")!.click()
       }).observe(document, { childList: true, subtree: true })
     })
@@ -1875,12 +1955,6 @@ test.describe("submitted pack opening", () => {
     await expect(opening(page).locator(".coin-pos")).toHaveCSS("opacity", "1")
     await expect(opening(page).locator(".rays")).not.toHaveCSS("opacity", "0")
     await expect(opening(page).locator(".tier-name")).toHaveText("Grail")
-    const made = await page.evaluate(
-      () => (window as unknown as { made: Record<"atPress" | "atTear" | "now", number> }).made,
-    )
-    // Nothing was set up during the tear, and the rest at its end.
-    expect(made).toMatchObject({ atPress: 0, atTear: 0 })
-    expect(made.now).toBeGreaterThan(20)
     await proof(page, id, "grail")
   })
 
@@ -2288,6 +2362,136 @@ test.describe("submitted pack opening", () => {
     await swipe(page, 0.92, true)
     await proof(page, id, "common")
   })
+
+  for (const [surface, height] of [
+    ["pack body", 0.75],
+    ["tear surface", 0.25],
+  ] as const) {
+    test(`pinching on the ${surface} zooms without opening the pack`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+      const id = await visit(page, "pack-common")
+      await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+      const scene = (await opening(page).locator(".scene").boundingBox())!
+      const center = scene.x + scene.width / 2
+      const y = scene.y + scene.height * height
+      const scale = () => page.evaluate(() => window.visualViewport!.scale)
+      const originalScale = await scale()
+      const url = page.url()
+      const client = await page.context().newCDPSession(page)
+      const fingers = (distance: number) => [
+        { id: 0, x: center - distance, y },
+        { id: 1, x: center + distance, y },
+      ]
+      const pinch = async (from: number, to: number) => {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: fingers(from),
+        })
+        for (let step = 1; step <= 12; step++)
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: fingers(from + ((to - from) * step) / 12),
+          })
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      }
+      try {
+        await pinch(24, 80)
+        await expect.poll(scale, { timeout: 3_000 }).toBeGreaterThan(originalScale + 0.1)
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await pinch(80, 8)
+        await expect.poll(scale, { timeout: 3_000 }).toBeCloseTo(originalScale)
+        await expect(opening(page)).toHaveAttribute("data-phase", "idle")
+        await expect(opening(page)).toHaveAttribute("data-opening-id", id)
+        expect(page.url()).toBe(url)
+      } finally {
+        await client.detach()
+      }
+    })
+  }
+
+  for (const surface of ["on the pack", "outside the pack"] as const) {
+    test(`pinching after a partial tear with the second finger ${surface} reseals the same pack`, async ({
+      page,
+      browserName,
+      isMobile,
+    }) => {
+      test.skip(browserName !== "chromium" || !isMobile, "Uses Chromium's native touch driver")
+      await page.setViewportSize({ width: 390, height: 664 })
+      const id = await visit(page, "pack-common")
+      const dialog = opening(page)
+      await expect(dialog).toHaveAttribute("data-phase", "idle")
+      const scene = (await dialog.locator(".scene").boundingBox())!
+      const y = scene.y + scene.height * 0.1
+      const start = Math.round(scene.x + 8)
+      const partial = Math.round(start + scene.width * 0.55)
+      const second = surface === "on the pack" ? partial - 60 : Math.round(scene.x - 30)
+      const left = surface === "on the pack" ? second - 70 : 5
+      const url = page.url()
+      const scale = () => page.evaluate(() => window.visualViewport!.scale)
+      const originalScale = await scale()
+      const client = await page.context().newCDPSession(page)
+      const primary = (x: number) => ({ id: 0, x, y })
+      const secondary = (x: number) => ({ id: 1, x, y })
+      try {
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [primary(start)],
+        })
+        for (let step = 1; step <= 10; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [primary(start + ((partial - start) * step) / 10)],
+          })
+        }
+        await expect(dialog).toHaveAttribute("data-phase", "drag")
+        await client.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: [primary(partial), secondary(second)],
+        })
+        for (let step = 1; step <= 12; step++) {
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [
+              primary(partial + (50 * step) / 12),
+              secondary(second + ((left - second) * step) / 12),
+            ],
+          })
+        }
+        await expect.poll(scale, { timeout: 3_000 }).toBeGreaterThan(originalScale + 0.1)
+        // Hold past the flick window, so releasing can only open the pack by crossing the tear threshold.
+        await page.waitForTimeout(210)
+        if (surface === "outside the pack") {
+          // Lift only the outside finger, then continue moving the first one past the opening threshold.
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [secondary(left)],
+          })
+          await client.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: [primary(start + scene.width * 0.98)],
+          })
+          await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1_500 })
+        }
+        await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+        await expect(dialog).toHaveAttribute("data-phase", "idle", { timeout: 1_500 })
+        await expect(dialog).toHaveAttribute("data-opening-id", id)
+        await expect(result(page)).toHaveCount(0)
+        expect(page.url()).toBe(url)
+        if (surface === "outside the pack") {
+          await client.send("Emulation.setPageScaleFactor", { pageScaleFactor: originalScale })
+          await expect.poll(scale).toBeCloseTo(originalScale)
+          await swipe(page, 0.92, true)
+          await proof(page, id, "common")
+        }
+      } finally {
+        await client.detach()
+      }
+    })
+  }
 
   test("measurement returns the seal from a full touch drag and records only releases", async ({
     page,

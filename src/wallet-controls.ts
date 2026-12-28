@@ -7,16 +7,18 @@ import {
   rememberDrawAccount,
   rememberLinkedDrawWallet,
   rememberTabAccount,
+  tabAccountKey,
 } from "./edition/draw-intent"
 import {
   drawIntentSettings,
   installFreeDrawIntent,
   primeLinkedDrawAudio,
   restLinkedDrawAudio,
+  type ObservedDrawAccount,
 } from "./edition/free-draw-intent"
 import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
-import { noPress } from "./menu-press"
+import { noPress, openingAccount } from "./menu-press"
 import { mountPrivy, onSession, session } from "./privy"
 import type { PageId } from "./routes"
 import { rememberSession } from "./session-hint"
@@ -24,9 +26,27 @@ import { h } from "./ui"
 import { warmIndex } from "./v3/api"
 import { walletScope } from "./wallet-scope"
 
+function lastTabAccount() {
+  try {
+    return JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null") ?? undefined
+  } catch {}
+}
+
+function readDrawAccount(account = walletScope()): ObservedDrawAccount {
+  const { ready, authenticated, user, wallet } = session()
+  if (!ready) return
+  if (!authenticated) return null
+  if (account) return account
+  if (user?.id) {
+    const address = wallet.kind === "unselected" || wallet.kind === "creating" ? null : undefined
+    return { user: user.id, address }
+  }
+}
+
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  openingAccount(lastTabAccount())
   let buyerId: string | null | undefined
   // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
   const stopSession = onSession(({ ready, authenticated, user }) => {
@@ -38,8 +58,11 @@ export function mountShellControls() {
     buyerId = nextBuyerId
     rememberSession(authenticated)
     const account = walletScope()
-    rememberTabAccount(
-      account ?? (authenticated ? { user: user?.id ?? null, address: null } : null),
+    const tabAccount = account ?? (authenticated ? { user: user?.id ?? null, address: null } : null)
+    openingAccount(tabAccount)
+    rememberTabAccount(tabAccount)
+    document.dispatchEvent(
+      new CustomEvent("luster-draw-account", { detail: readDrawAccount(account) }),
     )
     if (account) rememberLinkedDrawWallet(account)
     if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
@@ -48,15 +71,9 @@ export function mountShellControls() {
   const stopDraw = installFreeDrawIntent(
     drawIntentSettings,
     () => {
-      const { ready, authenticated, user, wallet } = session()
-      if (!ready) return
-      if (!authenticated) return null
-      return (
-        walletScope() ??
-        ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
-          ? { user: user.id, address: null }
-          : undefined)
-      )
+      const account = readDrawAccount()
+      if (account && account.address === undefined) return
+      return account
     },
     shownDrawAmounts,
   )

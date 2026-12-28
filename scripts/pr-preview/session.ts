@@ -16,6 +16,7 @@ const anonymous: Session = {
   user: null,
   wallet: noWallet,
 }
+const buyer = { id: "preview-buyer", email: null }
 const wallet = connectedWallet(fixtureWallet, "Simulated wallet")
 const disconnected: WalletAccess = { kind: "disconnected", account: wallet, signer: null }
 const connected: WalletAccess = { kind: "connected", account: wallet, signer: wallet }
@@ -30,10 +31,19 @@ function publish(access: WalletAccess) {
 }
 
 const current = (): Session => {
-  if (fixture) return { ...anonymous, authenticated: true, wallet: fixture }
+  if (fixture) return { ...anonymous, authenticated: true, user: buyer, wallet: fixture }
   const query = new URLSearchParams(location.search)
   return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
-    ? { ...anonymous, authenticated: true, wallet: connected }
+    ? {
+        ...anonymous,
+        authenticated: true,
+        user: buyer,
+        wallet:
+          ["email", "google"].includes(query.get("login") ?? "") &&
+          query.get("wallet") !== "external"
+            ? { ...connected, account: { ...wallet, client: "privy" } }
+            : connected,
+      }
     : anonymous
 }
 

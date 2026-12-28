@@ -16,14 +16,7 @@ import type { Asset, Inventory } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import {
-  invalidateBalance,
-  openDeposit,
-  readBalance,
-  solAmount,
-  solBalance,
-  walletBalance,
-} from "./deposit"
+import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
 import { balanceForDraw } from "./draw-balance"
 import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
@@ -148,18 +141,15 @@ export default function profile(signal: AbortSignal) {
   let walletCard:
     | { balance: HTMLSpanElement; add: HTMLButtonElement; draw: HTMLAnchorElement }
     | undefined
-  /** The wallet whose balance read failed. Its card says so until a later read answers. */
-  let unreadable: ReturnType<typeof walletScope> = null
   const paintBalance = () => {
     if (!walletCard) return
     const { balance, add, draw } = walletCard
     const value = walletBalance()
-    if (value !== null) unreadable = null
-    const failed = value === null && unreadable === scope
-    const loading = value === null && !failed
-    const addFirst = value !== null && needed !== undefined && value < needed
+    const failed = value === null
+    const loading = value === undefined
+    const addFirst = value != null && needed !== undefined && value < needed
     const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
-    const rounded = solBalance(value)
+    const rounded = solBalance(value ?? null)
     const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
     setText(balance, loading ? "0.0000 SOL" : display)
@@ -197,6 +187,7 @@ export default function profile(signal: AbortSignal) {
       reconnectButton = h("button", {
         type: "button",
         className: "btn btn-primary",
+        dataset: { profileReconnect: "" },
         onclick: () => void reconnect(),
       })
       reconnectStatus = h("p", { className: "sr-only", role: "status" })
@@ -471,7 +462,6 @@ export default function profile(signal: AbortSignal) {
       historySheet = null
       polling?.abort()
       schedule = undefined
-      unreadable = null
       unopened = undefined
       coins = { page: 1, list: "loading" }
       start()
@@ -536,13 +526,7 @@ export default function profile(signal: AbortSignal) {
       .then(() => {
         if (scope === next) recheckUnopened()
       })
-    void readBalance(next.address).catch(() => {
-      if (signal.aborted || walletScope() !== next) return
-      unreadable = next
-      // An earlier answer no longer counts, and the next one is announced even if it is the same.
-      invalidateBalance(next.address)
-      paintBalance()
-    })
+    void readBalance(next.address, true, { signal }).catch(() => {})
   })
   signal.addEventListener(
     "abort",

@@ -17,17 +17,20 @@ import { dirname, join } from "node:path"
 
 import { fetchBranches, isOnBranch } from "./branches.ts"
 import {
+  dataProblem,
   label,
   parsePlan,
   playwrightArgs,
   problems,
   readReport,
   renderSummary,
+  server,
   sides,
   type Plan,
   type Round,
   type Side,
   type State,
+  type Stock,
 } from "./plan.ts"
 
 const root = process.env.COMPARE_DIR
@@ -62,8 +65,25 @@ function prepare() {
   ])
     if (run(at("repo"), "git", ["worktree", "add", "--quiet", "--detach", at(dir), sha]) !== 0)
       throw new Error(`${sha}を展開できませんでした`)
+  requireData()
   for (const spec of plan.specs)
     if (!existsSync(at("tests", "e2e", spec))) throw new Error(`候補にe2e/${spec}がありません`)
+}
+
+function requireData(stock?: Record<Side, Stock>) {
+  const has = (side: Side) => existsSync(at(side, server))
+  const problem = dataProblem({ base: has("base"), candidate: has("candidate") }, stock)
+  if (problem) throw new Error(problem)
+}
+
+async function readStock(side: Side): Promise<Stock> {
+  const read = (path: string) => fetch(origin(side) + path)
+  const [outbound, inventory] = [
+    await read("/api/e2e/outbound"),
+    await read("/api/v3/inventory?limit=1"),
+  ]
+  const { total = 0 } = inventory.ok ? ((await inventory.json()) as { total?: number }) : {}
+  return { fixed: outbound.ok, coins: total }
 }
 
 function build(plan: Plan) {
@@ -98,19 +118,15 @@ const isUp = (side: Side, plan: Plan) =>
 
 async function start(side: Side, plan: Plan) {
   const log = openSync(at(`${side}.log`), "w")
-  const server = spawn(
-    "node",
-    [
-      ...["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1"],
-      ...["--port", String(ports[side]), "--strictPort"],
-    ],
-    { cwd: at(side), stdio: ["ignore", log, log] },
-  )
+  const child = spawn("node", [server, "--port", String(ports[side])], {
+    cwd: at(side),
+    stdio: ["ignore", log, log],
+  })
   for (let second = 0; second < 30; second++) {
-    if (await isUp(side, plan)) return server
+    if (await isUp(side, plan)) return child
     await Bun.sleep(1000)
   }
-  server.kill()
+  child.kill()
   console.log(readFileSync(at(`${side}.log`), "utf8").slice(-4000))
   throw new Error(`${label[side]}のサーバーが起動しませんでした`)
 }
@@ -122,19 +138,31 @@ const views = [
 
 async function shoot(plan: Plan) {
   if (!plan.paths.length) return
-  const playwright: typeof import("@playwright/test") = createRequire(at("tests", "package.json"))(
-    "@playwright/test",
-  )
+  const require = createRequire(at("tests", "package.json"))
+  const playwright: typeof import("@playwright/test") = require("@playwright/test")
+  const { answer }: typeof import("../../e2e/outside.ts") = require("./e2e/outside.ts")
   const browser = await playwright[plan.browsers[0]].launch()
   for (const [index, path] of plan.paths.entries())
     for (const { view, name, viewport, isMobile } of views)
       for (const side of sides) {
         const file = `${index + 1}-${name}-${side}.jpg`
         const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile })
+        // The page's own outside requests get the tests' fixed answers, or none.
+        await context.route(
+          (url) => url.origin !== origin(side),
+          async (route) => {
+            const request = route.request()
+            const url = new URL(request.url())
+            const found = answer(request.method(), url, request.postData() ?? "")
+            await (found
+              ? route.fulfill({ contentType: found.type, body: found.body })
+              : route.abort())
+          },
+        )
         const page = await context.newPage()
         try {
           const response = await page.goto(origin(side) + path, { timeout: 30_000 })
-          // Live requests may never settle; what is on screen after ten seconds is good enough.
+          // Some requests may never settle; what is on screen after ten seconds is good enough.
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {})
           await page.screenshot({
             path: at("out", file),
@@ -175,6 +203,7 @@ async function measure(plan: Plan) {
   const servers: ChildProcess[] = []
   try {
     for (const side of sides) servers.push(await start(side, plan))
+    requireData({ base: await readStock("base"), candidate: await readStock("candidate") })
     await shoot(plan)
     for (let round = 1; round <= plan.rounds; round++)
       for (const side of sides) {
@@ -189,7 +218,7 @@ async function measure(plan: Plan) {
         )
       }
   } finally {
-    for (const server of servers) server.kill()
+    for (const child of servers) child.kill()
   }
 }
 

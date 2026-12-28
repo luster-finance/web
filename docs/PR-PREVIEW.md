@@ -103,6 +103,11 @@ The list also opens the result's expanded Proof with `?draw-proof=checking`,
 POST requests, including quote requests, return 405. The one exception is `/api/design-rpc`, a fixture that
 answers the sample wallet's balance.
 
+Use `/?purchase=ready&balance=empty&login=email&lang=en` to review Add SOL from the Account menu or from Draw now.
+The sheet uses the sample Luster wallet and shares its balance fixture with the purchase panel. Choose the Faucet
+guide to inspect the official link. Replace `login=email` with `wallet=external` to see the external-wallet
+notice and the return action in the same sheet.
+
 Install the announcement workflow and its script on the default branch. Port the read-only build
 workflow, preview config and build mode to active release branches. The announcement discovers
 open PRs for the build's head branch, including those targeting a release.

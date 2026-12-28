@@ -1,7 +1,7 @@
 // Stands in for src/edition/purchase-source.ts in the review builds (vite.config.ts): sample data and a simulated
 // wallet. It never calls an RPC or signs.
 import { readBalance } from "../../src/edition/deposit"
-import { balanceForDraw, networkCost } from "../../src/edition/draw-balance"
+import { drawFunding, networkCost } from "../../src/edition/draw-balance"
 import { openResultSheet } from "../../src/edition/machine"
 import { purchaseResultCard } from "../../src/edition/purchase-result"
 import type { PurchaseSource, PurchaseSourceOptions } from "../../src/edition/purchase-source"
@@ -11,6 +11,7 @@ import type { BlockCheck } from "../../src/gacha/block-check"
 import { drawPrice } from "../../src/gacha/draw-price"
 import type { PurchaseServices } from "../../src/gacha/purchase"
 import type { PurchaseRecord, SavedPurchase } from "../../src/gacha/purchase-record"
+import { beforeSigning } from "../../src/gacha/purchase-rpc"
 import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha/purchase-view"
 import { h } from "../../src/ui"
 import { onlyEmbeddedWallets } from "../../src/wallet-access"
@@ -218,20 +219,30 @@ function sampleServices(
       if (chain.cost === null) return unavailable()
       return chain.cost + (fee === "raised" && pressed ? 500_000 : 0)
     },
-    async canPay() {
+    async canPay(cost) {
       const balance = await readBalance(buyer, false)
       if (balance === null) throw new Error("The sample wallet changed")
-      return balance >= balanceForDraw(price, await networkCost())
+      return drawFunding(balance, price, { ...(await networkCost()), cost })
     },
     embeddedSession,
-    async buy({ walletOpens, signed, submitted, hideWalletUI }) {
+    async buy({ deadline, canStart, walletOpens, signed, submitted, hideWalletUI }) {
       await after(600)
+      try {
+        if (
+          !(await beforeSigning(deadline - performance.now(), signal, async ({ signal }) =>
+            canStart({ signal }),
+          ))
+        )
+          return "abandoned"
+      } catch {
+        return "unprepared"
+      }
       if (ending === "unprepared") return "unprepared"
       walletOpens()
       signatures++
       count()
       // The page decides by the amounts on screen and src/privy.ts by the sign-in, here as in the real purchase.
-      const confirms = !hideWalletUI || !embeddedSession()
+      const confirms = !hideWalletUI() || !embeddedSession()
       if (confirms && !(await approve(paid, signal)))
         return external ? "walletDidNotSign" : "cancelled"
       if (ending === "wallet-error") return external ? "walletDidNotSign" : "unprepared"

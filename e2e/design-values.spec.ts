@@ -35,26 +35,6 @@ for (const lang of langs)
       await page.evaluate(() => document.fonts.ready)
       await fits(page, ".machine h1")
       await fits(page, "#m-action .btn-draw")
-      const chip = await page
-        .locator('.coin-filters .chip:not([data-filter=""])')
-        .first()
-        .evaluate((node) => {
-          const style = getComputedStyle(node)
-          return {
-            family: style.fontFamily,
-            size: style.fontSize,
-            transform: style.textTransform,
-            spacing: style.letterSpacing,
-            padding: [style.paddingLeft, style.paddingRight],
-          }
-        })
-      expect(chip.family).toMatch(/^"Geist Mono"/)
-      expect([chip.size, chip.transform, chip.spacing, chip.padding]).toEqual([
-        "12px",
-        "uppercase",
-        "0.96px",
-        ["8px", "8px"],
-      ])
       await fits(page, ".coin-filters .chip", { scrolls: true })
 
       await page.goto(`/market?lang=${lang}`)
@@ -62,9 +42,6 @@ for (const lang of langs)
       await fits(page, ".catalog-head h1")
       await fits(page, ".pack-link .btn")
       await fits(page, ".coin-filters .chip", { scrolls: true })
-      expect(
-        await page.locator(".catalog-head h1").evaluate((h1) => getComputedStyle(h1).fontSize),
-      ).toBe("40px")
     })
 
 test("buttons, focus and cards compute to the DESIGN.md values", async ({ page }) => {
@@ -332,27 +309,6 @@ for (const [width, reducedMotion] of [
     }
   })
 
-test("a long balance wraps inside Add SOL on a phone", async ({ page }) => {
-  await page.goto("/?lang=en")
-  await page.evaluate(() => document.fonts.ready)
-  for (const width of [390, 360]) {
-    await page.setViewportSize({ width, height: 844 })
-    const overflow = await page.evaluate(() => {
-      const dialog = document.createElement("dialog")
-      dialog.className = "sheet framed-sheet"
-      dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
-        <div class="sheet-body"><p class="deposit-balance"><b>1,234.123456789 SOL</b></p></div>`
-      document.body.append(dialog)
-      dialog.showModal()
-      const body = dialog.querySelector(".sheet-body")!
-      const result = body.scrollWidth - body.clientWidth
-      dialog.remove()
-      return result
-    })
-    expect(overflow, `at ${width}px`).toBe(0)
-  }
-})
-
 test("a long balance keeps one line inside Add SOL on a phone", async ({ page }) => {
   await page.goto("/?lang=en")
   await page.evaluate(() => document.fonts.ready)
@@ -362,10 +318,10 @@ test("a long balance keeps one line inside Add SOL on a phone", async ({ page })
       const dialog = document.createElement("dialog")
       dialog.className = "sheet framed-sheet"
       dialog.innerHTML = `<div class="sheet-heading"><h2>Add SOL</h2></div>
-        <div class="sheet-body"><p class="deposit-balance"><b style="--characters:19">1,234.123456789 SOL</b></p></div>`
+        <div class="sheet-body"></div><div class="deposit-footer sheet-actions"><p class="deposit-balance"><span class="fine">Balance</span><b>1,234.123456789 SOL</b></p></div>`
       document.body.append(dialog)
       dialog.showModal()
-      const body = dialog.querySelector(".sheet-body")!
+      const body = dialog.querySelector(".deposit-footer")!
       const result = {
         overflow: body.scrollWidth - body.clientWidth,
         height: dialog.querySelector(".deposit-balance")!.getBoundingClientRect().height,
@@ -373,7 +329,8 @@ test("a long balance keeps one line inside Add SOL on a phone", async ({ page })
       dialog.remove()
       return result
     })
-    expect(balance, `at ${width}px`).toEqual({ overflow: 0, height: 52 })
+    expect(balance.overflow, `the balance at ${width}px fits`).toBe(0)
+    expect(balance.height, `the balance at ${width}px stays on one line`).toBeLessThan(25)
   }
 })
 

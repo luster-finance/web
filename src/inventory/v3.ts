@@ -241,8 +241,6 @@ const pad = (n: number) => String(n).padStart(2, "0")
 export const imagePath = (file: string) => `/inventory/images/${file}`
 export const imageUrl = (file: string) => `${ORIGIN}/inventory/v3/images/${file}`
 export const metadataPath = (serial: number) => `/inventory/v3/${pad(serial)}.json`
-export const metadataUrl = (serial: number) => ORIGIN + metadataPath(serial)
-export const collectionUrl = `${ORIGIN}/inventory/v3/collection.json`
 export const coinPath = (serial: number) => `/coins/${pad(serial)}`
 
 export function asset(serial: number) {

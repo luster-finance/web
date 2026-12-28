@@ -35,15 +35,20 @@ export function timeLabel(dateTime: string) {
     timeStyle: "short",
   })
 }
+
+const dayMs = 86_400_000
+
+function localCalendarDay(date: Date) {
+  // Project local dates onto UTC so daylight saving cannot change the length of a day.
+  const midnight = new Date(0)
+  midnight.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate())
+  return midnight.getTime() / dayMs
+}
+
 export function updateActivityTime(el: HTMLTimeElement) {
-  const elapsed = Math.round((new Date(el.dateTime).getTime() - Date.now()) / 1000)
-  const units = [
-    [86400, "day"],
-    [3600, "hour"],
-    [60, "minute"],
-    [1, "second"],
-  ] as const
-  const [seconds, unit] = units.find(([size]) => Math.abs(elapsed) >= size) ?? units[3]
+  const date = new Date(el.dateTime)
+  const now = new Date(Date.now())
+  const elapsedMs = date.getTime() - now.getTime()
   const absolute = timeLabel(el.dateTime)
   el.title = absolute
   el.setAttribute("aria-label", absolute)
@@ -51,6 +56,18 @@ export function updateActivityTime(el: HTMLTimeElement) {
     numeric: "auto",
     style: "short",
   })
+  if (Math.abs(elapsedMs) >= dayMs) {
+    writeText(el, relative.format(localCalendarDay(date) - localCalendarDay(now), "day"))
+    return
+  }
+
+  const elapsed = Math.round(elapsedMs / 1000)
+  const units = [
+    [3600, "hour"],
+    [60, "minute"],
+    [1, "second"],
+  ] as const
+  const [seconds, unit] = units.find(([size]) => Math.abs(elapsed) >= size) ?? units[2]
   writeText(el, relative.format(Math.trunc(elapsed / seconds), unit))
 }
 

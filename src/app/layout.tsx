@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { measurement } from "../analytics/events"
 import { Analytics } from "../analytics/screen"
 import { drawIntentPageScript } from "../edition/draw-intent"
+import { freeDrawIntentScript } from "../edition/free-draw-intent"
 import { requestRentReturn } from "../gacha/rent-return.server"
 import { headerScrollScript } from "../header-scroll"
 import { labels } from "../i18n/labels"
@@ -46,17 +47,12 @@ export default async function Layout({ children }: { children: ReactNode }) {
               menuPressScript +
               headerScrollScript +
               sessionHintScript +
-              drawIntentPageScript,
+              drawIntentPageScript +
+              freeDrawIntentScript,
           }}
         />
         <meta name="luster-ga4" content={id} data-frame={frame} />
-        <link
-          rel="preload"
-          href="/fonts/Newsreader-latin.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+        {/* Preloading both fonts can delay Market's first paint by several seconds on a slow connection in macOS WebKit. */}
         <link
           rel="preload"
           href="/fonts/Geist-latin.woff2"

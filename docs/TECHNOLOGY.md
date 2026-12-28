@@ -47,7 +47,7 @@ Gacha と Market は、画面に入るカードと、その下150pxまでのカ�
 
 確定のコミットでは新しい画面全体のレイアウトを強制しない。押した時点で先頭に移っているため Vinext のスクロール確認（`scroll: false`）を使わず、`#content` へのフォーカスは次のフレームで、ページのモジュールの起動はそのフレームの後に行う。言語・通貨・レートが表示中と同じなら、全文の書き換え（`updateDisplay`）もしない。
 
-最初の部分は確定後と同じ見た目で描く。Gacha の「今すぐ引く」と Market のチップは `aria-disabled` で、モジュールが引き継ぐまで何も起動しない。Profile の「今すぐ引く」は準備中でも押せ、その1回を Gacha の抽選に引き継ぐ。Profile の本文はセッションを含まないため、未ログインの案内と骨組みの両方を持つ。共通シェル（`src/wallet-controls.ts`）がセッションの状態を `html[data-session]`（`unknown`・`in`・`out`）に書き、未ログインと分かっている場合だけ案内を出す。
+最初の部分は確定後と同じ見た目で描く。Gachaの「今すぐ引く」とMarketのチップは`aria-disabled`で、モジュールが引き継ぐまで何も起動しない。Profileの「今すぐ引く」は準備中でも押せ、その1回をGachaの抽選に引き継ぐ。押している間にProfileが確定すると、離すまで最初の部分を手前に残し、確定した画面のモジュールも待たせる(`src/menu-press.ts`の`holdOpening`)。ブラウザは残したボタンで通常どおり`click`を判定する。サインインが切り替わった場合は押下を取り消す。Profileの本文はセッションを含まないため、未ログインの案内と骨組みの両方を持つ。共通シェル(`src/wallet-controls.ts`)がセッションの状態を`html[data-session]`(`unknown`・`in`・`out`)に書き、未ログインと分かっている場合だけ案内を出す。
 
 `src/v3/api.ts` の `latestPool`・`latestPulls` は、最後に受け取った公開の在庫と抽選履歴を返す。表示だけに使い、裏で新しい値を読む。抽選の記録と送信前の確認には使わない。所有コインと残高はウォレットごとに読み、この経路には入れない。抽選の完了時に破棄する。
 
@@ -120,7 +120,7 @@ Proofを開くと、まず確定済みの取引履歴からProofを組み立て�
 | `QUOTE_REQUEST_ID`                                               | 変数            | 受け付ける購入番号の形。`timed-only` は8バイトだけ。未設定か `compatible` なら旧16バイトも受ける。ほかの値では、誰にも出さない |
 | `DRAW_RENT_RETURN`                                               | 変数            | `1` なら、費用、返金、Proofに、保管料が後で戻る説明を出す。未設定かほかの値なら、費用は戻らないと説明する                      |
 | `QUOTE_SIGNING_KEY`                                              | secret          | 見積もりの署名鍵。公開鍵がチェーンの `PaidConfig` の署名者と違えば署名しない                                                   |
-| `V3_RPC_URLS`                                                    | secret          | SDK がチェーンを読む RPC。インデックスと同じ設定                                                                               |
+| `V3_RPC_URLS`                                                    | secret          | SDK とインデックスがチェーンを読む RPC。既定の値はなく、ない間は読まずに更新の失敗として残す                                   |
 | `QUOTE_IP_LIMITER`・`QUOTE_BUYER_LIMITER`・`QUOTE_TOTAL_LIMITER` | rate limiting   | 回数の上限。`QUOTE_BUYERS` が `*` の時は3つとも要る                                                                            |
 
 `SETTLER` の binding があるので、`luster-settler` がない間は配信できない。回数の上限は `wrangler.jsonc` の `ratelimits` で決める。`namespace_id` は Cloudflare のアカウント内で重ならない整数の文字列（例: `"12701"`）にする。
@@ -162,18 +162,18 @@ PRはマージ予定のコミットをその第1親と比較し、GitHubの変�
 
 必須CIのE2Eは、公開中のデータを読まない。見張る道は3つある。
 
-- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。索引のデータベースは、配信と同じ`scripts/prepare-index.ts`で準備し、失敗したら起動しない。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。この入口は写したWorkerにだけ足すので、配布物には入らない。
+- Worker: [e2e/serve.ts](../e2e/serve.ts)が、ビルド済みのWorkerを固定のデータで開く。在庫と履歴は試験用のチェーンから索引を作り([index-seed.ts](../e2e/fixtures/worker/index-seed.ts))、RPCと為替の返事も[files.ts](../e2e/fixtures/worker/files.ts)が返す。索引のデータベースは、配信と同じ`scripts/prepare-index.ts`で準備し、失敗したら起動しない。ほかの宛先への`fetch`は失敗し、宛先が`/api/e2e/outbound`に残る。起動確認には記録を消費しない`/api/e2e/ready`を使う。どちらの入口も試験用に写したWorkerにだけ足す。
 - 画面: [e2e/test.ts](../e2e/test.ts)の`test`が、手元以外への通信をすべて試験用のproxyに通す。アプリが自分で読む保管料、Privyの公開設定、ウォレットの一覧には[e2e/outside.ts](../e2e/outside.ts)の固定の返事を返す。返事を1つも持たない宛先は、つないだ時点で記録する。試験ごとの返事は、今までどおり`page.route`で書く。
-- 試験のコード: `e2e/test.ts`が、Nodeの`fetch`のうち手元以外へのものを断り、記録する。
+- 試験のコード: `e2e/test.ts`が、Nodeの`fetch`のうち手元以外へのものを断り、転送先も記録する。手元の`GET`と`HEAD`の転送は自動で追う。ほかのメソッドで手元の転送を使う試験は、確認する転送先を明示する。
 
-記録が残った試験は、試験の名前と宛先を出して落ちる。外への通信を許す宛先はない。ブラウザーが自分でつなぐ宛先(Chromiumの`accounts.google.com`と、製品版のChromeの`content-autofill.googleapis.com`)は、つないだだけでは落とさず、要求が届いたら落とす。実際に見えた宛先だけを、理由と一緒に`e2e/test.ts`の`ownConnections`に書く。
+記録が残った試験は、試験の名前と宛先を出して落ちる。手元のプレビューを指定した時はそのWorkerも確認し、`afterAll`の後にも記録を回収する。外への通信を許す宛先はない。ブラウザーが自分でつなぐ宛先(Chromiumの`accounts.google.com`と、製品版のChromeの`content-autofill.googleapis.com`)は、つないだだけでは落とさず、要求が届いたら落とす。実際に見えた宛先だけを、理由と一緒に`e2e/test.ts`の`ownConnections`に書く。
 
 次の通信は見張れない。どれも今のアプリと試験にはない。使う変更では、見張りも足す。
 
 - 試験のコードの`node:http`、`node:https`、`node:net`
 - Workerの`cloudflare:sockets`と`node:net`の接続。`new WebSocket`は失敗するが、記録されない
 - 固定の返事を持つ宛先と、`ownConnections`に書いた宛先への、証明書を断る通信(service workerや`ignoreHTTPSErrors: false`のcontext)。通信は失敗するが、記録されない
-- 最後の試験が終わった後に届いた通信。画面と試験のコードの通信は止まり、Workerの`fetch`も失敗するが、報告する試験がない
+- `afterAll`が終わり、見張りを片付けた後でWorkerに残った通信。Workerの`fetch`は失敗するが、報告する試験がない
 - 固定の返事を持つ宛先への要求のうち、試験が終わってから次の試験が始まるまでに届いたもの。返事がなくても数えない。Playwrightは、`page.route`が答えている途中の要求を、ページを閉じる時に外へ流すため
 
 同じ漏れは、通信中のページを試験の途中で閉じた時や読み込み直した時にも起きる。その場合は試験が落ちる。
@@ -190,7 +190,7 @@ Privyを模擬の実装に置き換えたビルド（`design-review`、`pr-previ
 
 ### 2つのコミットの比較
 
-[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。
+[Compare](../.github/workflows/compare.yml)は、基準と候補のコミットを同じrunnerでビルドし、同じ試験を交互に動かして、試験ごとの成功数と失敗数をjob summaryに出す。ActionsのCompareから**Run workflow**で起動する。どちらも`e2e/serve.ts`の固定データで開く。片方に`e2e/serve.ts`がない時、在庫が空の時、在庫の数が違う時は、比べずに理由を出して失敗にする。
 
 - SHAは、このリポジトリのブランチに含まれる小文字40桁だけを受け付ける。forkや削除済みブランチだけにあるコミットは、ビルドの前に拒否する。
 - spec、Playwrightの設定、試験用の依存は、基準の計測でも候補のコミットのものを使う。specが`src/`から読む期待値も候補のものになる。`client-errors.spec.ts`は`src/site-menu.ts`の行番号を照合するので、このファイルが違うコミット同士の比較には使わない。

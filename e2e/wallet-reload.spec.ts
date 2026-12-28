@@ -5,6 +5,7 @@ import { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 
 import { clusters } from "../src/clusters"
+import { drawAccountKey, drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
 import { purchaseRecord } from "../src/gacha/purchase-record"
 import { short } from "../src/ui"
 import { testChain } from "../tests/purchase-fixture"
@@ -40,8 +41,16 @@ const linked = (key: PublicKey, second = 20, client = "reload_test_wallet"): Fix
   latestVerifiedAt: new Date(Date.UTC(2026, 9, 1, 0, 0, second)).toISOString(),
 })
 
-async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
-  const { chain, control } = await serve(page, testChain({ buyer }), { injectSigner: false })
+async function setup(
+  page: Page,
+  wallets = [linked(buyer)],
+  email?: string,
+  buyerChain: "solana:devnet" | "solana:mainnet" = "solana:devnet",
+  quoteBuyer = buyer,
+) {
+  const { chain, control } = await serve(page, testChain({ buyer: quoteBuyer }), {
+    injectSigner: false,
+  })
   await page.route("**/api/v3/inventory?*", (route) => {
     const owner = new URL(route.request().url()).searchParams.get("owner")
     const items = owner === address ? [{ serial: 1, id: address, minted: true, owner }] : []
@@ -59,18 +68,17 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
   await page.exposeFunction("countWalletConnection", () => ++requests.connects)
   await page.exposeFunction("countWalletSignature", () => ++requests.signatures)
   await page.addInitScript(
-    ({ wallets, email, choices }) => {
+    ({ wallets, email, choices, buyerChain }) => {
       if (window !== window.top) return
       sessionStorage.setItem("wallet-reload-test", JSON.stringify({ linked: wallets, email }))
       const browser = window as unknown as WalletEventsWindow & {
         countWalletConnection(): Promise<number>
         countWalletSignature(): Promise<number>
       }
-      const chains = ["solana:devnet"] as const
-      const initial = choices.map(({ address, bytes }) => ({
+      const initial = choices.map(({ address, bytes }, index) => ({
         address,
         publicKey: new Uint8Array(bytes),
-        chains,
+        chains: [index === 0 ? buyerChain : "solana:devnet"] as const,
         features: ["solana:signTransaction"] as const,
       }))
       const embedded = wallets.find((wallet) => wallet.walletClientType === "privy")
@@ -88,8 +96,8 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
               )
             if (mode === "locked") throw new Error("The wallet is locked")
             if (mode === "cancel") throw new Error("User rejected the request.")
-            const accounts =
-              mode === "many" ? [initial[1]!, initial[0]!] : [initial[mode === "wrong" ? 1 : 0]!]
+            const selected = mode === "other" ? initial[2]! : initial[mode === "wrong" ? 1 : 0]!
+            const accounts = mode === "many" ? [initial[1]!, initial[0]!] : [selected]
             if (mode !== "no-signer") {
               connected = accounts
               document.documentElement.dataset.walletTestConnected = accounts[0]!.address
@@ -124,7 +132,8 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
         name: "Reload test wallet",
         version: "1.0.0",
         icon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=",
-        chains,
+        chains:
+          buyerChain === "solana:mainnet" ? ["solana:devnet", "solana:mainnet"] : ["solana:devnet"],
         get accounts() {
           return connected
         },
@@ -157,6 +166,7 @@ async function setup(page: Page, wallets = [linked(buyer)], email?: string) {
     {
       wallets,
       email,
+      buyerChain,
       choices: [buyer, wrong, other].map((key) => ({
         address: key.toBase58(),
         bytes: [...key.toBytes()],
@@ -172,6 +182,17 @@ async function signIn(page: Page) {
   await page.goto("/profile?lang=en", { waitUntil: "domcontentloaded" })
   await profile(page).getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(account(page)).toBeVisible()
+}
+
+async function recordClipboard(page: Page) {
+  const written: string[] = []
+  await page.exposeFunction("recordTradingCopy", (value: string) => written.push(value))
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: Reflect.get(window, "recordTradingCopy") },
+    })
+  })
+  return written
 }
 
 test("Profile, Market and Gacha restore without a wallet prompt, then one press connects and asks for a signature", async ({
@@ -217,18 +238,221 @@ test("an unfunded address opens Add SOL before opening the wallet", async ({ pag
   expect(control.asked.quote).toBeUndefined()
 })
 
-// A press on the Profile that the Worker rendered, before any script of the page has run.
-async function pressBeforeStart(page: Page, options?: Parameters<Locator["click"]>[0]) {
+const drawPosition = (page: Page) =>
+  page.evaluate(() => {
+    const coin = Array.from(document.querySelectorAll<HTMLElement>(".pool .prize")).find(
+      (item) =>
+        item.getBoundingClientRect().top >= 80 &&
+        item.getBoundingClientRect().bottom <= innerHeight,
+    )
+    return {
+      scrollY,
+      coin: coin?.textContent,
+      top: coin?.getBoundingClientRect().top,
+    }
+  })
+
+const externalNotice = "You can’t add SOL from this screen with an external wallet."
+
+async function expectExternalDeposit(sheet: Locator, back: "Back to draw" | "Back to page") {
+  await expect(sheet.locator(".deposit-body")).toHaveText(externalNotice)
+  await expect(
+    sheet.locator("code, details, a, input, .deposit-status, .deposit-balance"),
+  ).toHaveCount(0)
+  await expect(sheet.getByRole("button")).toHaveText(["×", back])
+}
+
+const connectedAccounts = (page: Page) =>
+  page.evaluate(() => {
+    const accounts: { address: string; chains: readonly string[] }[] = []
+    const api: WindowAppReadyEventAPI = {
+      register(...wallets) {
+        for (const wallet of wallets)
+          if (wallet.name === "Reload test wallet")
+            accounts.push(...wallet.accounts.map(({ address, chains }) => ({ address, chains })))
+        return () => {}
+      },
+    }
+    window.dispatchEvent(new CustomEvent("wallet-standard:app-ready", { detail: api }))
+    return accounts
+  })
+
+for (const scenario of [
+  "connected on Mainnet",
+  "connected on Devnet",
+  "disconnected after reload",
+] as const)
+  test(`external SIWS Add SOL shows only the notice and restores the desktop Add SOL row or mobile avatar (${scenario})`, async ({
+    page,
+  }, info) => {
+    const mainnet = scenario === "connected on Mainnet"
+    const { control, requests } = await setup(
+      page,
+      [linked(other, 10, "privy"), linked(buyer)],
+      undefined,
+      mainnet ? "solana:mainnet" : undefined,
+    )
+    const written = await recordClipboard(page)
+    await signIn(page)
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    const connected = [{ address, chains: [mainnet ? "solana:mainnet" : "solana:devnet"] }]
+    await expect.poll(() => connectedAccounts(page)).toEqual(connected)
+    const disconnected = scenario === "disconnected after reload"
+    if (disconnected) {
+      await page.reload()
+      await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    }
+    const accountsAtEntry = disconnected
+      ? [{ address: other.toBase58(), chains: ["solana:devnet"] }]
+      : connected
+    control.balance = 0
+    await page.locator("#main-navigation").getByRole("link", { name: "Gacha" }).click()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    const narrow = (page.viewportSize()?.width ?? 0) < 768
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    await page.evaluate((y) => window.scrollTo(0, y), narrow ? 900 : 240)
+    const opener = narrow ? page.locator("#draw-bar button") : draw(page)
+    await expect(opener).toBeInViewport()
+    const before = await drawPosition(page)
+    expect(before.scrollY).toBeGreaterThan(0)
+    expect(before.coin).toBeTruthy()
+
+    const add = page.getByRole("menuitem", { name: "Add SOL", exact: true })
+    await account(page).press("Enter")
+    await add.press("Enter")
+    await expectExternalDeposit(sheet, "Back to page")
+    const menuAccounts = await connectedAccounts(page)
+    expect(menuAccounts).toEqual(accountsAtEntry)
+    const menuReads = control.asked.getBalance
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await expect(sheet).toBeVisible()
+    // A reopened desktop Account menu can refresh an expired balance after the notice closes.
+    expect(control.asked.getBalance).toBe(menuReads)
+    await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
+    await expect(sheet).toHaveCount(0)
+    if (!narrow) {
+      await expect(add).toBeVisible()
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Escape")
+    }
+    await expect(account(page)).toBeFocused()
+    expect(await drawPosition(page)).toEqual(before)
+
+    await opener.press("Enter")
+    await expectExternalDeposit(sheet, "Back to draw")
+    const drawAccounts = await connectedAccounts(page)
+    expect(drawAccounts).toEqual(accountsAtEntry)
+    const drawReads = control.asked.getBalance
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
+    await expect(sheet).toHaveCount(0)
+    await expect(opener).toBeFocused()
+    const returned = await drawPosition(page)
+    expect(returned).toEqual(before)
+    await info.attach("external-add-sol", {
+      body: JSON.stringify({ menuAccounts, drawAccounts, before, returned }),
+      contentType: "application/json",
+    })
+    expect(control.asked.getBalance).toBe(drawReads)
+    expect(written).toEqual([])
+    expect(requests).toEqual({ connects: 1, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    expect(control.asked.getLatestBlockhash).toBeUndefined()
+    expect(control.asked.sendTransaction).toBeUndefined()
+
+    control.balance = 1_000_000_000
+    await opener.press("Enter")
+    await expect.poll(() => requests.signatures).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+test("Back to draw restores keyboard focus while a stylesheet is loading", async ({ page }) => {
+  const { control } = await setup(
+    page,
+    [linked(other, 10, "privy"), linked(buyer)],
+    undefined,
+    "solana:mainnet",
+  )
+  await signIn(page)
+  control.balance = 0
+  await page.locator("#main-navigation").getByRole("link", { name: "Gacha" }).click()
+  await expect(page).toHaveURL("/?lang=en")
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+
+  const requested = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  await page.route("**/held-draw-focus.css", async (route) => {
+    requested.resolve()
+    await release.promise
+    await route.fulfill({ contentType: "text/css", body: "" })
+  })
+  const opener = draw(page)
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+  try {
+    // A late stylesheet can still be pending when the modal leaves the top layer.
+    await page.evaluate(() => {
+      const stylesheet = document.createElement("link")
+      stylesheet.rel = "stylesheet"
+      stylesheet.href = "/held-draw-focus.css"
+      document.head.append(stylesheet)
+    })
+    await requested.promise
+    await opener.press("Enter")
+    await expectExternalDeposit(sheet, "Back to draw")
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
+    await expect(sheet).toHaveCount(0)
+    await expect(opener).toBeFocused()
+  } finally {
+    release.resolve()
+  }
+})
+
+test("closing desktop Add SOL without an exit transition keeps the keyboard return row until an outside click", async ({
+  page,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, "Desktop Account menu")
+  await setup(page)
+  await signIn(page)
+  await page.addStyleTag({
+    content: "dialog.sheet, dialog.sheet::backdrop { transition: none !important }",
+  })
+  const sheet = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  const add = page.getByRole("menuitem", { name: "Add SOL", exact: true })
+  await account(page).press("Enter")
+  await add.press("Enter")
+  await expectExternalDeposit(sheet, "Back to page")
+  await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
+  await expect(sheet).toHaveCount(0)
+  await expect(add).toBeVisible({ timeout: 3_000 })
+  await expect(add).toBeFocused()
+
+  await page.getByRole("heading", { level: 1 }).click()
+  await expect(account(page)).toHaveAttribute("aria-expanded", "false")
+  await expect(add).toBeHidden()
+})
+
+async function holdPageScripts(page: Page) {
   const scripts = Promise.withResolvers<void>()
   await page.route("**/_next/static/chunks/*.js", async (route) => {
     await scripts.promise
     await route.fallback().catch(() => {})
   })
+  return scripts.resolve
+}
+
+// A press on the Profile that the Worker rendered, before any script of the page has run.
+async function pressBeforeStart(page: Page, options?: Parameters<Locator["click"]>[0]) {
+  const start = await holdPageScripts(page)
   await page.goto("/profile?lang=en", { waitUntil: "commit" })
   await profile(page)
     .getByRole("link", { name: "Draw now", exact: true })
     .click({ noWaitAfter: true, ...options })
-  return scripts.resolve
+  return start
 }
 
 for (const clickCount of [1, 2])
@@ -494,6 +718,44 @@ test.describe("on a touch screen", () => {
   })
 })
 
+test.describe("on a touch screen over Gacha", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
+
+  test("Draw now touched while Profile arrives asks for one signature", async ({
+    browserName,
+    page,
+  }) => {
+    test.skip(browserName !== "chromium", "Only Chromium can hold a touch from a test")
+    const { control, requests } = await setup(page)
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    const fetched = Promise.withResolvers<void>()
+    const arrive = await holdProfile(page, fetched.resolve)
+    await page.goto("/?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    await fetched.promise
+    const { x, y, width, height } = (await profile(page)
+      .getByRole("link", { name: "Draw now", exact: true })
+      .boundingBox())!
+    const touch = await page.context().newCDPSession(page)
+    await touch.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    })
+    // At once: a touch held for half a second is a long press, which opens no link.
+    arrive()
+    await page.locator("#content > .profile").waitFor({ state: "attached" })
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+})
+
 // A press on the screen that the Profile menu opens over Gacha, before Profile itself arrives.
 async function pressOverGacha(page: Page, clickCount = 1) {
   await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
@@ -680,6 +942,253 @@ for (const funded of [true, false])
     )
   })
 
+/** Keeps Profile on its way, also when Gacha asks for it ahead of the press, until the returned function runs. */
+async function holdProfile(page: Page, fetched?: () => void) {
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) => url.pathname === "/profile" && url.searchParams.has("_rsc"),
+    async (route) => {
+      const response = fetched ? await route.fetch() : undefined
+      fetched?.()
+      await arrival.promise
+      await (response ? route.fulfill({ response }) : route.fallback()).catch(() => {})
+    },
+  )
+  return arrival.resolve
+}
+
+for (const width of [1440, 390]) {
+  /** Opens Profile and moves the pointer onto its Draw now. Profile itself arrives with `arrive`. */
+  async function aimAtOpening(
+    page: Page,
+    prepare?: (site: Site) => void | Promise<void>,
+    from = "/?lang=en",
+  ) {
+    await page.setViewportSize({ width, height: 844 })
+    const site = await setup(page)
+    await signIn(page)
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await prepare?.(site)
+    const release = await holdProfile(page)
+    await page.goto(from)
+    await expect(account(page)).toBeVisible()
+    await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+    await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).hover()
+    await expect(page).toHaveURL(from)
+    const arrive = async () => {
+      release()
+      await expect(page).toHaveURL("/profile?lang=en")
+      await expect(page.locator("#content > .profile")).toBeAttached()
+    }
+    return { ...site, arrive }
+  }
+  const settledProfile = async (page: Page) => {
+    await expect(page.locator("[data-route-skeleton]")).toHaveCount(0)
+    await expect(page.locator("#content")).not.toHaveAttribute("data-pending")
+    await expect(profile(page)).toHaveCount(1)
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    await expect(balance(page)).toBeVisible()
+    await expect(page.getByRole("radio", { name: "Coins", exact: true })).toBeChecked()
+  }
+
+  test(`Draw now held over Gacha while Profile arrives asks for one signature at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, arrive } = await aimAtOpening(page)
+    await page.mouse.down()
+    await arrive()
+    expect(requests.signatures).toBe(0)
+    await page.mouse.up()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    await page.waitForTimeout(500)
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+  test(`a second Draw now after the press held over Gacha asks for no second signature at ${width}px`, async ({
+    page,
+  }) => {
+    // Start at a distinct URL so the initial document cannot supply the next Gacha payload.
+    // Intercept the prefetch too, so both presses land before Gacha.
+    const gacha = Promise.withResolvers<void>()
+    const asked = Promise.withResolvers<void>()
+    const { control, requests, arrive } = await aimAtOpening(
+      page,
+      async () => {
+        await page.route(
+          (url) => url.pathname === "/" && url.searchParams.has("_rsc"),
+          async (route) => {
+            asked.resolve()
+            await gacha.promise
+            await route.fallback().catch(() => {})
+          },
+        )
+      },
+      "/?lang=en&from=menu",
+    )
+    const pressId = () =>
+      page.evaluate(() => JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null")?.id)
+    await page.mouse.down()
+    await arrive()
+    await page.mouse.up()
+    await expect.poll(pressId).toBeTruthy()
+    const first = await pressId()
+    await settledProfile(page)
+    await expect(page).toHaveURL("/profile?lang=en")
+    await profile(page).getByRole("link", { name: "Draw now", exact: true }).click()
+    await expect.poll(async () => ![undefined, first].includes(await pressId())).toBe(true)
+    expect(requests.signatures).toBe(0)
+    await asked.promise
+    gacha.resolve()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect.poll(() => requests.signatures).toBe(1)
+    await page.waitForTimeout(500)
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+    expect(requests).toEqual({ connects: 2, signatures: 1 })
+    expect(control.asked.quote).toBe(1)
+  })
+
+  test(`Draw now over Gacha released outside after Profile arrives does nothing at ${width}px`, async ({
+    page,
+  }) => {
+    const { control, requests, arrive } = await aimAtOpening(page)
+    await page.mouse.down()
+    await arrive()
+    const opening = page.locator('[data-route-skeleton="/profile"]')
+    await expect(opening.getByRole("radio", { name: "Coins", exact: true })).toBeChecked()
+    await expect(opening.locator("#p-pulls")).toBeHidden()
+    await page.mouse.move(width / 2, 90)
+    await page.mouse.up()
+    await settledProfile(page)
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL("/profile?lang=en")
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    expect(requests).toEqual({ connects: 1, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+  })
+
+  if (width === 1440)
+    test("Profile becomes usable if the window loses focus during a press", async ({ page }) => {
+      const { control, requests, arrive } = await aimAtOpening(page)
+      await page.mouse.down()
+      await arrive()
+      await expect(page.locator('[data-route-skeleton="/profile"]')).toBeVisible()
+      // Leaving the window may deliver blur without a pointerup.
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")))
+      await settledProfile(page)
+      expect(requests).toEqual({ connects: 1, signatures: 0 })
+      expect(control.asked.quote).toBeUndefined()
+    })
+
+  if (width === 1440)
+    for (const navigation of ["the keyboard", "Back"] as const)
+      test(`Market settings open after leaving Profile with ${navigation}`, async ({
+        browserName,
+        page,
+      }) => {
+        const market = "/market?lang=en"
+        const { control, requests, arrive } = await aimAtOpening(page, undefined, market)
+        await page.mouse.down()
+        await arrive()
+        await expect(page.locator('[data-route-skeleton="/profile"]')).toBeVisible()
+
+        if (navigation === "Back") await page.evaluate(() => history.back())
+        else {
+          const nav = page.locator("#main-navigation")
+          const marketLink = nav.getByRole("link", { name: "Market" })
+          await nav.getByRole("link", { name: "Gacha" }).focus()
+          const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab"
+          await page.keyboard.press(tab)
+          await expect(marketLink).toBeFocused()
+          await page.keyboard.press("Enter")
+        }
+
+        await expect(page).toHaveURL(market)
+        const settings = page.locator("#market-sort-filter")
+        await expect(settings).toBeEnabled({ timeout: 5_000 })
+        await settings.press("Enter")
+        await expect(page.getByRole("dialog", { name: "Sort & filter" })).toBeVisible()
+        await page.mouse.up()
+        await expect(page).toHaveURL(market)
+        expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+        expect(requests).toEqual({ connects: 1, signatures: 0 })
+        expect(control.asked.quote).toBeUndefined()
+      })
+
+  for (const reason of ["closed", "short of SOL"] as const)
+    test(`Draw now held over Gacha while Profile arrives opens no wallet when the draw is ${reason} at ${width}px`, async ({
+      page,
+    }) => {
+      const { control, requests, arrive } = await aimAtOpening(page, ({ control }) => {
+        if (reason === "closed") control.intake = "stopped"
+        else control.balance = 0
+      })
+      await page.mouse.down()
+      await arrive()
+      await page.mouse.up()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(page.getByRole("dialog", { name: "Add SOL", exact: true })).toHaveCount(
+        reason === "short of SOL" ? 1 : 0,
+      )
+      await expect(draw(page)).toHaveText(reason === "closed" ? "Not open now" : "Draw now")
+      await page.waitForTimeout(500)
+      expect(requests).toEqual({ connects: 1, signatures: 0 })
+      expect(control.asked.quote).toBeUndefined()
+    })
+}
+
+test("Profile controls work after going back to Profile", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  // Give the history entry its own URL so the next Profile visit needs a new response.
+  const previous = "/profile?lang=en&from=history"
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) =>
+      url.pathname === "/profile" && url.searchParams.has("_rsc") && !url.searchParams.has("from"),
+    async (route) => {
+      await arrival.promise
+      await route.fallback().catch(() => {})
+    },
+  )
+  try {
+    await page.goto(previous)
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    const nav = page.locator("#main-navigation")
+    await nav.getByRole("link", { name: "Market" }).click()
+    await expect(page).toHaveURL("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    await nav.getByRole("link", { name: "Profile" }).click()
+    const opening = page.locator('[data-route-skeleton="/profile"]')
+    await opening.getByRole("link", { name: "Draw now", exact: true }).hover()
+    await page.mouse.down()
+    await expect(page).toHaveURL("/market?lang=en")
+
+    await page.evaluate(() => history.back())
+    await expect(page).toHaveURL(previous)
+    await expect(opening).toHaveCount(0, { timeout: 5_000 })
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    const pulls = page.getByRole("radio", { name: "Pulls", exact: true })
+    await pulls.press("Space")
+    await expect(pulls).toBeChecked()
+    await expect(page.locator("#p-pulls")).toBeVisible()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.quote).toBeUndefined()
+
+    await page.mouse.up()
+    await expect(page).toHaveURL(previous)
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.quote).toBeUndefined()
+  } finally {
+    arrival.resolve()
+  }
+})
+
 for (const change of ["30 seconds pass", "the buyer signs out"] as const)
   test(`Draw now over Gacha starts no draw when ${change} before its module`, async ({ page }) => {
     const { control, requests } = await setup(page)
@@ -766,6 +1275,111 @@ for (const press of ["an old", "a new-tab", "a signed-out"] as const)
     )
     expect(requests).toEqual({ connects, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
+  })
+
+for (const [index, { path, selected }] of [
+  { path: "/", selected: buyer },
+  { path: "/", selected: other },
+  { path: "/market", selected: buyer },
+  { path: "/market", selected: other },
+].entries())
+  test(`handles sign-in updates (${index + 1})`, async ({ context, page }) => {
+    const wallets = [linked(other), linked(buyer)]
+    await setup(page, wallets)
+    await signIn(page)
+    await expect(reconnect(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    const { control, requests } = await setup(tab, wallets, undefined, undefined, selected)
+    await tab.goto(path + "?lang=en")
+    await expect(account(tab)).toBeVisible()
+    await reconnect(page).click()
+    await connect(page).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    const readAccount = (storage: "localStorage" | "sessionStorage", key: string) =>
+      tab.evaluate(({ storage, key }) => JSON.parse(window[storage].getItem(key) ?? "null"), {
+        storage,
+        key,
+      })
+    await expect.poll(() => readAccount("localStorage", drawAccountKey)).toMatchObject({ address })
+    expect(await readAccount("sessionStorage", tabAccountKey)).toMatchObject({ address: null })
+    if (selected === other)
+      await tab.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+
+    const button = path === "/" ? draw(tab) : tab.getByRole("link", { name: "Draw now" }).first()
+    await button.click()
+    await expect(connect(tab)).toBeVisible({ timeout: 5_000 })
+    expect(requests).toEqual({ connects: 0, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    await connect(tab).click()
+    await expect(tab.locator("html")).toHaveAttribute(
+      "data-wallet-test-connected",
+      selected.toBase58(),
+    )
+    if (selected === other) {
+      await expect(action(tab)).toHaveAttribute("data-purchase-step", "ready")
+      expect(requests.signatures).toBe(0)
+      expect(control.asked.quote).toBeUndefined()
+      await draw(tab).click()
+    }
+    await expect.poll(() => requests.signatures, { timeout: 5_000 }).toBe(1)
+    expect(requests.connects).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+for (const [index, path] of ["/market", "/coins/10"].entries())
+  test(`handles sign-in updates (${index + 5})`, async ({ context, page }) => {
+    const wallets = [linked(other), linked(buyer)]
+    const { control, requests } = await setup(page, wallets, undefined, undefined, other)
+    await signIn(page)
+    await expect(reconnect(page)).toBeVisible()
+
+    const tab = await context.newPage()
+    await setup(tab, wallets)
+    await tab.goto("/profile?lang=en")
+    await expect(reconnect(tab)).toBeVisible()
+    await reconnect(page).click()
+    await connect(page).click()
+    await expect(balance(page)).toHaveText("1.0000 SOL")
+    await tab.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+    await reconnect(tab).click()
+    await connect(tab).click()
+    await expect(balance(tab)).toHaveText("1.0000 SOL")
+
+    const selected = other.toBase58()
+    await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "other"))
+    const connectionsBeforeDraw = requests.connects
+    const start = await holdPageScripts(page)
+    try {
+      await page.goto(path + "?lang=en", { waitUntil: "commit" })
+      const saved = await page.evaluate(
+        ({ shared, local }) => ({
+          shared: JSON.parse(localStorage.getItem(shared) ?? "null"),
+          local: JSON.parse(sessionStorage.getItem(local) ?? "null"),
+        }),
+        { shared: drawAccountKey, local: tabAccountKey },
+      )
+      expect(saved).toMatchObject({ shared: { address: selected }, local: { address } })
+      await page
+        .getByRole("link", { name: "Draw now", exact: true })
+        .first()
+        .click({ noWaitAfter: true })
+      await expect(page).toHaveURL(/\/\?lang=en(?:#.*)?$/, { timeout: 5_000 })
+      const intent = await page.evaluate(
+        (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
+        drawIntentKey,
+      )
+      expect(intent).toMatchObject({ account: { address: selected } })
+      expect(intent.shown).toBeUndefined()
+    } finally {
+      start()
+    }
+    await expect.poll(() => requests.signatures).toBe(1)
+    await expect(page.locator("html")).toHaveAttribute("data-wallet-test-connected", selected)
+    expect(requests.connects - connectionsBeforeDraw).toBe(1)
+    expect(control.asked.quote).toBe(1)
+    expect(control.asked.sendTransaction).toBeUndefined()
   })
 
 test("choosing the first wallet requires a readable balance before it can sign", async ({
@@ -879,6 +1493,16 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await signIn(page)
   await expect(profile(page)).toContainText("Wallet not connected")
   await expect(balance(page)).toHaveCount(0)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Add SOL" }).click()
+  const unresolved = page.getByRole("dialog", { name: "Add SOL" })
+  await expect(unresolved.getByRole("link", { name: "Go to Profile" })).toBeVisible()
+  await expect(unresolved.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(unresolved.getByRole("link", { name: /Faucet/ })).toHaveCount(0)
+  await unresolved.getByRole("link", { name: "Go to Profile" }).click()
+  await expect(unresolved).toHaveCount(0)
+  await expect(page).toHaveURL(/\/profile\?lang=en$/)
+  await expect(reconnect(page)).toBeFocused()
   await page.evaluate(() => sessionStorage.setItem("wallet-connect-mode", "wrong"))
   await reconnect(page).click()
   await expect(profile(page).getByRole("button", { name: "Reconnecting…" })).toBeDisabled()
@@ -893,9 +1517,50 @@ test("a tie requires a linked choice and then restores that account on reload", 
   await page.getByRole("button", { name: "Connect test wallet" }).click()
   await expect(balance(page)).toHaveText("1.0000 SOL")
   await expect(profile(page).getByRole("button", { name: "Add SOL" })).toBeFocused()
+  await profile(page).getByRole("button", { name: "Add SOL" }).click()
+  await expectExternalDeposit(unresolved, "Back to page")
+  await unresolved.getByRole("button", { name: "Close" }).click()
+  await expect(unresolved).toHaveCount(0)
   await page.reload()
   await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
   expect(requests.connects).toBe(3)
+})
+
+test("Add SOL offers the embedded address only after the buyer changes from external SIWS", async ({
+  page,
+}) => {
+  const embedded = other.toBase58()
+  const choices = [linked(other, 20, "privy"), linked(buyer)]
+  const { requests } = await setup(page, choices, undefined, "solana:mainnet")
+  const written = await recordClipboard(page)
+  const add = profile(page).getByRole("button", { name: "Add SOL" })
+  const dialog = page.getByRole("dialog", { name: "Add SOL" })
+  await signIn(page)
+  await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+  await add.click()
+  await expectExternalDeposit(dialog, "Back to page")
+  await dialog.getByRole("button", { name: "Close" }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(add).toBeFocused()
+  expect(written).toEqual([])
+
+  await page.evaluate((linked) => {
+    sessionStorage.setItem(
+      "wallet-reload-test",
+      JSON.stringify({ id: "wallet-reload-email", linked, email: "buyer@example.test" }),
+    )
+  }, choices)
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await profile(page).getByRole("button", { name: "Sign in", exact: true }).click()
+  await expect(profile(page).getByRole("link", { name: short(embedded) })).toBeVisible()
+  await add.click()
+  await expect(dialog).toContainText("Luster wallet")
+  await expect(dialog.locator(".deposit-balance")).toContainText("1 SOL")
+  await expect(dialog).not.toContainText(short(address))
+  await dialog.getByRole("button", { name: "Copy address" }).click()
+  await expect.poll(() => written).toEqual([embedded])
+  expect(requests).toEqual({ connects: 1, signatures: 0 })
 })
 
 test("an email account shows creation until it has a wallet, then keeps its balance on reload", async ({

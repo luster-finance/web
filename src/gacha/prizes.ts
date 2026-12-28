@@ -31,32 +31,13 @@ export const demoPrizes: Readonly<Record<DesignId, { tier: TierId; valueJpy: num
   kaiyuan: { tier: "common", valueJpy: 150 },
   square: { tier: "common", valueJpy: 120 },
 }
-export const TICKET_JPY = 500
 const PER_DESIGN = SIZE / designs.length
 
-export interface DesignOdds {
-  id: DesignId
-  name: string
-  image: string
-  metal: string
-  denomination: string
-  culture: string
-  tier: TierId
-  valueJpy: number
-  /** Serials of this design, in order. */
-  serials: number[]
-  /** Serials still in the pool. */
-  left: number[]
-  /** Chance that the next settled draw is a coin of this design. */
-  rate: number
-}
 export interface TierOdds extends Tier {
   left: number
-  size: number
   rate: number
   minJpy: number
   maxJpy: number
-  designs: DesignOdds[]
 }
 export interface PoolOdds {
   /** Coins in the pool. Every one of them is equally likely. */
@@ -87,41 +68,28 @@ export function poolOdds(available: Iterable<number>): PoolOdds {
   }
   const left = live.size
   const share = (n: number) => (left ? n / left : 0)
-  const rows: DesignOdds[] = designs.map((design, index) => {
+  const rows = designs.map((design, index) => {
     const serials = Array.from({ length: PER_DESIGN }, (_, i) => index * PER_DESIGN + i + 1)
-    const remaining = serials.filter((serial) => live.has(serial))
     return {
-      id: design.id,
-      name: design.name,
-      image: design.image,
-      metal: design.metal,
-      denomination: design.denomination,
-      culture: design.culture,
       ...demoPrizes[design.id],
-      serials,
-      left: remaining,
-      rate: share(remaining.length),
+      left: serials.filter((serial) => live.has(serial)).length,
     }
   })
   let total = 0
-  for (const row of rows) total += row.valueJpy * row.left.length
+  for (const row of rows) total += row.valueJpy * row.left
   return {
     left,
     size: SIZE,
     expectedJpy: left ? total / left : null,
     tiers: tiers.map((tier) => {
-      const inTier = rows
-        .filter((row) => row.tier === tier.id)
-        .sort((a, b) => b.valueJpy - a.valueJpy)
-      const count = inTier.reduce((n, row) => n + row.left.length, 0)
+      const inTier = rows.filter((row) => row.tier === tier.id)
+      const count = inTier.reduce((n, row) => n + row.left, 0)
       return {
         ...tier,
         left: count,
-        size: inTier.length * PER_DESIGN,
         rate: share(count),
         minJpy: Math.min(...inTier.map((row) => row.valueJpy)),
         maxJpy: Math.max(...inTier.map((row) => row.valueJpy)),
-        designs: inTier,
       }
     }),
   }

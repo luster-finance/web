@@ -7,11 +7,18 @@ import { mountShellControls, mountWalletControls } from "#wallet-controls"
 import { openingImages } from "./coin-grid"
 import { documentPrefetchMayStart, prefetchResumedEvent } from "./document-prefetch-departure"
 import { revealCoinPhoto } from "./edition/coin-photo"
-import { discardLinkedDraw, routeLinkedDraw } from "./edition/draw-intent"
+import { discardLinkedDraw, drawTab, routeLinkedDraw } from "./edition/draw-intent"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
-import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import {
+  cancelOpening,
+  menuPathOf,
+  openingNavigation,
+  pressedMenu,
+  pressMenu,
+  usePressedMenu,
+} from "./menu-press"
 import { routeMenuPresses } from "./menu-press-entry"
 import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
@@ -110,14 +117,18 @@ export function ShellControls() {
       )
         return
       const to = new URL(link.href)
-      if (to.origin !== location.origin || !asPagePath(to.pathname)) return
+      const path = asPagePath(to.pathname)
+      if (to.origin !== location.origin || !path) return
+      openingNavigation(path)
       const here = to.pathname === location.pathname && to.search === location.search
       const opening = pressedMenu()
-      // Draw now on the Profile that opens over Gacha draws on that Gacha, whatever else its address asks for.
+      // Draw now on a menu opening screen over Gacha goes back to the Gacha already on screen.
       const drawsHere =
-        opening === "/profile" &&
-        to.pathname === location.pathname &&
-        link.hasAttribute("data-free-draw")
+        (opening === "/profile" || (opening === "/market" && !!drawTab().linkedDraw?.account)) &&
+        location.pathname === "/" &&
+        to.pathname === "/" &&
+        link.hasAttribute("data-free-draw") &&
+        !!link.closest(`[data-route-skeleton="${opening}"]`)
       if (opening && (here || drawsHere)) {
         // The visitor takes back a press whose page has not arrived.
         // With its hash: the router takes another hash for a scroll, which would not stop the pressed page.
@@ -206,8 +217,10 @@ export function ShellControls() {
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
     const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
-    const release = () => {
+    const release = (event: PopStateEvent) => {
       cancelDeferred()
+      if (event.isTrusted) cancelOpening()
+      else openingNavigation(asPagePath(location.pathname))
       pressMenu(null)
       committed()
     }

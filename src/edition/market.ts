@@ -305,13 +305,14 @@ export default function market(signal: AbortSignal) {
   let drawing: DrawRequest | undefined
   let connectionNotice: (() => void) | undefined
   signal.addEventListener("abort", dropDraw, { once: true })
-  /** The buyer is on the way to another page, so a purchase that has not asked for its signature ends here. */
+  /** A purchase that has not asked for its signature ends when the buyer leaves the draw. */
   function leave() {
     pageDrawRevision++
     dropDraw()
   }
   window.addEventListener("pagehide", leave, { signal })
   document.addEventListener("luster-leave", leave, { signal })
+  document.addEventListener("luster-deposit-from-menu", leave, { signal })
   document.addEventListener(
     "luster-draw-cancel",
     () => {

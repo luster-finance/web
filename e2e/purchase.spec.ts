@@ -1975,6 +1975,39 @@ test("one lamport short stops an external wallet until the buyer presses Draw ag
   expect(signed).toHaveLength(1)
 })
 
+test("opening Add SOL from the menu ends a pending draw", async ({ page }) => {
+  const { chain, signed, control } = await serve(page)
+  await connect(page)
+  const waiting = Promise.withResolvers<void>()
+  control.waitForBalance = waiting.promise
+  const balanceReads = control.asked.getBalance ?? 0
+  const sheet = page.getByRole("dialog", { name: "Add SOL" })
+
+  try {
+    await button(page).click()
+    await atStep(page, "preparing")
+    await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(balanceReads)
+    await page.locator(".account-trigger").click()
+    await page.getByRole("menuitem", { name: "Add SOL" }).click()
+    await expect(sheet).toBeVisible()
+  } finally {
+    waiting.resolve()
+  }
+
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready", { timeout: 5_000 })
+  expect(control.asked.quote ?? 0).toBe(0)
+  expect(signed).toHaveLength(0)
+  expect(chain.calls.sent).toBe(0)
+
+  await sheet.getByRole("button", { name: "Back to page" }).click()
+  await expect(sheet).toHaveCount(0)
+  await button(page).click()
+  await atStep(page, "drawing")
+  expect(control.asked.quote).toBe(1)
+  expect(signed).toHaveLength(1)
+  expect(chain.calls.sent).toBe(1)
+})
+
 test("one Draw now press during Add SOL exit works after Draw again", async ({ page }) => {
   const { chain, signed, control } = await serve(page)
   await page.emulateMedia({ reducedMotion: "no-preference" })

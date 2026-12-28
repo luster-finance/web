@@ -131,6 +131,39 @@ const RETRYABLE = new Set([-32603, -32005, -32004, -32014, -32016])
 // Providers can differ in the transaction versions they accept, so one answer like this does not decide.
 const VERSION_REPLIES = new Set([UNSUPPORTED_VERSION, -32602])
 
+const PUBLIC_DEVNET_RPC = "https://solana-devnet.api.onfinality.io/public"
+
+function rpcTarget(value: string) {
+  const parts = /^https:\/\/[^/?#@\\\s\p{Cc}]+(\/[^?#\\\s\p{Cc}]*)?$/iu.exec(value)
+  if (!parts) return null
+  const endpoint = URL.parse(value)
+  if (!endpoint) return null
+  const path = parts[1] ?? "/"
+  const headers = new Headers({ "content-type": "application/json" })
+  const root = `${endpoint.origin}/`
+  if (path === "/") return { target: root, headers }
+  if (`${endpoint.origin}${path}` === PUBLIC_DEVNET_RPC)
+    return { target: PUBLIC_DEVNET_RPC, headers }
+
+  const host = endpoint.hostname.replace(/\.$/, "")
+  const token = /^\/([^/]+)\/?$/.exec(path)?.[1]
+  if (
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+quiknode\.pro$/.test(host) ||
+    endpoint.port ||
+    endpoint.pathname !== path ||
+    !token
+  )
+    return null
+  try {
+    const decoded = decodeURIComponent(token)
+    if (!/^[!-~]+$/.test(decoded)) return null
+    headers.set("x-token", decoded)
+  } catch {
+    return null
+  }
+  return { target: `https://${host}/`, headers }
+}
+
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
 // Several URLs fail over in order: some public endpoints refuse requests from Cloudflare Workers (HTTP 403).
 export function rpcClient(
@@ -139,39 +172,24 @@ export function rpcClient(
   wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeoutMs = RPC_TIMEOUT_MS,
 ) {
-  const list = [urls]
+  const configured = [urls]
     .flat()
     .flatMap((u) => String(u).split(","))
     .map((u) => u.trim())
     .filter(Boolean)
+  const list = configured.flatMap((value, i) => {
+    const endpoint = i + 1
+    const request = rpcTarget(value)
+    if (request) return [{ endpoint, ...request }]
+    console.warn({ endpoint, reason: "invalid-rpc-url" })
+    return []
+  })
   let id = 0,
     current = 0
-  const sendTo = async (url: string, body: RpcRequest): Promise<Reply | null> => {
-    const endpoint = URL.parse(url)
-    if (!endpoint) throw new RpcFailure("Invalid RPC URL")
-    const headers = new Headers({ "content-type": "application/json" })
-    let target = url
-    if (endpoint.hostname.replace(/\.$/, "").endsWith(".quiknode.pro")) {
-      const token = /^\/([^/]+)\/?$/.exec(endpoint.pathname)?.[1]
-      if (
-        endpoint.protocol !== "https:" ||
-        endpoint.username ||
-        endpoint.password ||
-        endpoint.search ||
-        endpoint.hash ||
-        (endpoint.pathname !== "/" && !token)
-      )
-        throw new RpcFailure("Unsupported QuickNode RPC URL format")
-      if (token) {
-        try {
-          headers.set("x-token", decodeURIComponent(token))
-        } catch {
-          throw new RpcFailure("Invalid QuickNode RPC token")
-        }
-        endpoint.pathname = "/"
-        target = endpoint.href
-      }
-    }
+  const sendTo = async (
+    { target, headers }: (typeof list)[number],
+    body: RpcRequest,
+  ): Promise<Reply | null> => {
     // A hung request would hold the run (and its lease) until the platform kills it; give up after `timeoutMs`.
     const response = await doFetch(target, {
       method: "POST",
@@ -202,7 +220,7 @@ export function rpcClient(
     return reply
   }
   const send = async (body: RpcRequest) => {
-    if (!list.length) throw new RpcFailure(NO_RPC)
+    if (!list.length) throw new RpcFailure(configured.length ? "No usable RPC URLs" : NO_RPC)
     let candidates = list.map((_, n) => (current + n) % list.length)
     const errors = new Map<number, RpcFailure>()
     for (let attempt = 0; candidates.length && attempt < 3; attempt++) {
@@ -226,7 +244,7 @@ export function rpcClient(
     // The code of the failure is one that every endpoint gave.
     const [code, ...others] = new Set([...errors.values()].map((error) => error.code))
     throw new RpcFailure(
-      [...errors].map(([i, { message }]) => `Endpoint ${i + 1}: ${message}`).join("; "),
+      [...errors].map(([i, { message }]) => `Endpoint ${list[i].endpoint}: ${message}`).join("; "),
       others.length ? undefined : code,
     )
   }

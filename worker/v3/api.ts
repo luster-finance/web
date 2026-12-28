@@ -18,9 +18,7 @@ const ALLOWED_METADATA = "https://testnet.luster.finance/inventory/"
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 50
 
-// api.devnet.solana.com and devnet.rpcpool.com refuse requests from Cloudflare Workers (CF-Worker header, HTTP 403);
-// set V3_RPC_URLS (secret) to a keyed endpoint for production. There is no default: the public
-// endpoints limit the requests of an address, and buyers' browsers need them to check the block value of a draw.
+// Configure V3_RPC_URLS explicitly. Public endpoints limit requests and are also used by buyers' browsers.
 export const v3Config = (env: IndexEnv) => ({
   programId: env.V3_PROGRAM_ID || clusters.devnet.programId,
   rpc: env.V3_RPC_URLS ?? "",

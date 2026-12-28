@@ -715,6 +715,45 @@ test("a late Add SOL failure keeps the balance just verified on Profile", async 
   }
 })
 
+test("Add SOL verifies a balance after an earlier Profile read fails", async ({ page }) => {
+  const profileReply = Promise.withResolvers<void>()
+  const sheetReply = Promise.withResolvers<void>()
+  let reads = 0
+  await page.route("**/api/design-rpc?**", async (route) => {
+    if (route.request().postDataJSON().method !== "getBalance") return route.fallback()
+    if (++reads === 1) {
+      await profileReply.promise
+      return route.fulfill({ status: 503 })
+    }
+    await sheetReply.promise
+    return route.fulfill({ json: { result: { value: 999_000_000 } } })
+  })
+  try {
+    await profile(page, "en")
+    const balance = wallet(page).locator(".wallet-balance")
+    await expect.poll(() => reads).toBe(1)
+    await wallet(page).getByRole("button", { name: "Add SOL", exact: true }).click()
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    const check = sheet.getByRole("button", { name: "Check balance" })
+    await expect.poll(() => reads).toBe(2)
+    profileReply.resolve()
+    await expect(balance).toHaveText("— SOL")
+    sheetReply.resolve()
+    await expect(check).not.toHaveAttribute("aria-disabled", "true")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.999 SOL")
+    await expect(sheet.locator(".deposit-status")).toBeEmpty()
+    await expect(balance).toHaveText("0.9990 SOL")
+
+    await sheet.getByRole("button", { name: "Back to page" }).click()
+    await page.getByRole("button", { name: "Account", exact: true }).click()
+    await expect(page.locator("#account-balance")).toHaveText("0.9990 SOL")
+    expect(reads).toBe(2)
+  } finally {
+    profileReply.resolve()
+    sheetReply.resolve()
+  }
+})
+
 test("a late Profile failure keeps the balance just verified in Add SOL", async ({ page }) => {
   const started = Promise.withResolvers<void>()
   const oldReply = Promise.withResolvers<void>()

@@ -17,7 +17,9 @@ type BalanceReading = { value: number }
 type BalanceEntry = {
   cache: ReadCache<BalanceReading>
   rpc: string
-  reading?: BalanceReading | null
+  // Keep the last verification's identity even when a failed read hides its value.
+  verified?: BalanceReading
+  failed?: boolean
 }
 const balances = new WeakMap<Scope, BalanceEntry>()
 
@@ -25,8 +27,8 @@ const balances = new WeakMap<Scope, BalanceEntry>()
 export function walletBalance() {
   const scope = walletScope()
   const entry = scope && balances.get(scope)
-  const reading = entry?.rpc === clusters.devnet.rpc ? entry.reading : undefined
-  return reading === null ? null : reading?.value
+  if (entry?.rpc !== clusters.devnet.rpc) return undefined
+  return entry.failed ? null : entry.verified?.value
 }
 
 function balanceEntry(scope: Scope, rpc: string) {
@@ -40,7 +42,7 @@ function balanceEntry(scope: Scope, rpc: string) {
 function storeSheetBalance(scope: Scope, rpc: string, reading: BalanceReading | null) {
   const cache = new ReadCache<BalanceReading>(3000)
   if (reading) void cache.read(rpc, async () => reading)
-  balances.set(scope, { cache, rpc, reading })
+  balances.set(scope, { cache, rpc, verified: reading ?? undefined, failed: reading === null })
   document.dispatchEvent(new Event("luster-balance"))
 }
 
@@ -93,15 +95,16 @@ export async function readBalance(
     )
   } catch (error) {
     if (!accepts()) return null
-    if (entry.reading !== null) {
-      entry.reading = null
+    if (!entry.failed) {
+      entry.failed = true
       document.dispatchEvent(new Event("luster-balance"))
     }
     throw error
   }
   if (!accepts()) return null
-  if (entry.reading !== reading) {
-    entry.reading = reading
+  if (entry.failed || entry.verified !== reading) {
+    entry.failed = false
+    entry.verified = reading
     document.dispatchEvent(new Event("luster-balance"))
   }
   return reading.value
@@ -361,8 +364,9 @@ export function openDeposit(
     requestSignal.addEventListener("abort", cancelTimer, { once: true })
     const accepts = () => pending === request && isCurrent()
     const entry = balanceEntry(scope, rpc)
-    const previous = entry.reading
-    const canPublish = () => balances.get(scope) === entry && entry.reading === previous
+    const previousVerification = entry.verified
+    const canPublish = () =>
+      balances.get(scope) === entry && entry.verified === previousVerification
     try {
       // This is a new read, independent of the menu and purchase caches. Closing this sheet only cancels its read.
       const value = await fetchBalance(rpc, scope.address, requestSignal)

@@ -136,12 +136,12 @@ export async function recordPurchase({
     const limit = expected === "won" ? WIN_TIMEOUT_MS : REFUND_TIMEOUT_MS
     const left = () => Math.max(1, limit - (Date.now() - pressed))
     await expect(pack.or(refund).or(refusal).first()).toBeVisible({ timeout: left() })
-    // The pack opens as soon as the purchase is sent, so what follows it tells how the purchase ended. The pack may
-    // already have closed for a refund.
-    await pack
-      .getByRole("button", { name: "Skip" })
-      .click({ timeout: 5_000 })
-      .catch(() => {})
+    // A refund or refusal can close the pack before approval returns.
+    if (!(await refund.or(refusal).first().isVisible()))
+      await pack
+        .getByRole("button", { name: "Skip" })
+        .click({ timeout: 5_000 })
+        .catch(() => {})
     await expect(result.or(refund).or(refusal).first()).toBeVisible({ timeout: left() })
     const ended = Date.now()
     outcome = (await result.isVisible()) ? "won" : (await refund.isVisible()) ? "refunded" : null

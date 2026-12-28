@@ -1097,6 +1097,54 @@ for (const width of [1440, 390]) {
     })
 }
 
+test("Profile controls work after going back to Profile", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  // Give the history entry its own URL so the next Profile visit needs a new response.
+  const previous = "/profile?lang=en&from=history"
+  const arrival = Promise.withResolvers<void>()
+  await page.route(
+    (url) =>
+      url.pathname === "/profile" && url.searchParams.has("_rsc") && !url.searchParams.has("from"),
+    async (route) => {
+      await arrival.promise
+      await route.fallback().catch(() => {})
+    },
+  )
+  try {
+    await page.goto(previous)
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    const nav = page.locator("#main-navigation")
+    await nav.getByRole("link", { name: "Market" }).click()
+    await expect(page).toHaveURL("/market?lang=en")
+    await expect(page.locator("#market-sort-filter")).toBeEnabled()
+    await nav.getByRole("link", { name: "Profile" }).click()
+    const opening = page.locator('[data-route-skeleton="/profile"]')
+    await opening.getByRole("link", { name: "Draw now", exact: true }).hover()
+    await page.mouse.down()
+    await expect(page).toHaveURL("/market?lang=en")
+
+    await page.evaluate(() => history.back())
+    await expect(page).toHaveURL(previous)
+    await expect(opening).toHaveCount(0, { timeout: 5_000 })
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    const pulls = page.getByRole("radio", { name: "Pulls", exact: true })
+    await pulls.press("Space")
+    await expect(pulls).toBeChecked()
+    await expect(page.locator("#p-pulls")).toBeVisible()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.quote).toBeUndefined()
+
+    await page.mouse.up()
+    await expect(page).toHaveURL(previous)
+    expect(await page.evaluate(() => sessionStorage.getItem("luster-open-free"))).toBeNull()
+    expect(requests.signatures).toBe(0)
+    expect(control.asked.quote).toBeUndefined()
+  } finally {
+    arrival.resolve()
+  }
+})
+
 for (const change of ["30 seconds pass", "the buyer signs out"] as const)
   test(`Draw now over Gacha starts no draw when ${change} before its module`, async ({ page }) => {
     const { control, requests } = await setup(page)

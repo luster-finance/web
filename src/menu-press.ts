@@ -41,8 +41,12 @@ function endHold(remount = false) {
   notify()
 }
 
+export function cancelOpening() {
+  endHold(true)
+}
+
 export function openingNavigation(path: PagePath | null) {
-  if (path !== "/profile") endHold(true)
+  if (path !== "/profile") cancelOpening()
 }
 
 export function holdOpening(event: PointerEvent) {
@@ -109,7 +113,7 @@ export function openingAccount(next: DrawAccount | null | undefined) {
   if (before === undefined) return
   // A new key removes the pressed link even if Profile itself is still on the way.
   if (before?.user !== next?.user || (before?.address && before.address !== next?.address))
-    endHold(true)
+    cancelOpening()
 }
 
 const settled = () => pressed === null && !held.active

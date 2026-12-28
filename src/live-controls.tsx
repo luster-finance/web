@@ -11,7 +11,14 @@ import { discardLinkedDraw, drawTab, routeLinkedDraw } from "./edition/draw-inte
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
-import { menuPathOf, openingNavigation, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import {
+  cancelOpening,
+  menuPathOf,
+  openingNavigation,
+  pressedMenu,
+  pressMenu,
+  usePressedMenu,
+} from "./menu-press"
 import { routeMenuPresses } from "./menu-press-entry"
 import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
@@ -210,9 +217,10 @@ export function ShellControls() {
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
     const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
-    const release = () => {
+    const release = (event: PopStateEvent) => {
       cancelDeferred()
-      openingNavigation(asPagePath(location.pathname))
+      if (event.isTrusted) cancelOpening()
+      else openingNavigation(asPagePath(location.pathname))
       pressMenu(null)
       committed()
     }

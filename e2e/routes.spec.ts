@@ -124,6 +124,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
   await expect(draw).toHaveText("Draw now")
+  await expect(page.locator(".machine").getByRole("button")).toHaveText(["Draw now"])
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
   const ev = page.locator(".gacha-stats dt").nth(2)
@@ -146,8 +147,12 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
     "Free on Devnet",
     "Ticket",
     "Add SOL to draw",
+    "How Luster works",
+    "How a draw is decided",
   ])
     await expect(body).not.toContainText(gone)
+  for (const name of ["How Luster works", "How a draw is decided"])
+    await expect(page.getByRole("button", { name })).toHaveCount(0)
   await expect(draw).not.toContainText(/Free|\$|¥/)
 
   await page.locator('.prize[data-serial="10"]').click()
@@ -676,16 +681,6 @@ test("signed out, an inventory response during a press keeps Draw now opening Pr
   await expect(page.locator("#m-left")).toHaveText("3/100")
   await page.mouse.up()
   await expect(page.locator("#privy-modal-content")).toBeVisible()
-})
-
-test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
-  await page.goto("/?lang=en")
-  const machine = page.locator(".machine")
-  await expect(machine.getByRole("button")).toHaveText(["Draw now"])
-  for (const gone of ["How Luster works", "How a draw is decided"]) {
-    await expect(page.getByRole("button", { name: gone })).toHaveCount(0)
-    await expect(page.locator("body")).not.toContainText(gone)
-  }
 })
 
 async function mockPulls(page: Page, serials: number[], rates?: Rates) {

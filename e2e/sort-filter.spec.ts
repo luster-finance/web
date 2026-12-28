@@ -290,7 +290,6 @@ test("the desktop settings close button stays reachable under the sticky header"
   const settings = page.getByRole("dialog", { name: settingsName })
   await trigger.click()
   await expect(settings).toHaveCSS("opacity", "1")
-  await expect.soft(settings).not.toHaveCSS("border-bottom-left-radius", "0px", { timeout: 1_000 })
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {

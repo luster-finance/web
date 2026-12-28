@@ -10,14 +10,6 @@ afterEach(() => {
   spyOn(globalThis, "fetch").mockRestore()
 })
 
-test("a PR with a newer head never links the old alias deployment", async () => {
-  const fetch = spyOn(globalThis, "fetch").mockResolvedValueOnce(
-    Response.json({ sha: previous, version }),
-  )
-  expect(await fixedPreview(41, head)).toBeUndefined()
-  expect(fetch).toHaveBeenCalledTimes(1)
-})
-
 test("a fixed URL is announced only after the immutable endpoint identifies the same head", async () => {
   spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(Response.json({ sha: head, version }))

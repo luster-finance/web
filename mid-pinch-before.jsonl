@@ -1,0 +1,2 @@
+{"name":"preview","data":{"origin":"https://e716d72b-luster-web-pr-preview.yamadaasuma.workers.dev","sha":"7a3b987585baa4fcaf5eb2fbcf478ea371344068","version":"e716d72b-3ef1-4bee-9e0c-a48b1242a153","chromium":"161.0.8219.4","viewport":"390x664"}}
+{"name":"on","data":{"hitTargets":["hit","hit"],"initial":{"phase":"idle","sameId":true,"scale":1,"sameUrl":true},"spread":{"phase":"drag","sameId":true,"scale":2.0643842220306396,"sameUrl":true},"released":{"result":true},"errors":[],"external":[]}}

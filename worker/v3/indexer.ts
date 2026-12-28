@@ -37,6 +37,10 @@ export const INDEX_RUN_FAILED = "The index could not update. Try again in a mome
 export const INDEX_HISTORY_FAILED = "The index history could not update."
 export const INDEX_METADATA_FAILED = "The asset metadata could not update."
 
+// For the server's log only. An answer of the API never names a setting.
+const NO_RPC =
+  "V3_RPC_URLS is not set, so no RPC was asked. To read Devnet locally, put it in .env (see .env.example). For fixed data, run node e2e/serve.ts."
+
 export function logIndexFailure(stage: string, error: unknown) {
   const detail = error instanceof RpcFailure ? error.message : "Unexpected error"
   console.error("Index update failed", stage, detail)
@@ -198,6 +202,7 @@ export function rpcClient(
     return reply
   }
   const send = async (body: RpcRequest) => {
+    if (!list.length) throw new RpcFailure(NO_RPC)
     let candidates = list.map((_, n) => (current + n) % list.length)
     const errors = new Map<number, RpcFailure>()
     for (let attempt = 0; candidates.length && attempt < 3; attempt++) {

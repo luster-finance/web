@@ -31,7 +31,7 @@ verify doctor
 
 Define `verify` again in each new shell. Some agents start one per command.
 
-`up` builds the Worker and starts it on `http://127.0.0.1:5180`. It prints `ready: true` after the page returns 200 and the inventory endpoint reports `edition: "V3"`. Use `up --port 5181` if the default port is taken. Run one preview at a time per worktree. For the isolated purchase screens, run `down` then `up --mode pr-preview`. This mode checks the fixture inventory and `/purchase-review`. See [Web PR previews](../../../docs/PR-PREVIEW.md).
+`up` builds the Worker and starts it on `http://127.0.0.1:5180` with [e2e/serve.ts](../../../e2e/serve.ts), so the coins and their history are fixed data and the Worker reaches no outside address. It prints `ready: true` after the page returns 200 and the inventory endpoint lists an Edition V3 coin. Use `up --port 5181` if the default port is taken. Run one preview at a time per worktree. For the isolated purchase screens, run `down` then `up --mode pr-preview`. This mode checks the fixture inventory and `/purchase-review`. See [Web PR previews](../../../docs/PR-PREVIEW.md).
 
 ## Doctor
 
@@ -53,7 +53,7 @@ verify look '/?lang=en' --width 390
 verify drive routes.spec.ts -g 'Profile asks a signed-out visitor to sign in' --label profile-signed-out
 ```
 
-`look` uses Chromium at 1440 and iPhone WebKit at 390. Capture both widths for each affected route. Add `--dialog <name>` when the screen opens a dialog. The command waits for it and fails if it does not open. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
+`look` uses Chromium at 1440 and iPhone WebKit at 390. On the local run it answers the page's own outside requests with [the browser tests' fixed answers](../../../e2e/outside.ts) and lists any other one, which it stops, as `refused`. Capture both widths for each affected route. Add `--dialog <name>` when the screen opens a dialog. The command waits for it and fails if it does not open. `drive` runs matching projects from [playwright.config.ts](../../../playwright.config.ts). Use `--project desktop-chromium` or `--project mobile-webkit` to narrow the run and unique labels to keep the results. Use the named journeys so the test stops at the intended boundary. Drive additional paths through visible links, buttons and keys. Stub only production boundaries such as inventory or wallet reads, and state which fixtures you used.
 
 For an existing fixed PR preview, check its SHA using [Web PR previews](../../../docs/PR-PREVIEW.md), then pass its URL to `look --base`. That report says `not checked: --base`, so add the preview SHA yourself. Use the local run for `drive`.
 

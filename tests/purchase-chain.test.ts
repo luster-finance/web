@@ -4001,10 +4001,10 @@ describe("the block value", () => {
   type Answer = "found" | "other" | "missing" | "expired" | "pending" | "silent" | Broken | Error
   const limited = new Error("429 Too Many Requests: ")
   const accepted = 1_000
-  /** `skipped` of the `age` slots since the draw had no block. */
+  /** `skipped` of the `age` slots since the draw had no block. The value arrives `late` ms after the request. */
   const askProviders = async (
     script: Record<"solana" | "onfinality", Answer[]>,
-    { age = 40, skipped = 0 } = {},
+    { age = 40, skipped = 0, late = 0 } = {},
   ) => {
     const asked = { solana: 0, onfinality: 0 }
     const slotHashes = (answer: Exclude<Answer, Error | "silent">) => {
@@ -4035,6 +4035,7 @@ describe("the block value", () => {
         }
         const context = { slot: accepted + age }
         if (answer === "no account") return { context, value: null }
+        if (answer === "found") clock += late
         const owner =
           answer === "another owner"
             ? PublicKey.default
@@ -4125,6 +4126,20 @@ describe("the block value", () => {
     ] as const)
       expect(
         await askProviders({ solana: ["found"], onfinality: [limited] }, { age, skipped: 60 }),
+      ).toEqual({ check: unchecked, asked: { solana: 1, onfinality } })
+  })
+
+  test("counts the time the value has left from the request, not from a late answer", async () => {
+    // 51 more blocks fit when the provider reads the value: 20.4 seconds. The next request goes out after 15.
+    for (const [late, onfinality] of [
+      [0, 2],
+      [9_000, 1],
+    ] as const)
+      expect(
+        await askProviders(
+          { solana: ["found"], onfinality: [limited] },
+          { age: 520, skipped: 60, late },
+        ),
       ).toEqual({ check: unchecked, asked: { solana: 1, onfinality } })
   })
 

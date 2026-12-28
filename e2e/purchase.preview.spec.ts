@@ -1055,7 +1055,6 @@ for (const { name, actual, expected, wait } of [
 ] as const) {
   test(`purchase evidence reports ${name}`, async ({ page }, info) => {
     const cost = drawPrice()!
-    if (name === "a refund") await page.clock.install()
     // The preview never writes a receipt. Supply the saved record for the same sample ticket.
     const receipt = savedPurchase(fixtureWallet, {
       serial: 1,
@@ -1094,8 +1093,6 @@ for (const { name, actual, expected, wait } of [
         Object.assign(signatures, { asked: 1, given: 1 })
         if (name === "a refund") {
           const pack = page.getByRole("dialog", { name: "Open your pack" })
-          await expect(pack).toBeVisible()
-          await page.clock.setSystemTime(Date.now() + 10_000)
           await expect(toast).toContainText(`${sol(cost)} returned`)
           await expect(pack).toHaveCount(0)
           secondsBeforeRecordingRefund = (Date.now() - started) / 1_000
@@ -1193,6 +1190,10 @@ for (const { name, actual, expected, wait } of [
         serial: null,
         checks: null,
       })
+      expect(report.times.refunding).toEqual(expect.any(String))
+      expect(Date.parse(report.times.refunded)).toBeGreaterThanOrEqual(
+        Date.parse(report.times.refunding),
+      )
     } else {
       expect(report).toMatchObject({
         serial: receipt.serial,

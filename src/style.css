@@ -550,8 +550,8 @@ html:is(:lang(ja),:lang(zh),:lang(ko)) {
   --sans: "Geist", "Geist fallback", var(--cjk); --serif: "Newsreader", "Newsreader fallback", var(--cjk); line-height: 1.6;
 }
 /* Match the line baseline before Newsreader loads, even when the visible glyphs use a CJK font. */
-:where(.market-catalog, .profile, #coin-page, #content > .empty) h1:lang(ja,zh,ko) {
-  --serif: "Newsreader", "Newsreader fallback", "Newsreader fallback Times", var(--cjk);
+#content :where(.market-catalog, .profile, #coin-page, #content > .empty) h1:lang(ja,zh,ko) {
+  font-family: "Newsreader", "Newsreader fallback", "Newsreader fallback Times", var(--cjk);
 }
 html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .bar nav a { white-space: nowrap; width: 96px }

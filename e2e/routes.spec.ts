@@ -25,13 +25,12 @@ const ORIGIN = "https://testnet.luster.finance"
 test("signed-out Gacha keeps its pool available while the fee RPC asks it to wait", async ({
   page,
 }) => {
-  await page.clock.install()
+  const start = Date.now() + 60_000
+  await page.clock.install({ time: start - 60_000 })
+  await page.clock.pauseAt(start)
   let rentReads = 0
-  let intakeReads = 0
-  await page.route("**/api/gacha/status", (route) => {
-    intakeReads++
-    return route.fulfill({ json: { state: "open" } })
-  })
+  let intake: "stopped" | "open" = "stopped"
+  await page.route("**/api/gacha/status", (route) => route.fulfill({ json: { state: intake } }))
   await page.route(clusters.devnet.rpc + "**", (route) => {
     const request = route.request()
     const fixture = answer(request.method(), new URL(request.url()), request.postData() ?? "")
@@ -53,30 +52,31 @@ test("signed-out Gacha keeps its pool available while the fee RPC asks it to wai
   await expect(page.locator("html")).toHaveAttribute("data-session", "out")
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator("#m-left")).toHaveText("90/100")
-  await expect.poll(() => rentReads).toBe(1)
-
-  await page.clock.fastForward(44_000)
-  await expect.poll(() => intakeReads).toBeGreaterThan(1)
-  const fee = page.locator("#m-action .network-cost dd")
-  await expect(fee).toHaveText("—", { timeout: 5_000 })
+  const action = page.locator("#m-action")
+  const fee = action.locator(".network-cost dd")
+  await expect(action.getByRole("button", { name: "Not open now" })).toBeVisible()
   expect(rentReads).toBe(1)
-  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled()
+  expect(await page.evaluate(() => Date.now())).toBe(start)
 
-  await page.clock.fastForward(6_000)
-  await expect(fee).toHaveText("≈0.003 SOL")
-  expect(rentReads).toBe(2)
-  await page.clock.fastForward(54_000)
-  await expect.poll(() => intakeReads).toBeGreaterThan(3)
-  expect(rentReads).toBe(2)
-  await page.clock.fastForward(11_000)
-  await expect.poll(() => rentReads).toBe(3)
-  await expect(fee).toHaveText("—")
-  await page.clock.fastForward(28_000)
-  await expect.poll(() => intakeReads).toBeGreaterThan(5)
-  expect(rentReads).toBe(3)
-  await page.clock.fastForward(7_000)
-  await expect(fee).toHaveText("≈0.003 SOL")
-  expect(rentReads).toBe(4)
+  // A new intake label confirms the same update has finished before moving the clock again.
+  async function watchAt(elapsed: number, shown: string, reads: number) {
+    intake = intake === "stopped" ? "open" : "stopped"
+    await page.clock.pauseAt(start + elapsed)
+    await expect(
+      action.getByRole("button", { name: intake === "open" ? "Draw now" : "Not open now" }),
+    ).toBeVisible()
+    expect(await page.evaluate(() => Date.now())).toBe(start + elapsed)
+    await expect(fee, `fee after ${elapsed} ms`).toHaveText(shown, { timeout: 5_000 })
+    expect(rentReads).toBe(reads)
+  }
+
+  await watchAt(44_999, "—", 1)
+  await expect(action.getByRole("button", { name: "Draw now" })).toBeEnabled()
+  await watchAt(50_000, "≈0.003 SOL", 2)
+  await watchAt(109_999, "≈0.003 SOL", 2)
+  await watchAt(115_000, "—", 3)
+  await watchAt(144_999, "—", 3)
+  await watchAt(150_000, "≈0.003 SOL", 4)
 })
 
 test("the site is Gacha, Market and Profile, and retired addresses redirect to them", async ({

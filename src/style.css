@@ -73,7 +73,7 @@ code, .data { font: var(--data-md); font-feature-settings: "tnum" 1; overflow-wr
 @media (max-width: 767px) { :root { --header: 64px } }
 /* Clear at the top of the page; once it scrolls (src/header-scroll.ts) the lp surface fades in. The surface is a layer behind
    the contents: a backdrop-filter on the header itself would hold the phone's fixed tab bar inside it. */
-.site-header { position: sticky; top: 0; z-index: 40 }
+.site-header { --menu-trigger-size: 40px; --menu-trigger-gap: 12px; position: sticky; top: 0; z-index: 40 }
 .site-header::before { content: ""; position: absolute; inset: 0; z-index: -1; border-bottom: 1px solid var(--outline); background: color-mix(in srgb, var(--neutral) 60%, transparent); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); opacity: 0; transition: opacity 450ms var(--ease) }
 html[data-scrolled] .site-header::before, .site-header:has(.site-menu-panel[data-open])::before { opacity: 1 }
 html[data-scrolled=at-once] .site-header::before { transition: none }
@@ -81,7 +81,7 @@ html[data-scrolled=at-once] .site-header::before { transition: none }
 .site-header:has(.site-menu-panel[data-open]), .site-header:has(.site-menu-panel[data-open])::before { background: var(--neutral) }
 .bar, main, footer { width: min(var(--max), calc(100% - 2 * var(--margin))); margin: 0 auto }
 .bar { height: var(--header); display: flex; align-items: center; gap: 20px }
-.header-controls { position: relative; margin-inline-start: auto; display: flex; flex: none; align-items: center; gap: 12px }
+.header-controls { position: relative; margin-inline-start: auto; display: flex; flex: none; align-items: center; gap: var(--menu-trigger-gap) }
 .tab-icon { display: none }
 .brand { display: flex; align-items: center; flex: none }
 .brand .lockup { height: 26px; width: 116px }
@@ -579,7 +579,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 @media (min-width: 640px) { .bar nav { min-height: 35px } }
 @media (min-width: 821px) { .bar nav { min-width: 296px } }
 /* The menu button and its panel copy lp's .menu-toggle and .mobile-menu. */
-.menu-trigger { position: relative; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
+.menu-trigger { position: relative; flex: none; width: var(--menu-trigger-size); height: var(--menu-trigger-size); padding: 0; border: 0; border-radius: var(--r-full); background: transparent; color: var(--primary); cursor: pointer }
 /* Half a pixel above centre: lp's button sits on a half pixel, so this makes browsers draw the lines as thick as lp's. */
 .menu-trigger span { position: absolute; left: 10px; top: calc(50% - 1.375px); width: 20px; height: 1.75px; border-radius: 1px; background: currentColor; transition: transform 200ms var(--quick), opacity 200ms var(--quick) }
 .menu-trigger span:first-child { transform: translateY(-6px) }
@@ -595,8 +595,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
 .menu-group:empty, html:not([data-session-hint=in]) .menu-group[aria-busy=true] { display: none }
-#menu-account { padding-block-end: 4px; border-block-end: 1px solid var(--outline) }
-.menu-group:not(#menu-account) + .menu-group { padding-block-start: 4px; border-block-start: 1px solid var(--outline) }
+#menu-account:has(~ .menu-group:not([hidden], :empty)) { padding-block-end: 4px; border-block-end: 1px solid var(--outline) }
+.menu-group:not(#menu-account, [hidden]) + .menu-group { padding-block-start: 4px; border-block-start: 1px solid var(--outline) }
 .menu-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 var(--row-inset); border: 0; background: transparent; color: var(--primary); font: 400 16px/1 var(--sans); text-align: start; white-space: nowrap }
 .menu-row + .menu-row::before, .menu-languages .menu-row::before { content: ""; position: absolute; inset: 0 0 auto calc(var(--row-inset) + 32px); height: 1px; background: var(--outline) }
 .menu-row > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
@@ -618,6 +618,11 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 /* Only closing waits to hide the rows: an arrow key can reach them as soon as they open. */
 .menu-languages[inert] { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 200ms var(--quick), visibility 200ms }
 .menu-languages > div { min-height: 0; overflow: hidden }
+@media (min-width: 768px) {
+  .site-menu-panel[data-view=account] { inset-inline-end: calc(max(var(--margin), (100% - var(--max)) / 2) + var(--menu-trigger-size) + var(--menu-trigger-gap)) }
+  .site-menu-panel[data-view=account] #menu-account > :first-child { gap: 8px }
+  .site-menu-panel[data-view=account] #account-balance { font-weight: 500 }
+}
 @media (hover: hover) {
   .site-menu-panel [role=menuitem]:hover { background: var(--surface) }
 }
@@ -625,7 +630,7 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .site-menu-panel { --row-inset: var(--margin); inset-inline: 0; width: auto; border-inline-width: 0 }
 }
 @media (max-width: 639px) {
-  .header-controls { gap: 8px }
+  .site-header { --menu-trigger-gap: 8px }
   .site-menu-panel { --row-inset: 16px }
 }
 .prize-row b { white-space: nowrap; font-variant-numeric: tabular-nums }

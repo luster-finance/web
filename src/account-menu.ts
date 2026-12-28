@@ -6,6 +6,7 @@ import { onSession, signIn, signOut } from "./privy"
 import {
   closeSiteMenu,
   focusMenuRow,
+  headerMenuView,
   leaveSiteMenu,
   menuRows,
   onSiteMenu,
@@ -70,7 +71,8 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
   let state: "waiting" | "guest" | "member" | undefined
 
   const paintBalance = () => {
-    if (!balance || walletScope() !== scope || !openedSiteMenu()) return
+    const opened = openedSiteMenu()
+    if (!balance || walletScope() !== scope || !opened || opened.view === "site") return
     const known = walletBalance()
     if (known === undefined)
       balance.replaceChildren(h("span", { className: "sk", ariaHidden: "true" }, "0.0000 SOL"))
@@ -94,15 +96,25 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         type: "button",
         ariaDescribedby: openedFor ? "account-balance" : undefined,
         onclick: (event: MouseEvent) => {
-          const from = openedSiteMenu()?.opener
-          if (!from) return
+          const opened = openedSiteMenu()
+          if (!opened) return
+          const { opener: from, view } = opened
+          const resumeItem = view === "account" && event.detail === 0
+          const current = () => !signal.aborted && walletScope() === openedFor && from.isConnected
           leaveSiteMenu()
           openDeposit(event, {
             trigger: from,
             // A press on the button behind the leaving sheet opens the menu again.
             open(press) {
-              if (!signal.aborted && walletScope() === openedFor) openSiteMenu(from, press)
+              if (current()) openSiteMenu(from, press)
             },
+            restoreFocus: resumeItem
+              ? (press) => {
+                  if (!current() || headerMenuView(from) !== "account") return false
+                  openSiteMenu(from, press, add)
+                  return true
+                }
+              : undefined,
           })
         },
       },
@@ -149,8 +161,10 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
     )
 
   const syncMenu = () => {
-    trigger?.setAttribute("aria-expanded", String(!!openedSiteMenu()))
-    if (openedSiteMenu() && scope) {
+    const opened = openedSiteMenu()
+    const showAccount = !!opened && opened.view !== "site"
+    trigger?.setAttribute("aria-expanded", String(showAccount))
+    if (showAccount && scope) {
       paintBalance()
       void readBalance(scope.address, true, { signal }).catch(() => {})
     }
@@ -199,6 +213,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
       trigger.replaceChildren(avatar(scope, signal))
       if (!trigger.isConnected) account.replaceChildren(trigger)
     }
+    if (next !== "member" && openedSiteMenu()?.view === "account") closeSiteMenu()
     syncMenu()
     if (restoreRow && openedSiteMenu()) focusMenuRow(panel, menuRows(panel)[0])
   })

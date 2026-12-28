@@ -5,12 +5,11 @@ import { sol } from "../src/gacha/purchase-view"
 import { serve } from "./draw-chain"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
-import { openLanguageMenu } from "./site-menu"
+import { headerMenu as accountMenu, openLanguageMenu } from "./site-menu"
 import { test } from "./test"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
 const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)
-const accountMenu = (page: Page) => page.getByRole("menu", { name: "Menu", exact: true })
 
 async function navigate(page: Page, to: "/" | "/market" | "/profile") {
   await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()

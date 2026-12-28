@@ -3,11 +3,16 @@ import { useSyncExternalStore } from "react"
 import { restoreSheetFocus } from "./edition/sheet"
 
 type Press = MouseEvent | KeyboardEvent
-/** What opened the header's menu, and whether a key did. */
-type Opened = { opener: HTMLElement; byKey: boolean }
+type MenuView = "combined" | "account" | "site"
+type Opened = { view: MenuView; opener: HTMLElement; byKey: boolean; returnTo?: HTMLElement }
 
-// The menu button and the account's picture open the same panel. React draws it (i18n/switcher.tsx), and
-// account-menu.ts fills in the account's rows.
+export const desktopMenuQuery = "(min-width: 768px)"
+export function headerMenuView(opener: HTMLElement): MenuView {
+  if (!matchMedia(desktopMenuQuery).matches) return "combined"
+  return opener.matches(".account-trigger") ? "account" : "site"
+}
+
+// One panel can be open at a time. It shows the account, site, or both.
 let opened: Opened | null = null
 const listeners = new Set<() => void>()
 
@@ -23,8 +28,13 @@ export function onSiteMenu(listener: () => void) {
 export const openedSiteMenu = () => opened
 export const useSiteMenu = () => useSyncExternalStore(onSiteMenu, openedSiteMenu, () => null)
 
-export function openSiteMenu(opener: HTMLElement, event?: Press) {
-  set({ opener, byKey: !(event instanceof MouseEvent && event.detail > 0) })
+export function openSiteMenu(opener: HTMLElement, event?: Press, returnTo?: HTMLElement) {
+  set({
+    view: headerMenuView(opener),
+    opener,
+    byKey: !(event instanceof MouseEvent && event.detail > 0),
+    returnTo,
+  })
 }
 
 /** Closes the menu and gives the focus back to what opened it, or to the control that was pressed to close it. */
@@ -47,7 +57,7 @@ export const leaveSiteMenu = () => set(null)
 /** The rows that keys can reach. The languages count only while they are open. */
 export const menuRows = (panel: HTMLElement) =>
   Array.from(panel.querySelectorAll<HTMLElement>('[role="menuitem"]')).filter(
-    (row) => !row.closest(".menu-languages[inert]"),
+    (row) => !row.closest("[hidden], .menu-languages[inert]"),
   )
 
 /** Focuses a row without moving the page. Only the panel scrolls, when a low screen cuts it short. */

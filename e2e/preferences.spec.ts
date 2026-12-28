@@ -611,7 +611,7 @@ displayTest.describe("inventory before the first successful index run", () => {
       const result = await displayTarget.harness!.getWorker().scheduled({ cron: "* * * * *" })
       expect(result.outcome).toBe("exception")
       const inventory = await request.get(displayTarget.url + "/api/v3/inventory?limit=1")
-      expect(inventory.headers()["x-test-rpc-reached"]).toBe("true")
+      expect(inventory.headers()["x-test-rpc-authenticated"]).toBe("true")
       expect((await inventory.json()).index).toMatchObject({
         lastError: unavailable,
         indexedAt: null,
@@ -624,7 +624,7 @@ displayTest.describe("inventory before the first successful index run", () => {
     async ({ request, displayURL }) => {
       const response = await request.post(displayURL + "/api/v3/refresh")
       expect(response.status()).toBe(502)
-      expect(response.headers()["x-test-rpc-reached"]).toBe("true")
+      expect(response.headers()["x-test-rpc-authenticated"]).toBe("true")
       expect(await response.json()).toEqual({ error: unavailable, code: "upstream" })
       const inventory = await request.get(displayURL + "/api/v3/inventory?limit=1")
       expect((await inventory.json()).index).toMatchObject({

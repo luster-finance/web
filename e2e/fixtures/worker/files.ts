@@ -40,8 +40,11 @@ export async function closeWorker(
 ) {
   config.main = "test-entry.js"
   let chain = "null"
+  const rpcValue = emptyIndex ? crypto.randomUUID() : ""
   if (config.d1_databases?.length) {
-    config.vars.V3_RPC_URLS = emptyIndex ? "https://offline.invalid/" : "https://chain.invalid/"
+    config.vars.V3_RPC_URLS = rpcValue
+      ? `https://offline.quiknode.pro/${rpcValue}/`
+      : "https://chain.invalid/"
     if (!emptyIndex) {
       const migrations = join(dir, "test-migrations")
       await cp("migrations", migrations, { recursive: true })
@@ -50,7 +53,7 @@ export async function closeWorker(
       config.d1_databases[0].migrations_dir = migrations
     }
   }
-  await writeFile(join(dir, "test-outbound.js"), outbound(chain, fxAvailable))
+  await writeFile(join(dir, "test-outbound.js"), outbound(chain, fxAvailable, rpcValue))
   await writeFile(join(dir, "test-entry.js"), entry)
   const path = join(dir, "wrangler.json")
   await writeFile(path, JSON.stringify(config))
@@ -58,9 +61,9 @@ export async function closeWorker(
 }
 
 // The app is imported after this module, so everything it loads finds this `fetch`.
-const outbound = (chain: string, fxAvailable: boolean) => `
+const outbound = (chain: string, fxAvailable: boolean, rpcValue: string) => `
 const chain = ${chain}
-export const offlineRead = { reached: false }
+export const offlineRead = { authenticated: null }
 export const reached = []
 const answers = {
   "api.frankfurter.dev"() {
@@ -69,9 +72,10 @@ const answers = {
       .map(([quote, rate]) => ({ date, base: "EUR", quote, rate }))
     return ${fxAvailable ? "Response.json(rows)" : "new Response(null, { status: 503 })"}
   },
-  "offline.invalid"() {
-    offlineRead.reached = true
-    return new Response(null, { status: 503 })
+  "offline.quiknode.pro"(request) {
+    offlineRead.authenticated = request.url === "https://offline.quiknode.pro/" &&
+      request.headers.get("x-token") === ${JSON.stringify(rpcValue)}
+    return new Response(null, { status: offlineRead.authenticated ? 503 : 401 })
   },
   async "chain.invalid"(request) {
     const { id, method } = await request.json()
@@ -98,9 +102,9 @@ export default { ...app, async fetch(request, env, ctx) {
   if (path === "${outboundPath}") return Response.json(reached.splice(0))
   const cf = { ...request.cf, country: "JP" }
   const original = await app.fetch(new Request(request, { cf }), env, ctx)
-  if (!offlineRead.reached) return original
+  if (offlineRead.authenticated === null) return original
   const response = new Response(original.body, original)
-  response.headers.set("x-test-rpc-reached", "true")
+  response.headers.set("x-test-rpc-authenticated", String(offlineRead.authenticated))
   return response
 } }
 `

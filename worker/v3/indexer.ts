@@ -134,11 +134,34 @@ const VERSION_REPLIES = new Set([UNSUPPORTED_VERSION, -32602])
 const PUBLIC_DEVNET_RPC = "https://solana-devnet.api.onfinality.io/public"
 
 function rpcTarget(value: string) {
-  if (value === PUBLIC_DEVNET_RPC) return PUBLIC_DEVNET_RPC
+  const parts = /^https:\/\/[^/?#@\\\s\p{Cc}]+(\/[^?#\\\s\p{Cc}]*)?$/iu.exec(value)
+  if (!parts) return null
   const endpoint = URL.parse(value)
-  if (endpoint?.protocol !== "https:") return null
+  if (!endpoint) return null
+  const path = parts[1] ?? "/"
+  const headers = new Headers({ "content-type": "application/json" })
   const root = `${endpoint.origin}/`
-  return value === endpoint.origin || value === root ? root : null
+  if (path === "/") return { target: root, headers }
+  if (`${endpoint.origin}${path}` === PUBLIC_DEVNET_RPC)
+    return { target: PUBLIC_DEVNET_RPC, headers }
+
+  const host = endpoint.hostname.replace(/\.$/, "")
+  const token = /^\/([^/]+)\/?$/.exec(path)?.[1]
+  if (
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+quiknode\.pro$/.test(host) ||
+    endpoint.port ||
+    endpoint.pathname !== path ||
+    !token
+  )
+    return null
+  try {
+    const decoded = decodeURIComponent(token)
+    if (!/^[!-~]+$/.test(decoded)) return null
+    headers.set("x-token", decoded)
+  } catch {
+    return null
+  }
+  return { target: `https://${host}/`, headers }
 }
 
 // Public Devnet RPC rate-limits per method; a 429 (HTTP or per call) is retried with backoff.
@@ -156,18 +179,21 @@ export function rpcClient(
     .filter(Boolean)
   const list = configured.flatMap((value, i) => {
     const endpoint = i + 1
-    const target = rpcTarget(value)
-    if (target) return [{ endpoint, target }]
+    const request = rpcTarget(value)
+    if (request) return [{ endpoint, ...request }]
     console.warn({ endpoint, reason: "invalid-rpc-url" })
     return []
   })
   let id = 0,
     current = 0
-  const sendTo = async (target: string, body: RpcRequest): Promise<Reply | null> => {
+  const sendTo = async (
+    { target, headers }: (typeof list)[number],
+    body: RpcRequest,
+  ): Promise<Reply | null> => {
     // A hung request would hold the run (and its lease) until the platform kills it; give up after `timeoutMs`.
     const response = await doFetch(target, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       redirect: "error",
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
@@ -202,7 +228,7 @@ export function rpcClient(
       const limitedEndpoints = []
       for (const i of candidates) {
         try {
-          const reply = await sendTo(list[i].target, body)
+          const reply = await sendTo(list[i], body)
           if (reply !== null) {
             current = i
             return reply

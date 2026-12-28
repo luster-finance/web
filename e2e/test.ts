@@ -10,12 +10,16 @@ import { text } from "node:stream/consumers"
 import { test as base } from "@playwright/test"
 
 import { outboundPath } from "./fixtures/worker/files.ts"
+import { insideFetch, loopback } from "./inside-fetch"
 import { answer, answers } from "./outside"
 
-const loopback = ["127.0.0.1", "localhost", "[::1]"]
+const previewURLs = ["DESIGN_REVIEW_URL", "PR_PREVIEW_URL", "DEMO_PREVIEW_URL"].flatMap((name) => {
+  const url = process.env[name]
+  return url ? [url] : []
+})
 /** A run against a deployed site reads that site's data on purpose. Such a run is never part of the required checks. */
-const deployed = ["BASE_URL", "DESIGN_REVIEW_URL", "PR_PREVIEW_URL", "DEMO_PREVIEW_URL"].some(
-  (name) => process.env[name] && !loopback.includes(new URL(process.env[name]).hostname),
+const deployed = [process.env.BASE_URL, ...previewURLs].some(
+  (url) => url && !loopback.includes(new URL(url).hostname),
 )
 
 /**
@@ -30,17 +34,30 @@ const ownConnections: Record<string, Record<string, string>> = {
 }
 
 type Reached = { page: string[]; code: string[] }
-type Outbound = { proxy: string; reached: Reached; previous: string; ended: boolean }
+type Outbound = {
+  proxy: string
+  reached: Reached
+  previous: string
+  ended: boolean
+  origins: Set<string>
+}
 
-/** Fails when the page, the test's code or the test Worker at `origin` asked for an outside address since the last check. */
+/** Fails when the page, the test's code or any listed test Worker asked for an outside address since the last check. */
 export async function checkOutside(
-  origin: string,
+  origins: string | ReadonlySet<string>,
   when: string,
-  { page, code }: Reached = { page: [], code: [] },
+  traffic: Reached = { page: [], code: [] },
 ) {
-  const response = await fetch(origin + outboundPath)
-  // A server started with `bun run start` has no such list. The required checks start e2e/serve.ts.
-  const worker = response.ok ? ((await response.json()) as string[]) : []
+  const worker = (
+    await Promise.all(
+      Array.from(typeof origins === "string" ? [origins] : origins, async (origin) => {
+        const response = await fetch(new URL(outboundPath, origin))
+        // A server started with `bun run start` has no such list. The required checks start e2e/serve.ts.
+        return response.ok ? ((await response.json()) as string[]) : []
+      }),
+    )
+  ).flat()
+  const { page, code } = drain(traffic)
   const reached = Object.entries({
     "The page": page,
     "The Worker": worker,
@@ -80,28 +97,44 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
   outbound: [
     async ({ browserName }, use) => {
       const reached: Reached = { page: [], code: [] }
-      const outbound: Outbound = { proxy: "", reached, previous: "", ended: false }
+      const origins = new Set(deployed ? [] : previewURLs.map((url) => new URL(url).origin))
+      const outbound: Outbound = { proxy: "", reached, previous: "", ended: false, origins }
       const refuse = (address: string) => void reached.page.push(address)
       const connection = (host: string) => `a connection to ${host}`
       const outside = createSecureServer(certificate(), async (request, response) => {
         const url = new URL(`https://${request.headers.host}${request.url}`)
-        const body = await text(request)
+        const body = await text(request).catch(() => null)
+        if (body === null) {
+          // A page can close before the proxy has the whole request.
+          response.destroy()
+          return
+        }
         const headers = {
           "access-control-allow-origin": request.headers.origin ?? "*",
           "access-control-allow-credentials": "true",
           "access-control-allow-headers": request.headers["access-control-request-headers"] ?? "*",
-          "access-control-allow-methods": "GET, POST, OPTIONS",
+          "access-control-allow-methods": "GET, POST",
         }
-        if (request.method === "OPTIONS") return response.writeHead(204, headers).end()
+        const preflight = request.method === "OPTIONS"
+        const requested = request.headers["access-control-request-method"]
+        if (
+          preflight &&
+          Object.hasOwn(answers, url.host) &&
+          (requested === "GET" || requested === "POST")
+        )
+          return response.writeHead(204, headers).end()
         const found = answer(request.method!, url, body)
         if (found)
           return response.writeHead(200, { ...headers, "content-type": found.type }).end(found.body)
         // Closing a page lets go of the requests that `page.route` was still answering, so they arrive here.
-        if (outbound.ended && Object.hasOwn(answers, url.host))
+        if (outbound.ended && !preflight && Object.hasOwn(answers, url.host))
           return response.writeHead(502, headers).end()
         // The request says more than its connections did.
         reached.page = reached.page.filter((address) => address !== connection(url.host))
-        refuse(`${request.method} ${url.origin}${url.pathname} ${body.slice(0, 200)}`.trim())
+        const detail = preflight && requested ? ` (preflight for ${requested})` : ""
+        refuse(
+          `${request.method} ${url.origin}${url.pathname}${detail} ${body.slice(0, 200)}`.trim(),
+        )
         response.writeHead(502, headers).end()
       })
       // The browser sends every request here except those to this machine.
@@ -121,19 +154,17 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
       outbound.proxy = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`
       // The proxy does not carry what the test itself fetches.
       const { fetch } = globalThis
-      if (!deployed)
-        globalThis.fetch = (async (input, init) => {
-          const url = new URL(input instanceof Request ? input.url : input)
-          if (!url.protocol.startsWith("http") || loopback.includes(url.hostname))
-            return fetch(input, init)
-          reached.code.push(url.origin + url.pathname)
-          throw new TypeError(`A test cannot reach ${url.origin}`)
-        }) as typeof fetch
-      await use(outbound)
-      globalThis.fetch = fetch
-      outside.closeAllConnections()
-      proxy.closeAllConnections()
-      proxy.close()
+      if (!deployed) globalThis.fetch = insideFetch(fetch, reached.code)
+      try {
+        await use(outbound)
+        if (!deployed && outbound.previous)
+          await checkOutside(origins, `after "${outbound.previous}"`, reached)
+      } finally {
+        globalThis.fetch = fetch
+        outside.closeAllConnections()
+        proxy.closeAllConnections()
+        proxy.close()
+      }
     },
     // Before any hook of a file, so a fetch there is refused too.
     { scope: "worker", auto: true },
@@ -146,14 +177,15 @@ export const test = base.extend<{ insideOnly: void }, { outbound: Outbound }>({
       void context // Named so that its pages close after `ended` is set.
       if (deployed) return use()
       // An index update can outlive the test whose read started it.
-      const { previous, reached } = outbound
+      const { previous, reached, origins } = outbound
+      origins.add(new URL(baseURL!).origin)
       const when = `${previous && `after "${previous}" and `}before "${title}"`
-      await checkOutside(baseURL!, when, drain(reached))
+      await checkOutside(origins, when, reached)
       outbound.ended = false
       await use()
       outbound.ended = true
       outbound.previous = title
-      await checkOutside(baseURL!, `during "${title}"`, drain(reached))
+      await checkOutside(origins, `during "${title}"`, reached)
     },
     { auto: true },
   ],

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test"
 
+import { readyPath } from "./e2e/fixtures/worker/files.ts"
+
 // The route suite needs built Worker assets. Explicit BASE_URL runs use the supplied server.
 const live = !!process.env.BASE_URL
 // While a Mac's display sleeps, WebKit trace images hold GPU memory: https://github.com/microsoft/playwright/issues/43066
@@ -23,7 +25,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "bun run build && node e2e/serve.ts --port 5179",
-        url: "http://127.0.0.1:5179/api/e2e/outbound",
+        url: `http://127.0.0.1:5179${readyPath}`,
       },
   projects: [
     {

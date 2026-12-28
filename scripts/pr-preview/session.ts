@@ -34,7 +34,16 @@ const current = (): Session => {
   if (fixture) return { ...anonymous, authenticated: true, user: buyer, wallet: fixture }
   const query = new URLSearchParams(location.search)
   return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
-    ? { ...anonymous, authenticated: true, user: buyer, wallet: connected }
+    ? {
+        ...anonymous,
+        authenticated: true,
+        user: buyer,
+        wallet:
+          ["email", "google"].includes(query.get("login") ?? "") &&
+          query.get("wallet") !== "external"
+            ? { ...connected, account: { ...wallet, client: "privy" } }
+            : connected,
+      }
     : anonymous
 }
 

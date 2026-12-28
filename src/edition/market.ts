@@ -7,7 +7,7 @@ import { emit, receipt } from "../analytics/browser"
 import type { BlockCheck } from "../gacha/block-check"
 import { drawPrice } from "../gacha/draw-price"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
-import { purchaseFlow } from "../gacha/purchase"
+import { purchaseFlow, type DrawShortfall } from "../gacha/purchase"
 import type { SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
@@ -386,10 +386,13 @@ export default function market(signal: AbortSignal) {
     startFlow(true)
   }
   /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
-  function addSol() {
+  function addSol(shortfall?: DrawShortfall) {
     const { event, button } = pressed
-    const trigger = button instanceof HTMLElement ? button : machine.querySelector("button")!
-    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() })
+    const trigger =
+      button instanceof HTMLElement && button.isConnected && button.getClientRects().length
+        ? button
+        : (drawBar.getClientRects().length ? drawBar : machine).querySelector("button")!
+    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() }, { shortfall })
   }
   function continueDraw() {
     const pending = drawWhenReady

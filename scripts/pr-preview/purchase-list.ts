@@ -104,8 +104,17 @@ export const purchaseList =
 <h2>残高が足りない時</h2><p>「今すぐ引く」を押します。足りない時だけAdd SOLが開き、ウォレットは開きません。</p>${list(
     [
       ...Object.entries(balances).map(([balance, { label }]) =>
-        item(`残高: ${label}`, "/", { purchase: "ready", balance }),
+        item(`残高: ${label}`, "/", {
+          purchase: "ready",
+          balance,
+          ...((balance === "empty" || balance === "short") && { login: "email" }),
+        }),
       ),
+      item("残高は0、外部ウォレット", "/", {
+        purchase: "ready",
+        balance: "empty",
+        wallet: "external",
+      }),
       item("残高は0、売り切れ(Add SOLは開かない)", "/", { purchase: "sold-out", balance: "empty" }),
     ],
   )}

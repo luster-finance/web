@@ -1,0 +1,60 @@
+{
+  "id": "web-aaaaaaaaaaaa-812f578c-48d8-4216-aa67-d882a1b11bd5",
+  "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "previous": "00000000-0000-4000-8000-000000000001",
+  "versions": {
+    "bridge": "00000000-0000-4000-8000-000000000002",
+    "next": "00000000-0000-4000-8000-000000000003",
+    "stop": "00000000-0000-4000-8000-000000000004"
+  },
+  "url": "https://fixture.invalid",
+  "observers": [
+    {
+      "name": "test",
+      "colo": "TST"
+    }
+  ],
+  "pages": [],
+  "startedAt": "2026-12-29T14:26:52.325Z",
+  "mergedAt": "2026-01-02T00:00:00Z",
+  "completedAt": "2026-12-29T14:26:53.836Z",
+  "result": "restored",
+  "allocation": [
+    {
+      "version_id": "00000000-0000-4000-8000-000000000001",
+      "percentage": 100
+    }
+  ],
+  "steps": {
+    "switch-bridge": {
+      "startedAt": "2026-12-29T14:26:53.405Z",
+      "ok": true,
+      "endedAt": "2026-12-29T14:26:53.478Z"
+    },
+    "switch-next": {
+      "startedAt": "2026-12-29T14:26:53.516Z",
+      "ok": true,
+      "endedAt": "2026-12-29T14:26:53.624Z"
+    },
+    "restored-edge": {
+      "startedAt": "2026-12-29T14:26:53.775Z",
+      "checks": {
+        "passed": true,
+        "failures": [],
+        "summary": "fixture"
+      },
+      "ok": true,
+      "endedAt": "2026-12-29T14:26:53.794Z"
+    },
+    "restored-pages": {
+      "startedAt": "2026-12-29T14:26:53.795Z",
+      "checks": {
+        "passed": true,
+        "failures": [],
+        "summary": "fixture"
+      },
+      "ok": true,
+      "endedAt": "2026-12-29T14:26:53.815Z"
+    }
+  }
+}

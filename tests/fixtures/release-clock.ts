@@ -22,6 +22,8 @@ const stringify = JSON.stringify
 let savedNext = false
 JSON.stringify = (...args: unknown[]) => {
   const value = args[0] as { result?: string; nextWriteStartedAt?: string } | undefined
+  if (scenario === "interrupt-recovery-handoff" && value?.result === "recovering")
+    process.kill(process.pid, "SIGKILL")
   if (scenario === "recovery-save-fails" && value?.result === "recovering")
     throw Error("Injected recovery journal failure")
   if (

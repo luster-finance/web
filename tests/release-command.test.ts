@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
@@ -561,6 +562,112 @@ test("legacy completed records keep their traffic ordering and incomplete eviden
     expect(written(f)).toEqual(writes)
   }
 }, 30_000)
+
+test("a main-era rollback after serving next rechecks the confirmed previous version", async () => {
+  const f = await prepared()
+  expect((await f.run("bridge-fails", sha)).code).toBe(10)
+  // Captured from the main release CLI (35b7bf5d) running pages-fail with the same fake CLI.
+  const legacy = readFileSync(
+    new URL("./fixtures/release-restored-legacy.json", import.meta.url),
+    "utf8",
+  )
+  rmSync(join(f.store, "runs", f.record().id), { recursive: true })
+  const { id: rollout } = JSON.parse(legacy)
+  const dir = join(f.store, "runs", rollout)
+  mkdirSync(dir)
+  const path = join(dir, "release.json")
+  writeFileSync(path, legacy)
+  const initial = written(f)
+  f.liveVersion(id(3))
+  expect((await f.run("", "--restore")).code).toBe(11)
+  expect(readFileSync(path, "utf8")).toBe(legacy)
+  f.liveVersion(id(1))
+
+  const archive = join(f.store, "versions", id(1), "archive.json")
+  renameSync(archive, archive + ".missing")
+  expect((await f.run("", "--restore")).code).toBe(11)
+  expect(readFileSync(path, "utf8")).toBe(legacy)
+  renameSync(archive + ".missing", archive)
+
+  expect((await f.run("restore-static-failure", "--restore")).code).toBe(11)
+  expect(f.record()).toMatchObject({
+    result: "recovering",
+    servingVersion: id(1),
+    steps: { "restored-edge-2": { ok: true }, "restored-pages-2": { ok: false } },
+  })
+  expect((await f.run("", sha)).code).toBe(9)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  expect(f.record()).toMatchObject({ result: "restored", servingVersion: id(1) })
+  expect(written(f)).toEqual(initial)
+  expect(f.live()).toBe(id(1))
+  expect((await f.run("", sha)).code).toBe(0)
+}, 25_000)
+
+for (const interrupt of [false, true]) {
+  test(`restore hands an unswitched preparation back to a late next (${interrupt ? "interrupted" : "one invocation"})`, async () => {
+    const f = await prepared()
+    expect((await f.run("next-write-late", sha)).code).toBe(10)
+    const first = f.record()
+    const second = f.start("pause-local", sha)
+    await eventually(() => f.events().filter((row) => row === "check local").length === 2)
+    second.child.kill("SIGKILL")
+    expect((await second.result).code).toBe(137)
+    f.resume()
+    const waiting = f.record()
+    expect(waiting).toMatchObject({ result: "preparing", previous: id(2) })
+    const firstPath = join(f.store, "runs", first.id, "release.json")
+    const waitingPath = join(f.store, "runs", waiting.id, "release.json")
+    const initial = written(f)
+    if (!interrupt) {
+      writeFileSync(
+        waitingPath,
+        JSON.stringify({
+          ...waiting,
+          result: "switching",
+          steps: { ...waiting.steps, "switch-bridge": { startedAt: waiting.startedAt } },
+        }),
+      )
+      f.liveVersion(id(3))
+      expect((await f.run("", "--restore")).code).toBe(11)
+      expect(written(f)).toEqual(initial)
+      writeFileSync(waitingPath, JSON.stringify(waiting))
+      for (const [recordPath, original, change, current] of [
+        [waitingPath, waiting, { previous: id(1) }, id(3)],
+        [firstPath, first, { nextWriteStartedAt: null }, id(3)],
+        [waitingPath, waiting, { startedAt: first.startedAt }, id(3)],
+        [waitingPath, waiting, {}, id(4)],
+        [waitingPath, waiting, {}, id(9)],
+      ] as const) {
+        const modified = JSON.stringify({ ...original, ...change })
+        writeFileSync(recordPath, modified)
+        f.liveVersion(current)
+        expect((await f.run("", "--restore")).code).toBe(11)
+        expect(readFileSync(recordPath, "utf8")).toBe(modified)
+        expect(written(f)).toEqual(initial)
+        writeFileSync(recordPath, JSON.stringify(original))
+      }
+    }
+    f.liveVersion(id(3))
+    if (interrupt) {
+      expect((await f.run("interrupt-recovery-handoff", "--restore")).code).toBe(137)
+      expect(f.record().result).toBe("not-started")
+      expect(JSON.parse(readFileSync(firstPath, "utf8")).result).toBe("restored")
+      expect(written(f)).toEqual(initial)
+      expect(f.live()).toBe(id(3))
+      expect((await f.run("", sha)).code).toBe(9)
+    }
+    expect((await f.run("", "--restore")).code).toBe(10)
+    expect(f.record().result).toBe("not-started")
+    expect(JSON.parse(readFileSync(firstPath, "utf8"))).toMatchObject({
+      result: "restored",
+      servingVersion: id(2),
+    })
+    expect(written(f)).toEqual([...initial, `deploy ${id(2)}`])
+    expect(f.live()).toBe(id(2))
+    expect((await f.run("", sha)).code).toBe(0)
+  }, 25_000)
+}
 
 test("repeating restore preserves the failed file and does not change traffic", async () => {
   const { f } = await undecided()

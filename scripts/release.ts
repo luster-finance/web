@@ -202,6 +202,15 @@ type Checks = {
 type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
 
+function beforeTraffic(record: ReleaseRecord) {
+  return (
+    (record.result === "preparing" || record.result === "switching") &&
+    !record.steps["switch-bridge"] &&
+    !record.steps["switch-next"] &&
+    (record.nextWriteStartedAt === null || record.nextWriteStartedAt === undefined)
+  )
+}
+
 function confirmedServingVersion(record: ReleaseRecord) {
   if (!record.steps["switch-bridge"]) return undefined
   if (record.servingVersion) return record.servingVersion
@@ -543,25 +552,22 @@ class Release {
     record: ReleaseRecord,
     reason: string,
     trafficLock: StoreLock,
-    recovery?: { recheck?: boolean; lateFrom?: string },
+    recheck?: { archive: ArchivedDist; before?: ArchivedDist; lateFrom?: string },
   ) {
     this.lastAllocation ??= record.allocation
     let finalAllocation: Allocation | undefined
     try {
-      const { archive, before } = recoveryArchives(record, (id) => this.store.archives.read(id))
+      const { archive, before } =
+        recheck ?? recoveryArchives(record, (id) => this.store.archives.read(id))
       const target = archive.version
-      const beforeTraffic =
-        (record.result === "preparing" || record.result === "switching") &&
-        !record.steps["switch-bridge"] &&
-        !record.steps["switch-next"] &&
-        (record.nextWriteStartedAt === null || record.nextWriteStartedAt === undefined)
+      const unswitched = beforeTraffic(record)
       // A pending release may have to recover even when its journal cannot be updated.
       await this.step(
         record,
         "restore",
         async () => {
-          if (beforeTraffic || recovery?.recheck) await this.requireLive(target, record)
-          else await this.restoreAllocation(record, target, trafficLock, recovery?.lateFrom)
+          if (unswitched || (recheck && !recheck.lateFrom)) await this.requireLive(target, record)
+          else await this.restoreAllocation(record, target, trafficLock, recheck?.lateFrom)
         },
         true,
       )
@@ -587,7 +593,7 @@ class Release {
       await this.verifyPages(record, "restored-pages", [], true)
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(onlyVersion(finalAllocation) === target, "切り戻し先の版が100%ではありません。")
-      this.finish(record, beforeTraffic ? "not-started" : "restored", reason)
+      this.finish(record, unswitched ? "not-started" : "restored", reason)
       return this.summary(exits.restored, reason, finalAllocation)
     } catch (error) {
       finalAllocation ??= await this.retryAllocation(record).catch(() => undefined)
@@ -1132,8 +1138,16 @@ class Release {
       const traffic = await lock(this.store, "traffic", true)
       try {
         const record = this.store.pending()
-        if (!record || record.result === "recovering") {
+        const unswitched = record && beforeTraffic(record)
+        const retry = record?.result === "recovering"
+        if (!record || retry || unswitched) {
           const current = onlyVersion(await this.readAllocation())
+          if (unswitched && current === record.previous)
+            return await this.restore(
+              record,
+              record.failure ?? "未完了の公開を--restoreで確認しました。",
+              traffic,
+            )
           const restored = this.store.latestTraffic()
           const serving = restored && confirmedServingVersion(restored)
           const late =
@@ -1144,19 +1158,35 @@ class Release {
             typeof restored.nextWriteStartedAt === "string"
           requireCheck(
             restored &&
-              (record ? restored.id === record.id : restored.result === "restored") &&
+              (retry ? restored.id === record.id : restored.result === "restored") &&
               current &&
               serving &&
-              (current === serving || late),
+              (current === serving || late) &&
+              (!unswitched ||
+                (late && record.previous === serving && record.startedAt > restored.startedAt)),
             "最後の切り戻し記録から確認できる配分がありません。配分を変更しませんでした。",
           )
-          const reason = restored.failure ?? "切り戻しを再確認しました。"
+          const read = (id: string) => this.store.archives.read(id)
+          const archives =
+            serving === restored.previous
+              ? { archive: read(serving) }
+              : recoveryArchives(restored, read)
+          requireCheck(
+            archives.archive.version === serving,
+            "確認済みの版と切り戻し先が一致しません。",
+          )
+          notStopped(archives.archive.stage)
+          await this.requireLive(current)
+
+          // Close the unswitched release first so the previous restore can be retried after interruption.
+          if (unswitched)
+            this.finish(record, "not-started", "配分を変えていない後続の公開を閉じました。")
           const recovering: ReleaseRecord = {
             ...restored,
             result: "recovering",
             servingVersion: serving,
           }
-          if (!record) {
+          if (!retry) {
             try {
               this.store.save(recovering)
             } catch {
@@ -1167,9 +1197,9 @@ class Release {
           }
           return await this.restore(
             recovering,
-            reason,
+            restored.failure ?? "切り戻しを再確認しました。",
             traffic,
-            late ? { lateFrom: current } : { recheck: true },
+            { ...archives, lateFrom: late ? current : undefined },
           )
         }
         return await this.restore(

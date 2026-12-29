@@ -15,6 +15,8 @@ import type { Page } from "@playwright/test"
 import type { PublicKey } from "@solana/web3.js"
 import type { WalletEventsWindow, WindowAppReadyEventAPI, Wallet } from "@wallet-standard/base"
 
+import { privyAppId } from "../src/privy-app"
+
 export const phantomUserAgent =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Phantom/ios/26.1.0"
 
@@ -300,8 +302,15 @@ const walletFrame = `<!doctype html><title>Wallet fixture</title><script>
 export async function servePrivy(
   page: Page,
   key: PublicKey,
-  embedded?: (transaction: string) => string,
-  appId = app.id,
+  {
+    baseURL,
+    embedded,
+    appId = baseURL ? privyAppId(new URL(baseURL).origin) : app.id,
+  }: {
+    baseURL: string | undefined
+    embedded?: (transaction: string) => string
+    appId?: string
+  },
 ) {
   const asked: string[] = []
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")

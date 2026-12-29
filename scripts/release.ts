@@ -203,6 +203,7 @@ type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
 
 function confirmedServingVersion(record: ReleaseRecord) {
+  if (!record.steps["switch-bridge"]) return undefined
   if (record.servingVersion) return record.servingVersion
   // Older journals did not record a confirmed servingVersion.
   if (record.result === "released") return record.versions.next
@@ -549,12 +550,17 @@ class Release {
     try {
       const { archive, before } = recoveryArchives(record, (id) => this.store.archives.read(id))
       const target = archive.version
-      // Recovery can still write traffic when the record cannot be updated.
+      const beforeTraffic =
+        (record.result === "preparing" || record.result === "switching") &&
+        !record.steps["switch-bridge"] &&
+        !record.steps["switch-next"] &&
+        (record.nextWriteStartedAt === null || record.nextWriteStartedAt === undefined)
+      // A pending release may have to recover even when its journal cannot be updated.
       await this.step(
         record,
         "restore",
         async () => {
-          if (recovery?.recheck) await this.requireLive(target, record)
+          if (beforeTraffic || recovery?.recheck) await this.requireLive(target, record)
           else await this.restoreAllocation(record, target, trafficLock, recovery?.lateFrom)
         },
         true,
@@ -581,7 +587,7 @@ class Release {
       await this.verifyPages(record, "restored-pages", [], true)
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(onlyVersion(finalAllocation) === target, "切り戻し先の版が100%ではありません。")
-      this.finish(record, "restored", reason)
+      this.finish(record, beforeTraffic ? "not-started" : "restored", reason)
       return this.summary(exits.restored, reason, finalAllocation)
     } catch (error) {
       finalAllocation ??= await this.retryAllocation(record).catch(() => undefined)
@@ -1126,7 +1132,7 @@ class Release {
       const traffic = await lock(this.store, "traffic", true)
       try {
         const record = this.store.pending()
-        if (!record) {
+        if (!record || record.result === "recovering") {
           const current = onlyVersion(await this.readAllocation())
           const restored = this.store.latestTraffic()
           const serving = restored && confirmedServingVersion(restored)
@@ -1137,12 +1143,31 @@ class Release {
             serving &&
             typeof restored.nextWriteStartedAt === "string"
           requireCheck(
-            restored?.result === "restored" && current && (current === serving || late),
+            restored &&
+              (record ? restored.id === record.id : restored.result === "restored") &&
+              current &&
+              serving &&
+              (current === serving || late),
             "最後の切り戻し記録から確認できる配分がありません。配分を変更しませんでした。",
           )
+          const reason = restored.failure ?? "切り戻しを再確認しました。"
+          const recovering: ReleaseRecord = {
+            ...restored,
+            result: "recovering",
+            servingVersion: serving,
+          }
+          if (!record) {
+            try {
+              this.store.save(recovering)
+            } catch {
+              throw new ReleaseError(
+                "再確認を未完了として保存できません。配分を変更しませんでした。",
+              )
+            }
+          }
           return await this.restore(
-            restored,
-            restored.failure ?? "切り戻しを再確認しました。",
+            recovering,
+            reason,
             traffic,
             late ? { lateFrom: current } : { recheck: true },
           )

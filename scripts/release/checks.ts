@@ -20,7 +20,6 @@ import {
   checkObservers,
   mainPages,
 } from "./assets-check"
-import { bridgeDeadline, monotonicMs } from "./clock"
 import type { BridgeIdentity } from "./observer"
 import { failuresText, mergeFailures } from "./page-failures"
 import { checkPages, exceptionDetails } from "./pages"
@@ -350,7 +349,7 @@ async function run() {
     const { active, before } = read<{ active: Hashes; before?: Hashes }>(
       join(rollout, "previous.json"),
     )
-    const result = await checkEdge(origin, observers(), {
+    return checkEdge(origin, observers(), {
       dist,
       before,
       manifest,
@@ -359,18 +358,8 @@ async function run() {
       pageStatic: phase === "next" ? manifest.next : active,
       probeID: probe,
       bridge,
-      promotion: promotion && {
-        ...promotion,
-        // The process clock starts at a different origin from the release command's.
-        confirmedAt: promotion.confirmedAt - monotonicMs() + performance.now(),
-      },
+      promotion,
     })
-    if (promotion && result.promotion?.expiresAt !== undefined)
-      result.promotion.expiresAt = Math.min(
-        promotion.confirmedAt + bridgeDeadline,
-        result.promotion.expiresAt + monotonicMs() - performance.now(),
-      )
-    return result
   }
   throw new Error("Unknown check")
 }

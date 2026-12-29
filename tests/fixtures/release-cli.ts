@@ -362,7 +362,8 @@ if (cli === "git") {
       writeFileSync(join(root, "failing-reads"), "1000000")
     if (
       (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
-      (check === "bridge" && scenario === "pause-bridge")
+      (check === "bridge" && scenario === "pause-bridge") ||
+      (check === "restored-pages" && scenario === "pause-restore")
     ) {
       await resumed()
     }
@@ -432,7 +433,9 @@ if (cli === "git") {
                     : expiry +
                       (scenario === "promotion-expired"
                         ? -1
-                        : scenario === "promotion-save-stalls"
+                        : ["promotion-save-stalls", "promotion-child-stalls"].includes(
+                              scenario ?? "",
+                            )
                           ? 1_000
                           : 20_000),
           }

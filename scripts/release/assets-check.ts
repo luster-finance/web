@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { extname } from "node:path"
 
 import { hashes, sha256, staticHashes, type Hashes, type StaticManifest } from "./artifacts"
-import { bridgeDeadline, roundTimeout } from "./clock"
+import { bridgeDeadline, monotonicMs, roundTimeout } from "./clock"
 import {
   answeringVersion,
   bridgeProbePath,
@@ -30,6 +30,7 @@ const propagationLimit = 120_000
 const bridgeMinimum = 120_000
 const bridgeWindow = 60_000
 const roundPause = 5_000
+const roundSchedulingSlack = 1_000
 /** The pages that the browser checks open. */
 export const mainPages = ["/", "/market", "/coins/10", "/profile", "/trade-demo"]
 const mime: Record<string, RegExp> = {
@@ -164,34 +165,35 @@ async function checkAt(
   until = Infinity,
   bridge?: BridgeIdentity,
 ) {
-  const start = performance.now()
+  const start = monotonicMs()
   let deadline = until
   let misses = probes
   const colos = new Set<string>()
   const failures: StaticFailure[] = []
   let firstFailures = 0
   for (let attempt = 0; misses.length; attempt++) {
-    const remaining = deadline - performance.now()
+    const remaining = deadline - monotonicMs()
     if (remaining <= 0) break
     const replies = await fetchAt(
       point,
       misses.map(({ path }) => path),
       Number.isFinite(remaining) ? Math.ceil(remaining) : undefined,
     ).catch(() => [])
+    const expired = monotonicMs() > deadline
     const byPath = new Map(replies.map((reply) => [reply.path, reply]))
     misses = misses.filter((probe) => {
       const reply = byPath.get(probe.path)
       if (reply?.colo) colos.add(reply.colo)
-      if (matches(point, probe, reply)) return false
+      if (matches(point, probe, reply)) return expired
       if (!probe.html) failures.push(failedProbe(point, probe.path, reply, bridge))
       return true
     })
     if (attempt === 0) {
       firstFailures = misses.length
-      deadline = Math.min(until, performance.now() + wait)
+      deadline = Math.min(until, monotonicMs() + wait)
     }
     if (misses.length) {
-      const pause = Math.min(3_000, deadline - performance.now())
+      const pause = Math.min(3_000, deadline - monotonicMs())
       if (pause > 0) await Bun.sleep(pause)
     }
   }
@@ -203,7 +205,7 @@ async function checkAt(
     firstFailures,
     failedPaths: misses.map(({ path }) => path),
     failures,
-    elapsedSeconds: Math.round((performance.now() - start) / 100) / 10,
+    elapsedSeconds: Math.round((monotonicMs() - start) / 100) / 10,
     passed: misses.length === 0,
   }
 }
@@ -238,8 +240,8 @@ export async function checkPromotion(
   let goodSince: { elapsed: number; at: string } | undefined
   let lastRound: number | undefined
   let expiresAt: number | undefined
-  for (let started = performance.now(); started < deadline; started = performance.now()) {
-    if (lastRound !== undefined && started - lastRound > roundPause + roundTimeout)
+  for (let started = monotonicMs(); started < deadline; started = monotonicMs()) {
+    if (lastRound !== undefined && started - lastRound > roundPause + roundSchedulingSlack)
       goodSince = undefined
     const timeout = Math.min(roundTimeout, Math.ceil(deadline - started))
     const matchesRound = await Promise.all(
@@ -274,7 +276,7 @@ export async function checkPromotion(
         return correct
       }),
     )
-    const ended = performance.now()
+    const ended = monotonicMs()
     lastRound = ended
     if (ended - started > roundTimeout || !matchesRound.every(Boolean)) goodSince = undefined
     else goodSince ??= { elapsed: ended, at: new Date(Date.now()).toISOString() }

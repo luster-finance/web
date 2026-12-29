@@ -52,6 +52,7 @@ export type ReleaseRecord = {
     | "released"
     | "not-started"
     | "restored"
+    | "recovering"
   steps: Record<string, Step>
   /** What two page checks of the previous version showed before the switch. */
   baseline?: PageFailure[]
@@ -86,7 +87,7 @@ export interface ReleaseStore {
 
 /** An undecided release also needs an answer before another one can start. */
 const isUnfinished = ({ result }: ReleaseRecord) =>
-  ["preparing", "switching", "undecided"].includes(result)
+  ["preparing", "switching", "undecided", "recovering"].includes(result)
 const rolloutID = /^web-[a-f0-9]{12}-[a-f0-9-]{36}$/
 
 export function localStore(path: string): ReleaseStore {
@@ -149,6 +150,7 @@ export function localStore(path: string): ReleaseStore {
       return unfinished[0]
     },
     latestTraffic() {
+      // Keep ambiguous legacy completions so a newer journal cannot expose an older recovery.
       const traffic = readRuns()
         .filter(
           ({ result, steps }) =>

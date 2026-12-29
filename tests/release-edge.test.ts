@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, expect, test } from "bun:test"
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { checkEdge, mainPages } from "../scripts/release/assets-check"
+import * as releaseClock from "../scripts/release/clock"
 
 const hash = (content: string) => Bun.SHA256.hash(content, "hex")
 const chunk = "_next/static/chunks/next.js"
@@ -82,9 +83,8 @@ test("a late missing candidate file restarts the bridge observation window", asy
   let elapsed = 0
   const start = Date.now()
   const { sleep } = Bun
-  const clock = performance.now.bind(performance)
   const now = Date.now
-  performance.now = () => elapsed
+  const clock = spyOn(releaseClock, "monotonicMs").mockImplementation(() => elapsed)
   Date.now = () => start + elapsed
   Bun.sleep = async (duration) => {
     elapsed += Number(duration)
@@ -165,9 +165,61 @@ test("a late missing candidate file restarts the bridge observation window", asy
     expect((await check(before({}), { rollout, version, confirmedAt: 0 })).passed).toBe(true)
     expect(elapsed).toBe(120_000)
   } finally {
-    performance.now = clock
+    clock.mockRestore()
     Date.now = now
     Bun.sleep = sleep
+  }
+})
+
+test("suspension breaks the bridge observation window and counts against the deadline", async () => {
+  const rollout = "web-aaaaaaaaaaaa-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  const version = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  const originalNow = Date.now
+  const wall = originalNow()
+  const clock = performance.now.bind(performance)
+  const { sleep } = Bun
+  let running = 0
+  let suspended = 0
+  let suspendFor = 90_000
+  let acceptedAt: number[] = []
+  const kernel = spyOn(releaseClock, "monotonicMs").mockImplementation(() => running + suspended)
+  performance.now = () => running
+  Bun.sleep = async (delay) => {
+    if (running === 115_000) suspended = suspendFor
+    running += Number(delay)
+  }
+  Date.now = () => wall + running + suspended
+  answer = (path) => {
+    if (path !== "/_next/static/release-bridge") return
+    acceptedAt.push(running + suspended)
+    return new Response(rollout, { headers: { ...headers, "x-luster-release-bridge": rollout } })
+  }
+  try {
+    for (const delay of [90_000, 15_000]) {
+      running = suspended = 0
+      suspendFor = delay
+      acceptedAt = []
+      const result = await check(before({}), { rollout, version, confirmedAt: 0 })
+      const restartedAt = 120_000 + delay
+      expect(result.promotion).toMatchObject({
+        passed: true,
+        matchingSince: new Date(wall + restartedAt).toISOString(),
+        expiresAt: restartedAt + 80_000,
+      })
+      expect(acceptedAt).toContain(restartedAt + 60_000)
+    }
+
+    running = suspended = 0
+    suspendFor = 200_000
+    acceptedAt = []
+    const expired = await check(before({}), { rollout, version, confirmedAt: 0 })
+    expect(expired.promotion).toMatchObject({ passed: false, expiresAt: undefined })
+    expect(acceptedAt.at(-1)).toBe(115_000)
+  } finally {
+    kernel.mockRestore()
+    performance.now = clock
+    Bun.sleep = sleep
+    Date.now = originalNow
   }
 })
 
@@ -244,14 +296,14 @@ test.each([
     answer = (path) => (path === target ? reply() : undefined)
     const { sleep } = Bun
     const now = performance.now.bind(performance)
-    performance.now = () => now() * 100
+    const clock = spyOn(releaseClock, "monotonicMs").mockImplementation(() => now() * 100)
     Bun.sleep = (duration) => sleep(Number(duration) / 100)
     try {
       const result = await check(before({ "favicon.svg": "old", "gone.png": "gone" }))
       expect(result.passed).toBe(false)
       expect(result.rows[0].difference?.failedPaths).toEqual([target])
     } finally {
-      performance.now = now
+      clock.mockRestore()
       Bun.sleep = sleep
     }
   },

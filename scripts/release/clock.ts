@@ -9,12 +9,12 @@ const mac = process.platform === "darwin"
 const { symbols } = dlopen(mac ? "libSystem.B.dylib" : "libc.so.6", {
   clock_gettime: { args: [FFIType.i32, FFIType.ptr], returns: FFIType.i32 },
 })
-const clockMonotonic = mac ? 6 : 1 // CLOCK_MONOTONIC on macOS and Linux.
+const clockContinuous = mac ? 6 : 7 // CLOCK_MONOTONIC on macOS, CLOCK_BOOTTIME on Linux.
 
-/** The kernel's clock has the same origin for the release and its local subprocesses. */
+/** All local processes share this clock, which also advances during system sleep. */
 export function monotonicMs() {
   const timespec = new BigInt64Array(2)
-  if (symbols.clock_gettime(clockMonotonic, timespec) !== 0)
+  if (symbols.clock_gettime(clockContinuous, timespec) !== 0)
     throw new ReleaseError("公開用の単調時計を読み取れません。")
   return Number(timespec[0]) * 1_000 + Number(timespec[1]) / 1_000_000
 }

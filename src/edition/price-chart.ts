@@ -12,6 +12,8 @@ import {
 } from "../market/prices.ts"
 import { h, priceTrend } from "../ui.ts"
 
+import "./price-chart.css"
+
 const day = (seconds: number) =>
   new Date(seconds * 1000).toLocaleDateString(display().locale, { month: "short", day: "numeric" })
 

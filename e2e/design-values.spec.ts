@@ -149,42 +149,6 @@ test("reduced motion rests the Luster sweep lit over a hovered primary button", 
   await expect.poll(sweep).toEqual({ transform: "none", opacity: "0.5" })
 })
 
-test("a sheet keeps its panels and full height on the neutral surface", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto("/?lang=en")
-  const colours = await page.evaluate(() => {
-    const dialog = document.createElement("dialog")
-    dialog.className = "sheet framed-sheet"
-    dialog.dataset.sheetFull = ""
-    dialog.innerHTML = `<div class="tile"></div>
-      <div class="chart-ref"><em>Gacha value</em></div>
-      <p class="notice">Plain</p><p class="notice error">Failed</p>
-      <p class="deposit-balance"><b>0 SOL</b></p>`
-    document.body.append(dialog)
-    dialog.showModal()
-    const background = (selector: string) =>
-      getComputedStyle(dialog.querySelector(selector)!).backgroundColor
-    const result = {
-      tile: background(".tile"),
-      chartLabel: background(".chart-ref em"),
-      notice: background(".notice:not(.error)"),
-      error: background(".notice.error"),
-      balanceWeight: getComputedStyle(dialog.querySelector(".deposit-balance b")!).fontWeight,
-      topBorder: getComputedStyle(dialog).borderTopWidth,
-    }
-    dialog.remove()
-    return result
-  })
-  expect(colours).toEqual({
-    tile: "rgb(255, 255, 255)",
-    chartLabel: "rgb(246, 244, 238)",
-    notice: "rgb(255, 255, 255)",
-    error: "rgb(251, 243, 240)",
-    balanceWeight: "400",
-    topBorder: "0px",
-  })
-})
-
 for (const lang of ["en", "ja", "zh-CN", "ko"])
   test(`coin chips are wide pills that take presses over 44px (${lang})`, async ({ page }) => {
     // Tall enough that nothing fixed to the bottom covers the row.

@@ -17,6 +17,8 @@ async function openChart(page: Page, url: string, locale: string, width: number)
 
 async function expectSeparatedTicks(chart: Locator, checkLowest = false) {
   const geometry = await chart.evaluate((figure) => {
+    const plot = figure.querySelector(".chart-plot")!
+    const today = figure.querySelector(".chart-foot > :last-child")!
     const dot = figure.querySelector(".chart-end")!
     const dotBox = dot.getBoundingClientRect()
     const line = figure.querySelector<SVGPathElement>(".chart-line")!
@@ -36,9 +38,15 @@ async function expectSeparatedTicks(chart: Locator, checkLowest = false) {
         dotYDifference: Math.abs((text.top + text.bottom - dotBox.top - dotBox.bottom) / 2),
       }
     })
-    return { ticks }
+    return {
+      ticks,
+      todayOffset: today.getBoundingClientRect().right - plot.getBoundingClientRect().right,
+    }
   })
   expect(geometry.ticks).toHaveLength(2)
+  expect
+    .soft(Math.abs(geometry.todayOffset), "Today aligns with the plot's right edge")
+    .toBeLessThanOrEqual(1)
   if (checkLowest) expect(geometry.ticks[1].dotYDifference).toBeLessThan(2)
   for (const tick of geometry.ticks) {
     expect.soft(tick.gap, `${tick.text} gap to the plotted line and dot (px)`).toBeGreaterThan(0)

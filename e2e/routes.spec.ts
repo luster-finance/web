@@ -1775,79 +1775,82 @@ for (const lang of locales) {
   }
 }
 
-for (const path of ["/market", "/profile", "/__font-test-not-found", "/coins/01"]) {
-  for (const width of [390, 1440]) {
-    test(`Japanese heading at ${path} stays in place at ${width}px when Newsreader arrives`, async ({
-      page,
-      browserName,
-    }) => {
-      test.skip(browserName !== "chromium", "Requires Chromium's platform font data")
-      await page.setViewportSize({ width, height: 900 })
-      await page.emulateMedia({ reducedMotion: "reduce" })
-      const scripts = Promise.withResolvers<void>()
-      await page.route("**/_next/static/chunks/*.js", async (route) => {
-        await scripts.promise
-        await route.continue()
-      })
-      const newsreader = await holdNewsreader(page)
-      const selector = "#content h1"
-      const heading = page.locator(selector)
-      const textTops = () =>
-        heading.evaluate(async (element) => {
-          await new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+const cjkHeadingLocales = { ja: "Japanese", "zh-CN": "Simplified Chinese", ko: "Korean" }
+for (const [locale, language] of Object.entries(cjkHeadingLocales)) {
+  for (const path of ["/market", "/profile", "/__font-test-not-found", "/coins/01"]) {
+    for (const width of [390, 1440]) {
+      test(`${language} heading at ${path} stays in place at ${width}px when Newsreader arrives`, async ({
+        page,
+        browserName,
+      }) => {
+        test.skip(browserName !== "chromium", "Requires Chromium's platform font data")
+        await page.setViewportSize({ width, height: 900 })
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const scripts = Promise.withResolvers<void>()
+        await page.route("**/_next/static/chunks/*.js", async (route) => {
+          await scripts.promise
+          await route.continue()
+        })
+        const newsreader = await holdNewsreader(page)
+        const selector = "#content h1"
+        const heading = page.locator(selector)
+        const textTops = () =>
+          heading.evaluate(async (element) => {
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            )
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return Array.from(range.getClientRects(), ({ top }) => top)
+          })
+        try {
+          await page.goto(path + "?lang=" + locale, { waitUntil: "commit" })
+          await expect(heading).toBeVisible()
+          await newsreader.waitForFirstPaint()
+          const before = await textTops()
+          newsreader.release()
+          expect(
+            await waitForNewsreader(page, selector),
+            "Newsreader must load a face for the heading text",
+          ).toBeGreaterThan(0)
+          const after = await textTops()
+          // Newsreader has no CJK glyphs. Shape a Latin glyph using the same heading stack
+          // outside the measured heading to verify that Chromium actually renders with Newsreader.
+          const probeSelector = "#heading-font-probe"
+          await heading.evaluate((element) => {
+            const probe = document.createElement("span")
+            probe.id = "heading-font-probe"
+            probe.textContent = "A"
+            probe.style.font = getComputedStyle(element).font
+            probe.style.position = "fixed"
+            probe.style.left = "-10000px"
+            document.body.append(probe)
+          })
+          await waitForNewsreader(page, probeSelector)
+          const cdp = await page.context().newCDPSession(page)
+          await cdp.send("DOM.enable")
+          await cdp.send("CSS.enable")
+          const { root } = await cdp.send("DOM.getDocument")
+          const { nodeId } = await cdp.send("DOM.querySelector", {
+            nodeId: root.nodeId,
+            selector: probeSelector,
+          })
+          const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+          expect(fonts, "the heading stack should render Latin in Newsreader").toContainEqual(
+            expect.objectContaining({
+              familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+              isCustomFont: true,
+              glyphCount: 1,
+            }),
           )
-          const range = document.createRange()
-          range.selectNodeContents(element)
-          return Array.from(range.getClientRects(), ({ top }) => top)
-        })
-      try {
-        await page.goto(path + "?lang=ja", { waitUntil: "commit" })
-        await expect(heading).toBeVisible()
-        await newsreader.waitForFirstPaint()
-        const before = await textTops()
-        newsreader.release()
-        expect(
-          await waitForNewsreader(page, selector),
-          "Newsreader must load a face for the heading text",
-        ).toBeGreaterThan(0)
-        const after = await textTops()
-        // Newsreader has no Japanese glyphs. Shape a Latin glyph using the same heading stack
-        // outside the measured heading to verify that Chromium actually renders with Newsreader.
-        const probeSelector = "#heading-font-probe"
-        await heading.evaluate((element) => {
-          const probe = document.createElement("span")
-          probe.id = "heading-font-probe"
-          probe.textContent = "A"
-          probe.style.font = getComputedStyle(element).font
-          probe.style.position = "fixed"
-          probe.style.left = "-10000px"
-          document.body.append(probe)
-        })
-        await waitForNewsreader(page, probeSelector)
-        const cdp = await page.context().newCDPSession(page)
-        await cdp.send("DOM.enable")
-        await cdp.send("CSS.enable")
-        const { root } = await cdp.send("DOM.getDocument")
-        const { nodeId } = await cdp.send("DOM.querySelector", {
-          nodeId: root.nodeId,
-          selector: probeSelector,
-        })
-        const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
-        expect(fonts, "the heading stack should render Latin in Newsreader").toContainEqual(
-          expect.objectContaining({
-            familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
-            isCustomFont: true,
-            glyphCount: 1,
-          }),
-        )
-        expect(before.length).toBeGreaterThan(0)
-        expect(after, "heading text top after Newsreader").toEqual(before)
-      } finally {
-        newsreader.release()
-        scripts.resolve()
-      }
-    })
+          expect(before.length).toBeGreaterThan(0)
+          expect(after, "heading text top after Newsreader").toEqual(before)
+        } finally {
+          newsreader.release()
+          scripts.resolve()
+        }
+      })
+    }
   }
 }
 

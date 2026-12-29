@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-import { expect, type Page } from "@playwright/test"
+import { expect, type Page, type Route } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { test } from "./test"
@@ -124,10 +124,13 @@ test("a failed module on returning to Profile logs the error and explains how to
   // report each cancelled one; this test counts only the returning page's error.
   await page.waitForLoadState("networkidle")
   const errors = moduleErrors(page)
-  await page.route("**" + file, (route) => route.fulfill({ status: 503, body: "" }), { times: 1 })
+  // Both the preload and the import see the outage. Restore the file before retrying.
+  const unavailable = (route: Route) => route.fulfill({ status: 503, body: "" })
+  await page.route("**" + file, unavailable)
   await page.goBack()
   await expect(page.getByRole("alert").filter({ hasText: guidance })).toBeVisible()
   expect(errors).toHaveLength(1)
+  await page.unroute("**" + file, unavailable)
   await page.reload()
   await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
 })

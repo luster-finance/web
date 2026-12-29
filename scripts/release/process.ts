@@ -21,6 +21,7 @@ type CommandOptions = {
   env?: Record<string, string | undefined>
   signal?: AbortSignal
   lockDescriptor?: number
+  beforeSpawn?: () => void
   /** The queued command creates `started` when its turn comes. */
   queue?: { started: string; timeout: number }
   /** Runs when a wrapper gives the command its turn, or at once without a wrapper. */
@@ -45,6 +46,7 @@ export function command(
     queue,
     lockDescriptor,
     signal: abort,
+    beforeSpawn,
     onStart,
   }: CommandOptions = {},
 ): Promise<string> {
@@ -74,7 +76,7 @@ export function command(
       }
     : parent
   return new Promise((resolve, reject) => {
-    const child = spawn(args[0], args.slice(1), {
+    const options = {
       cwd,
       env: { ...inheritedEnv, ...quietEnv, ...env },
       detached: true,
@@ -83,8 +85,10 @@ export function command(
         "pipe",
         "pipe",
         ...(lockDescriptor === undefined ? [] : [lockDescriptor]),
-      ],
-    })
+      ] as Array<"ignore" | "pipe" | number>,
+    }
+    beforeSpawn?.()
+    const child = spawn(args[0], args.slice(1), options)
     const output: Buffer[] = []
     let bytes = 0
     let stopped = false

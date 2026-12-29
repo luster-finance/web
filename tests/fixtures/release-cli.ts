@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import { monotonicMs } from "../../scripts/release/clock"
 import { mergeFailures, type PageFailure } from "../../scripts/release/page-failures"
 import { targetBranch } from "../../scripts/release/process"
 
@@ -232,6 +233,7 @@ if (cli === "git") {
     const traffic = JSON.parse(readFileSync(configPath, "utf8"))
     if (Object.keys(traffic).some((name) => name !== "name")) fail()
     event(`deploy ${target}`)
+    if (scenario === "next-write-late" && target === id(3)) fail()
     if (scenario === "pause-deploy" && target === id(2)) {
       await resumed()
     }
@@ -254,6 +256,7 @@ if (cli === "git") {
     if (scenario === "crash" && target === id(2))
       process.kill(Number(readFileSync(join(root, "release-pid"), "utf8")), "SIGKILL")
     if (scenario === "deploy-fails-after-write" && target === id(2)) fail()
+    if (scenario === "next-write-unknown" && target === id(3)) fail()
     if (scenario === "restore-reports-failure" && target === id(1)) fail()
   } else fail()
 } else if (cli === "bun") {
@@ -304,6 +307,26 @@ if (cli === "git") {
       event(`queue ${check}`)
     }
     event(`check ${check}`)
+    if (scenario === "restore-static-failure" && check === "restored-pages") {
+      console.log(
+        "LUSTER_RELEASE_CHECKS " +
+          JSON.stringify({
+            passed: false,
+            failures: [],
+            staticFailures: [
+              {
+                path: "/_next/static/chunks/abcdefgh.js",
+                status: 404,
+                observer: "browser",
+                colo: "TST",
+                version: "unknown",
+                at: new Date().toISOString(),
+              },
+            ],
+          }),
+      )
+      process.exit(0)
+    }
     if (check === "local" && scenario === "local-wrangler-scratch") {
       const tmp = join(args[2], "bridge/dist/server/.wrangler/tmp")
       mkdirSync(tmp, { recursive: true })
@@ -339,7 +362,8 @@ if (cli === "git") {
       writeFileSync(join(root, "failing-reads"), "1000000")
     if (
       (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
-      (check === "bridge" && scenario === "pause-bridge")
+      (check === "bridge" && scenario === "pause-bridge") ||
+      (check === "restored-pages" && scenario === "pause-restore")
     ) {
       await resumed()
     }
@@ -389,7 +413,37 @@ if (cli === "git") {
     if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
     const passed =
       check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
-    console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed, failures, summary: "fixture" }))
+    const expiry = monotonicMs()
+    const promotion =
+      check === "bridge" && scenario !== "promotion-missing"
+        ? {
+            passed:
+              scenario === "promotion-false"
+                ? false
+                : scenario === "promotion-bad-flag"
+                  ? "false"
+                  : true,
+            expiresAt:
+              scenario === "promotion-bad-time"
+                ? String(expiry + 20_000)
+                : scenario === "promotion-no-time"
+                  ? undefined
+                  : scenario === "promotion-nan-time"
+                    ? NaN
+                    : expiry +
+                      (scenario === "promotion-expired"
+                        ? -1
+                        : ["promotion-save-stalls", "promotion-child-stalls"].includes(
+                              scenario ?? "",
+                            )
+                          ? 1_000
+                          : 20_000),
+          }
+        : undefined
+    console.log(
+      "LUSTER_RELEASE_CHECKS " +
+        JSON.stringify({ passed, failures, promotion, summary: "fixture" }),
+    )
   } else if (args[0].endsWith("stage-deploy.ts")) {
     const { stageDeploy } = await import("../../scripts/stage-deploy")
     stageDeploy(args[1], ".", args[2])

@@ -40,12 +40,12 @@ test("archive cleanup preserves the active rollout, ten recent releases and pend
       }
       return data
     }
-    const active = record(1, "released", true)
+    const active = record(1, "restored", true)
     const old = record(2, "released", false)
     for (let number = 3; number <= 11; number++) record(number, "released", true)
     const recent = record(12, "released", true)
     const pending = record(13, "switching", true)
-    const removable = store.prune([active.versions.stop!], recent.id)
+    const removable = store.prune([active.versions.bridge!], recent.id)
     expect(new Set(readdirSync(archives))).toEqual(expected)
     expect(removable).toContain(store.runDirectory(old.id))
     expect(removable).not.toContain(store.runDirectory(pending.id))

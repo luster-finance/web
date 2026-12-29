@@ -1,8 +1,17 @@
 import { readFileSync } from "node:fs"
 import { extname } from "node:path"
 
-import { hashes, staticHashes, type Hashes, type StaticManifest } from "./artifacts"
-import { fetchAssets, type ProbeReply, type ProbeRequest } from "./observer"
+import { hashes, sha256, staticHashes, type Hashes, type StaticManifest } from "./artifacts"
+import { bridgeDeadline, monotonicMs, roundTimeout } from "./clock"
+import {
+  answeringVersion,
+  bridgeProbePath,
+  fetchAssets,
+  type BridgeIdentity,
+  type ProbeReply,
+  type ProbeRequest,
+  type StaticFailure,
+} from "./observer"
 import { command, parseJSON, requireCheck } from "./process"
 import type { Observer } from "./store"
 
@@ -18,6 +27,10 @@ type Probe = {
 type Point = { name: string; colo?: string; ssh?: string; origin: string }
 const prefix = "/_next/static/"
 const propagationLimit = 120_000
+const bridgeMinimum = 120_000
+const bridgeWindow = 60_000
+const roundPause = 5_000
+const roundSchedulingSlack = 1_000
 /** The pages that the browser checks open. */
 export const mainPages = ["/", "/market", "/coins/10", "/profile", "/trade-demo"]
 const mime: Record<string, RegExp> = {
@@ -115,44 +128,72 @@ async function fetchAt(point: Point, paths: string[], timeout?: number) {
   )
 }
 
+function matches(point: Point, { hash, mime, noStore, html }: Probe, reply?: ProbeReply) {
+  if (!reply || (point.colo && point.colo !== reply.colo)) return false
+  if (hash) return reply.status === 200 && reply.sha256 === hash && (!mime || mime.test(reply.mime))
+  if (html)
+    return (
+      reply.status === 200 &&
+      reply.mime.startsWith("text/html") &&
+      !!reply.statics?.length &&
+      reply.statics.every((file) => file in html)
+    )
+  return reply.status === 404 && (!noStore || (reply.bytes === 0 && reply.noStore))
+}
+
+function failedProbe(
+  point: Point,
+  path: string,
+  reply?: ProbeReply,
+  bridge?: BridgeIdentity,
+): StaticFailure {
+  return {
+    path: new URL(path, point.origin).pathname,
+    observer: point.name,
+    status: reply?.status ?? null,
+    colo: reply?.colo || undefined,
+    version: answeringVersion(reply, bridge),
+    at: reply?.at ?? new Date().toISOString(),
+  }
+}
+
 /** Rereads only the mismatched files for up to `wait` milliseconds after the first read. */
-async function checkAt(point: Point, probes: Probe[], wait = 0) {
-  const start = performance.now()
-  let deadline = Infinity
+async function checkAt(
+  point: Point,
+  probes: Probe[],
+  wait = 0,
+  until = Infinity,
+  bridge?: BridgeIdentity,
+) {
+  const start = monotonicMs()
+  let deadline = until
   let misses = probes
   const colos = new Set<string>()
+  const failures: StaticFailure[] = []
   let firstFailures = 0
   for (let attempt = 0; misses.length; attempt++) {
-    const remaining = deadline - performance.now()
+    const remaining = deadline - monotonicMs()
     if (remaining <= 0) break
     const replies = await fetchAt(
       point,
       misses.map(({ path }) => path),
-      attempt === 0 ? undefined : Math.ceil(remaining),
+      Number.isFinite(remaining) ? Math.ceil(remaining) : undefined,
     ).catch(() => [])
+    const expired = monotonicMs() > deadline
     const byPath = new Map(replies.map((reply) => [reply.path, reply]))
-    misses = misses.filter(({ path, hash, mime, noStore, html }) => {
-      const reply = byPath.get(path)
-      if (!reply) return true
-      if (reply.colo) colos.add(reply.colo)
-      if (point.colo && point.colo !== reply.colo) return true
-      if (hash)
-        return reply.status !== 200 || reply.sha256 !== hash || (mime && !mime.test(reply.mime))
-      if (html)
-        return (
-          reply.status !== 200 ||
-          !reply.mime.startsWith("text/html") ||
-          !reply.statics?.length ||
-          reply.statics.some((file) => !(file in html))
-        )
-      return reply.status !== 404 || (noStore && (reply.bytes !== 0 || !reply.noStore))
+    misses = misses.filter((probe) => {
+      const reply = byPath.get(probe.path)
+      if (reply?.colo) colos.add(reply.colo)
+      if (matches(point, probe, reply)) return expired
+      if (!probe.html) failures.push(failedProbe(point, probe.path, reply, bridge))
+      return true
     })
     if (attempt === 0) {
       firstFailures = misses.length
-      deadline = performance.now() + wait
+      deadline = Math.min(until, monotonicMs() + wait)
     }
     if (misses.length) {
-      const pause = Math.min(3_000, deadline - performance.now())
+      const pause = Math.min(3_000, deadline - monotonicMs())
       if (pause > 0) await Bun.sleep(pause)
     }
   }
@@ -163,8 +204,111 @@ async function checkAt(point: Point, probes: Probe[], wait = 0) {
     correct: probes.length - misses.length,
     firstFailures,
     failedPaths: misses.map(({ path }) => path),
-    elapsedSeconds: Math.round((performance.now() - start) / 100) / 10,
+    failures,
+    elapsedSeconds: Math.round((monotonicMs() - start) / 100) / 10,
     passed: misses.length === 0,
+  }
+}
+
+type Promotion = BridgeIdentity & { confirmedAt: number }
+
+export async function checkPromotion(
+  base: string,
+  observers: Observer[],
+  { previous, next }: StaticManifest,
+  { rollout, version, confirmedAt }: Promotion,
+) {
+  requireCheck(Object.keys(next).length, "nextの静的ファイル照合表が空です。")
+  const probes = probeTable(
+    Object.fromEntries(
+      Object.entries(next).flatMap(([path, hash]) =>
+        previous[path] === hash ? [] : [[`_next/static/${path}`, hash]],
+      ),
+    ),
+  )
+  probes.push({ path: bridgeProbePath, hash: sha256(rollout) })
+  const deadline = confirmedAt + bridgeDeadline
+  const observations = observers.map((observer) => ({
+    point: { ...observer, origin: base },
+    colos: new Set<string>(),
+    reads: 0,
+    replies: 0,
+    firstObservedAt: undefined as string | undefined,
+    lastObservedAt: undefined as string | undefined,
+    failures: [] as StaticFailure[],
+  }))
+  let goodSince: { elapsed: number; at: string } | undefined
+  let lastRound: number | undefined
+  let expiresAt: number | undefined
+  for (let started = monotonicMs(); started < deadline; started = monotonicMs()) {
+    if (lastRound !== undefined && started - lastRound > roundPause + roundSchedulingSlack)
+      goodSince = undefined
+    const timeout = Math.min(roundTimeout, Math.ceil(deadline - started))
+    const matchesRound = await Promise.all(
+      observations.map(async (row) => {
+        row.reads += probes.length
+        const replies = await fetchAt(
+          row.point,
+          probes.map(({ path }) => path),
+          timeout,
+        ).catch(() => [])
+        const observedAt = new Date().toISOString()
+        row.firstObservedAt ??= observedAt
+        row.lastObservedAt = observedAt
+        row.replies += replies.length
+        const byPath = new Map(replies.map((reply) => [reply.path, reply]))
+        let correct = true
+        for (const probe of probes) {
+          const reply = byPath.get(probe.path)
+          if (reply?.colo) row.colos.add(reply.colo)
+          const identified = reply?.version !== "unknown" ? reply?.version : undefined
+          const marker = reply?.bridge
+          if (
+            matches(row.point, probe, reply) &&
+            (!identified || identified === version) &&
+            (!marker || marker === rollout) &&
+            (probe.path !== bridgeProbePath || (marker === rollout && reply?.noStore))
+          )
+            continue
+          row.failures.push(failedProbe(row.point, probe.path, reply, { rollout, version }))
+          correct = false
+        }
+        return correct
+      }),
+    )
+    const ended = monotonicMs()
+    lastRound = ended
+    if (ended - started > roundTimeout || !matchesRound.every(Boolean)) goodSince = undefined
+    else goodSince ??= { elapsed: ended, at: new Date(Date.now()).toISOString() }
+    if (
+      ended <= deadline &&
+      ended - confirmedAt >= bridgeMinimum &&
+      goodSince !== undefined &&
+      started - goodSince.elapsed >= bridgeWindow &&
+      observations.length > 0
+    ) {
+      expiresAt = Math.min(deadline, ended + roundTimeout)
+      break
+    }
+    const pause = Math.min(roundPause, deadline - ended)
+    if (pause > 0) await Bun.sleep(pause)
+  }
+  return {
+    passed: expiresAt !== undefined,
+    expiresAt,
+    minimumSeconds: bridgeMinimum / 1000,
+    continuousSeconds: bridgeWindow / 1000,
+    deadlineSeconds: bridgeDeadline / 1000,
+    roundPauseSeconds: roundPause / 1000,
+    roundTimeoutSeconds: roundTimeout / 1000,
+    candidateOnlyFiles: probes.length - 1,
+    matchingSince: goodSince?.at,
+    rows: observations.map(({ point, colos, ...row }) => ({
+      name: point.name,
+      expectedColo: point.colo,
+      colos: [...colos],
+      ...row,
+    })),
   }
 }
 
@@ -210,12 +354,16 @@ type EdgeCheck = {
   dist: string
   /** Every file of the version that was live before. Without it, every served file is read. */
   before?: Hashes
+  /** Files still needed by open pages from the version we restored away from. */
+  retained?: Hashes
   manifest: StaticManifest
   previousActive: Hashes
   pages: string[]
   /** The build files that the pages of this version load. */
   pageStatic: Hashes
   probeID: string
+  promotion?: Promotion
+  bridge?: BridgeIdentity
 }
 
 export async function checkEdge(base: string, observers: Observer[], check: EdgeCheck) {
@@ -227,26 +375,54 @@ export async function checkEdge(base: string, observers: Observer[], check: Edge
   const changed = Object.fromEntries(
     Object.entries(files).filter(([path, hash]) => before?.[path] !== hash),
   )
+  for (const [path, hash] of Object.entries(check.retained ?? {})) {
+    const file = `_next/static/${path}`
+    requireCheck(files[file] === hash, "切り戻し先に開いているページの静的ファイルがありません。")
+    changed[file] = hash
+  }
   const removed = Object.keys(before ?? {})
     .filter((path) => !(path in files))
     .map((path) => ({ path: `/${path}`, noStore: `/${path}`.startsWith(prefix) }))
   const pages = check.pages.map((path) => ({ path, html: check.pageStatic }))
   const samples = samplesFor(manifest, check.previousActive)
   const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, check.probeID)
+  const until = check.promotion ? check.promotion.confirmedAt + bridgeDeadline : undefined
   const rows = await Promise.all(
     points.map(async (point) => {
-      const propagation = await checkAt(point, [...samples, ...missing], propagationLimit)
+      const propagation = await checkAt(
+        point,
+        [...samples, ...missing],
+        propagationLimit,
+        until,
+        check.bridge,
+      )
       const difference = propagation.passed
-        ? await checkAt(point, [...probeTable(changed), ...removed, ...pages], propagationLimit)
+        ? await checkAt(
+            point,
+            [...probeTable(changed), ...removed, ...pages],
+            propagationLimit,
+            until,
+            check.bridge,
+          )
         : undefined
       return { propagation, difference, passed: propagation.passed && difference?.passed === true }
     }),
   )
+  const edgePassed = rows.every(({ passed }) => passed)
+  const promotion =
+    edgePassed && check.promotion
+      ? await checkPromotion(base, observers, manifest, check.promotion)
+      : undefined
   return {
     rows,
+    promotion,
+    summary:
+      check.promotion && (!edgePassed || !promotion?.passed)
+        ? "期限内に全観測地点でbridgeの確認がそろいませんでした。"
+        : undefined,
     served: Object.keys(files).length,
     compared: before !== undefined,
-    passed: rows.every(({ passed }) => passed),
+    passed: edgePassed && (promotion?.passed ?? true),
   }
 }
 

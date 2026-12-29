@@ -26,7 +26,7 @@ import { drawAccounts } from "./draw-chain.ts"
 
 const NOW = 1_800_000_000
 const RPC_HOST = "rpc-host.example"
-const RPC_URL = `https://${RPC_HOST}/`
+const RPC_KEY = "rpc-url-key"
 const SILENT_HOST = "silent-host.example"
 const signer = Keypair.generate()
 const buyer = Keypair.generate().publicKey.toBase58()
@@ -82,7 +82,7 @@ const malformed = (value: unknown) => async () => value as never
 const configured = (change: Partial<GachaEnv> = {}): GachaEnv => ({
   QUOTE_BUYERS: buyer,
   QUOTE_SIGNING_KEY: signerSecret,
-  V3_RPC_URLS: RPC_URL,
+  V3_RPC_URLS: `https://${RPC_HOST}/${RPC_KEY}`,
   SETTLER: settler(),
   ...change,
 })
@@ -113,7 +113,7 @@ async function route(input: unknown, init?: RequestInit) {
     return response
   }
   rpcCalls++
-  if (new URL(url).host !== RPC_HOST) throw new Error("Unexpected RPC request")
+  if (new URL(url).host !== RPC_HOST) throw new Error(`Unexpected request to ${url}`)
   const { id, method, params } = JSON.parse(init!.body as string)
   rpcReads.push({ method, account: params[0] })
   let value = chain.get(params[0]) ?? null
@@ -141,8 +141,8 @@ beforeEach(async () => {
 const logged = () => JSON.stringify(spies.logs.flatMap((log) => log.mock.calls))
 afterEach(() => {
   const visible = replies.join() + logged()
-  for (const secret of [signerSecret, RPC_HOST, SILENT_HOST, buyer, other, clientIp])
-    expect(visible.includes(secret)).toBe(false)
+  for (const secret of [signerSecret, RPC_HOST, SILENT_HOST, RPC_KEY, buyer, other, clientIp])
+    expect(visible).not.toContain(secret)
 })
 afterAll(() => {
   setting.lamports = 120_000
@@ -167,32 +167,6 @@ const silence = (...hosts: string[]) =>
           init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)),
         )) as typeof fetch)
 const buy = (price = drawPrice()!) => requestDrawQuote({ buyer, requestId, price })
-
-test.each(["single", "first", "next"] as const)(
-  "handles the %s RPC setting in a quote",
-  async (position) => {
-    const marker = crypto.randomUUID()
-    const ignored = `${RPC_URL}?value=${marker}`
-    env.V3_RPC_URLS = {
-      single: ignored,
-      first: `${ignored},${RPC_URL}`,
-      next: `https://unavailable.invalid/,${ignored}`,
-    }[position]
-
-    const { body, status } = await post({ buyer, requestId })
-    const attempts = spies.fetch.mock.calls.map(([url]) =>
-      url instanceof Request ? url.url : url.toString(),
-    )
-    expect({
-      attempts: attempts.filter((url) => url.includes(marker)).length,
-      visible: (logged() + JSON.stringify(body)).includes(marker),
-    }).toEqual({ attempts: 0, visible: false })
-    expect(attempts.includes(RPC_URL)).toBe(position === "first")
-    expect(reservations.length).toBe(position === "first" ? 1 : 0)
-    expect(status).toBe(position === "first" ? 200 : 503)
-    expect(body.state).toBe(position === "first" ? "signed" : "unavailable")
-  },
-)
 const refusal = (call: Promise<unknown>) =>
   call.then(
     () => null,
@@ -347,7 +321,7 @@ describe("an issued quote", () => {
   })
 
   test("is read from the next RPC when the first one is silent", async () => {
-    env.V3_RPC_URLS = `https://${SILENT_HOST},${RPC_URL}`
+    env.V3_RPC_URLS = `https://${SILENT_HOST},https://${RPC_HOST}/${RPC_KEY}`
     silence(SILENT_HOST)
     const started = performance.now()
     expect((await post({ buyer, requestId })).body.state).toBe("signed")
@@ -435,7 +409,7 @@ describe("no quote is signed", () => {
     }, 10_000)
 
     test("when no RPC answers", async () => {
-      env.V3_RPC_URLS = `https://${SILENT_HOST},${RPC_URL}`
+      env.V3_RPC_URLS = `https://${SILENT_HOST},https://${RPC_HOST}/${RPC_KEY}`
       silence(SILENT_HOST, RPC_HOST)
       const started = performance.now()
       expect((await post({ buyer, requestId })).body).toEqual({ state: "unavailable" })

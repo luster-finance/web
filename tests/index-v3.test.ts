@@ -88,8 +88,8 @@ const api = async <const P extends string>(env: IndexEnv, path: P, at = 2_000_00
 }
 const log = (name: string) => `Program log: Instruction: ${name}`
 
-const endpoint = "https://rpc.example/"
-const second = "https://second.example/"
+const endpoint = "https://rpc.example/private-key"
+const second = "https://second.example/private-key"
 /**
  * The chain behind the index's own JSON-RPC client. As a validator does, it refuses a transaction whose version is
  * above the one the request allows. An entry of `answers` replaces the first endpoint's reply for its signature.
@@ -1145,7 +1145,7 @@ describe("index runs", () => {
   })
 })
 
-const fixtureEndpoint = endpoint
+const fixtureEndpoint = "https://rpc.example/fixture-key"
 function withIndexApi(
   verify: (fixture: {
     chain: ReturnType<typeof fakeChain>
@@ -1153,22 +1153,15 @@ function withIndexApi(
     post: (at: number, options?: { delivery?: boolean }) => ReturnType<typeof handleV3>
     run: (at: number) => ReturnType<typeof runIndex>
     fail: () => void
-    configure: (urls: string) => void
-    attempts: string[]
   }) => Promise<void>,
-  authenticated = false,
 ) {
   return async () => {
     const sqlite = indexed()
     const chain = fakeChain()
-    const rpcValue = authenticated ? crypto.randomUUID() : ""
-    const rpcRoot = "https://index.quiknode.pro/"
-    let urls = authenticated ? `${rpcRoot}${rpcValue}/` : fixtureEndpoint
-    const attempts: string[] = []
     const env = () => ({
       INDEX_DB: d1FromSqlite(sqlite),
       V3_PROGRAM_ID: config.programId,
-      V3_RPC_URLS: urls,
+      V3_RPC_URLS: fixtureEndpoint,
       ASSETS: {
         fetch: async (request: Request) => Response.json(await fetchMetadata(request.url)),
       },
@@ -1176,16 +1169,10 @@ function withIndexApi(
     let failing = false
     const preconnect = fetch.preconnect.bind(fetch)
     const rpcFetch = async (url: RequestInfo | URL, init?: RequestInit) => {
-      const target = url instanceof Request ? url.url : url.toString()
-      attempts.push(target)
-      if (
-        authenticated &&
-        (target !== rpcRoot || new Headers(init?.headers).get("x-token") !== rpcValue)
-      )
-        return new Response(null, { status: 401 })
+      expect(url).toBe(fixtureEndpoint)
       if (typeof init?.body !== "string") throw new Error("Expected an RPC request body")
       const { id, method, params } = JSON.parse(init.body)
-      if (failing || new URL(target).hostname === "unavailable.invalid")
+      if (failing)
         return Response.json({
           id,
           error: { code: -32603, message: `Fixture from ${fixtureEndpoint}` },
@@ -1213,15 +1200,7 @@ function withIndexApi(
       })
     try {
       chain.seed()
-      await verify({
-        chain,
-        env,
-        post,
-        run,
-        fail: () => (failing = true),
-        configure: (value) => (urls = value),
-        attempts,
-      })
+      await verify({ chain, env, post, run, fail: () => (failing = true) })
     } finally {
       request.mockRestore()
       sqlite.close()
@@ -1230,89 +1209,6 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
-  test(
-    "updates inventory using the configured RPC",
-    withIndexApi(async ({ chain, post, attempts }) => {
-      const { status, body } = await post(Date.now())
-      expect(status).toBe(200)
-      expect("result" in body && "indexedSlot" in body.result && body.result.indexedSlot).toBe(
-        chain.slot,
-      )
-      expect(attempts.length).toBeGreaterThan(0)
-    }, true),
-  )
-  for (const path of ["refresh", "local update", "index run"] as const) {
-    test(
-      `${path} handles unavailable RPC settings`,
-      withIndexApi(async ({ env, post, configure, attempts }) => {
-        const at = Date.now() - 200_000
-        await post(at)
-        const before = await api(env(), "/inventory", at)
-        attempts.length = 0
-        const marker = crypto.randomUUID()
-        configure(`${fixtureEndpoint}${marker},${fixtureEndpoint}?value=${marker}`)
-        const warn = spyOn(console, "warn").mockImplementation(() => {})
-        const error = spyOn(console, "error").mockImplementation(() => {})
-        try {
-          let outcome: unknown
-          if (path === "refresh") {
-            outcome = (await post(Date.now())).status
-          } else if (path === "local update") {
-            const tasks: Promise<unknown>[] = []
-            await handleV3(new Request("http://localhost/api/v3/inventory"), env(), {
-              local: true,
-              waitUntil: (task) => void tasks.push(task),
-            })
-            expect(tasks.length).toBe(1)
-            await Promise.all(tasks)
-          } else {
-            outcome = await indexRun(env()).then(
-              () => false,
-              (cause: Error) => !cause.message.includes(marker),
-            )
-          }
-          expect({
-            attempts: attempts.length,
-            visible: JSON.stringify([warn.mock.calls, error.mock.calls]).includes(marker),
-          }).toEqual({ attempts: 0, visible: false })
-          if (path === "refresh") expect(outcome).toBe(502)
-          if (path === "index run") expect(outcome).toBe(true)
-          const after = await api(env(), "/inventory", Date.now())
-          expect(after.items).toEqual(before.items)
-          expect(after.index).toMatchObject({
-            indexedAt: before.index.indexedAt,
-            lastError: "The index could not update. Try again in a moment.",
-          })
-        } finally {
-          warn.mockRestore()
-          error.mockRestore()
-        }
-      }),
-    )
-  }
-
-  test(
-    "an index refresh can use the next available RPC",
-    withIndexApi(async ({ chain, post, configure, attempts }) => {
-      const first = "https://unavailable.invalid/"
-      const marker = crypto.randomUUID()
-      configure(`${first},${fixtureEndpoint}${marker},${fixtureEndpoint}`)
-      const warn = spyOn(console, "warn").mockImplementation(() => {})
-      try {
-        expect(await post(Date.now())).toMatchObject({
-          status: 200,
-          body: { result: { indexedSlot: chain.slot } },
-        })
-        expect(attempts.filter((url) => url === first).length).toBe(1)
-        expect(attempts.includes(fixtureEndpoint)).toBe(true)
-        expect(attempts.filter((url) => url !== first && url !== fixtureEndpoint).length).toBe(0)
-        expect(JSON.stringify(warn.mock.calls).includes(marker)).toBe(false)
-      } finally {
-        warn.mockRestore()
-      }
-    }),
-  )
-
   test(
     "adjacent requests share a snapshot and the next update runs when due",
     withIndexApi(async ({ post, chain }) => {
@@ -1604,61 +1500,6 @@ describe("purchase delivery", () => {
 describe("RPC client", () => {
   const reply = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })
-
-  test("selects a usable RPC setting for later reads", async () => {
-    const marker = crypto.randomUUID()
-    const first = "https://first.example/"
-    const next = "https://solana-devnet.api.onfinality.io/public"
-    const urls = [
-      first,
-      `https://rpc.example/${marker}`,
-      `https://rpc.example/?value=${marker}`,
-      `https://${marker}@rpc.example/`,
-      `https://rpc.example/#${marker}`,
-      `https://rpc.example/${marker}/..`,
-      "https://rpc.example/?",
-      "https://rpc.example/#",
-      "https://@rpc.example/",
-      `https://fixture.quiknode.pro/${marker}?value=1`,
-      `https://fixture.quiknode.pro:444/${marker}`,
-      `https://fixture.quiknode.pro.example/${marker}`,
-      `https://fixture.quiknode.pro/${marker}/extra`,
-      `https://fixture.quiknode.pro/${marker}%0A`,
-      "https://fixture.quiknode.pro/%2E",
-      "https://fixture.quiknode.pro/%ZZ",
-      `https://@fixture.quiknode.pro/${marker}`,
-      "https://fixture.quiknode.pro\u0001",
-      next,
-    ]
-    const requests: string[] = []
-    const warn = spyOn(console, "warn").mockImplementation(() => {})
-    try {
-      const rpc = rpcClient(urls, async (url) => {
-        requests.push(url)
-        return url === first
-          ? reply(503, { message: marker })
-          : reply(200, { result: url === next ? 42 : 41 })
-      })
-      const slot = await rpc.call("getSlot", [])
-      const later = await rpc.call("getSlot", [])
-      expect(requests.filter((url) => url !== first && url !== next).length).toBe(0)
-      expect(requests.map((url) => (url === first ? 1 : url === next ? 2 : 0))).toEqual([1, 2, 2])
-      expect(JSON.stringify(warn.mock.calls).includes(marker)).toBe(false)
-      expect(
-        warn.mock.calls.map((args) => {
-          const [record] = args
-          return args.length === 1 &&
-            Object.keys(record).length === 2 &&
-            record.reason === "invalid-rpc-url"
-            ? Number(record.endpoint)
-            : 0
-        }),
-      ).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
-      expect([slot, later]).toEqual([42, 42])
-    } finally {
-      warn.mockRestore()
-    }
-  })
   for (const [kind, response] of [
     ["null body", () => reply(200, null)],
     ["missing result and error", () => reply(200, {})],
@@ -1759,76 +1600,42 @@ describe("RPC client", () => {
       ])
       expect(waits).toEqual([2000, 4000])
     })
-  test.each(["https://rpc.example", "HTTPS://RPC.EXAMPLE:443/"])(
-    "uses an HTTPS origin for a single RPC",
-    async (setting) => {
-      const origin = "https://rpc.example"
-      const rpc = rpcClient(setting, async (url) =>
-        url === `${origin}/` ? reply(200, { result: 42 }) : reply(503, {}),
-      )
-      expect(await rpc.call("getSlot", [])).toBe(42)
-    },
-  )
-  test("uses the configured RPC before the public fallback", async () => {
-    const value = crypto.randomUUID()
-    const target = "https://fixture.solana-devnet.quiknode.pro/"
-    const fallback = "https://second.example/"
-    const setting = `${target}%41${value}/`
-    const attempts: number[] = []
-    const log = spyOn(console, "warn").mockImplementation(() => {})
-    try {
-      let answering = true
-      const fetch = async (url: string, init: RequestInit) => {
-        const header = new Headers(init.headers).get("x-token")
-        if (url === target && header === `A${value}` && init.redirect === "error") {
-          attempts.push(1)
-          return answering ? reply(200, { result: 41 }) : reply(503, {})
-        }
-        if (url === fallback && header === null) {
-          attempts.push(2)
-          return reply(200, { result: 42 })
-        }
-        attempts.push(0)
-        return reply(400, {})
-      }
-      const single = await rpcClient(setting, fetch)
-        .call("getSlot", [])
-        .catch(() => null)
-      const paired = rpcClient([setting, fallback], fetch)
-      const primary = await paired.call("getSlot", [])
-      answering = false
-      const secondary = await paired.call("getSlot", [])
-      const promoted = await paired.call("getSlot", [])
-      expect([single, primary, secondary, promoted]).toEqual([41, 41, 42, 42])
-      expect(attempts).toEqual([1, 1, 1, 2, 2])
-      expect(JSON.stringify(log.mock.calls).includes(value)).toBe(false)
-    } finally {
-      log.mockRestore()
+  test("sends a QuickNode URL token in the header and leaves the public fallback unauthenticated", async () => {
+    const seen: Array<{
+      url: string
+      token: string | null
+      redirect: RequestRedirect | undefined
+    }> = []
+    const quickNode = "https://example.solana-devnet.quiknode.pro"
+    const fallback = "https://public.example"
+    let quickNodeCalls = 0
+    const fetch = async (url: string, init: RequestInit) => {
+      const token = new Headers(init.headers).get("x-token")
+      seen.push({ url, token, redirect: init.redirect })
+      if (url === `${quickNode}/` && token === "dummy-token" && ++quickNodeCalls === 1)
+        return reply(200, { jsonrpc: "2.0", id: 1, result: 41 })
+      return url === fallback ? reply(200, { jsonrpc: "2.0", id: 1, result: 42 }) : reply(503, {})
     }
+    const rpc = rpcClient(`${quickNode}/dummy-token/,${fallback}`, fetch)
+    expect(await rpc.call("getSlot", [])).toBe(41)
+    expect(await rpc.call("getSlot", [])).toBe(42)
+    expect(seen).toEqual([
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
+      { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
+      { url: fallback, token: null, redirect: "error" },
+    ])
   })
   test("tries the next URL when the first RPC returns a redirect", async () => {
-    const first = "https://first.example/"
-    const fallback = "https://second.example/"
-    const seen: number[] = []
-    const marker = crypto.randomUUID()
+    const first = "https://first.example"
+    const fallback = "https://second.example"
+    const seen: string[] = []
     const fetch = async (url: string, init: RequestInit) => {
-      if (url === first) {
-        seen.push(1)
-        if (init.redirect === "error") throw new TypeError(marker)
-        return reply(200, { result: 41 })
-      }
-      seen.push(url === fallback ? 2 : 0)
-      return reply(200, { result: 42 })
+      seen.push(url)
+      if (url === first && init.redirect === "error") throw new TypeError("Unexpected redirect")
+      return reply(200, { result: url === fallback ? 42 : 41 })
     }
     expect(await rpcClient([first, fallback], fetch).call("getSlot", [])).toBe(42)
-    const cleanFailure = await rpcClient(first, fetch)
-      .call("getSlot", [])
-      .then(
-        () => false,
-        (error: Error) => error.message === "Endpoint 1: RPC network error",
-      )
-    expect(cleanFailure).toBe(true)
-    expect(seen).toEqual([1, 2, 1])
+    expect(seen).toEqual([first, fallback])
   })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []

@@ -4,7 +4,7 @@ import { json } from "../../worker/index"
 import { addresses } from "../../worker/v3/indexer"
 import { rentPerByte } from "../pr-preview/purchase-scenarios"
 import { activityFixture, activityStates } from "./coin-activity"
-import { available, fixtureWallet, pool, recent, sample, states } from "./data"
+import { available, firstTimeWallet, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
 
 // One call derives the addresses of all 100 coins, so later reads reuse the first result.
@@ -57,16 +57,18 @@ export async function designRequest(
         : { jsonrpc: "2.0", id, error: { code: -32601, message: "Design review is read-only" } },
     )
   }
-  if (path === "/api/v3/inventory")
+  if (path === "/api/v3/inventory") {
+    const items = url.searchParams.get("owner") === firstTimeWallet ? [] : [item]
     return json({
       pool,
       index,
       counts: { size: 100, minted: 100, indexed: 100, inEscrow: available.length, claimed: 1 },
-      items: [item],
-      total: 1,
+      items,
+      total: items.length,
       pages: 1,
       page: 1,
     })
+  }
   if (path === "/api/v3/refresh") return json({ result: { skipped: "design-review" }, index })
   if (path.startsWith("/api/v3/assets/")) {
     const n = Number(path.split("/").pop())

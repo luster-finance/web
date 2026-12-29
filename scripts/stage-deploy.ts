@@ -15,13 +15,14 @@ import { dirname, join, relative, resolve } from "node:path"
 
 import { releaseId } from "../src/client-errors/event.ts"
 import { staticAssetMiss, staticAssetPrefix } from "../worker/static-assets"
+import { bridgeHeader, bridgeProbePath } from "./release/observer"
 
 const staticPath = "client/_next/static"
 // Vite emits content-hashed files and Vinext namespaces its manifests by build ID.
 const buildAsset =
   /^(?:(?:chunks\/[\w-]{8}|workers\/[\w-]+-[\w-]{8})\.js|css\/[\w-]{8}\.css|media\/[\w-]+\.[\w-]{8}\.m4a|[\da-f-]{36}\/_\w+Manifest\.js)$/
 
-function wrapBridge(dist: string) {
+export function wrapBridge(dist: string, rollout?: string) {
   const configPath = join(dist, "server/wrangler.json")
   const config = JSON.parse(readFileSync(configPath, "utf8"))
   const main = "static-bridge.js"
@@ -35,8 +36,21 @@ export * from "./index.js"
 export default {
   ...previous,
   fetch(request, env, ctx) {
-    if (new URL(request.url).pathname.startsWith(${JSON.stringify(staticAssetPrefix)})) {
-      return new Response(null, ${JSON.stringify(staticAssetMiss)})
+    const path = new URL(request.url).pathname
+    ${
+      rollout
+        ? `if (path === ${JSON.stringify(bridgeProbePath)}) {
+      return new Response(${JSON.stringify(rollout)}, {
+        headers: ${JSON.stringify({ "cache-control": "no-store", [bridgeHeader]: rollout })}
+      })
+    }`
+        : ""
+    }
+    if (path.startsWith(${JSON.stringify(staticAssetPrefix)})) {
+      return new Response(null, ${JSON.stringify({
+        ...staticAssetMiss,
+        headers: { ...staticAssetMiss.headers, ...(rollout && { [bridgeHeader]: rollout }) },
+      })})
     }
     return previous.fetch(request, env, ctx)
   },
@@ -47,9 +61,9 @@ export default {
   writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n")
 }
 
-function staticManifest(dist: string) {
+function staticManifest(dist: string, workerName: string) {
   const config = JSON.parse(readFileSync(join(dist, "server/wrangler.json"), "utf8"))
-  if (config.name !== "luster-testnet" || config.assets?.directory !== "../client")
+  if (config.name !== workerName || config.assets?.directory !== "../client")
     throw Error(`Expected the built testnet Worker in ${dist}`)
 
   const root = join(dist, staticPath)
@@ -65,7 +79,12 @@ function staticManifest(dist: string) {
   return new Map([...manifest].sort(([a], [b]) => a.localeCompare(b)))
 }
 
-export function stageDeploy(previousDist: string, nextBuild: string, output: string) {
+export function stageDeploy(
+  previousDist: string,
+  nextBuild: string,
+  output: string,
+  workerName = "luster-testnet",
+) {
   const nextDist = join(nextBuild, "dist")
   const maps = join(nextBuild, ".wrangler/client-errors")
   const { release } = JSON.parse(readFileSync(join(maps, "build.json"), "utf8"))
@@ -81,8 +100,8 @@ export function stageDeploy(previousDist: string, nextBuild: string, output: str
   try {
     cpSync(previousDist, bridge, { recursive: true })
     cpSync(nextDist, candidate, { recursive: true })
-    const previous = staticManifest(bridge)
-    const next = staticManifest(candidate)
+    const previous = staticManifest(bridge, workerName)
+    const next = staticManifest(candidate, workerName)
     for (const [path, hash] of next) {
       if (previous.has(path) && previous.get(path) !== hash)
         throw Error(`Different content at /_next/static/${path}`)

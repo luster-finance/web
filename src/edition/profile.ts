@@ -1,18 +1,18 @@
-// Profile: the signed-in wallet, the Edition V3 coins it holds (from the index) and the pulls made in this
-// browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
+// Profile: the signed-in wallet, the Edition V3 coins it holds (from the index), and the pulls and the unopened pack
+// saved in this browser. The page is server-rendered (src/profile-page.tsx); this module fills its placeholders.
 import { copyButton } from "../copy-button.ts"
 import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
-import type { SavedPurchase } from "../gacha/purchase-record"
+import type { PurchaseRecord, SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
-import { display, displayYen as yen, setText } from "../i18n/browser"
+import { display, displayYen as yen, relabelLinks, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
 import { asset, coinDisplayName, imagePath, PACK_NAME } from "../inventory/v3.ts"
 import { showWalletConnectionFailure } from "../operation-notice"
 import { onSession, reconnectWallet, session, signIn } from "../privy.ts"
 import { h, loads, lock, timeElement } from "../ui.ts"
-import { indexPoll, inventory } from "../v3/api.ts"
-import type { Asset } from "../v3/types"
+import { indexPoll, invalidateOwnedInventory, inventory } from "../v3/api.ts"
+import type { Asset, Inventory } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
@@ -21,7 +21,7 @@ import { balanceForDraw } from "./draw-balance"
 import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
-import { savedPurchases, seeSavedPurchase } from "./purchase-source"
+import { savedPurchases, savedPurchasesReady } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
@@ -35,6 +35,13 @@ const signInButton = () =>
     { type: "button", className: "btn btn-primary", onclick: () => signIn().catch(() => {}) },
     "Sign in",
   )
+
+const cardContent = (label: Node, image: Node, name: string, detail: Node) => [
+  label,
+  h("span", { className: "prize-img" }, image),
+  h("span", { className: "prize-name" }, name),
+  h("span", { className: "prize-row" }, h("span", { className: "prize-left" }), detail),
+]
 
 function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement) => void) {
   const coin = asset(item.serial),
@@ -52,10 +59,8 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
           open(item.serial, this)
         },
       },
-      tierLabel(prize.tier, prize.tierName),
-      h(
-        "span",
-        { className: "prize-img" },
+      cardContent(
+        tierLabel(prize.tier, prize.tierName),
         h("img", {
           src: imagePath(coin.image),
           srcset: `/images/coins/${coin.design}-320.webp 320w, ${imagePath(coin.image)} 600w`,
@@ -64,17 +69,44 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
           width: 320,
           height: 320,
         }),
-      ),
-      h("span", { className: "prize-name" }, coinDisplayName(coin)),
-      h(
-        "span",
-        { className: "prize-row" },
-        h("span", { className: "prize-left" }),
+        coinDisplayName(coin),
         h("b", { dataset: { jpy: String(prize.valueJpy) } }, yen(prize.valueJpy)),
       ),
     ),
   )
 }
+
+// The links to an unopened pack carry no `data-free-draw`: Gacha opens the saved purchase by itself, and a press must
+// not start a new one when another tab has already opened the pack.
+const packCard = () =>
+  h(
+    "li",
+    {},
+    h(
+      "a",
+      { className: "prize prize-pack", href: "/" },
+      cardContent(
+        h("span", { className: "tier-label" }, "Unopened"),
+        h("img", { src: "/gacha/pack.webp", alt: "", width: 240, height: 320 }),
+        PACK_NAME,
+        h("span", { className: "link-button" }, "Open"),
+      ),
+    ),
+  )
+
+const packRow = (summary: Node, meta: (Node | string)[]) =>
+  pullRow({
+    title: PACK_NAME,
+    image: h("img", {
+      className: "thumb",
+      src: "/gacha/pack.webp",
+      alt: "",
+      width: 40,
+      height: 40,
+    }),
+    summary: [summary],
+    meta,
+  })
 
 export default function profile(signal: AbortSignal) {
   const walletBox = document.getElementById("p-wallet"),
@@ -83,12 +115,22 @@ export default function profile(signal: AbortSignal) {
     drawCostRow = document.getElementById("profile-draw-cost")
   if (!walletBox || !coinsBox || !pullsBox || !drawCostRow) return
   // The server's coin cards with their words still to come, shown while a wallet's coins load.
-  const placeholders = coinsBox.querySelector(".session-other .prizes")
+  const placeholders = [...coinsBox.querySelectorAll(".session-other .prizes > li")]
+  const walletPlaceholder = walletBox
+    .querySelector(".session-other")!
+    .cloneNode(true) as HTMLElement
+  const pullsPlaceholder = pullsBox.querySelector(".session-other")!
   // The row stays where the server put it for the first wallet, and moves into every card built after that.
-  const drawCost = drawCostRow
-  let historySheet: Sheet | null = null,
-    address: string | null = null,
+  let drawCost = drawCostRow,
+    historySheet: Sheet | null = null,
     page = 1
+  /** What Coins shows. `page` above can already be the next one, still on its way. */
+  let coins: { page: number; list: Inventory | "loading" | "unreadable" } = {
+    page: 1,
+    list: "loading",
+  }
+  /** The purchase this wallet has not opened, and the list of coins that starts with it. */
+  let unopened: { ticket: string; list: HTMLUListElement } | undefined
   let scope: ReturnType<typeof walletScope> = null
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
@@ -250,46 +292,39 @@ export default function profile(signal: AbortSignal) {
     // Only the visit that bought the coin could still ask the providers about its block value.
     const card = purchaseResultCard(pull, pull.check ?? { kind: "unchecked" })
     historySheet = openResultSheet(card, { opener })
-    if (historySheet.isOpen && walletScope() === wallet)
-      void seeSavedPurchase(wallet.address, pull.ticket)
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {
     historySheet = openCoin(serial, undefined, undefined, signal, opener)
   }
 
-  function showPulls(wallet: string) {
-    const { results, refunds } = savedPurchases(wallet)
-    const pulls = [...results, ...refunds].sort((a, b) => b.at - a.at)
+  function showPulls({ open, results, refunds }: PurchaseRecord) {
+    // A coin can arrive before its pack is opened. Its row would give the result away.
+    const seen = results.filter(({ ticket }) => ticket !== open?.ticket)
+    const pulls = [...seen, ...refunds].sort((a, b) => b.at - a.at)
     pullsBox!.replaceChildren(
-      pulls.length
+      open || pulls.length
         ? h(
             "ul",
             { className: "rows" },
+            open &&
+              packRow(h("small", {}, "Unopened"), [
+                h("a", { className: "link-button", href: "/", ariaLabel: "Open the pack" }, "Open"),
+              ]),
             pulls.map((pull) => {
               const meta = [
                 timeElement(Math.round(pull.at / 1000)),
                 ...(pull.signature ? [txLink(pull.signature, "Tx")] : []),
               ]
               if ("paid" in pull)
-                return pullRow({
-                  title: PACK_NAME,
-                  image: h("img", {
-                    className: "thumb",
-                    src: "/gacha/pack.webp",
-                    alt: "",
-                    width: 40,
-                    height: 40,
-                  }),
-                  summary: [
-                    h(
-                      "small",
-                      { className: "refund" },
-                      `Refunded ${sol(pull.paid).replace(" ", "\u00a0")}`,
-                    ),
-                  ],
+                return packRow(
+                  h(
+                    "small",
+                    { className: "refund" },
+                    `Refunded ${sol(pull.paid).replace(" ", "\u00a0")}`,
+                  ),
                   meta,
-                })
+                )
               const prize = prizeOf(pull.serial)
               return pullRow({
                 title: coinDisplayName(asset(pull.serial)),
@@ -307,74 +342,146 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
+  function setUnopened(ticket: string | undefined) {
+    unopened = ticket ? { ticket, list: h("ul", { className: "prizes" }, packCard()) } : undefined
+  }
+
+  /** Another tab can open the pack, or buy one, while this page is on screen or kept for Back. */
+  function recheckUnopened(restored = false) {
+    if (signal.aborted || !scope || scope !== walletScope()) return
+    const record = savedPurchases(scope.address)
+    const ticket = record.open?.ticket
+    const changed = ticket !== unopened?.ticket
+    if (changed) {
+      if (unopened) invalidateOwnedInventory()
+      setUnopened(ticket)
+      showCoins()
+      void load()
+    }
+    if (changed || restored) showPulls(record)
+  }
+  window.addEventListener("storage", () => recheckUnopened(), { signal })
+  window.addEventListener("pageshow", ({ persisted }) => persisted && recheckUnopened(true), {
+    signal,
+  })
+
+  function pager({ pages }: Inventory, page: number) {
+    return h(
+      "nav",
+      { className: "pager", ariaLabel: "Coin pages" },
+      h(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-secondary small",
+          disabled: page <= 1,
+          onclick: () => go(page - 1),
+        },
+        "Previous",
+      ),
+      h("span", {}, `${page} of ${pages}`),
+      h(
+        "button",
+        {
+          type: "button",
+          className: "btn btn-secondary small",
+          disabled: page >= pages,
+          onclick: () => go(page + 1),
+        },
+        "Next",
+      ),
+    )
+  }
+
+  function showCoins() {
+    const { page, list } = coins
+    let cards: Node[] = []
+    let below: Node | string = ""
+    if (list === "loading") {
+      cards = placeholders.map((card) => {
+        const copy = card.cloneNode(true) as HTMLElement
+        copy.ariaHidden = "true"
+        return copy
+      })
+      below = h("p", { className: "sr-only", role: "status" }, "Loading…")
+    } else if (list === "unreadable") below = errorBox(load)
+    else {
+      cards = list.items.map((item) => coinCard(item, openDetail))
+      if (list.pages > 1) below = pager(list, page)
+    }
+    const pack = page === 1 ? unopened?.list : undefined
+    if (pack) {
+      // The pack takes the place of the first placeholder and stays in the document: a press on it while the coins
+      // arrive would lose its click.
+      while (pack.children.length > 1) pack.lastElementChild!.remove()
+      pack.append(...(list === "loading" ? cards.slice(1) : cards))
+      for (const node of [...coinsBox!.childNodes]) if (node !== pack) node.remove()
+      if (!pack.isConnected) coinsBox!.append(pack)
+      coinsBox!.append(below)
+      return
+    }
+    let content: Node | string = ""
+    if (cards.length)
+      content = h("ul", { className: "prizes", ariaHidden: list === "loading" || null }, cards)
+    else if (list !== "unreadable") content = empty("No coins yet", toMarket())
+    coinsBox!.replaceChildren(content, below)
+  }
+
   async function load(): Promise<void> {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
-    const wallet = address
     const requestScope = scope
-    if (!wallet || signal.aborted || !coinsBox!.isConnected) return
+    if (!requestScope || signal.aborted || !coinsBox!.isConnected) return
     try {
-      const data = await inventory({ owner: wallet, page, limit: 20 })
+      const data = await inventory({ owner: requestScope.address, page, limit: 20 })
       if (signal.aborted || !current() || requestScope !== walletScope()) return
       // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
       if (data.total && page > data.pages) return go(data.pages)
       schedule?.(data.index)
-      coinsBox!.replaceChildren(
-        data.items.length
-          ? h(
-              "ul",
-              { className: "prizes" },
-              data.items.map((item) => coinCard(item, openDetail)),
-            )
-          : empty("No coins yet", toMarket()),
-        data.pages > 1
-          ? h(
-              "nav",
-              { className: "pager", ariaLabel: "Coin pages" },
-              h(
-                "button",
-                {
-                  type: "button",
-                  className: "btn btn-secondary small",
-                  disabled: page <= 1,
-                  onclick: () => go(page - 1),
-                },
-                "Previous",
-              ),
-              h("span", {}, `${page} of ${data.pages}`),
-              h(
-                "button",
-                {
-                  type: "button",
-                  className: "btn btn-secondary small",
-                  disabled: page >= data.pages,
-                  onclick: () => go(page + 1),
-                },
-                "Next",
-              ),
-            )
-          : "",
-      )
+      coins = { page, list: data }
+      showCoins()
     } catch {
-      if (!signal.aborted && current() && requestScope === walletScope())
-        coinsBox!.replaceChildren(errorBox(load))
+      if (signal.aborted || !current() || requestScope !== walletScope()) return
+      coins = { page, list: "unreadable" }
+      showCoins()
     }
   }
 
+  function showWaitingPanels() {
+    showCoins()
+    pullsBox!.replaceChildren(pullsPlaceholder.cloneNode(true))
+  }
+
   const off = onSession((s) => {
-    if (!s.ready && s.authenticated) return
-    const next = walletScope()
-    if (next !== scope || !s.authenticated) {
+    const current = walletScope()
+    if (current && current === scope) return
+    const next = s.ready ? current : null
+    if (scope) {
+      scope = null
       historySheet?.dispose()
       historySheet = null
       polling?.abort()
+      schedule = undefined
+      unopened = undefined
+      coins = { page: 1, list: "loading" }
+      start()
     }
     if (!next) {
-      if (!s.ready) return
-      scope = null
-      address = null
       walletCard = undefined
-      start()
+      if (!s.ready) {
+        if (walletBox.querySelector(".wallet-id .sk")) return
+        reconnectButton = undefined
+        connectionNotice?.()
+        const placeholder = walletPlaceholder.cloneNode(true) as HTMLElement
+        const locale = display().locale
+        for (const label of placeholder.querySelectorAll<HTMLElement>("[data-copy]"))
+          label.textContent = message(label.dataset.copy!, locale)
+        if (new URLSearchParams(location.search).has("lang")) relabelLinks(placeholder, locale)
+        drawCost = placeholder.querySelector<HTMLElement>("#profile-draw-cost")!
+        walletBox.replaceChildren(placeholder)
+        showWaitingPanels()
+        return
+      }
       if (s.wallet.kind === "unselected" || s.wallet.kind === "connecting") {
         showReconnect(s.wallet.kind === "connecting")
         return
@@ -395,27 +502,30 @@ export default function profile(signal: AbortSignal) {
         ),
         wait ? "" : signInButton(),
       )
-      if (!wait) {
+      if (wait) showWaitingPanels()
+      else {
         coinsBox.replaceChildren(empty("Sign in to see your coins", signInButton()))
         pullsBox.replaceChildren(empty("Sign in to see your pulls", signInButton()))
       }
       return
     }
-    if (!next || next === scope) return
     scope = next
     reconnectButton = undefined
     connectionNotice?.()
-    address = next.address
     page = 1
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
     showWallet(next, AbortSignal.any([signal, polling.signal]))
-    coinsBox.replaceChildren(
-      h("p", { className: "sr-only", role: "status" }, "Loading…"),
-      placeholders?.cloneNode(true) ?? "",
-    )
-    showPulls(next.address)
+    const record = savedPurchases(next.address)
+    setUnopened(record.open?.ticket)
+    showCoins()
+    showPulls(record)
     void load()
+    void savedPurchasesReady(next.address)
+      .catch(() => {})
+      .then(() => {
+        if (scope === next) recheckUnopened()
+      })
     void readBalance(next.address, true, { signal }).catch(() => {})
   })
   signal.addEventListener(

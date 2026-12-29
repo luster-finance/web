@@ -658,6 +658,7 @@ test("the next draw takes the last notice away", async ({ page }) => {
 
 test("a refund that comes while a coin is open is there once it closes", async ({ browser }) => {
   await onEveryScreen(browser, async (page) => {
+    await page.clock.install()
     await open(page, { purchase: "ready", ending: "refunded", wait: "3" })
     const { button, toast, wallet } = panel(page)
     const show = (visible: boolean) =>
@@ -667,9 +668,14 @@ test("a refund that comes while a coin is open is there once it closes", async (
       }, !visible)
     await button.click()
     await show(false)
+    // Hold the sample's refund clock while the buyer opens the other coin. UI timers still run.
+    const beforeRefund = Date.now()
+    await page.clock.setFixedTime(beforeRefund)
     await wallet.getByRole("button", { name: "Approve once" }).click()
     // The wallet gives focus back to the page as it closes.
     await expect(wallet).toBeHidden()
+    // Give a slow buyer longer to open the coin than the sample would take to complete the refund.
+    await page.clock.runFor(10_000)
     await page.locator("#m-recent > li:not([aria-hidden]) button").first().focus()
     await page.keyboard.press("Enter")
     const coin = page.locator("dialog[open]:has(.coin-view)")
@@ -677,6 +683,7 @@ test("a refund that comes while a coin is open is there once it closes", async (
     await show(true)
     const pack = page.getByRole("dialog", { name: "Open your pack" })
     await expect(pack).toBeVisible()
+    await page.clock.setFixedTime(beforeRefund + 7_000)
     await expect(pack).toHaveCount(0)
     await expect(button).toHaveText("Draw now")
     await page.keyboard.press("Escape")
@@ -1068,20 +1075,28 @@ for (const { name, actual, expected, wait } of [
       wait,
       ending: actual === "won" ? "delivered" : "refunded",
     })
-    const { action, button, wallet } = panel(page)
+    const { action, button, toast, wallet } = panel(page)
     const out = info.outputDir
     const before = 1_000_000_000
     const signatures = { asked: 0, given: 0 }
     let refundReads = 0
+    let secondsBeforeRecordingRefund = 0
     const options = {
       page,
       out,
       buyer: fixtureWallet,
       expected,
       async approve() {
+        const started = Date.now()
         await button.click()
         await wallet.getByRole("button", { name: "Approve once" }).click()
         Object.assign(signatures, { asked: 1, given: 1 })
+        if (name === "a refund") {
+          const pack = page.getByRole("dialog", { name: "Open your pack" })
+          await expect(toast).toContainText(`${sol(cost)} returned`)
+          await expect(pack).toHaveCount(0)
+          secondsBeforeRecordingRefund = (Date.now() - started) / 1_000
+        }
       },
       balance: async () => before - (signatures.given ? cost + 10_000 : 0),
       async settlementSlot(signature: string) {
@@ -1159,6 +1174,7 @@ for (const { name, actual, expected, wait } of [
     })
     if (actual === "refunded") {
       expect(refundReads).toBe(2)
+      expect(report.refund.seconds - secondsBeforeRecordingRefund).toBeLessThan(4)
       expect(report).toMatchObject({
         refund: {
           paid: cost,
@@ -1174,6 +1190,10 @@ for (const { name, actual, expected, wait } of [
         serial: null,
         checks: null,
       })
+      expect(report.times.refunding).toEqual(expect.any(String))
+      expect(Date.parse(report.times.refunded)).toBeGreaterThanOrEqual(
+        Date.parse(report.times.refunding),
+      )
     } else {
       expect(report).toMatchObject({
         serial: receipt.serial,

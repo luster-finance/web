@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs"
@@ -14,7 +15,7 @@ import { join } from "node:path"
 const sha = "a".repeat(40)
 const newerSha = "b".repeat(40)
 const live = { sha: "c".repeat(40), pr: 1 }
-const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 const script = new URL("../release", import.meta.url).pathname
 const fake = new URL("./fixtures/release-cli.ts", import.meta.url).pathname
 const clock = new URL("./fixtures/release-clock.ts", import.meta.url).pathname
@@ -67,7 +68,9 @@ function fixture() {
       .map(([name, content]) => `${Bun.SHA256.hash(content, "hex")}  ${name}\n`)
       .join(""),
   )
-  writeFileSync(join(root, "cloud.json"), JSON.stringify({ live: id(1), latest: 1 }))
+  const livePath = join(root, "live-version")
+  writeFileSync(livePath, id(1))
+  writeFileSync(join(root, "latest-version"), "1")
   writeFileSync(join(root, "events"), "")
   const history = (...commits: { sha: string; ci?: string; pr?: number; side?: boolean }[]) =>
     writeFileSync(join(root, "history.json"), JSON.stringify(commits))
@@ -103,6 +106,7 @@ exec "$@"
         PATH: bin,
         FAKE_ROOT: root,
         FAKE_SCENARIO: scenario,
+        FAKE_RESTORE: args.includes("--restore") ? "1" : "",
         LUSTER_RELEASE_STORE: store,
         LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
         LUSTER_RELEASE_HEAVY: scenario === "queue-env" ? wrapper : "",
@@ -154,14 +158,11 @@ exec "$@"
       return records.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)
     },
     resume: () => writeFileSync(join(root, "continue"), ""),
-    liveVersion: (version: string) => {
-      const path = join(root, "cloud.json")
-      writeFileSync(
-        path,
-        JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), live: version }),
-      )
-    },
-    live: () => JSON.parse(readFileSync(join(root, "cloud.json"), "utf8")).live,
+    pauseUpload: () => writeFileSync(join(root, "pause-upload"), ""),
+    uploadPaused: () => existsSync(join(root, "upload-paused")),
+    resumeUpload: () => writeFileSync(join(root, "continue-upload"), ""),
+    liveVersion: (version: string) => writeFileSync(livePath, version),
+    live: () => readFileSync(livePath, "utf8"),
     events: () => readFileSync(join(root, "events"), "utf8").trim().split("\n").filter(Boolean),
   }
 }
@@ -196,12 +197,12 @@ const cases = [
   ["manifest-only", 0, 3, [2, 3]],
   ["local-wrangler-scratch", 0, 3, [2, 3]],
   ["bridge-fails", 10, 1, [2, 1]],
-  ["next-fails", 10, 1, [2, 3, 1]],
-  ["pages-fail", 10, 1, [2, 3, 1]],
+  ["next-fails", 10, 2, [2, 3, 2]],
+  ["pages-fail", 10, 2, [2, 3, 2]],
   ["signal", 10, 1, [2, 1]],
   ["hangup", 10, 1, [2, 1]],
   ["deploy-fails-after-write", 10, 1, [2, 1]],
-  ["journal-fails", 11, 1, [2, 3, 1]],
+  ["journal-fails", 11, 2, [2, 3, 2]],
   ["restored-foreign", 11, 9, [2, 1]],
   ["latest-moved", 10, 1, [2, 1]],
   ["restore-read-outage", 10, 1, [2, 1]],
@@ -215,8 +216,8 @@ const cases = [
   ["local-fails", 9, 1, []],
   ["baseline-fails", 9, 1, []],
   ["known-failure", 14, 3, [2, 3]],
-  ["new-failure", 10, 1, [2, 3, 1]],
-  ["more-failures", 10, 1, [2, 3, 1]],
+  ["new-failure", 10, 2, [2, 3, 2]],
+  ["more-failures", 10, 2, [2, 3, 2]],
   ["maps-fail", 0, 3, [2, 3]],
   ["maps-flaky", 0, 3, [2, 3]],
   ["maps-slow", 0, 3, [2, 3]],
@@ -397,6 +398,327 @@ test("restore recovers after a killed switch and blocks another release meanwhil
   expect(f.events()).toContain("check restored-pages")
 }, 25_000)
 
+test("a lost reply to the next write keeps the new page files in service", async () => {
+  const f = await prepared()
+  expect(await f.run("next-write-unknown", sha)).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  expect(f.record()).toMatchObject({ servingVersion: id(2), result: "restored" })
+  expect(written(f).slice(-3)).toEqual([2, 3, 2].map((n) => `deploy ${id(n)}`))
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ previous: id(2), servingVersion: id(6), result: "released" })
+  for (const version of [id(2), id(5), id(6), id(7)]) {
+    const chunks = join(f.store, "versions", version, "dist/client/_next/static/chunks")
+    expect(readdirSync(chunks).sort()).toEqual(["aaaaaaaa.js", "oldchunk.js"])
+  }
+}, 25_000)
+
+for (const scenario of [
+  "promotion-missing",
+  "promotion-false",
+  "promotion-bad-flag",
+  "promotion-expired",
+  "promotion-bad-time",
+  "promotion-no-time",
+  "promotion-nan-time",
+  "promotion-save-stalls",
+  "promotion-child-stalls",
+  "next-save-fails",
+]) {
+  test(`release: ${scenario} returns to previous before sending next`, async () => {
+    const f = await prepared()
+    const result = await f.run(scenario, sha)
+    expect(result).toMatchObject({ code: 10 })
+    if (scenario === "promotion-child-stalls")
+      expect(f.events()).toContain("deployment child waited")
+    expect(f.record()).toMatchObject({
+      result: "restored",
+      servingVersion: id(1),
+      nextWriteStartedAt: null,
+    })
+    expect(written(f).filter((event) => event.startsWith("deploy "))).toEqual(
+      [2, 1].map((n) => `deploy ${id(n)}`),
+    )
+  }, 20_000)
+}
+
+test("an unverified next from the latest restore blocks release and can be restored again", async () => {
+  const f = await prepared()
+  expect(await f.run("next-write-late", sha)).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  f.liveVersion(id(3))
+  expect(await f.run("", sha)).toMatchObject({ code: 9 })
+  expect(f.live()).toBe(id(3))
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  expect(f.record().steps["restored-pages-2"]).toMatchObject({ ok: true })
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  const writes = written(f)
+  for (const different of [id(3), id(1), id(7), id(9)]) {
+    f.liveVersion(different)
+    expect(await f.run("")).toMatchObject({ code: 9 })
+    expect(await f.run("", "--restore")).toMatchObject({ code: 11 })
+    expect(written(f)).toEqual(writes)
+  }
+}, 45_000)
+
+test("a repeated restore stays pending until its checks pass", async () => {
+  for (const late of [true, false]) {
+    const f = await prepared()
+    expect((await f.run("next-write-late", sha)).code).toBe(10)
+    if (late) f.liveVersion(id(3))
+    const before = written(f)
+    if (late) {
+      expect((await f.run("recovery-save-fails", "--restore")).code).toBe(11)
+      expect(written(f)).toEqual(before)
+      expect(f.live()).toBe(id(3))
+    }
+    expect((await f.run("restore-static-failure", "--restore")).code).toBe(11)
+    expect(f.live()).toBe(id(2))
+    const failed = f.record().steps["restored-pages-2"]
+    expect(failed).toMatchObject({ ok: false })
+    const after = written(f)
+    expect(after).toEqual(late ? [...before, `deploy ${id(2)}`] : before)
+    expect((await f.run("", sha)).code).toBe(9)
+    expect((await f.run("", "--dry-run")).code).toBe(9)
+    f.liveVersion(id(4))
+    expect((await f.run("", "--restore")).code).toBe(11)
+    f.liveVersion(id(9))
+    expect((await f.run("", "--restore")).code).toBe(11)
+    expect(written(f)).toEqual(after)
+    f.liveVersion(id(2))
+    expect((await f.run("", "--restore")).code).toBe(10)
+    expect(f.record().steps["restored-pages-2"]).toEqual(failed)
+    expect(written(f)).toEqual(after)
+    expect((await f.run("", sha)).code).toBe(0)
+  }
+}, 40_000)
+
+test("interruption after reopening a restore cannot leave it completed", async () => {
+  const f = await prepared()
+  expect((await f.run("next-write-late", sha)).code).toBe(10)
+  f.liveVersion(id(3))
+  const restore = f.start("pause-restore", "--restore")
+  await eventually(() => f.events().filter((row) => row === "check restored-pages").length === 2)
+  restore.child.kill("SIGKILL")
+  expect((await restore.result).code).toBe(137)
+  f.resume()
+  expect(f.live()).toBe(id(2))
+  expect((await f.run("", sha)).code).toBe(9)
+  expect((await f.run("", "--restore")).code).toBe(10)
+}, 30_000)
+
+async function interruptPreparation(f: Awaited<ReturnType<typeof prepared>>) {
+  f.pauseUpload()
+  const second = f.start("pause-local", sha)
+  await eventually(
+    () => f.events().filter((row) => row === "check local").length === 2 && f.uploadPaused(),
+  )
+  second.child.kill("SIGKILL")
+  expect((await second.result).code).toBe(137)
+  f.resume()
+  return f.record()
+}
+
+async function finishLateUpload(f: Awaited<ReturnType<typeof prepared>>, rollout: string) {
+  f.resumeUpload()
+  await eventually(() => f.events().includes(`upload ${rollout}-bridge`))
+}
+
+function recoveryWrites(f: Awaited<ReturnType<typeof prepared>>) {
+  const rows = f.events()
+  return {
+    deploys: rows.filter((row) => row.startsWith("deploy ")),
+    uploads: rows.filter((row) => row.startsWith("upload ")),
+  }
+}
+
+function expectRecoveryWrites(
+  f: Awaited<ReturnType<typeof prepared>>,
+  before: ReturnType<typeof recoveryWrites>,
+  interrupted: string,
+  ...deploys: string[]
+) {
+  const after = recoveryWrites(f)
+  expect(after.deploys).toEqual([...before.deploys, ...deploys])
+  expect(after.uploads).toEqual([...before.uploads, `upload ${interrupted}-bridge`])
+}
+
+test("closing a preparation with no traffic writes preserves the preceding release for recovery", async () => {
+  const f = await prepared()
+  expect((await f.run("next-write-late", sha)).code).toBe(10)
+  const first = f.record()
+  const waiting = await interruptPreparation(f)
+  expect(waiting).toMatchObject({ result: "preparing" })
+  const before = recoveryWrites(f)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  await finishLateUpload(f, waiting.id)
+  expect(f.record().result).toBe("not-started")
+  expectRecoveryWrites(f, before, waiting.id)
+  f.liveVersion(first.versions.next)
+  expect((await f.run("", sha)).code).toBe(9)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  expectRecoveryWrites(f, before, waiting.id, `deploy ${first.versions.bridge}`)
+  expect(f.live()).toBe(first.versions.bridge)
+}, 30_000)
+
+test("legacy completed records keep their traffic ordering and incomplete evidence blocks release", async () => {
+  for (const result of ["released", "restored"] as const) {
+    const f = await prepared()
+    expect((await f.run(result === "released" ? "" : "bridge-fails", sha)).code).toBe(
+      result === "released" ? 0 : 10,
+    )
+    const record = f.record()
+    expect(record.result).toBe(result)
+    delete record.servingVersion
+    delete record.nextWriteStartedAt
+    const runs = join(f.store, "runs")
+    const current = join(runs, record.id, "release.json")
+    writeFileSync(current, JSON.stringify(record))
+    for (const [i, state] of ["dry-run", "not-started"].entries()) {
+      const newer = {
+        ...record,
+        id: `web-${sha.slice(0, 12)}-${crypto.randomUUID()}`,
+        startedAt: new Date(Date.parse(record.startedAt) + (i + 1) * 1000).toISOString(),
+        result: state,
+        steps: {},
+      }
+      mkdirSync(join(runs, newer.id))
+      writeFileSync(join(runs, newer.id, "release.json"), JSON.stringify(newer))
+    }
+    const writes = written(f)
+    if (result === "released") expect((await f.run("", sha)).code).toBe(0)
+    else expect((await f.run("", "--restore")).code).toBe(10)
+    const updated = JSON.parse(readFileSync(current, "utf8"))
+    delete updated.steps["switch-bridge"]
+    writeFileSync(current, JSON.stringify(updated))
+    expect((await f.run("", sha)).code).toBe(9)
+    expect((await f.run("", "--restore")).code).toBe(11)
+    expect(written(f)).toEqual(writes)
+  }
+}, 30_000)
+
+test("a main-era rollback after serving next rechecks the confirmed previous version", async () => {
+  const f = await prepared()
+  expect((await f.run("bridge-fails", sha)).code).toBe(10)
+  // Captured from the main release CLI (35b7bf5d) running pages-fail with the same fake CLI.
+  const legacy = readFileSync(
+    new URL("./fixtures/release-restored-legacy.json", import.meta.url),
+    "utf8",
+  )
+  rmSync(join(f.store, "runs", f.record().id), { recursive: true })
+  const { id: rollout } = JSON.parse(legacy)
+  const dir = join(f.store, "runs", rollout)
+  mkdirSync(dir)
+  const path = join(dir, "release.json")
+  writeFileSync(path, legacy)
+  const initial = written(f)
+  f.liveVersion(id(3))
+  expect((await f.run("", "--restore")).code).toBe(11)
+  expect(readFileSync(path, "utf8")).toBe(legacy)
+  f.liveVersion(id(1))
+
+  const archive = join(f.store, "versions", id(1), "archive.json")
+  renameSync(archive, archive + ".missing")
+  expect((await f.run("", "--restore")).code).toBe(11)
+  expect(readFileSync(path, "utf8")).toBe(legacy)
+  renameSync(archive + ".missing", archive)
+
+  expect((await f.run("restore-static-failure", "--restore")).code).toBe(11)
+  expect(f.record()).toMatchObject({
+    result: "recovering",
+    servingVersion: id(1),
+    steps: { "restored-edge-2": { ok: true }, "restored-pages-2": { ok: false } },
+  })
+  expect((await f.run("", sha)).code).toBe(9)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  expect((await f.run("", "--restore")).code).toBe(10)
+  expect(f.record()).toMatchObject({ result: "restored", servingVersion: id(1) })
+  expect(written(f)).toEqual(initial)
+  expect(f.live()).toBe(id(1))
+  expect((await f.run("", sha)).code).toBe(0)
+}, 25_000)
+
+for (const interrupt of [false, true]) {
+  test(`restore hands an unswitched preparation back to a late next (${interrupt ? "interrupted" : "one invocation"})`, async () => {
+    const f = await prepared()
+    expect((await f.run("next-write-late", sha)).code).toBe(10)
+    const first = f.record()
+    const waiting = await interruptPreparation(f)
+    expect(waiting).toMatchObject({ result: "preparing", previous: id(2) })
+    const firstPath = join(f.store, "runs", first.id, "release.json")
+    const waitingPath = join(f.store, "runs", waiting.id, "release.json")
+    const initial = recoveryWrites(f)
+    if (!interrupt) {
+      writeFileSync(
+        waitingPath,
+        JSON.stringify({
+          ...waiting,
+          result: "switching",
+          steps: { ...waiting.steps, "switch-bridge": { startedAt: waiting.startedAt } },
+        }),
+      )
+      f.liveVersion(id(3))
+      expect((await f.run("", "--restore")).code).toBe(11)
+      await finishLateUpload(f, waiting.id)
+      expect(f.live()).toBe(id(3))
+      expectRecoveryWrites(f, initial, waiting.id)
+      writeFileSync(waitingPath, JSON.stringify(waiting))
+      for (const [recordPath, original, change, current] of [
+        [waitingPath, waiting, { previous: id(1) }, id(3)],
+        [firstPath, first, { nextWriteStartedAt: null }, id(3)],
+        [waitingPath, waiting, { startedAt: first.startedAt }, id(3)],
+        [waitingPath, waiting, {}, id(4)],
+        [waitingPath, waiting, {}, id(9)],
+      ] as const) {
+        const modified = JSON.stringify({ ...original, ...change })
+        writeFileSync(recordPath, modified)
+        f.liveVersion(current)
+        expect((await f.run("", "--restore")).code).toBe(11)
+        expect(readFileSync(recordPath, "utf8")).toBe(modified)
+        expectRecoveryWrites(f, initial, waiting.id)
+        writeFileSync(recordPath, JSON.stringify(original))
+      }
+    }
+    f.liveVersion(id(3))
+    if (interrupt) {
+      expect((await f.run("interrupt-recovery-handoff", "--restore")).code).toBe(137)
+      await finishLateUpload(f, waiting.id)
+      expect(f.record().result).toBe("not-started")
+      expect(JSON.parse(readFileSync(firstPath, "utf8")).result).toBe("restored")
+      expectRecoveryWrites(f, initial, waiting.id)
+      expect(f.live()).toBe(id(3))
+      expect((await f.run("", sha)).code).toBe(9)
+    }
+    expect((await f.run("", "--restore")).code).toBe(10)
+    expect(f.record().result).toBe("not-started")
+    expect(JSON.parse(readFileSync(firstPath, "utf8"))).toMatchObject({
+      result: "restored",
+      servingVersion: id(2),
+    })
+    expectRecoveryWrites(f, initial, waiting.id, `deploy ${id(2)}`)
+    expect(f.live()).toBe(id(2))
+    expect((await f.run("", sha)).code).toBe(0)
+  }, 25_000)
+}
+
+test("repeating restore preserves the failed file and does not change traffic", async () => {
+  const { f } = await undecided()
+  expect(await f.run("restore-static-failure", "--restore")).toMatchObject({ code: 11 })
+  const failed = f.record().steps["restored-pages"]
+  expect(failed.checks.staticFailures[0]).toMatchObject({
+    path: "/_next/static/chunks/abcdefgh.js",
+    status: 404,
+    observer: "browser",
+    colo: "TST",
+    version: "unknown",
+  })
+  const afterFailure = written(f)
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(f.record().steps["restored-pages"]).toEqual(failed)
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(written(f)).toEqual(afterFailure)
+}, 40_000)
+
 test("the traffic lock survives its parent while a deployment child can still write", async () => {
   const f = await prepared()
   const release = f.start("pause-deploy", sha)
@@ -419,7 +741,8 @@ test("the traffic lock survives its parent while a deployment child can still wr
 
 test("a stopped version blocks any writes", async () => {
   const f = await prepared()
-  expect((await f.run("", sha)).code).toBe(0)
+  expect((await f.run("pages-fail", sha)).code).toBe(10)
+  expect(f.live()).toBe(id(2))
   f.liveVersion(id(4))
   const before = written(f)
   expect(await f.run("")).toMatchObject({ code: 9, err: expect.stringContaining("急停止") })
@@ -553,10 +876,17 @@ test("the release stops if the currently deployed archive was changed", async ()
 test("a source map upload that outlives a killed release holds no lock", async () => {
   const f = await prepared()
   const release = f.start("maps-orphan", sha)
-  await eventually(() => f.mapsPid() > 0)
+  await eventually(() => {
+    if (!f.mapsPid()) return false
+    const rollout = f.record().id
+    const events = f.events()
+    return ["bridge", "next", "stop"].every((stage) =>
+      events.includes(`upload ${rollout}-${stage}`),
+    )
+  })
   release.child.kill("SIGKILL")
-  await release.result
   try {
+    expect((await release.result).code).toBe(137)
     expect(await f.run("", sha)).toMatchObject({ code: 0 })
     expect(process.kill(f.mapsPid(), 0)).toBe(true)
   } finally {
@@ -601,7 +931,7 @@ test("an undecided release can be restored, and the next one proceeds", async ()
   const { f } = await undecided()
   // The previous version still shows the failure that it already had.
   expect(await f.run("known-failure", "--restore")).toMatchObject({ code: 10 })
-  expect(f.live()).toBe(id(1))
+  expect(f.live()).toBe(id(2))
   expect(await f.run("")).toMatchObject({ code: 0 })
   expect(f.record().sha).toBe(newerSha)
 }, 40_000)

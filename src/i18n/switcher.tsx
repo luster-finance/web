@@ -23,7 +23,7 @@ import {
   openSiteMenu,
   useSiteMenu,
 } from "../site-menu"
-import { updateDisplay } from "./browser"
+import { relabelLinks, updateDisplay } from "./browser"
 import { message } from "./messages"
 import { currencyFor, locales, type Locale } from "./preferences"
 import type { Display } from "./server"
@@ -39,8 +39,7 @@ function relabel(path: PagePath | null, locale: Locale) {
   url.searchParams.set("lang", locale)
   history.replaceState(null, "", url)
   const meta = metadataFor(path, locale)
-  for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-locale-path]"))
-    a.href = a.dataset.localePath + "?lang=" + locale + a.hash
+  relabelLinks(document, locale)
   const ld = document.querySelector<HTMLScriptElement>('script[type="application/ld+json"]')
   if (ld)
     ld.textContent = JSON.stringify({

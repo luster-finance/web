@@ -2,6 +2,8 @@
 import { assets } from "../../src/inventory/v3"
 
 export const fixtureWallet = "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx"
+/** A wallet that holds no coin. */
+export const firstTimeWallet = "H6mhgHAMEFERhgUGWMbgf76aXQns7L79infN2A5U2ts2"
 /** The coin the fixtures say the wallet holds. */
 export const sample = { serial: 10, asset: "29mfpyH4zepMQZPUDLTpHgguFDuYAVqPHvuHzYpM4hxP" }
 export const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"

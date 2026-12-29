@@ -137,4 +137,10 @@ export const purchaseList =
 <h2>マイページの抽選履歴の返金済みの行</h2>${list([
     item("返金済みと、届いたコイン", "/profile", { check: "matched", ending: "refunded" }),
   ])}
+<h2>マイページの未開封のパック</h2><p>コインの1枚目と抽選履歴の1行目に出ます。押すとガチャで開きます。見本は購入を保存しないので、読み直すと未開封に戻ります。</p>${list(
+    [
+      item("初めての購入", "/profile", { pack: "unopened", coins: "none" }),
+      item("コインを持っている人", "/profile", { pack: "unopened", check: "matched" }),
+    ],
+  )}
 <h2>コイン詳細のProofタブ</h2>${list([item("限界の説明の全文", "/", { purchase: "ready", coin: "10" })])}</html>`

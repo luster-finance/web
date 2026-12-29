@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import { monotonicMs } from "../../scripts/release/clock"
 import { mergeFailures, type PageFailure } from "../../scripts/release/page-failures"
 import { targetBranch } from "../../scripts/release/process"
 
@@ -28,13 +29,10 @@ const history = JSON.parse(readFileSync(historyPath, "utf8")) as Commit[]
 const setHistory = (commits: Commit[]) => writeFileSync(historyPath, JSON.stringify(commits))
 const position = (sha: string) => history.findIndex((commit) => commit.sha === sha)
 const newer = { sha: "e".repeat(40), pr: 9 }
-const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
-const statePath = join(root, "cloud.json")
-const state = JSON.parse(readFileSync(statePath, "utf8")) as {
-  live: string
-  latest: number
-}
-const save = () => writeFileSync(statePath, JSON.stringify(state))
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+// An upload can outlive its release process. It only changes the latest registered version.
+const livePath = join(root, "live-version")
+const latestPath = join(root, "latest-version")
 const event = (line: string) => appendFileSync(join(root, "events"), line + "\n")
 const json = (value: unknown) => console.log(JSON.stringify(value))
 const fixture = join(root, "source")
@@ -63,8 +61,8 @@ if (
 )
   fail()
 /** Ends when the test removes its files, so that a killed release leaves no process behind. */
-const resumed = async () => {
-  while (!existsSync(join(root, "continue"))) {
+const resumed = async (signal = "continue") => {
+  while (!existsSync(join(root, signal))) {
     if (!existsSync(root)) fail()
     await Bun.sleep(10)
   }
@@ -156,10 +154,12 @@ if (cli === "git") {
       else unlinkSync(outage)
       fail()
     }
-    json({ versions: [{ version_id: state.live, percentage: 100 }] })
-  } else if (key === "versions list") json([{ id: id(state.latest), number: state.latest }])
-  else if (key === "versions view") {
-    const n = Number(args[2].at(-1))
+    json({ versions: [{ version_id: readFileSync(livePath, "utf8"), percentage: 100 }] })
+  } else if (key === "versions list") {
+    const latest = Number(readFileSync(latestPath, "utf8"))
+    json([{ id: id(latest), number: latest }])
+  } else if (key === "versions view") {
+    const n = Number(args[2].slice(-12))
     const annotations =
       n > 1
         ? JSON.parse(readFileSync(join(root, `version-${n}`), "utf8"))
@@ -213,18 +213,26 @@ if (cli === "git") {
     if (args.includes("--dry-run")) process.exit(0)
     if (!args.includes("--no-experimental-provision")) fail()
     const tag = args[args.indexOf("--tag") + 1]
-    event(`upload ${tag}`)
-    state.latest++
-    save()
+    if (
+      scenario === "pause-local" &&
+      tag.endsWith("-bridge") &&
+      existsSync(join(root, "pause-upload"))
+    ) {
+      writeFileSync(join(root, "upload-paused"), "")
+      await resumed("continue-upload")
+    }
+    const next = Number(readFileSync(latestPath, "utf8")) + 1
     writeFileSync(
-      join(root, `version-${state.latest}`),
+      join(root, `version-${next}`),
       JSON.stringify({
         "workers/tag": tag,
         "workers/message": args[args.indexOf("--message") + 1],
       }),
     )
-    cpSync(args[args.indexOf("--config") + 1], join(root, `settings-${state.latest}`))
-    console.log(`Worker Version ID: ${id(state.latest)}`)
+    cpSync(args[args.indexOf("--config") + 1], join(root, `settings-${next}`))
+    writeFileSync(latestPath, String(next))
+    event(`upload ${tag}${process.env.FAKE_RESTORE ? " (restore)" : ""}`)
+    console.log(`Worker Version ID: ${id(next)}`)
   } else if (key === "versions deploy") {
     if (args.includes("--dry-run")) process.exit(0)
     const target = args.find((arg) => arg.endsWith("@100%"))!.split("@")[0]
@@ -232,6 +240,7 @@ if (cli === "git") {
     const traffic = JSON.parse(readFileSync(configPath, "utf8"))
     if (Object.keys(traffic).some((name) => name !== "name")) fail()
     event(`deploy ${target}`)
+    if (scenario === "next-write-late" && target === id(3)) fail()
     if (scenario === "pause-deploy" && target === id(2)) {
       await resumed()
     }
@@ -244,8 +253,7 @@ if (cli === "git") {
         fail()
       }
     }
-    state.live = target
-    save()
+    writeFileSync(livePath, target)
     if ((scenario === "signal" || scenario === "hangup") && target === id(2))
       process.kill(
         Number(readFileSync(join(root, "release-pid"), "utf8")),
@@ -254,6 +262,7 @@ if (cli === "git") {
     if (scenario === "crash" && target === id(2))
       process.kill(Number(readFileSync(join(root, "release-pid"), "utf8")), "SIGKILL")
     if (scenario === "deploy-fails-after-write" && target === id(2)) fail()
+    if (scenario === "next-write-unknown" && target === id(3)) fail()
     if (scenario === "restore-reports-failure" && target === id(1)) fail()
   } else fail()
 } else if (cli === "bun") {
@@ -304,6 +313,26 @@ if (cli === "git") {
       event(`queue ${check}`)
     }
     event(`check ${check}`)
+    if (scenario === "restore-static-failure" && check === "restored-pages") {
+      console.log(
+        "LUSTER_RELEASE_CHECKS " +
+          JSON.stringify({
+            passed: false,
+            failures: [],
+            staticFailures: [
+              {
+                path: "/_next/static/chunks/abcdefgh.js",
+                status: 404,
+                observer: "browser",
+                colo: "TST",
+                version: "unknown",
+                at: new Date().toISOString(),
+              },
+            ],
+          }),
+      )
+      process.exit(0)
+    }
     if (check === "local" && scenario === "local-wrangler-scratch") {
       const tmp = join(args[2], "bridge/dist/server/.wrangler/tmp")
       mkdirSync(tmp, { recursive: true })
@@ -315,18 +344,13 @@ if (cli === "git") {
         await Bun.sleep(10)
       }
     }
-    if (check === "bridge" && scenario === "latest-moved") {
-      state.latest = 5
-      save()
-    }
+    if (check === "bridge" && scenario === "latest-moved") writeFileSync(latestPath, "5")
     if (check === "production" && scenario === "journal-fails") {
       const record = join(process.env.LUSTER_RELEASE_CHECK_DIR!, "release.json")
       mkdirSync(record + ".tmp")
     }
-    if (check === "restored-pages" && scenario === "restored-foreign") {
-      state.live = id(9)
-      save()
-    }
+    if (check === "restored-pages" && scenario === "restored-foreign")
+      writeFileSync(livePath, id(9))
     if (
       (check === "local" && scenario === "head-advances") ||
       (check === "bridge" && scenario === "head-advances-after-bridge")
@@ -339,7 +363,8 @@ if (cli === "git") {
       writeFileSync(join(root, "failing-reads"), "1000000")
     if (
       (check === "local" && ["pause-local", "maps-orphan"].includes(scenario ?? "")) ||
-      (check === "bridge" && scenario === "pause-bridge")
+      (check === "bridge" && scenario === "pause-bridge") ||
+      (check === "restored-pages" && scenario === "pause-restore")
     ) {
       await resumed()
     }
@@ -363,10 +388,7 @@ if (cli === "git") {
       (check === "next" && scenario === "next-fails") ||
       (check === "production" && scenario === "pages-fail")
     ) {
-      if (scenario === "foreign") {
-        state.live = id(9)
-        save()
-      }
+      if (scenario === "foreign") writeFileSync(livePath, id(9))
       fail()
     }
     const failure = (message: string, mustRestore = false): PageFailure => ({
@@ -389,7 +411,37 @@ if (cli === "git") {
     if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
     const passed =
       check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
-    console.log("LUSTER_RELEASE_CHECKS " + JSON.stringify({ passed, failures, summary: "fixture" }))
+    const expiry = monotonicMs()
+    const promotion =
+      check === "bridge" && scenario !== "promotion-missing"
+        ? {
+            passed:
+              scenario === "promotion-false"
+                ? false
+                : scenario === "promotion-bad-flag"
+                  ? "false"
+                  : true,
+            expiresAt:
+              scenario === "promotion-bad-time"
+                ? String(expiry + 20_000)
+                : scenario === "promotion-no-time"
+                  ? undefined
+                  : scenario === "promotion-nan-time"
+                    ? NaN
+                    : expiry +
+                      (scenario === "promotion-expired"
+                        ? -1
+                        : ["promotion-save-stalls", "promotion-child-stalls"].includes(
+                              scenario ?? "",
+                            )
+                          ? 1_000
+                          : 20_000),
+          }
+        : undefined
+    console.log(
+      "LUSTER_RELEASE_CHECKS " +
+        JSON.stringify({ passed, failures, promotion, summary: "fixture" }),
+    )
   } else if (args[0].endsWith("stage-deploy.ts")) {
     const { stageDeploy } = await import("../../scripts/stage-deploy")
     stageDeploy(args[1], ".", args[2])

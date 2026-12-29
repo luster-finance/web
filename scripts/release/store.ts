@@ -52,11 +52,16 @@ export type ReleaseRecord = {
     | "released"
     | "not-started"
     | "restored"
+    | "recovering"
   steps: Record<string, Step>
   /** What two page checks of the previous version showed before the switch. */
   baseline?: PageFailure[]
   accepted?: { by: string; reason: string; at: string }
   allocation?: Allocation
+  /** Written before requesting traffic for next. */
+  nextWriteStartedAt?: string | null
+  /** The version confirmed when this release or restore completed. */
+  servingVersion?: string
   failure?: string
 }
 
@@ -65,6 +70,7 @@ export type StoreLock = { descriptor: number; release(): void }
 export interface ReleaseStore {
   lock(name: Lock): StoreLock | undefined
   pending(): ReleaseRecord | undefined
+  latestTraffic(): ReleaseRecord | undefined
   save(record: ReleaseRecord): void
   archives: {
     read(version: string): ReturnType<typeof readArchive>
@@ -81,7 +87,7 @@ export interface ReleaseStore {
 
 /** An undecided release also needs an answer before another one can start. */
 const isUnfinished = ({ result }: ReleaseRecord) =>
-  ["preparing", "switching", "undecided"].includes(result)
+  ["preparing", "switching", "undecided", "recovering"].includes(result)
 const rolloutID = /^web-[a-f0-9]{12}-[a-f0-9-]{36}$/
 
 export function localStore(path: string): ReleaseStore {
@@ -122,6 +128,7 @@ export function localStore(path: string): ReleaseStore {
           record.id === id &&
             fullSHA.test(record.sha) &&
             versionID.test(record.previous) &&
+            (record.servingVersion === undefined || versionID.test(record.servingVersion)) &&
             Object.values(record.versions).every((value) => versionID.test(value)),
           "公開記録を読み取れません。",
         )
@@ -141,6 +148,25 @@ export function localStore(path: string): ReleaseStore {
       const unfinished = readRuns().filter(isUnfinished)
       requireCheck(unfinished.length <= 1, "未完了の公開記録が複数あります。")
       return unfinished[0]
+    },
+    latestTraffic() {
+      // Keep ambiguous legacy completions so a newer journal cannot expose an older recovery.
+      const traffic = readRuns()
+        .filter(
+          ({ result, steps }) =>
+            result === "released" || result === "restored" || steps["switch-bridge"],
+        )
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      const [latest, earlier] = traffic
+      requireCheck(
+        !latest ||
+          (latest.startedAt !== earlier?.startedAt &&
+            !traffic
+              .slice(1)
+              .some(({ previous }) => Object.values(latest.versions).includes(previous))),
+        "最後に配分を変更した公開記録を特定できません。",
+      )
+      return latest
     },
     save(record) {
       const dir = runDirectory(record.id)

@@ -172,6 +172,9 @@ export function invalidateIndex() {
   poolReads.clear()
   detailReads.clear()
   eventReads.clear()
+  invalidateOwnedInventory()
+}
+export function invalidateOwnedInventory() {
   const scope = walletScope()
   if (scope) ownerReads.delete(scope)
 }

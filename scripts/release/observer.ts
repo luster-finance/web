@@ -8,8 +8,45 @@ export type ProbeReply = {
   colo: string
   mime: string
   noStore: boolean
+  at: string
+  version: string
+  bridge?: string
   /** Build files that an HTML page loads. */
   statics?: string[]
+}
+
+export const bridgeProbePath = "/_next/static/release-bridge"
+export const bridgeHeader = "x-luster-release-bridge"
+const versionHeader = "x-luster-worker-version"
+
+export type StaticFailure = {
+  path: string
+  status: number | null
+  observer: string
+  colo?: string
+  version: string
+  at: string
+}
+
+export type BridgeIdentity = { rollout: string; version: string }
+
+export function answeringVersion(
+  reply: Pick<ProbeReply, "version" | "bridge"> | undefined,
+  bridge?: BridgeIdentity,
+) {
+  if (reply && reply.version !== "unknown") return reply.version
+  return bridge && reply?.bridge === bridge.rollout ? bridge.version : "unknown"
+}
+
+export function responseIdentity(headers: Headers) {
+  const version = headers.get(versionHeader) ?? ""
+  const colo = headers.get("cf-ray")?.split("-").at(-1) ?? ""
+  const bridge = headers.get(bridgeHeader)
+  return {
+    version: /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(version) ? version : "unknown",
+    colo: /^[A-Z]{3}$/.test(colo) ? colo : "",
+    bridge: /^web-[a-f0-9]{12}-[a-f0-9-]{36}$/.test(bridge ?? "") ? bridge! : undefined,
+  }
 }
 export type ProbeRequest = {
   origin: string
@@ -40,24 +77,28 @@ export async function fetchAssets(job: ProbeRequest) {
             redirect: "manual",
             signal: AbortSignal.timeout(Math.min(15_000, Math.ceil(remaining))),
           })
-          const body = new Uint8Array(await response.arrayBuffer())
+          const at = new Date().toISOString()
+          const buffer = await response.arrayBuffer().catch(() => undefined)
+          const body = buffer && new Uint8Array(buffer)
           const mime = response.headers.get("content-type") ?? ""
           replies.push({
             path,
             status: response.status,
-            sha256: createHash("sha256").update(body).digest("hex"),
-            bytes: body.length,
-            colo: response.headers.get("cf-ray")?.split("-").at(-1) ?? "",
+            sha256: body ? createHash("sha256").update(body).digest("hex") : "",
+            bytes: body?.length ?? -1,
+            ...responseIdentity(response.headers),
+            at,
             mime,
             noStore: /(?:^|,\s*)no-store(?:,|$)/i.test(response.headers.get("cache-control") ?? ""),
-            statics: mime.startsWith("text/html")
-              ? Array.from(
-                  new TextDecoder()
-                    .decode(body)
-                    .matchAll(/\s(?:src|href)="\/_next\/static\/([^"?#]+)/g),
-                  ([, file]) => file,
-                )
-              : undefined,
+            statics:
+              body && mime.startsWith("text/html")
+                ? Array.from(
+                    new TextDecoder()
+                      .decode(body)
+                      .matchAll(/\s(?:src|href)="\/_next\/static\/([^"?#]+)/g),
+                    ([, file]) => file,
+                  )
+                : undefined,
           })
         } catch {
           // An absent reply is a failing check and will be retried with the other misses.

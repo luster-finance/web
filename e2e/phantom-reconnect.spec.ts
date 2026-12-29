@@ -3,7 +3,8 @@ import { PublicKey } from "@solana/web3.js"
 
 import { testChain } from "../tests/purchase-fixture"
 import { serve } from "./draw-chain"
-import { injectPhantom, phantomUserAgent, servePrivy } from "./phantom"
+import { loopback } from "./inside-fetch"
+import { app, injectPhantom, phantomUserAgent, servePrivy } from "./phantom"
 import { test } from "./test"
 
 const buyer = new PublicKey(new Uint8Array(32).fill(7))
@@ -61,6 +62,32 @@ async function signOut(page: Page) {
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(account(page)).toHaveCount(0)
 }
+
+test("the public origin opens its public sign-in app", async ({ page, baseURL }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop-chromium", "Desktop Chromium covers app selection")
+  const local = new URL(baseURL!)
+  test.skip(!loopback.includes(local.hostname), "This test serves a local build")
+
+  const origin = "https://testnet.luster.finance"
+  const publicAppId = "cmxg0cqis00lw0gjtz1oy8b28"
+  const asked = await servePrivy(page, buyer, undefined, publicAppId)
+  await page.route(`${origin}/**`, async (route) => {
+    const { pathname, search } = new URL(route.request().url())
+    const upstream = new URL(local.origin)
+    upstream.pathname = pathname
+    upstream.search = search
+    const response = await route.fetch({ url: upstream.href, maxRedirects: 0 })
+    await route.fulfill({ response })
+  })
+
+  await page.goto(`${origin}/profile?lang=en`)
+  await page.locator("#p-wallet").getByRole("button", { name: "Sign in", exact: true }).click()
+  const settingsRequest = () => asked.find((request) => request.startsWith("GET /api/v1/apps/"))
+  await expect.poll(settingsRequest).toBeDefined()
+  expect(settingsRequest()).toBe(`GET /api/v1/apps/${publicAppId}`)
+  await expect(modal(page).locator('input[type="email"]')).toBeVisible()
+  expect(asked).not.toContain(`GET /api/v1/apps/${app.id}`)
+})
 
 test.describe("Phantom's in-app browser", () => {
   test.use({

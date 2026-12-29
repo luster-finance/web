@@ -219,7 +219,7 @@ export async function injectPhantom(
 
 // The app's public settings, as the service returns them to every visitor.
 export const app = {
-  id: "cmxg0cqis00lw0gjtz1oy8b28",
+  id: "cmy8ch4rg01tr0gi3skg7ozay",
   name: "Luster",
   legal_name: null,
   logo_url: "https://luster.finance/brand/avatar-ink-400.png",
@@ -301,6 +301,7 @@ export async function servePrivy(
   page: Page,
   key: PublicKey,
   embedded?: (transaction: string) => string,
+  appId = app.id,
 ) {
   const asked: string[] = []
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url")
@@ -319,7 +320,7 @@ export async function servePrivy(
     const token = [
       part({ alg: "ES256", typ: "JWT" }),
       part({
-        aud: app.id,
+        aud: appId,
         sub: "did:privy:phantom-test",
         iss: "privy.io",
         iat: at,
@@ -415,7 +416,8 @@ export async function servePrivy(
       })
     const name = `${request.method()} ${pathname}`
     if (!name.endsWith("analytics_events")) asked.push(name)
-    if (/^GET \/api\/v1\/apps\/[^/]+$/.test(name)) return route.fulfill({ headers, json: app })
+    if (name === `GET /api/v1/apps/${appId}`)
+      return route.fulfill({ headers, json: { ...app, id: appId } })
     const answer = answers[name]
     if (!answer) return route.fulfill({ status: 404, headers, json: { error: `No ${name}` } })
     const json = answer(request.postDataJSON() as never)

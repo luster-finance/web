@@ -1957,7 +1957,9 @@ for (const wait of ["lock release", "time limit"] as const)
       await expect
         .poll(() => page.evaluate((key) => !!JSON.parse(localStorage.getItem(key)!).open, key))
         .toBe(false)
-      await expect(packLinks(page)).toHaveCount(0, { timeout: UPDATE_WAIT_MS + 3_000 })
+      await expect(packLinks(page)).toHaveCount(0, {
+        timeout: wait === "time limit" ? UPDATE_WAIT_MS + 3_000 : 3_000,
+      })
       await expect(page.locator("#p-pulls li button")).toHaveCount(1)
       nothingPaid()
     } finally {

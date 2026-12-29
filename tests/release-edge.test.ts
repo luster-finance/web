@@ -101,6 +101,7 @@ test("a late missing candidate file restarts the bridge observation window", asy
     expect(elapsed).toBeGreaterThanOrEqual(180_000)
     expect(result).toMatchObject({
       promotion: {
+        matchingSince: new Date(start + 120_000).toISOString(),
         rows: [
           {
             name: "fixture",
@@ -143,6 +144,38 @@ test("a late missing candidate file restarts the bridge observation window", asy
     Date.now = now
     Bun.sleep = sleep
   }
+})
+
+test("a truncated manifest cannot turn missing next files into a marker-only promotion", async () => {
+  const shared = { "chunks/shared.js": hash("shared") }
+  const verified = { previous: shared, next: { ...shared, ...statics } }
+  const promotion = {
+    rollout: "web-aaaaaaaaaaaa-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    version: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    confirmedAt: Date.now() - 301_000,
+    manifestHash: hash(JSON.stringify(verified)),
+  }
+  writeFileSync(join(dist, "previous.json"), JSON.stringify({ active: {} }))
+  // This is valid JSON, and the old and new distributions share one listed file.
+  // The next-only chunk no longer appears in the table read by the child.
+  writeFileSync(join(dist, "assets.json"), JSON.stringify({ previous: shared, next: shared }))
+  const child = Bun.spawn(
+    [
+      process.execPath,
+      "scripts/release/checks.ts",
+      "bridge",
+      dist,
+      dist,
+      JSON.stringify(promotion),
+    ],
+    { env: { ...process.env, LUSTER_RELEASE_OBSERVERS: "[]" }, stdout: "pipe" },
+  )
+  const output = await new Response(child.stdout).text()
+  expect(await child.exited).toBe(0)
+  expect(JSON.parse(output.trim().replace(/^LUSTER_RELEASE_CHECKS /, ""))).toMatchObject({
+    passed: false,
+    summary: "bridgeの静的ファイル照合表がビルド時と一致しません。",
+  })
 })
 
 test("edge verification waits for propagation that needs more than three probes", async () => {

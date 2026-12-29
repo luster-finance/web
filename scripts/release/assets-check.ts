@@ -219,10 +219,11 @@ export async function checkPromotion(
   { previous, next }: StaticManifest,
   { rollout, version, confirmedAt }: Promotion,
 ) {
+  requireCheck(Object.keys(next).length, "nextの静的ファイル照合表が空です。")
   const probes = probeTable(
     Object.fromEntries(
       Object.entries(next).flatMap(([path, hash]) =>
-        path in previous ? [] : [[`_next/static/${path}`, hash]],
+        previous[path] === hash ? [] : [[`_next/static/${path}`, hash]],
       ),
     ),
   )
@@ -238,7 +239,7 @@ export async function checkPromotion(
     lastObservedAt: undefined as string | undefined,
     failures: [] as StaticFailure[],
   }))
-  let goodSince: number | undefined
+  let goodSince: { elapsed: number; at: string } | undefined
   let lastRound: number | undefined
   let passed = false
   for (let started = performance.now(); started < deadline; started = performance.now()) {
@@ -280,12 +281,12 @@ export async function checkPromotion(
     const ended = performance.now()
     lastRound = ended
     if (ended - started > roundTimeout || !matchesRound.every(Boolean)) goodSince = undefined
-    else goodSince ??= ended
+    else goodSince ??= { elapsed: ended, at: new Date(Date.now()).toISOString() }
     if (
       ended <= deadline &&
       ended - confirmed >= bridgeMinimum &&
       goodSince !== undefined &&
-      started - goodSince >= bridgeWindow &&
+      started - goodSince.elapsed >= bridgeWindow &&
       observations.length > 0
     ) {
       passed = true
@@ -305,6 +306,7 @@ export async function checkPromotion(
     roundPauseSeconds: roundPause / 1000,
     roundTimeoutSeconds: roundTimeout / 1000,
     candidateOnlyFiles: probes.length - 1,
+    matchingSince: goodSince?.at,
     rows: observations.map(({ point, colos, ...row }) => ({
       name: point.name,
       expectedColo: point.colo,

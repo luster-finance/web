@@ -7,6 +7,7 @@ import {
   config,
   configPath,
   measurementValues,
+  sha256,
   stageDist,
   staticHashes,
   type Hashes,
@@ -333,6 +334,18 @@ async function run() {
   if (phase === "bridge" || phase === "next") {
     const [dist, rollout, ...extra] = args
     const manifest = read<StaticManifest>(join(rollout, "assets.json"))
+    const promotion =
+      phase === "bridge"
+        ? parseJSON<BridgeIdentity & { confirmedAt: number; manifestHash: string }>(
+            "bridgeの照合条件",
+            extra[0],
+          )
+        : undefined
+    if (promotion)
+      requireCheck(
+        sha256(JSON.stringify(manifest)) === promotion.manifestHash,
+        "bridgeの静的ファイル照合表がビルド時と一致しません。",
+      )
     const { active, before } = read<{ active: Hashes; before?: Hashes }>(
       join(rollout, "previous.json"),
     )
@@ -345,13 +358,7 @@ async function run() {
       pageStatic: phase === "next" ? manifest.next : active,
       probeID: probe,
       bridge,
-      promotion:
-        phase === "bridge"
-          ? parseJSON<{ rollout: string; version: string; confirmedAt: number }>(
-              "bridgeの照合条件",
-              extra[0],
-            )
-          : undefined,
+      promotion,
     })
   }
   throw new Error("Unknown check")

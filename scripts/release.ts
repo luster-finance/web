@@ -15,6 +15,7 @@ import {
   measurementValues,
   prepareStop,
   recoveryArchives,
+  sha256,
   stageDist,
   verifyMeasurement,
   verifyStaging,
@@ -903,6 +904,7 @@ class Release {
                       rollout: record.id,
                       version: record.versions.bridge,
                       confirmedAt: Date.now(),
+                      manifestHash: sha256(JSON.stringify(manifest)),
                     }),
                   ]
                 : options.pages

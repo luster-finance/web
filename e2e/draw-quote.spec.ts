@@ -25,7 +25,8 @@ import { displayTest } from "./display-worker"
 import { copyWorker } from "./fixtures/worker/files.ts"
 import { test } from "./test"
 
-const RPC_HOST = "chain.quiknode.pro"
+const RPC_HOST = "chain.example"
+const RPC_KEY = "rpc-url-key"
 const SETTLER_HOST = "settler.example"
 const requestId = "0123456789abcdef"
 const signer = Keypair.generate()
@@ -49,9 +50,8 @@ export default { fetch: () => new Response(null, { status: 404 }) }
 
 test("the built Worker signs a draw quote only with a reservation", async () => {
   const chain = await drawAccounts(signer.publicKey)
-  const rpcValue = crypto.randomUUID()
   const reservations: ReserveInput[] = []
-  let outside = 0
+  const outside: string[] = []
   let chainReads = 0
   let settle: (input: ReserveInput) => Promise<Response>
   const reserve = async ({ expiresAt }: ReserveInput) =>
@@ -61,10 +61,8 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
   // The Workers' outbound requests arrive at the global `fetch` of this process.
   globalThis.fetch = (async (...input: Parameters<typeof fetch>) => {
     const request = new Request(...input)
-    const { hostname } = new URL(request.url)
-    if (hostname === RPC_HOST) {
-      if (request.url !== `https://${RPC_HOST}/` || request.headers.get("x-token") !== rpcValue)
-        return new Response(null, { status: 401 })
+    const { hostname, pathname } = new URL(request.url)
+    if (hostname === RPC_HOST && pathname === "/" + RPC_KEY) {
       chainReads++
       const { id, params } = (await request.json()) as { id: number; params: [string] }
       const value = chain.get(params[0]) ?? null
@@ -79,8 +77,8 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
       reservations.push(reservation)
       return settle(reservation)
     }
-    outside++
-    throw new TypeError("Unexpected outbound request")
+    outside.push(hostname)
+    throw new TypeError("The test Worker cannot reach " + hostname)
   }) as typeof fetch
 
   const dir = await mkdtemp(join(tmpdir(), "luster-draw-quote-"))
@@ -88,7 +86,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
   Object.assign(config.vars, {
     QUOTE_BUYERS: "*",
     QUOTE_SIGNING_KEY: signerSecret,
-    V3_RPC_URLS: `https://${RPC_HOST}/${rpcValue}/`,
+    V3_RPC_URLS: `https://${RPC_HOST}/${RPC_KEY}`,
   })
   const settlerName = "luster-settler"
   config.services = [{ binding: "SETTLER", service: settlerName, entrypoint: "SettlerEntrypoint" }]
@@ -137,7 +135,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
     expect(chainReads).toBe(0)
     const buyer = newBuyer()
     const { status: code, body } = await quote(buyer)
-    expect(body.state).toBe("signed")
+    expect(body.state, JSON.stringify(server.getLogs())).toBe("signed")
     expect(code).toBe(200)
     if (body.state !== "signed") return
     const bytes = Buffer.from(body.quote, "base64")
@@ -165,6 +163,7 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
         expiresAt: body.expiresAt,
       },
     ])
+    console.log("Signed in workerd:", JSON.stringify({ ...body, chainReads }))
 
     const stopped = { state: "stopped", since: 1, reason: "funds" }
     const refusals = [
@@ -191,12 +190,12 @@ test("the built Worker signs a draw quote only with a reservation", async () => 
 
     const logs = JSON.stringify(server.getLogs())
     for (const word of ["draw-stopped", "draw-unavailable", "draw-limited"])
-      expect(logs.includes(word)).toBe(true)
+      expect(logs).toContain(word)
     const visible = logs + replies.join()
-    for (const value of [signerSecret, RPC_HOST, rpcValue, buyer, eager])
-      expect(visible.includes(value)).toBe(false)
+    for (const secret of [signerSecret, RPC_HOST, RPC_KEY, buyer, eager])
+      expect(visible).not.toContain(secret)
     expect(replies.join()).not.toContain("funds")
-    expect(outside).toBe(0)
+    expect(outside).toEqual([])
   } finally {
     await server.close()
     globalThis.fetch = realFetch

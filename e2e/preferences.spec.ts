@@ -620,7 +620,7 @@ displayTest.describe("inventory before the first successful index run", () => {
     },
   )
   displayTest(
-    "the built Worker reaches the RPC and preserves its failed read",
+    "the built Worker reaches the authenticated RPC and preserves its failed read",
     async ({ request, displayURL }) => {
       const response = await request.post(displayURL + "/api/v3/refresh")
       expect(response.status()).toBe(502)

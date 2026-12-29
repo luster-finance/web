@@ -60,7 +60,10 @@ const before = (changes: Record<string, string>) =>
       hash(content),
     ]),
   )
-const check = (previous?: Record<string, string>) =>
+const check = (
+  previous?: Record<string, string>,
+  promotion?: { rollout: string; version: string; confirmedAt: number },
+) =>
   checkEdge(server.url.origin, [{ name: "fixture", colo: "TST" }], {
     dist,
     before: previous,
@@ -69,8 +72,78 @@ const check = (previous?: Record<string, string>) =>
     pages: mainPages,
     pageStatic: statics,
     probeID: "probe",
+    promotion,
   })
 const old = () => new Response("old", { headers })
+
+test("a late missing candidate file restarts the bridge observation window", async () => {
+  const rollout = "web-aaaaaaaaaaaa-aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  const version = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+  let elapsed = 0
+  const start = Date.now()
+  const { sleep } = Bun
+  const clock = performance.now.bind(performance)
+  const now = Date.now
+  performance.now = () => elapsed
+  Date.now = () => start + elapsed
+  Bun.sleep = async (duration) => {
+    elapsed += Number(duration)
+  }
+  answer = (path) => {
+    if (path === "/_next/static/release-bridge")
+      return new Response(rollout, { headers: { ...headers, "x-luster-release-bridge": rollout } })
+    if (path === "/" + chunk && elapsed === 115_000)
+      return new Response(null, { status: 404, headers })
+  }
+  try {
+    const result = await check(before({}), { rollout, version, confirmedAt: start })
+    expect(result.passed).toBe(true)
+    expect(elapsed).toBeGreaterThanOrEqual(180_000)
+    expect(result).toMatchObject({
+      promotion: {
+        rows: [
+          {
+            name: "fixture",
+            firstObservedAt: expect.any(String),
+            lastObservedAt: expect.any(String),
+            failures: [
+              {
+                path: "/" + chunk,
+                status: 404,
+                colo: "TST",
+                version: "unknown",
+                observer: "fixture",
+                at: expect.any(String),
+              },
+            ],
+          },
+        ],
+      },
+    })
+    expect(result.promotion!.rows[0].reads).toBeGreaterThan(2)
+
+    elapsed = 0
+    answer = (path) => {
+      if (path !== "/_next/static/release-bridge") return
+      const mismatches: Record<string, string>[] = [
+        { "CF-Ray": "fixture-BAD" },
+        { "x-luster-worker-version": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb" },
+        {},
+      ]
+      const mismatch = Math.round(elapsed / 5_000) % mismatches.length
+      return new Response(mismatch === 2 ? "unrelated response" : rollout, {
+        headers: { ...headers, "x-luster-release-bridge": rollout, ...mismatches[mismatch] },
+      })
+    }
+    const expired = await check(before({}), { rollout, version, confirmedAt: start })
+    expect(expired.passed).toBe(false)
+    expect(elapsed).toBe(300_000)
+  } finally {
+    performance.now = clock
+    Date.now = now
+    Bun.sleep = sleep
+  }
+})
 
 test("edge verification waits for propagation that needs more than three probes", async () => {
   answer = (path, read) =>

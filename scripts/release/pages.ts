@@ -5,6 +5,12 @@ import { chromium, devices, webkit, type BrowserType } from "@playwright/test"
 
 import { productionFrame } from "../../src/analytics/events"
 import {
+  answeringVersion,
+  responseIdentity,
+  type BridgeIdentity,
+  type StaticFailure,
+} from "./observer"
+import {
   displayFailure,
   failuresText,
   httpFailure,
@@ -82,9 +88,11 @@ export async function checkPages(
     signal,
     measurement,
     skipMissing = false,
+    bridge,
   }: {
     signal?: AbortSignal
     measurement?: { id: string; frame: string }
+    bridge?: BridgeIdentity
     /** Skips an extra page that this version does not have yet. */
     skipMissing?: boolean
   } = {},
@@ -163,6 +171,7 @@ export async function checkPages(
                   ignored: boolean
                 }[] = []
                 const failures: PageFailure[] = []
+                const staticFailures: StaticFailure[] = []
                 const skipped: string[] = []
                 let emailEntered = false
                 let exception: ReturnType<typeof exceptionDetails> | undefined
@@ -189,6 +198,17 @@ export async function checkPages(
                 page.on("response", (response) => {
                   if (response.status() < 400) return
                   const url = new URL(response.url())
+                  if (url.origin === base && url.pathname.startsWith("/_next/static/")) {
+                    const identity = responseIdentity(new Headers(response.headers()))
+                    staticFailures.push({
+                      path: url.pathname,
+                      status: response.status(),
+                      observer: `${engine}/${screen}`,
+                      colo: identity.colo || undefined,
+                      version: answeringVersion(identity, bridge),
+                      at: new Date().toISOString(),
+                    })
+                  }
                   const ignored =
                     isOwnEdgePath(url.href, base) &&
                     !(
@@ -210,6 +230,17 @@ export async function checkPages(
                         resource: response.request().resourceType(),
                       }),
                     )
+                })
+                page.on("requestfailed", (request) => {
+                  const url = new URL(request.url())
+                  if (url.origin === base && url.pathname.startsWith("/_next/static/"))
+                    staticFailures.push({
+                      path: url.pathname,
+                      status: null,
+                      observer: `${engine}/${screen}`,
+                      version: "unknown",
+                      at: new Date().toISOString(),
+                    })
                 })
                 const visit = async (path: string) => {
                   const response = await page.goto(`${base}${path}?lang=en`, { timeout: 20_000 })
@@ -375,6 +406,7 @@ export async function checkPages(
                   skipped,
                   exception,
                   failures,
+                  staticFailures,
                   emailEntered,
                   stubbed,
                   known: diagnostics.filter(({ allowed }) => allowed).length,
@@ -382,7 +414,7 @@ export async function checkPages(
                   errors: diagnostics.map((error) => ({
                     ...error,
                     message: redactDiagnostic(error.message),
-                    url: error.url.split(/[?#]/, 1)[0],
+                    url: redactDiagnostic(error.url),
                   })),
                 }
               } finally {
@@ -402,6 +434,7 @@ export async function checkPages(
     passed: !failures.length,
     rows,
     failures,
+    staticFailures: rows.flatMap((row) => ("staticFailures" in row ? row.staticFailures : [])),
     summary: failures.length ? failuresText(failures) : undefined,
   }
 }

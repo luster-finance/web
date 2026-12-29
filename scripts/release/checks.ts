@@ -19,6 +19,7 @@ import {
   checkObservers,
   mainPages,
 } from "./assets-check"
+import type { BridgeIdentity } from "./observer"
 import { failuresText, mergeFailures } from "./page-failures"
 import { checkPages, exceptionDetails } from "./pages"
 import { command, origin, parseJSON, quietEnv, ReleaseError, requireCheck, stages } from "./process"
@@ -27,6 +28,10 @@ import type { Observer } from "./store"
 
 const [phase, ...args] = process.argv.slice(2)
 const output = process.env.LUSTER_RELEASE_CHECK_DIR!
+const attempt = process.env.LUSTER_RELEASE_CHECK_ATTEMPT ?? phase
+const bridge = process.env.LUSTER_RELEASE_BRIDGE
+  ? parseJSON<BridgeIdentity>("bridgeの版ID", process.env.LUSTER_RELEASE_BRIDGE)
+  : undefined
 const probe = `release-probe-${process.pid}-${crypto.randomUUID()}`
 const observers = () =>
   parseJSON<Observer[]>("観測地点", process.env.LUSTER_RELEASE_OBSERVERS ?? "")
@@ -281,6 +286,7 @@ async function run() {
   if (phase === "production")
     return checkPages(origin, join(output, phase), args.slice(1), false, {
       measurement: measurementOf(args[0]),
+      bridge,
     })
   if (phase === "baseline") {
     const runs = []
@@ -300,21 +306,28 @@ async function run() {
     }
   }
   // The restored version can predate the analytics settings.
-  if (phase === "restored-pages") return checkPages(origin, join(output, phase), args, false)
+  if (phase === "restored-pages")
+    return checkPages(origin, join(output, attempt), args, false, { bridge })
   if (phase === "observers") return checkObservers(origin, observers(), args[0])
   const read = <T>(path: string) => parseJSON<T>("照合表", readFileSync(path, "utf8"))
   if (phase === "restored-edge") {
     const [dist, comparison] = args
-    const { active, before } = read<{ active: Hashes; before?: Hashes }>(comparison)
+    const { active, before, retained } = read<{
+      active: Hashes
+      before?: Hashes
+      retained?: Hashes
+    }>(comparison)
     const previous = staticHashes(dist)
     return checkEdge(origin, observers(), {
       dist,
       before,
+      retained,
       manifest: { previous, next: {} },
       previousActive: active,
       pages: mainPages,
       pageStatic: active,
       probeID: probe,
+      bridge,
     })
   }
   if (phase === "bridge" || phase === "next") {
@@ -331,6 +344,14 @@ async function run() {
       pages: phase === "next" ? [...mainPages, ...extra] : mainPages,
       pageStatic: phase === "next" ? manifest.next : active,
       probeID: probe,
+      bridge,
+      promotion:
+        phase === "bridge"
+          ? parseJSON<{ rollout: string; version: string; confirmedAt: number }>(
+              "bridgeの照合条件",
+              extra[0],
+            )
+          : undefined,
     })
   }
   throw new Error("Unknown check")

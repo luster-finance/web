@@ -17,6 +17,7 @@ import { dirname, join, relative } from "node:path"
 import { isDeepStrictEqual } from "node:util"
 
 import { fullSHA, parseJSON, requireCheck, stages, versionID, type Stage, worker } from "./process"
+import type { ReleaseRecord } from "./store"
 
 export type Hashes = Record<string, string>
 export type StaticManifest = { previous: Hashes; next: Hashes }
@@ -104,6 +105,34 @@ type Archive = {
   stage?: Stage
 }
 export type ArchivedDist = Archive & { dist: string }
+
+export function recoveryArchives(
+  record: Pick<ReleaseRecord, "previous" | "versions" | "steps" | "nextWriteStartedAt">,
+  read: (id: string) => ArchivedDist,
+) {
+  // Older journals did not distinguish entering switch-next from sending its write.
+  const nextMayBeServed =
+    record.nextWriteStartedAt === undefined
+      ? !!record.steps["switch-next"]
+      : record.nextWriteStartedAt !== null
+  const target = nextMayBeServed ? record.versions.bridge : record.previous
+  const replaced = nextMayBeServed ? record.versions.next : record.versions.bridge
+  requireCheck(target && (!nextMayBeServed || replaced), "切り戻し先と照合する版を特定できません。")
+  const archive = read(target)
+  const before =
+    replaced && (nextMayBeServed || record.steps["switch-bridge"]) ? read(replaced) : undefined
+  if (nextMayBeServed) {
+    const files = staticHashes(archive.dist)
+    requireCheck(
+      archive.stage === "bridge" &&
+        before?.stage === "next" &&
+        Object.entries(staticHashes(before.dist)).every(([path, hash]) => files[path] === hash),
+      "切り戻し先のbridgeにnextの静的ファイルがそろっていません。",
+    )
+  }
+  return { archive, before }
+}
+
 const archivePath = (store: string, id: string) => join(store, "versions", id)
 
 function checkArchive(data: Archive, dist: string) {
@@ -246,10 +275,6 @@ export function verifyStaging(rollout: string, previous: ArchivedDist): StaticMa
       config(configPath(bridge)).main === "static-bridge.js" &&
       sha256(readFileSync(join(bridge, "server/index.js"))) === previous.files["server/index.js"],
     "bridgeとnextの静的ファイルまたは旧Workerが一致しません。",
-  )
-  requireCheck(
-    Object.keys(manifest.next).some((path) => !(path in manifest.previous)),
-    "伝播を確認できる次版専用ファイルがありません。",
   )
   return manifest
 }

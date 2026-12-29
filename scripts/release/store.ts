@@ -57,6 +57,10 @@ export type ReleaseRecord = {
   baseline?: PageFailure[]
   accepted?: { by: string; reason: string; at: string }
   allocation?: Allocation
+  /** Written before requesting traffic for next. */
+  nextWriteStartedAt?: string | null
+  /** The version confirmed when this release or restore completed. */
+  servingVersion?: string
   failure?: string
 }
 
@@ -65,6 +69,7 @@ export type StoreLock = { descriptor: number; release(): void }
 export interface ReleaseStore {
   lock(name: Lock): StoreLock | undefined
   pending(): ReleaseRecord | undefined
+  restored(version: string): ReleaseRecord | undefined
   save(record: ReleaseRecord): void
   archives: {
     read(version: string): ReturnType<typeof readArchive>
@@ -122,6 +127,7 @@ export function localStore(path: string): ReleaseStore {
           record.id === id &&
             fullSHA.test(record.sha) &&
             versionID.test(record.previous) &&
+            (record.servingVersion === undefined || versionID.test(record.servingVersion)) &&
             Object.values(record.versions).every((value) => versionID.test(value)),
           "公開記録を読み取れません。",
         )
@@ -141,6 +147,11 @@ export function localStore(path: string): ReleaseStore {
       const unfinished = readRuns().filter(isUnfinished)
       requireCheck(unfinished.length <= 1, "未完了の公開記録が複数あります。")
       return unfinished[0]
+    },
+    restored(version) {
+      return readRuns()
+        .filter(({ result, servingVersion }) => result === "restored" && servingVersion === version)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
     },
     save(record) {
       const dir = runDirectory(record.id)

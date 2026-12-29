@@ -196,12 +196,12 @@ const cases = [
   ["manifest-only", 0, 3, [2, 3]],
   ["local-wrangler-scratch", 0, 3, [2, 3]],
   ["bridge-fails", 10, 1, [2, 1]],
-  ["next-fails", 10, 1, [2, 3, 1]],
-  ["pages-fail", 10, 1, [2, 3, 1]],
+  ["next-fails", 10, 2, [2, 3, 2]],
+  ["pages-fail", 10, 2, [2, 3, 2]],
   ["signal", 10, 1, [2, 1]],
   ["hangup", 10, 1, [2, 1]],
   ["deploy-fails-after-write", 10, 1, [2, 1]],
-  ["journal-fails", 11, 1, [2, 3, 1]],
+  ["journal-fails", 11, 2, [2, 3, 2]],
   ["restored-foreign", 11, 9, [2, 1]],
   ["latest-moved", 10, 1, [2, 1]],
   ["restore-read-outage", 10, 1, [2, 1]],
@@ -215,8 +215,8 @@ const cases = [
   ["local-fails", 9, 1, []],
   ["baseline-fails", 9, 1, []],
   ["known-failure", 14, 3, [2, 3]],
-  ["new-failure", 10, 1, [2, 3, 1]],
-  ["more-failures", 10, 1, [2, 3, 1]],
+  ["new-failure", 10, 2, [2, 3, 2]],
+  ["more-failures", 10, 2, [2, 3, 2]],
   ["maps-fail", 0, 3, [2, 3]],
   ["maps-flaky", 0, 3, [2, 3]],
   ["maps-slow", 0, 3, [2, 3]],
@@ -397,6 +397,38 @@ test("restore recovers after a killed switch and blocks another release meanwhil
   expect(f.events()).toContain("check restored-pages")
 }, 25_000)
 
+test("a lost reply to the next write keeps the new page files in service", async () => {
+  const f = await prepared()
+  expect(await f.run("next-write-unknown", sha)).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  expect(f.record()).toMatchObject({ servingVersion: id(2), result: "restored" })
+  expect(written(f).slice(-3)).toEqual([2, 3, 2].map((n) => `deploy ${id(n)}`))
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  expect(f.record()).toMatchObject({ previous: id(2), servingVersion: id(6), result: "released" })
+  for (const version of [id(2), id(5), id(6), id(7)]) {
+    const chunks = join(f.store, "versions", version, "dist/client/_next/static/chunks")
+    expect(readdirSync(chunks).sort()).toEqual(["aaaaaaaa.js", "oldchunk.js"])
+  }
+}, 25_000)
+
+test("repeating restore preserves the failed file and does not change traffic", async () => {
+  const { f } = await undecided()
+  expect(await f.run("restore-static-failure", "--restore")).toMatchObject({ code: 11 })
+  const failed = f.record().steps["restored-pages"]
+  expect(failed.checks.staticFailures[0]).toMatchObject({
+    path: "/_next/static/chunks/abcdefgh.js",
+    status: 404,
+    observer: "browser",
+    colo: "TST",
+    version: "unknown",
+  })
+  const afterFailure = written(f)
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(f.record().steps["restored-pages"]).toEqual(failed)
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(written(f)).toEqual(afterFailure)
+}, 40_000)
+
 test("the traffic lock survives its parent while a deployment child can still write", async () => {
   const f = await prepared()
   const release = f.start("pause-deploy", sha)
@@ -419,7 +451,8 @@ test("the traffic lock survives its parent while a deployment child can still wr
 
 test("a stopped version blocks any writes", async () => {
   const f = await prepared()
-  expect((await f.run("", sha)).code).toBe(0)
+  expect((await f.run("pages-fail", sha)).code).toBe(10)
+  expect(f.live()).toBe(id(2))
   f.liveVersion(id(4))
   const before = written(f)
   expect(await f.run("")).toMatchObject({ code: 9, err: expect.stringContaining("急停止") })
@@ -601,7 +634,7 @@ test("an undecided release can be restored, and the next one proceeds", async ()
   const { f } = await undecided()
   // The previous version still shows the failure that it already had.
   expect(await f.run("known-failure", "--restore")).toMatchObject({ code: 10 })
-  expect(f.live()).toBe(id(1))
+  expect(f.live()).toBe(id(2))
   expect(await f.run("")).toMatchObject({ code: 0 })
   expect(f.record().sha).toBe(newerSha)
 }, 40_000)

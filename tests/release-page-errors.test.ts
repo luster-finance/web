@@ -58,7 +58,7 @@ test("Privy's frame may refuse a style only while a screenshot adds one", () => 
 test("diagnostics retain the message and source path but omit URL credentials in queries and fragments", () => {
   expect(
     redactDiagnostic(
-      `GET https://example.invalid/a?private=42#key failed for <iframe src="/b?private=55">`,
+      `GET https://user:password@example.invalid/a?private=42#key failed for <iframe src="/b?private=55">`,
     ),
   ).toBe(`GET https://example.invalid/a failed for <iframe src="/b">`)
 })

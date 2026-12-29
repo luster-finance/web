@@ -6,6 +6,7 @@ export type PageFailure = {
   kind: "display" | "http" | "console.error" | "pageerror"
   /** Host and path of the request or script, without the parts that change with each build or coin. */
   target: string
+  path?: string
   message: string
   /** Decided without a comparison: the release goes back whatever the previous version showed. */
   mustRestore: boolean
@@ -22,8 +23,9 @@ export function redactDiagnostic(message: string) {
     .replace(
       /(?<![\w+./-])(["'`]?)((?:[a-z][a-z\d+.-]*:\/\/|(?:about|blob|data|mailto|urn):|(?:[\w.~-]*\/)+|www\.)[^\s<>]+)/gi,
       (whole, quote: string, url: string) => {
-        const clean = url.split(/[?#]/, 1)[0]
-        return quote + clean + (clean !== url && quote && whole.endsWith(quote) ? quote : "")
+        const clean = url.split(/[?#]/, 1)[0].replace(/^(https?:\/\/)[^/]*@/i, "$1")
+        const closing = quote && whole.endsWith(quote) && !clean.endsWith(quote) ? quote : ""
+        return quote + clean + closing
       },
     )
     .slice(0, 1000)
@@ -71,6 +73,7 @@ export function httpFailure(
     ...place,
     kind: "http",
     target: stable(url.host + url.pathname),
+    path: url.pathname.startsWith("/_next/static/") ? url.pathname : undefined,
     message: `HTTP ${request.status}`,
     mustRestore: !["image", "font", "media"].includes(request.resource) || isCritical(url, base),
   }
@@ -152,8 +155,11 @@ const countText = ({ count, before }: PageFailure) =>
   count === undefined ? "" : before === undefined ? `${count}件` : `${count}件(前の版${before}件)`
 
 export const failureText = (failure: PageFailure) => {
-  const { engine, screen, step, kind, target, message } = failure
-  const text = [engine, screen, step, kind, target, message].filter(Boolean).join(" ").slice(0, 300)
+  const { engine, screen, step, kind, target, path, message } = failure
+  const text = [engine, screen, step, kind, path ?? target, message]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 300)
   return [text, countText(failure)].filter(Boolean).join(" ")
 }
 

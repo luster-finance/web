@@ -14,6 +14,7 @@ import {
   localRollout,
   measurementValues,
   prepareStop,
+  recoveryArchives,
   stageDist,
   verifyMeasurement,
   verifyStaging,
@@ -53,6 +54,7 @@ import {
   type StoreLock,
 } from "./release/store"
 import { confirmTarget, selectTarget, type Selection, type Target } from "./release/target"
+import { wrapBridge } from "./stage-deploy"
 
 const settingsPath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url))
 const checksPath = fileURLToPath(new URL("./release/checks.ts", import.meta.url))
@@ -184,7 +186,12 @@ const stepText = ([name, { startedAt, ranAt, endedAt }]: [string, Step]) => {
   return `${name}=${seconds(ranAt ?? startedAt, endedAt)}s${wait >= 1 ? `(待ち${wait}s)` : ""}`
 }
 
-type Checks = { passed: boolean; summary?: string; failures?: PageFailure[] }
+type Checks = {
+  passed: boolean
+  summary?: string
+  failures?: PageFailure[]
+  promotion?: { passed: boolean; expiresAt?: number }
+}
 type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
 
@@ -247,16 +254,18 @@ class Release {
   private async step<T>(
     record: ReleaseRecord,
     name: string,
-    action: () => Promise<T>,
+    action: (timing: Step, attempt: string) => Promise<T>,
     recovery = false,
   ) {
     if (!recovery) checkInterrupted()
     const timing: ReleaseRecord["steps"][string] = { startedAt: now() }
-    record.steps[name] = timing
+    let attempt = name
+    for (let retry = 2; record.steps[attempt]; retry++) attempt = `${name}-${retry}`
+    record.steps[attempt] = timing
     if (!recovery) this.store.save(record)
     let value: T
     try {
-      value = await action()
+      value = await action(timing, attempt)
       timing.ok = true
     } catch (error) {
       timing.ok = false
@@ -278,18 +287,13 @@ class Release {
     }
   }
 
-  /** Notes when a queued command of a step got its turn. */
-  private turn(record: ReleaseRecord, name: string) {
-    return () => {
-      record.steps[name].ranAt = now()
-    }
-  }
-
   private async runChecks(
     record: ReleaseRecord,
     phase: string,
     args: string[],
     { heavy, cwd, signal }: CheckOptions,
+    timing: Step,
+    attempt: string,
   ) {
     const result = await (heavy ? heavyCommand : command)(
       phase,
@@ -298,9 +302,15 @@ class Release {
         cwd,
         timeout: 600_000,
         signal,
-        onStart: this.turn(record, phase),
+        onStart: () => {
+          timing.ranAt = now()
+        },
         env: {
           LUSTER_RELEASE_CHECK_DIR: this.store.runDirectory(record.id),
+          LUSTER_RELEASE_CHECK_ATTEMPT: attempt,
+          LUSTER_RELEASE_BRIDGE: record.versions.bridge
+            ? JSON.stringify({ rollout: record.id, version: record.versions.bridge })
+            : undefined,
         },
       },
     )
@@ -318,9 +328,9 @@ class Release {
     return this.step(
       record,
       phase,
-      async () => {
-        const checks = await this.runChecks(record, phase, args, options)
-        record.steps[phase].checks = checks
+      async (timing, attempt) => {
+        const checks = await this.runChecks(record, phase, args, options, timing, attempt)
+        timing.checks = checks
         requireCheck(
           checks?.passed === true,
           `${phase}の確認に失敗しました。${checks?.summary ? ` ${checks.summary}` : ""}`,
@@ -341,9 +351,9 @@ class Release {
     return this.step(
       record,
       phase,
-      async () => {
-        const checks = await this.runChecks(record, phase, args, {})
-        record.steps[phase].checks = checks
+      async (timing, attempt) => {
+        const checks = await this.runChecks(record, phase, args, {}, timing, attempt)
+        timing.checks = checks
         const { existing, blocking } = judgeFailures(checks.failures ?? [], record.baseline ?? [])
         requireCheck(
           !blocking.length && (checks.passed || existing.length),
@@ -396,6 +406,10 @@ class Release {
       ...record,
       completedAt,
       result: state,
+      servingVersion:
+        state === "released" || state === "restored"
+          ? onlyVersion(record.allocation ?? [])
+          : record.servingVersion,
       failure,
       elapsedFromMergeSeconds: record.mergedAt
         ? Math.max(0, Math.round((Date.parse(completedAt) - Date.parse(record.mergedAt)) / 1_000))
@@ -415,9 +429,18 @@ class Release {
     from: string,
     trafficLock: StoreLock,
     recovery = false,
+    promotion?: Checks["promotion"],
   ) {
     await this.requireLive(from, record)
     if (!recovery) checkInterrupted()
+    if (!recovery && target === record.versions.next) {
+      requireCheck(
+        promotion?.passed && promotion.expiresAt && Date.now() <= promotion.expiresAt,
+        "bridgeの観測結果が有効な間にnextへの切り替えを始められませんでした。",
+      )
+      record.nextWriteStartedAt = now()
+      this.store.save(record)
+    }
     await this.cloud.switchTo(
       target,
       `${record.id} ${record.sha}${recovery ? " restore" : ""}`,
@@ -446,8 +469,11 @@ class Release {
     }
   }
 
-  private async restoreAllocation(record: ReleaseRecord, trafficLock: StoreLock) {
-    const candidates = [record.previous, record.versions.bridge, record.versions.next]
+  private async restoreAllocation(record: ReleaseRecord, target: string, trafficLock: StoreLock) {
+    const candidates =
+      target === record.previous
+        ? [record.previous, record.versions.bridge]
+        : [record.previous, record.versions.bridge, record.versions.next]
     const deadline = performance.now() + restoreLimit
     while (true) {
       const current = onlyVersion(await this.retryAllocation(record, deadline))
@@ -456,10 +482,10 @@ class Release {
         "公開中の版が想定外です。配分を変更しませんでした。",
       )
       // A write that reported a failure can still have taken effect.
-      if (current === record.previous) return
+      if (current === target) return
       requireCheck(performance.now() < deadline, "切り戻し後の100%を確認できません。")
       try {
-        await this.deploy(record, record.previous, current, trafficLock, true)
+        await this.deploy(record, target, current, trafficLock, true)
         return
       } catch {
         await Bun.sleep(2_000)
@@ -467,58 +493,60 @@ class Release {
     }
   }
 
-  /** The files of the version that a restore replaced, if its archive can still be read. */
-  private replacedFiles({ steps, versions }: ReleaseRecord) {
-    const version = steps["switch-next"] ? versions.next : versions.bridge
-    try {
-      return version ? this.store.archives.read(version).files : undefined
-    } catch {
-      return undefined
-    }
-  }
-
   private comparison(
     record: ReleaseRecord,
     previous: ArchivedDist,
     before: ReturnType<typeof hashes> | undefined,
+    retained?: StaticManifest["next"],
   ) {
     const path = join(this.store.runDirectory(record.id), "restored-files.json")
-    writeFileSync(path, JSON.stringify({ active: previous.activeStatic, before }))
+    writeFileSync(path, JSON.stringify({ active: previous.activeStatic, before, retained }))
     return path
   }
 
-  private async restore(record: ReleaseRecord, reason: string, trafficLock: StoreLock) {
+  private async restore(
+    record: ReleaseRecord,
+    reason: string,
+    trafficLock: StoreLock,
+    recheck = false,
+  ) {
     this.lastAllocation ??= record.allocation
-    const rollback: ReleaseRecord["steps"][string] = { startedAt: now() }
-    record.steps.restore = rollback
     let finalAllocation: Allocation | undefined
     try {
-      try {
-        // The rollback write must still run if updating the local journal failed.
-        await this.restoreAllocation(record, trafficLock)
-        rollback.ok = true
-      } finally {
-        rollback.ok ??= false
-        rollback.endedAt = now()
-      }
+      const { archive, before } = recoveryArchives(record, (id) => this.store.archives.read(id))
+      const target = archive.version
+      // Recovery can still write traffic when the record cannot be updated.
+      await this.step(
+        record,
+        "restore",
+        async () => {
+          if (recheck) await this.requireLive(target, record)
+          else await this.restoreAllocation(record, target, trafficLock)
+        },
+        true,
+      )
       const points = observers()
       requireCheck(
         isDeepStrictEqual(record.observers, publicObservers(points)),
         "切り戻しに必要な観測地点が公開記録と一致しません。",
       )
-      const previous = this.store.archives.read(record.previous)
       await this.verify(
         record,
         "restored-edge",
-        [previous.dist, this.comparison(record, previous, this.replacedFiles(record))],
+        [
+          archive.dist,
+          this.comparison(
+            record,
+            archive,
+            before?.files,
+            target === record.versions.bridge ? before?.activeStatic : undefined,
+          ),
+        ],
         { recovery: true },
       )
       await this.verifyPages(record, "restored-pages", [], true)
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
-      requireCheck(
-        onlyVersion(finalAllocation) === record.previous,
-        "切り戻し先の版が100%ではありません。",
-      )
+      requireCheck(onlyVersion(finalAllocation) === target, "切り戻し先の版が100%ではありません。")
       this.finish(record, "restored", reason)
       return this.summary(exits.restored, reason, finalAllocation)
     } catch (error) {
@@ -655,6 +683,7 @@ class Release {
         select: { ...selecting, ok: true, checks: { ciRun: target.ciRun, skipped } },
       },
       result: "preparing",
+      nextWriteStartedAt: null,
       allocation: this.lastAllocation,
     }
     const workspace = this.store.runDirectory(record.id)
@@ -708,19 +737,28 @@ class Release {
       baseline = this.readBaseline(record, options.pages, signal)
       // The join before the switch reports a failure.
       baseline.catch(() => {})
-      await this.step(record, "install", () =>
+      await this.step(record, "install", (timing) =>
         heavyCommand(
           "依存のインストール",
           ["bun", "install", "--frozen-lockfile", "--ignore-scripts"],
-          { cwd: checkout, timeout: 600_000, signal, onStart: this.turn(record, "install") },
+          {
+            cwd: checkout,
+            timeout: 600_000,
+            signal,
+            onStart: () => {
+              timing.ranAt = now()
+            },
+          },
         ),
       )
-      const { manifest, snapshots } = await this.step(record, "build", async () => {
+      const { manifest, snapshots } = await this.step(record, "build", async (timing) => {
         await heavyCommand("公開ビルド", ["bun", "run", "deploy:dry"], {
           cwd: checkout,
           timeout: 600_000,
           signal,
-          onStart: this.turn(record, "build"),
+          onStart: () => {
+            timing.ranAt = now()
+          },
           env: Object.fromEntries(
             Object.keys(process.env)
               .filter((name) => name.startsWith("VITE_"))
@@ -737,6 +775,7 @@ class Release {
           ["bun", join(checkout, "scripts/stage-deploy.ts"), previous.dist, rollout],
           { cwd: checkout, timeout: 180_000 },
         )
+        wrapBridge(stageDist(rollout, "bridge"), record.id)
         const manifest = verifyStaging(rollout, previous)
         writeFileSync(
           join(rollout, "previous.json"),
@@ -842,6 +881,7 @@ class Release {
         this.store.save(record)
         switching = true
         try {
+          let promotion: Checks["promotion"]
           for (const [stage, from] of [
             ["bridge", previous.version],
             ["next", record.versions.bridge!],
@@ -854,9 +894,24 @@ class Release {
                   "別の版が最後に登録されています。",
                 )
               }
-              await this.deploy(record, record.versions[stage]!, from, unlock)
+              await this.deploy(record, record.versions[stage]!, from, unlock, false, promotion)
             })
-            await this.verify(record, stage, [stageDist(rollout, stage), rollout, ...options.pages])
+            const args =
+              stage === "bridge"
+                ? [
+                    JSON.stringify({
+                      rollout: record.id,
+                      version: record.versions.bridge,
+                      confirmedAt: Date.now(),
+                    }),
+                  ]
+                : options.pages
+            const checks = await this.verify(record, stage, [
+              stageDist(rollout, stage),
+              rollout,
+              ...args,
+            ])
+            if (stage === "bridge") promotion = checks.promotion
             await this.requireLive(record.versions[stage]!, record)
           }
           existing = await this.verifyPages(record, "production", [
@@ -1026,7 +1081,17 @@ class Release {
       const traffic = await lock(this.store, "traffic", true)
       try {
         const record = this.store.pending()
-        requireCheck(record, "切り戻す未完了の公開記録はありません。")
+        if (!record) {
+          const current = onlyVersion(await this.readAllocation())
+          const restored = current && this.store.restored(current)
+          requireCheck(restored, "切り戻す未完了の公開記録や確認済みの配分がありません。")
+          return await this.restore(
+            restored,
+            restored.failure ?? "切り戻しを再確認しました。",
+            traffic,
+            true,
+          )
+        }
         return await this.restore(
           record,
           record.failure ?? "未完了の公開を--restoreで確認しました。",
@@ -1082,6 +1147,10 @@ class Release {
         "公開中の版のmessageのSHAが指定commitと一致しません。",
       )
       const data = importedArchive(version, sha, dist, table, versionStage(details))
+      requireCheck(
+        data.stage !== "bridge" && config(configPath(dist)).main !== "static-bridge.js",
+        "bridgeの旧コードのcommitは版のmessageだけでは分かりません。元のarchive.jsonとdistを回収してください。",
+      )
       this.store.archives.save(data, dist)
       await this.requireLive(version)
       console.log(`取り込み確認済み ${version} ${sha}`)

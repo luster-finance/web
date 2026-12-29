@@ -128,11 +128,13 @@ test("a failed module on returning to Profile logs the error and explains how to
   const unavailable = (route: Route) => route.fulfill({ status: 503, body: "" })
   await page.route("**" + file, unavailable)
   await page.goBack()
-  await expect(page.getByRole("alert").filter({ hasText: guidance })).toBeVisible()
+  const recoveryAlert = page.getByRole("alert").filter({ hasText: guidance })
+  await expect(recoveryAlert).toBeVisible()
   expect(errors).toHaveLength(1)
   await page.unroute("**" + file, unavailable)
   await page.reload()
-  await expect(page.locator("#p-wallet").getByRole("button", { name: "Sign in" })).toBeVisible()
+  await page.locator("#p-wallet").getByRole("button", { name: "Sign in" }).click({ trial: true })
+  await expect(recoveryAlert).toBeHidden()
 })
 
 test("a navigation without a replacement document reports the interrupted load on the page that stayed", async ({

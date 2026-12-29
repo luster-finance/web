@@ -28,6 +28,7 @@ import {
   publishProviderSession,
   type SignTransactionUIOptions,
 } from "./privy"
+import { privyAppId } from "./privy-app"
 import {
   confirmedLoginWallet,
   connectedWallet,
@@ -48,7 +49,6 @@ type Actions = {
 }
 // The Privy SDK reads the registry when it mounts.
 registerReconnectingPhantom({ attempt: () => modalTurn, onDevnet: signInOnDevnet })
-const PRIVY_APP_ID = import.meta.env.VITE_PRIVY_APP_ID || "cmxg0cqis00lw0gjtz1oy8b28"
 let actions: Actions | null = null
 let resolveReady: (() => void) | undefined
 let modalConnection:
@@ -244,7 +244,7 @@ function mount(rpcUrl: string) {
   const root = createRoot(host)
   root.render(
     e(PrivyProvider, {
-      appId: PRIVY_APP_ID,
+      appId: privyAppId(location.origin),
       config: {
         loginMethodsAndOrder: {
           primary: ["email", "google", "phantom", "solflare"],

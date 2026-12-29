@@ -86,6 +86,11 @@ export function translateDynamic(root: HTMLElement, locale: Locale) {
   }
 }
 
+export function relabelLinks(root: ParentNode, locale: Locale) {
+  for (const a of root.querySelectorAll<HTMLAnchorElement>("a[data-locale-path]"))
+    a.href = a.dataset.localePath + "?lang=" + locale + a.hash
+}
+
 export function updateDisplay() {
   const d = display()
   for (const el of document.querySelectorAll<HTMLElement>("[data-copy]"))

@@ -2,10 +2,12 @@ import { expect, type Locator, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
 import { drawAccountKey, drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
+import { UPDATE_WAIT_MS } from "../src/gacha/purchase-record"
 import { testChain } from "../tests/purchase-fixture"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
 import { markDocument } from "./same-document"
+import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
 test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the local draw-account fixture build")
@@ -1725,3 +1727,355 @@ for (const from of ["/market", "/profile", "/coins/10"]) {
       expect(control.quoted).toEqual([BigInt(price)])
     })
 }
+
+/** Signs Alice in to Profile with a paid pack this browser has not opened. Its coin has already arrived. */
+async function unopenedPack(page: Page, { coins = 0, history = false } = {}) {
+  const { chain, control } = await serve(page, testChain({ buyer: a }))
+  const calls = await installSession(page, alice, null)
+  const result = savedPurchase(alice.address)
+  const { ticket, signature } = result
+  await savePurchases(
+    page,
+    alice.address,
+    history
+      ? [result, savedPurchase(alice.address, { ticket: "7".repeat(44), serial: 62 })]
+      : [result],
+    [],
+    { requestId: "0".repeat(32), ticket, signature, lastValidBlockHeight: 300, paid: price },
+  )
+  const inventory = {
+    unavailable: false,
+    waiting: undefined as Promise<void> | undefined,
+  }
+  await page.route("**/api/v3/inventory?*owner=*", async (route) => {
+    await inventory.waiting
+    if (inventory.unavailable) return route.fulfill({ status: 503, json: {} })
+    if (coins) return route.fallback()
+    await route.fulfill({
+      json: { index: {}, items: [], total: 0, pages: 1 },
+    })
+  })
+  const nothingPaid = () => {
+    expect(control.asked.quote ?? 0).toBe(0)
+    expect(calls.signatures).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  }
+  return { ticket, inventory, nothingPaid }
+}
+const packLinks = (page: Page) =>
+  page.locator('#p-coins .prize-pack, #p-pulls a[aria-label="Open the pack"]')
+const packCard = (page: Page) =>
+  page.locator("#p-coins").getByRole("link", { name: "Unopened Luster Coin Pack Open" })
+const packRow = (page: Page) =>
+  page.locator("#p-pulls").getByRole("link", { name: "Open the pack", exact: true })
+const show = (page: Page, tab: "Coins" | "Pulls") =>
+  page.locator(".tabs").getByText(tab, { exact: true }).click()
+
+for (const [from, coins] of [
+  ["Coins", 0],
+  ["Pulls", 1],
+] as const)
+  test(`one press in ${from} opens the pack a buyer of ${coins} coins left, and pays nothing`, async ({
+    page,
+  }) => {
+    const { ticket, nothingPaid } = await unopenedPack(page, { coins })
+    await page.goto("/profile?lang=en")
+    // The coins have been read, so nothing else is coming into the list.
+    await expect(page.locator("#p-coins .sk")).toHaveCount(0)
+    await expect(page.locator("#p-coins li")).toHaveCount(1 + coins)
+    await expect(page.locator("#p-coins li").first().getByRole("link")).toHaveAccessibleName(
+      "Unopened Luster Coin Pack Open",
+    )
+    await expect(page.locator("#p-coins")).not.toContainText("No coins yet")
+    await show(page, "Pulls")
+    // The coin inside has arrived. Its row would give it away.
+    await expect(page.locator("#p-pulls li")).toHaveCount(1)
+    await expect(page.locator("#p-pulls")).not.toContainText("No pulls from this browser yet")
+    await show(page, from)
+    await (from === "Coins" ? packCard(page) : packRow(page)).click()
+
+    await expect(page).toHaveURL((url) => url.pathname === "/")
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toHaveAttribute("data-opening-id", ticket)
+    await pack.getByRole("button", { name: "Skip" }).click()
+    const result = page.getByRole("dialog").filter({ has: page.locator(".result-card") })
+    await result.getByRole("button", { name: "Close", exact: true }).click()
+    await expect(result).toHaveCount(0)
+    await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+    await show(page, "Pulls")
+    await expect(page.locator("#p-pulls li").getByRole("button")).toBeVisible()
+    await expect(packLinks(page)).toHaveCount(0)
+    nothingPaid()
+  })
+
+test("a press on a pack that another tab has just opened buys nothing", async ({ page }) => {
+  const { nothingPaid } = await unopenedPack(page)
+  await page.goto("/profile?lang=en")
+  await expect(packCard(page)).toBeVisible()
+  // The other tab's write has not been announced here yet.
+  await page.evaluate((key) => localStorage.removeItem(key), purchaseKey(alice.address))
+  await packCard(page).click()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+  await expect(page.locator("#m-action .network-cost .sk")).toHaveCount(0)
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  nothingPaid()
+})
+
+for (const change of ["another wallet", "sign-out"] as const)
+  test(`a pack leaves Profile with its wallet (${change})`, async ({ page }) => {
+    await unopenedPack(page)
+    await page.goto("/profile?lang=en")
+    await expect(packCard(page)).toBeVisible()
+    if (change === "sign-out") {
+      await leaveAccount(page)
+      await expect(page.locator("#p-coins")).toContainText("Sign in to see your coins")
+    } else {
+      await changeWallet(page, changedWallet)
+      await expect(page.locator("#p-coins")).toContainText("No coins yet")
+    }
+    await expect(packLinks(page)).toHaveCount(0)
+  })
+
+test("the display while the wallet is being decided", async ({ page }) => {
+  const { inventory } = await unopenedPack(page, { coins: 1, history: true })
+  const reply = Promise.withResolvers<void>()
+  inventory.waiting = reply.promise
+  const coins = page.locator("#p-coins")
+  const pulls = page.locator("#p-pulls")
+  const neutral = async () => {
+    await expect.soft(page.locator("#p-wallet .wallet-id a")).toHaveCount(0, { timeout: 1_000 })
+    await expect.soft(packLinks(page)).toHaveCount(0, { timeout: 1_000 })
+    await expect.soft(coins.locator(".sk").first()).toHaveCount(1, { timeout: 1_000 })
+    await expect.soft(pulls.locator(".sk").first()).toHaveCount(1, { timeout: 1_000 })
+    await expect.soft(page.locator("#p-coins li button, #p-pulls li button")).toHaveCount(0, {
+      timeout: 1_000,
+    })
+  }
+  try {
+    const read = page.waitForRequest("**/api/v3/inventory?*owner=*")
+    await page.goto("/profile?lang=en")
+    await read
+    await expect(packLinks(page)).toHaveCount(2)
+    await expect(pulls.locator("li button")).toHaveCount(1)
+    await setLoading(page, true)
+    await expect(packLinks(page)).toHaveCount(2)
+    await changeWallet(page, { ...bob, address: null })
+    await expect(page.locator("html")).toHaveAttribute("data-session", "unknown")
+    await show(page, "Pulls")
+    await neutral()
+    const late = page.waitForResponse("**/api/v3/inventory?*owner=*")
+    reply.resolve()
+    expect(await (await late).finished()).toBeNull()
+    await page.evaluate((key) => {
+      const raw = localStorage.getItem(key)!
+      const record = JSON.parse(raw)
+      delete record.open
+      localStorage.setItem(key, JSON.stringify(record))
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      localStorage.setItem(key, raw)
+    }, purchaseKey(alice.address))
+    await neutral()
+    await setLoading(page, false)
+    await expect(page.locator("#p-wallet")).toContainText("Creating your wallet…")
+    await neutral()
+
+    await changeWallet(page, alice)
+    await expect(coins.locator("li button")).toHaveCount(1)
+    await expect(packLinks(page)).toHaveCount(2)
+    await show(page, "Coins")
+    await changeWallet(page, { ...bob, address: null })
+    await expect(page.locator("#p-wallet")).toContainText("Creating your wallet…")
+    await neutral()
+    await changeWallet(page, bob)
+    await expect(pulls).toContainText("No pulls from this browser yet")
+    await expect(packLinks(page)).toHaveCount(0)
+
+    await page.getByRole("button", { name: "Menu", exact: true }).click()
+    await page.getByRole("menuitem", { name: "Language English" }).click()
+    await page.getByRole("menuitem", { name: "日本語" }).click()
+    await expect(drawLink(page)).toHaveAttribute("href", "/?lang=ja")
+    await setLoading(page, true)
+    await changeWallet(page, { ...alice, address: null })
+    await expect(page.locator("#p-wallet .wallet-id .sk")).toBeVisible()
+    await expect(drawLink(page)).toHaveText("今すぐ引く")
+    await expect(drawLink(page)).toHaveAttribute("href", "/?lang=ja")
+  } finally {
+    reply.resolve()
+  }
+})
+
+for (const wait of ["lock release", "time limit"] as const)
+  test(`Your coins updates both panels when the result is saved after Profile opens (${wait})`, async ({
+    context,
+    page,
+  }) => {
+    const { nothingPaid } = await unopenedPack(page)
+    await page.goto("/profile?lang=en")
+    await packCard(page).click()
+    const pack = page.getByRole("dialog", { name: "Open your pack" })
+    await expect(pack).toBeVisible()
+    const sameDocument = await markDocument(page)
+    const key = purchaseKey(alice.address)
+    const other = await context.newPage()
+    await other.goto("/robots.txt")
+    await other.evaluate(
+      (key) =>
+        new Promise<void>((held) => {
+          void navigator.locks.request(`${key}:update`, () => {
+            held()
+            return new Promise<void>((release) => {
+              window.addEventListener("release-test-lock", () => release(), { once: true })
+            })
+          })
+        }),
+      key,
+    )
+    await page.bringToFront()
+    try {
+      await pack.getByRole("button", { name: "Skip" }).click()
+      const link = page.getByRole("link", { name: "Your coins" })
+      await expect(link).toBeVisible()
+      if (wait === "time limit") {
+        // The result saves first, but another tab holds the lock ahead of Profile's read.
+        await expect
+          .poll(() =>
+            other.evaluate(async (name) => {
+              const { pending } = await navigator.locks.query()
+              return pending?.some((lock) => lock.name === name)
+            }, `${key}:update`),
+          )
+          .toBe(true)
+        await other.evaluate((name) => {
+          void navigator.locks.request(name, () => new Promise<void>(() => {}))
+        }, `${key}:update`)
+      }
+      await link.click()
+      await expect(page).toHaveURL((url) => url.pathname === "/profile")
+      expect(await sameDocument()).toBe(true)
+      await expect(packLinks(page)).toHaveCount(2)
+      await other.evaluate(() => window.dispatchEvent(new Event("release-test-lock")))
+      await expect
+        .poll(() => page.evaluate((key) => !!JSON.parse(localStorage.getItem(key)!).open, key))
+        .toBe(false)
+      await expect(packLinks(page)).toHaveCount(0, {
+        timeout: wait === "time limit" ? UPDATE_WAIT_MS + 3_000 : 3_000,
+      })
+      await expect(page.locator("#p-pulls li button")).toHaveCount(1)
+      nothingPaid()
+    } finally {
+      await other.close()
+    }
+  })
+
+test("opening the pack refreshes Coins even while the older list is still loading", async ({
+  context,
+  page,
+}) => {
+  await unopenedPack(page)
+  const first = Promise.withResolvers<void>()
+  const older = Promise.withResolvers<void>()
+  const owned = "**/api/v3/inventory?*owner=*"
+  const other = await context.newPage()
+  await other.goto("/robots.txt")
+  await page.bringToFront()
+  let reads = 0
+  await page.route(owned, async (route) => {
+    const initial = ++reads === 1
+    if (initial) {
+      first.resolve()
+      await older.promise
+    }
+    await route.fulfill({
+      json: {
+        index: {},
+        items: initial ? [] : [{ serial: 10 }],
+        total: initial ? 0 : 1,
+        pages: 1,
+      },
+    })
+  })
+  try {
+    await page.goto("/profile?lang=en")
+    await first.promise
+    await expect(packLinks(page)).toHaveCount(2)
+    await other.evaluate((key) => {
+      const record = JSON.parse(localStorage.getItem(key)!)
+      delete record.open
+      localStorage.setItem(key, JSON.stringify(record))
+    }, purchaseKey(alice.address))
+    await expect(packLinks(page)).toHaveCount(0)
+    const coin = page.locator("#p-coins li button")
+    await expect(coin).toBeVisible({ timeout: 3_000 })
+    const late = page.waitForResponse(owned)
+    older.resolve()
+    expect(await (await late).finished()).toBeNull()
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    )
+    await expect(coin).toBeVisible()
+    await expect(packLinks(page)).toHaveCount(0)
+  } finally {
+    older.resolve()
+  }
+})
+
+for (const event of ["storage", "pageshow"] as const)
+  test(`a pack opened elsewhere leaves Profile (${event}), and a late coin list keeps it away`, async ({
+    context,
+    page,
+  }) => {
+    const { inventory } = await unopenedPack(page)
+    const reply = Promise.withResolvers<void>()
+    inventory.waiting = reply.promise
+    try {
+      await page.goto("/profile?lang=en")
+      await expect(packCard(page)).toBeVisible()
+      const opened = (key: string) => {
+        const { open: _, ...rest } = JSON.parse(localStorage.getItem(key)!)
+        localStorage.setItem(key, JSON.stringify(rest))
+      }
+      const key = purchaseKey(alice.address)
+      if (event === "storage") {
+        const other = await context.newPage()
+        await other.goto("/robots.txt")
+        await other.evaluate(opened, key)
+      } else {
+        await page.evaluate(opened, key)
+        await page.evaluate(() =>
+          window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+        )
+      }
+      await expect(packLinks(page)).toHaveCount(0)
+      reply.resolve()
+      await expect(page.locator("#p-coins")).toContainText("No coins yet")
+      await expect(packLinks(page)).toHaveCount(0)
+      await show(page, "Pulls")
+      await expect(page.locator("#p-pulls li").getByRole("button")).toBeVisible()
+      if (event === "pageshow") {
+        await page.evaluate(
+          ([key, result]) => {
+            const record = JSON.parse(localStorage.getItem(key)!)
+            record.results.unshift(result)
+            localStorage.setItem(key, JSON.stringify(record))
+            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+          },
+          [key, savedPurchase(alice.address, { ticket: "7".repeat(44), serial: 62 })] as const,
+        )
+        await expect(page.locator("#p-pulls li button")).toHaveCount(2)
+      }
+    } finally {
+      reply.resolve()
+    }
+  })
+
+test("a pack stays within reach while the coins cannot be read", async ({ page }) => {
+  const { ticket, inventory } = await unopenedPack(page)
+  inventory.unavailable = true
+  await page.goto("/profile?lang=en")
+  await expect(page.locator("#p-coins").getByRole("alert")).toBeVisible()
+  await packCard(page).click()
+  await expect(page.getByRole("dialog", { name: "Open your pack" })).toHaveAttribute(
+    "data-opening-id",
+    ticket,
+  )
+})

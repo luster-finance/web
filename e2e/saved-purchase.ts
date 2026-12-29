@@ -26,6 +26,12 @@ export const savedPurchase = (
   ...change,
 })
 
+export const purchaseKey = (buyer: string) =>
+  purchaseRecord(
+    { getItem: () => null, setItem() {} },
+    { program: clusters.devnet.programId, buyer },
+  ).key
+
 /** Puts finished purchases into the browser before the page loads, as an earlier visit would have. */
 export async function savePurchases(
   page: Page,
@@ -34,15 +40,8 @@ export async function savePurchases(
   refunds: RefundedPurchase[] = [],
   open?: OpenPurchase,
 ) {
-  const { key } = purchaseRecord(
-    { getItem: () => null, setItem() {} },
-    {
-      program: clusters.devnet.programId,
-      buyer,
-    },
-  )
   await page.addInitScript(
     ([key, value]) => localStorage.setItem(key!, value!),
-    [key, JSON.stringify({ open, results, refunds })],
+    [purchaseKey(buyer), JSON.stringify({ open, results, refunds })],
   )
 }

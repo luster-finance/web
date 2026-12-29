@@ -682,7 +682,7 @@ for (const kind of ["matched", "mismatched"] as const) {
   })
 }
 
-test("viewing the saved result in Pulls clears a pack that could not show it", async ({ page }) => {
+test("Pulls leads back to a pack that could not show its result", async ({ page }) => {
   const { chain, signed } = await serve(page)
   await connect(page)
   await button(page).click()
@@ -690,14 +690,18 @@ test("viewing the saved result in Pulls clears a pack that could not show it", a
   await chain.settle()
   const pack = page.getByRole("dialog", { name: "Open your pack" })
   await expect(pack).toBeVisible()
-  // Pulls lists a coin once it has arrived.
+  const id = await pack.getAttribute("data-opening-id")
+  // The coin has arrived, and is saved with the pack still to open.
   await atStep(page, "ready")
   await pack.evaluate((dialog) => dialog.remove())
 
   await page.goto("/profile?lang=en&signer=injected")
   await page.locator(".account button").click()
   await page.getByText("Pulls", { exact: true }).click()
-  await page.locator("#p-pulls .rows li").getByRole("button").click()
+  await expect(page.locator("#p-pulls .rows li")).toHaveCount(1)
+  await page.locator("#p-pulls").getByRole("link", { name: "Open the pack" }).click()
+  await expect(pack).toHaveAttribute("data-opening-id", id!)
+  await pack.getByRole("button", { name: "Skip" }).click()
   await expect(page.locator(".result-card")).toBeVisible()
   // The result is on the page before it is saved as seen.
   await expect

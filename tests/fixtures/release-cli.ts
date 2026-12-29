@@ -9,6 +9,7 @@ import {
 } from "node:fs"
 import { join } from "node:path"
 
+import { monotonicMs } from "../../scripts/release/clock"
 import { mergeFailures, type PageFailure } from "../../scripts/release/page-failures"
 import { targetBranch } from "../../scripts/release/process"
 
@@ -232,6 +233,7 @@ if (cli === "git") {
     const traffic = JSON.parse(readFileSync(configPath, "utf8"))
     if (Object.keys(traffic).some((name) => name !== "name")) fail()
     event(`deploy ${target}`)
+    if (scenario === "next-write-late" && target === id(3)) fail()
     if (scenario === "pause-deploy" && target === id(2)) {
       await resumed()
     }
@@ -410,8 +412,31 @@ if (cli === "git") {
     if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
     const passed =
       check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
+    const expiry = monotonicMs()
     const promotion =
-      check === "bridge" ? { passed: true, expiresAt: Date.now() + 20_000 } : undefined
+      check === "bridge" && scenario !== "promotion-missing"
+        ? {
+            passed:
+              scenario === "promotion-false"
+                ? false
+                : scenario === "promotion-bad-flag"
+                  ? "false"
+                  : true,
+            expiresAt:
+              scenario === "promotion-bad-time"
+                ? String(expiry + 20_000)
+                : scenario === "promotion-no-time"
+                  ? undefined
+                  : scenario === "promotion-nan-time"
+                    ? NaN
+                    : expiry +
+                      (scenario === "promotion-expired"
+                        ? -1
+                        : scenario === "promotion-save-stalls"
+                          ? 1_000
+                          : 20_000),
+          }
+        : undefined
     console.log(
       "LUSTER_RELEASE_CHECKS " +
         JSON.stringify({ passed, failures, promotion, summary: "fixture" }),

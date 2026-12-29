@@ -96,7 +96,7 @@ test("a late missing candidate file restarts the bridge observation window", asy
       return new Response(null, { status: 404, headers })
   }
   try {
-    const result = await check(before({}), { rollout, version, confirmedAt: start })
+    const result = await check(before({}), { rollout, version, confirmedAt: 0 })
     expect(result.passed).toBe(true)
     expect(elapsed).toBeGreaterThanOrEqual(180_000)
     expect(result).toMatchObject({
@@ -136,9 +136,34 @@ test("a late missing candidate file restarts the bridge observation window", asy
         headers: { ...headers, "x-luster-release-bridge": rollout, ...mismatches[mismatch] },
       })
     }
-    const expired = await check(before({}), { rollout, version, confirmedAt: start })
+    const expired = await check(before({}), { rollout, version, confirmedAt: 0 })
     expect(expired.passed).toBe(false)
     expect(elapsed).toBe(300_000)
+
+    elapsed = 0
+    answer = (path) => {
+      if (path !== "/_next/static/release-bridge") return
+      return new Response(rollout, {
+        headers: {
+          ...headers,
+          "x-luster-release-bridge": rollout,
+          "x-luster-worker-version": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        },
+      })
+    }
+    expect((await check(before({}), { rollout, version, confirmedAt: 0 })).passed).toBe(false)
+    expect(elapsed).toBe(300_000)
+
+    elapsed = 0
+    Date.now = () => start + elapsed + 90_000
+    answer = (path) => {
+      if (path === "/_next/static/release-bridge")
+        return new Response(rollout, {
+          headers: { ...headers, "x-luster-release-bridge": rollout },
+        })
+    }
+    expect((await check(before({}), { rollout, version, confirmedAt: 0 })).passed).toBe(true)
+    expect(elapsed).toBe(120_000)
   } finally {
     performance.now = clock
     Date.now = now

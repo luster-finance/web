@@ -37,7 +37,7 @@ CIの完了は待たない。先頭の検査が実行中なら、その前の合
 2. domain、cron、workers.dev、Preview URLsを照合する。D1やWorkerのmigrations、vars・secret・bindingの名前やbindingの設定に差分があれば、その名前を表示して止まる。varsは公開中の版の値とも比べるので、公開中の版だけで `QUOTE_BUYERS` などを変えている時も止まる。値は表示しない。準備を済ませた担当者が、表示された名前を1つずつ `--approve migration:<名前>`、`--approve vars:<名前>`、`--approve secrets:<名前>`、`--approve bindings:<名前>` で指定した場合に進む。bridgeは保管した前の版の設定で動くため、保管した版のvarsの値が公開中の版と違う時は、承認しても止まる。必要なリモートD1の準備は[担当者が別途行う](#公開の前後に担当者が行うこと)。計測の公開変数 `GA4_MEASUREMENT_ID` と `GA4_FRAME_ORIGIN` は承認なしで追加できる。どちらかが[wrangler.jsonc](../wrangler.jsonc)にない、または空なら、足りない名前を表示して止まる。次の版が使うR2バケットがすべてあることも読み取りで確かめ、なければ名前を表示して止まる。版の登録ではバケットなどを自動で作らない。
 3. 独立したcheckoutで公開用のビルドを1回行う。旧コードに両版の静的ファイルを持たせたbridge、新コードに同じ静的ファイルを持たせたnext、nextから `QUOTE_BUYERS` を外したstopを作る。bridgeには計測の2つの値をnextから写し、3版とも値がそろっていることを確認する。ローカルのWorkersでファイルの共存、在庫、主要な画面とログインのメール入力を確認する。これと並行してbridge、next、stopを順にアップロードして読み直し、[公開中の版の画面](#画面の失敗を前の版と比べる)と[非公開sourcemap](#sourcemapの登録)も処理する。タグは `<rollout_id>-bridge`、`<rollout_id>-next`、`<rollout_id>-stop`。
 4. ローカルと公開中の版の確認が通ったら、配分と最後の登録版が開始時のままで、選んだコミットが対象ブランチの履歴に残っていることを読み直す。bridgeを100%にし、配分を読み直して全観測地点で[配信された内容を照合する](#観測地点で読むもの)。従来の照合に加えて、bridgeを100%と読み取ってから120秒以上経過し、全観測地点で直近60秒以上にわたる照合が続けて成功した時にnextへ切り替える。このためbridgeの確認だけで少なくとも2分かかる。nextに切り替えた後も配分と配信内容を照合し、計測の2つの値がページに入っていることと、ChromiumのPC 1440とスマホ390で主要画面と、繰り返し指定できる `--page` の画面を確認する。画面の確認では計測フレームとGoogleへの通信を止め、GA4に記録を送らない。
-5. 版ID、配分、公開したPRと未公開のPR、各段の時刻と結果、順番が来た時刻、マージからの経過時間を保管場所内の `runs/<rollout_id>/release.json` に記録する。同じフォルダーに画面の画像を置き、実際に登録した `dist` と照合表を版IDごとに `versions/` に保管する。登録が途中で止まった場合、次の実行は新しいIDで3版を登録する。公開の成功後に不要なcheckoutとdistを片付ける。公開中の版に対応するbridge・next・stop、直近10回の公開、未完了の記録に必要なdistと、各公開の記録・画像は残す。結果の `servingVersion` は確認が完了した時点の配信版ID。切り戻し後の `versions.next` は、その公開で試した新版のIDを指す。現在の配分はCloudflareでも読み直す。
+5. 版ID、配分、公開したPRと未公開のPR、各段の時刻と結果、順番が来た時刻、マージからの経過時間を保管場所内の `runs/<rollout_id>/release.json` に記録する。同じフォルダーに画面の画像を置き、実際に登録した `dist` と照合表を版IDごとに `versions/` に保管する。登録が途中で止まった場合、次の実行は新しいIDで3版を登録する。公開の成功後に不要なcheckoutとdistを片付ける。公開中の版に対応するbridge・next・stop、直近10回の公開、未完了の記録に必要なdistと、各公開の記録・画像は残す。結果の `servingVersion` は確認が完了した時点の配信版ID。切り戻し後の `versions.next` は、その公開で試した新版のIDを指す。`published` はその公開で切り替えようとしたPRで、実際に配信中かは `result` と `servingVersion` で確認する。現在の配分はCloudflareでも読み直す。
 
 `--dry-run` は事前確認・ビルド・ローカル確認に加え、現在の公開版に対して画面確認2回と、切り戻し後と同じ観測地点の照合を行う。最後に段階ごとの実行時間を表示し、ラッパーの順番を待った時間は「待ち」として分ける。Cloudflareの配分、バージョン、sourcemap、D1へ書き込まない。書き込みがないので、公開を保留する印を待たない。固定PRプレビューは[別の手順](PR-PREVIEW.md)で確認する。
 
@@ -115,7 +115,7 @@ bun run release --unhold <印のID>
 
 切り替え前に現在100%の版IDを記録する。nextへの書き込みを始める直前に `nextWriteStartedAt` を保存する。nextへの書き込み前に失敗した場合は、公開前の版 (`previous`) へ戻す。書き込みを始めた後は、応答が途切れて成否が分からない場合も、この公開のbridge (`versions.bridge`) へ戻す。その後の自動処理で `previous` へ移すことはない。bridgeにはすでに開いているnextの画面が使うファイルもあり、次回の公開や同じコミットの再試行にも引き継ぐ。
 
-切り戻しは配分、全観測地点と主要画面を確かめ、確認できた版IDを `servingVersion` に残す。bridgeへ戻す時は、nextの画面が使う静的ファイルも全観測地点で読み直す。主要画面に公開前からある失敗だけが残る時は、切り戻しの確認を完了とする。通信が切れて配分を読み書きできない時は、5分間繰り返す。計測の値がない版へも戻せる。親が強制終了しても配分の書き込みが終わるまで子プロセスがロックを持つ。応答が途切れたCloudflareの要求がサーバー側で遅れて反映される可能性は残る。
+切り戻しは配分、全観測地点と主要画面を確かめ、確認できた版IDを `servingVersion` に残す。bridgeへ戻す時は、nextの画面が使う静的ファイルも全観測地点で読み直す。主要画面に公開前からある失敗だけが残る時は、切り戻しの確認を完了とする。通信が切れて配分を読み書きできない時は、5分間繰り返す。計測の値がない版へも戻せる。親が強制終了しても配分の書き込みが終わるまで子プロセスがロックを持つ。応答が途切れたCloudflareの要求がサーバー側で遅れて反映される可能性は残る。最後の確認済み配分と実際の配分が違う間は、再公開と「公開済み」の判定を止める。最後の切り戻し記録のnextが遅れて100%になった時は、`--restore`でその記録のbridgeへ戻して再確認できる。
 
 SIGKILLや電源断のあと、配分変更前の記録で元の版が100%と確認できれば、新しい公開はその記録を閉じて進む。配分変更を始めた未完了の記録には次のコマンドを実行する。印が付いていても実行できる。切り戻しが完了した記録の版が引き続き100%であれば、再度実行して配分を変更せずに確認できる。
 
@@ -158,13 +158,14 @@ bun run release --restore
    - `matches multiple versions` で失敗したら、`bunx wrangler versions list --name luster-testnet` で同じタグの版のうち最後に登録した stop の ID を選び、`bunx wrangler versions deploy --name luster-testnet "$stop_id@100%" --yes` を実行する。
    - `No deployable version found` で失敗したら、stop は登録されていない。版を作り直さず、すぐに 4 へ進んで精算の Worker を止める。新しい受け付けはそれだけで止まる。
 
-3. もう一度 `deployments status` で stop が 100% であることを確かめる。公開の実行中に止めた時は、少し待ってから再度読み、stopが100%のままであることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返れば止まっている。直後は2つの版が混ざって答える。`signed` が返っても、この買い手の鍵は誰も持たないので購入には使えない。`QUOTE_BUYERS` が `*` でない配信では、この要求は止める前から `503` を返し、戻した後も `signed` にならない。その時は、止まったことを配分で確かめ、戻した後は `buyer` を許可した買い手の公開鍵に替えて確かめる。
+3. もう一度 `deployments status` で stop が 100% であることを確かめる。公開の実行中に止めた時は、少し待ってから再度読み、stopが100%のままであることを確かめる。次の要求を約5秒おきに送り、3回続けて `503` と `{"state":"unavailable"}` が返ったことを確かめる。405、他の応答、応答なしでは連続回数を0から数え直す。直後は2つの版が混ざって答える。例の既定の買い手には秘密鍵を持つ利用者がいないので、`signed` が返っても購入には使えない。許可リストのある配信にこの既定の買い手を送ると、止める前から `503` を返し、戻した後も `signed` にならない。許可リストがある版では、止める時も戻す時も `buyer` を許可した買い手の公開鍵に替えて同じ確認を行う。
 
    ```sh
+   buyer='11111111111111111111111111111111' # 許可リストの版では許可した買い手の公開鍵
    request_id_bytes=8  # timed-only にする前の版では 16
    curl -sS -w '\n%{http_code}\n' https://testnet.luster.finance/api/gacha/quote \
      -H 'content-type: application/json' \
-     --data "{\"buyer\":\"11111111111111111111111111111111\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
+     --data "{\"buyer\":\"$buyer\",\"requestId\":\"$(openssl rand -hex "$request_id_bytes")\"}"
    ```
 
 4. 出した見積もりの期限を待たずに、[contracts の手順](https://github.com/luster-finance/contracts/blob/main/docs/SETTLER.md#automatic-stop-and-resume)で精算の Worker も止める。`curl -sS https://testnet.luster.finance/api/gacha/status` が `{"state":"stopped"}` を返すまでは、止まったとみなさない。
@@ -175,6 +176,8 @@ bun run release --restore
    buyer='<許可リストに入っている試験者の公開アドレス>'
    curl -sS -H "x-draw-buyer: $buyer" https://testnet.luster.finance/api/gacha/status
    ```
+
+精算のWorkerの更新として新しい版を配備するのは、手順3の503かつ `unavailable` が3回続き、手順4で精算が `stopped` と確認してから。stopが未登録の時も、先に精算を止める操作はできる。新しい版の配備には両方の確認が必要。
 
 2026-12-23 に1つの拠点で1回測った時は、切り替えから8.9秒で web の見積もりが止まった。
 

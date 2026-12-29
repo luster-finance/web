@@ -411,6 +411,52 @@ test("a lost reply to the next write keeps the new page files in service", async
   }
 }, 25_000)
 
+for (const scenario of [
+  "promotion-missing",
+  "promotion-false",
+  "promotion-bad-flag",
+  "promotion-expired",
+  "promotion-bad-time",
+  "promotion-no-time",
+  "promotion-nan-time",
+  "promotion-save-stalls",
+  "next-save-fails",
+]) {
+  test(`release: ${scenario} returns to previous before sending next`, async () => {
+    const f = await prepared()
+    const result = await f.run(scenario, sha)
+    expect(result).toMatchObject({ code: 10 })
+    expect(f.record()).toMatchObject({
+      result: "restored",
+      servingVersion: id(1),
+      nextWriteStartedAt: null,
+    })
+    expect(written(f).filter((event) => event.startsWith("deploy "))).toEqual(
+      [2, 1].map((n) => `deploy ${id(n)}`),
+    )
+  }, 20_000)
+}
+
+test("an unverified next from the latest restore blocks release and can be restored again", async () => {
+  const f = await prepared()
+  expect(await f.run("next-write-late", sha)).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  f.liveVersion(id(3))
+  expect(await f.run("", sha)).toMatchObject({ code: 9 })
+  expect(f.live()).toBe(id(3))
+  expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+  expect(f.live()).toBe(id(2))
+  expect(f.record().steps["restored-pages-2"]).toMatchObject({ ok: true })
+  expect(await f.run("", sha)).toMatchObject({ code: 0 })
+  const writes = written(f)
+  for (const different of [id(3), id(1)]) {
+    f.liveVersion(different)
+    expect(await f.run("")).toMatchObject({ code: 9 })
+    expect(await f.run("", "--restore")).toMatchObject({ code: 11 })
+    expect(written(f)).toEqual(writes)
+  }
+}, 45_000)
+
 test("repeating restore preserves the failed file and does not change traffic", async () => {
   const { f } = await undecided()
   expect(await f.run("restore-static-failure", "--restore")).toMatchObject({ code: 11 })

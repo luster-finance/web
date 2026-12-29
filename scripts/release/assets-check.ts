@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs"
 import { extname } from "node:path"
 
 import { hashes, sha256, staticHashes, type Hashes, type StaticManifest } from "./artifacts"
+import { bridgeDeadline, roundTimeout } from "./clock"
 import {
   answeringVersion,
   bridgeProbePath,
@@ -28,9 +29,7 @@ const prefix = "/_next/static/"
 const propagationLimit = 120_000
 const bridgeMinimum = 120_000
 const bridgeWindow = 60_000
-const bridgeDeadline = 300_000
 const roundPause = 5_000
-const roundTimeout = 20_000
 /** The pages that the browser checks open. */
 export const mainPages = ["/", "/market", "/coins/10", "/profile", "/trade-demo"]
 const mime: Record<string, RegExp> = {
@@ -211,8 +210,6 @@ async function checkAt(
 
 type Promotion = BridgeIdentity & { confirmedAt: number }
 
-const bridgeAge = (confirmedAt: number) => Math.max(0, Date.now() - confirmedAt)
-
 export async function checkPromotion(
   base: string,
   observers: Observer[],
@@ -228,8 +225,7 @@ export async function checkPromotion(
     ),
   )
   probes.push({ path: bridgeProbePath, hash: sha256(rollout) })
-  const confirmed = performance.now() - bridgeAge(confirmedAt)
-  const deadline = confirmed + bridgeDeadline
+  const deadline = confirmedAt + bridgeDeadline
   const observations = observers.map((observer) => ({
     point: { ...observer, origin: base },
     colos: new Set<string>(),
@@ -241,7 +237,7 @@ export async function checkPromotion(
   }))
   let goodSince: { elapsed: number; at: string } | undefined
   let lastRound: number | undefined
-  let passed = false
+  let expiresAt: number | undefined
   for (let started = performance.now(); started < deadline; started = performance.now()) {
     if (lastRound !== undefined && started - lastRound > roundPause + roundTimeout)
       goodSince = undefined
@@ -284,22 +280,20 @@ export async function checkPromotion(
     else goodSince ??= { elapsed: ended, at: new Date(Date.now()).toISOString() }
     if (
       ended <= deadline &&
-      ended - confirmed >= bridgeMinimum &&
+      ended - confirmedAt >= bridgeMinimum &&
       goodSince !== undefined &&
       started - goodSince.elapsed >= bridgeWindow &&
       observations.length > 0
     ) {
-      passed = true
+      expiresAt = Math.min(deadline, ended + roundTimeout)
       break
     }
     const pause = Math.min(roundPause, deadline - ended)
     if (pause > 0) await Bun.sleep(pause)
   }
   return {
-    passed,
-    expiresAt: passed
-      ? Date.now() + Math.min(roundTimeout, deadline - performance.now())
-      : undefined,
+    passed: expiresAt !== undefined,
+    expiresAt,
     minimumSeconds: bridgeMinimum / 1000,
     continuousSeconds: bridgeWindow / 1000,
     deadlineSeconds: bridgeDeadline / 1000,
@@ -390,9 +384,7 @@ export async function checkEdge(base: string, observers: Observer[], check: Edge
   const pages = check.pages.map((path) => ({ path, html: check.pageStatic }))
   const samples = samplesFor(manifest, check.previousActive)
   const missing = absentProbes(samples, { ...manifest.previous, ...manifest.next }, check.probeID)
-  const until = check.promotion
-    ? performance.now() + bridgeDeadline - bridgeAge(check.promotion.confirmedAt)
-    : undefined
+  const until = check.promotion ? check.promotion.confirmedAt + bridgeDeadline : undefined
   const rows = await Promise.all(
     points.map(async (point) => {
       const propagation = await checkAt(

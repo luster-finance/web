@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
 
 import { config, configPath, measurementNames, type WorkerConfig } from "./artifacts"
+import { requireTrafficDeadline, TrafficWriteNotStarted } from "./clock"
 import { command, parseJSON, origin, requireCheck, versionID, worker } from "./process"
 
 export type Allocation = { version_id: string; percentage: number }[]
@@ -204,18 +205,25 @@ export class Cloud {
     )
   }
 
-  switchTo(id: string, message: string, lockDescriptor: number) {
+  async switchTo(id: string, message: string, lockDescriptor: number, deadline?: number) {
     // Omitting logpush, observability, tail consumers and images settings keeps
     // Wrangler's non-versioned settings sync out of this traffic operation.
-    return command(
+    const result = await command(
       "配分変更",
-      [process.execPath, deploymentChild, ...this.deployArgs(id, message)],
+      [
+        process.execPath,
+        deploymentChild,
+        deadline === undefined ? "" : String(deadline),
+        ...this.deployArgs(id, message),
+      ],
       {
         timeout: 60_000,
         env: this.trafficEnv(),
         lockDescriptor,
+        beforeSpawn: deadline === undefined ? undefined : () => requireTrafficDeadline(deadline),
       },
     )
+    if (result.trim() === "traffic-deadline-before-write") throw new TrafficWriteNotStarted()
   }
 }
 

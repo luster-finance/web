@@ -23,6 +23,12 @@ import {
   type StaticManifest,
 } from "./release/artifacts"
 import {
+  bridgeDeadline,
+  monotonicMs,
+  requireTrafficDeadline,
+  TrafficWriteNotStarted,
+} from "./release/clock"
+import {
   allocationText,
   Cloud,
   guardChanges,
@@ -195,6 +201,14 @@ type Checks = {
 }
 type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
+
+function confirmedServingVersion(record: ReleaseRecord) {
+  if (record.servingVersion) return record.servingVersion
+  // Older journals did not record a confirmed servingVersion.
+  if (record.result === "released") return record.versions.next
+  if (record.result === "restored" && onlyVersion(record.allocation ?? []) === record.previous)
+    return record.previous
+}
 
 class Release {
   private lastAllocation?: Allocation
@@ -430,23 +444,36 @@ class Release {
     from: string,
     trafficLock: StoreLock,
     recovery = false,
-    promotion?: Checks["promotion"],
+    promotion?: { result: Checks["promotion"]; bridgeConfirmedAt: number },
   ) {
     await this.requireLive(from, record)
     if (!recovery) checkInterrupted()
+    let deadline: number | undefined
     if (!recovery && target === record.versions.next) {
+      const expiresAt = promotion?.result?.expiresAt
       requireCheck(
-        promotion?.passed && promotion.expiresAt && Date.now() <= promotion.expiresAt,
+        promotion?.result?.passed === true &&
+          typeof expiresAt === "number" &&
+          Number.isFinite(expiresAt),
         "bridgeの観測結果が有効な間にnextへの切り替えを始められませんでした。",
       )
-      record.nextWriteStartedAt = now()
-      this.store.save(record)
+      deadline = Math.min(expiresAt, promotion.bridgeConfirmedAt + bridgeDeadline)
+      requireTrafficDeadline(deadline)
+      const started = { ...record, nextWriteStartedAt: now() }
+      this.store.save(started)
+      record.nextWriteStartedAt = started.nextWriteStartedAt
     }
-    await this.cloud.switchTo(
-      target,
-      `${record.id} ${record.sha}${recovery ? " restore" : ""}`,
-      trafficLock.descriptor,
-    )
+    try {
+      await this.cloud.switchTo(
+        target,
+        `${record.id} ${record.sha}${recovery ? " restore" : ""}`,
+        trafficLock.descriptor,
+        deadline,
+      )
+    } catch (error) {
+      if (error instanceof TrafficWriteNotStarted) record.nextWriteStartedAt = null
+      throw error
+    }
     for (let attempt = 0; attempt < 3; attempt++) {
       const observed = onlyVersion(await this.readAllocation(record).catch(() => []))
       if (observed === target) return
@@ -470,9 +497,15 @@ class Release {
     }
   }
 
-  private async restoreAllocation(record: ReleaseRecord, target: string, trafficLock: StoreLock) {
-    const candidates =
-      target === record.previous
+  private async restoreAllocation(
+    record: ReleaseRecord,
+    target: string,
+    trafficLock: StoreLock,
+    lateFrom?: string,
+  ) {
+    const candidates = lateFrom
+      ? [lateFrom, target]
+      : target === record.previous
         ? [record.previous, record.versions.bridge]
         : [record.previous, record.versions.bridge, record.versions.next]
     const deadline = performance.now() + restoreLimit
@@ -509,7 +542,7 @@ class Release {
     record: ReleaseRecord,
     reason: string,
     trafficLock: StoreLock,
-    recheck = false,
+    recovery?: { recheck?: boolean; lateFrom?: string },
   ) {
     this.lastAllocation ??= record.allocation
     let finalAllocation: Allocation | undefined
@@ -521,8 +554,8 @@ class Release {
         record,
         "restore",
         async () => {
-          if (recheck) await this.requireLive(target, record)
-          else await this.restoreAllocation(record, target, trafficLock)
+          if (recovery?.recheck) await this.requireLive(target, record)
+          else await this.restoreAllocation(record, target, trafficLock, recovery?.lateFrom)
         },
         true,
       )
@@ -882,6 +915,7 @@ class Release {
         this.store.save(record)
         switching = true
         try {
+          let bridgeConfirmedAt = 0
           let promotion: Checks["promotion"]
           for (const [stage, from] of [
             ["bridge", previous.version],
@@ -895,7 +929,11 @@ class Release {
                   "別の版が最後に登録されています。",
                 )
               }
-              await this.deploy(record, record.versions[stage]!, from, unlock, false, promotion)
+              await this.deploy(record, record.versions[stage]!, from, unlock, false, {
+                result: promotion,
+                bridgeConfirmedAt,
+              })
+              if (stage === "bridge") bridgeConfirmedAt = monotonicMs()
             })
             const args =
               stage === "bridge"
@@ -903,7 +941,7 @@ class Release {
                     JSON.stringify({
                       rollout: record.id,
                       version: record.versions.bridge,
-                      confirmedAt: Date.now(),
+                      confirmedAt: bridgeConfirmedAt,
                       manifestHash: sha256(JSON.stringify(manifest)),
                     }),
                   ]
@@ -1017,6 +1055,11 @@ class Release {
         requireCheck(live, "公開中の版が単一の100%ではありません。")
         const previous = this.store.archives.read(live)
         notStopped(previous.stage)
+        const latest = this.store.latestTraffic()
+        requireCheck(
+          !latest || confirmedServingVersion(latest) === live,
+          "現在の配分が最後に確認した公開記録と一致しません。--restoreで確認してください。",
+        )
         const selecting: ReleaseRecord["steps"][string] = { startedAt: now() }
         const selection = await selectTarget(previous.commit)
         selecting.endedAt = now()
@@ -1085,13 +1128,23 @@ class Release {
         const record = this.store.pending()
         if (!record) {
           const current = onlyVersion(await this.readAllocation())
-          const restored = current && this.store.restored(current)
-          requireCheck(restored, "切り戻す未完了の公開記録や確認済みの配分がありません。")
+          const restored = this.store.latestTraffic()
+          const serving = restored && confirmedServingVersion(restored)
+          const late =
+            current &&
+            current === restored?.versions.next &&
+            serving === restored.versions.bridge &&
+            serving &&
+            typeof restored.nextWriteStartedAt === "string"
+          requireCheck(
+            restored?.result === "restored" && current && (current === serving || late),
+            "最後の切り戻し記録から確認できる配分がありません。配分を変更しませんでした。",
+          )
           return await this.restore(
             restored,
             restored.failure ?? "切り戻しを再確認しました。",
             traffic,
-            true,
+            late ? { lateFrom: current } : { recheck: true },
           )
         }
         return await this.restore(

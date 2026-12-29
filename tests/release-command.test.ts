@@ -15,7 +15,7 @@ import { join } from "node:path"
 const sha = "a".repeat(40)
 const newerSha = "b".repeat(40)
 const live = { sha: "c".repeat(40), pr: 1 }
-const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
 const script = new URL("../release", import.meta.url).pathname
 const fake = new URL("./fixtures/release-cli.ts", import.meta.url).pathname
 const clock = new URL("./fixtures/release-clock.ts", import.meta.url).pathname
@@ -68,7 +68,9 @@ function fixture() {
       .map(([name, content]) => `${Bun.SHA256.hash(content, "hex")}  ${name}\n`)
       .join(""),
   )
-  writeFileSync(join(root, "cloud.json"), JSON.stringify({ live: id(1), latest: 1 }))
+  const livePath = join(root, "live-version")
+  writeFileSync(livePath, id(1))
+  writeFileSync(join(root, "latest-version"), "1")
   writeFileSync(join(root, "events"), "")
   const history = (...commits: { sha: string; ci?: string; pr?: number; side?: boolean }[]) =>
     writeFileSync(join(root, "history.json"), JSON.stringify(commits))
@@ -104,6 +106,7 @@ exec "$@"
         PATH: bin,
         FAKE_ROOT: root,
         FAKE_SCENARIO: scenario,
+        FAKE_RESTORE: args.includes("--restore") ? "1" : "",
         LUSTER_RELEASE_STORE: store,
         LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
         LUSTER_RELEASE_HEAVY: scenario === "queue-env" ? wrapper : "",
@@ -155,14 +158,11 @@ exec "$@"
       return records.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).at(-1)
     },
     resume: () => writeFileSync(join(root, "continue"), ""),
-    liveVersion: (version: string) => {
-      const path = join(root, "cloud.json")
-      writeFileSync(
-        path,
-        JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), live: version }),
-      )
-    },
-    live: () => JSON.parse(readFileSync(join(root, "cloud.json"), "utf8")).live,
+    pauseUpload: () => writeFileSync(join(root, "pause-upload"), ""),
+    uploadPaused: () => existsSync(join(root, "upload-paused")),
+    resumeUpload: () => writeFileSync(join(root, "continue-upload"), ""),
+    liveVersion: (version: string) => writeFileSync(livePath, version),
+    live: () => readFileSync(livePath, "utf8"),
     events: () => readFileSync(join(root, "events"), "utf8").trim().split("\n").filter(Boolean),
   }
 }
@@ -507,23 +507,57 @@ test("interruption after reopening a restore cannot leave it completed", async (
   expect((await f.run("", "--restore")).code).toBe(10)
 }, 30_000)
 
+async function interruptPreparation(f: Awaited<ReturnType<typeof prepared>>) {
+  f.pauseUpload()
+  const second = f.start("pause-local", sha)
+  await eventually(
+    () => f.events().filter((row) => row === "check local").length === 2 && f.uploadPaused(),
+  )
+  second.child.kill("SIGKILL")
+  expect((await second.result).code).toBe(137)
+  f.resume()
+  return f.record()
+}
+
+async function finishLateUpload(f: Awaited<ReturnType<typeof prepared>>, rollout: string) {
+  f.resumeUpload()
+  await eventually(() => f.events().includes(`upload ${rollout}-bridge`))
+}
+
+function recoveryWrites(f: Awaited<ReturnType<typeof prepared>>) {
+  const rows = f.events()
+  return {
+    deploys: rows.filter((row) => row.startsWith("deploy ")),
+    uploads: rows.filter((row) => row.startsWith("upload ")),
+  }
+}
+
+function expectRecoveryWrites(
+  f: Awaited<ReturnType<typeof prepared>>,
+  before: ReturnType<typeof recoveryWrites>,
+  interrupted: string,
+  ...deploys: string[]
+) {
+  const after = recoveryWrites(f)
+  expect(after.deploys).toEqual([...before.deploys, ...deploys])
+  expect(after.uploads).toEqual([...before.uploads, `upload ${interrupted}-bridge`])
+}
+
 test("closing a preparation with no traffic writes preserves the preceding release for recovery", async () => {
   const f = await prepared()
   expect((await f.run("next-write-late", sha)).code).toBe(10)
   const first = f.record()
-  const second = f.start("pause-local", sha)
-  await eventually(() => f.events().filter((row) => row === "check local").length === 2)
-  second.child.kill("SIGKILL")
-  expect((await second.result).code).toBe(137)
-  f.resume()
-  expect(f.record()).toMatchObject({ result: "preparing" })
-  const after = written(f)
+  const waiting = await interruptPreparation(f)
+  expect(waiting).toMatchObject({ result: "preparing" })
+  const before = recoveryWrites(f)
   expect((await f.run("", "--restore")).code).toBe(10)
+  await finishLateUpload(f, waiting.id)
   expect(f.record().result).toBe("not-started")
-  expect(written(f)).toEqual(after)
+  expectRecoveryWrites(f, before, waiting.id)
   f.liveVersion(first.versions.next)
   expect((await f.run("", sha)).code).toBe(9)
   expect((await f.run("", "--restore")).code).toBe(10)
+  expectRecoveryWrites(f, before, waiting.id, `deploy ${first.versions.bridge}`)
   expect(f.live()).toBe(first.versions.bridge)
 }, 30_000)
 
@@ -609,16 +643,11 @@ for (const interrupt of [false, true]) {
     const f = await prepared()
     expect((await f.run("next-write-late", sha)).code).toBe(10)
     const first = f.record()
-    const second = f.start("pause-local", sha)
-    await eventually(() => f.events().filter((row) => row === "check local").length === 2)
-    second.child.kill("SIGKILL")
-    expect((await second.result).code).toBe(137)
-    f.resume()
-    const waiting = f.record()
+    const waiting = await interruptPreparation(f)
     expect(waiting).toMatchObject({ result: "preparing", previous: id(2) })
     const firstPath = join(f.store, "runs", first.id, "release.json")
     const waitingPath = join(f.store, "runs", waiting.id, "release.json")
-    const initial = written(f)
+    const initial = recoveryWrites(f)
     if (!interrupt) {
       writeFileSync(
         waitingPath,
@@ -630,7 +659,9 @@ for (const interrupt of [false, true]) {
       )
       f.liveVersion(id(3))
       expect((await f.run("", "--restore")).code).toBe(11)
-      expect(written(f)).toEqual(initial)
+      await finishLateUpload(f, waiting.id)
+      expect(f.live()).toBe(id(3))
+      expectRecoveryWrites(f, initial, waiting.id)
       writeFileSync(waitingPath, JSON.stringify(waiting))
       for (const [recordPath, original, change, current] of [
         [waitingPath, waiting, { previous: id(1) }, id(3)],
@@ -644,16 +675,17 @@ for (const interrupt of [false, true]) {
         f.liveVersion(current)
         expect((await f.run("", "--restore")).code).toBe(11)
         expect(readFileSync(recordPath, "utf8")).toBe(modified)
-        expect(written(f)).toEqual(initial)
+        expectRecoveryWrites(f, initial, waiting.id)
         writeFileSync(recordPath, JSON.stringify(original))
       }
     }
     f.liveVersion(id(3))
     if (interrupt) {
       expect((await f.run("interrupt-recovery-handoff", "--restore")).code).toBe(137)
+      await finishLateUpload(f, waiting.id)
       expect(f.record().result).toBe("not-started")
       expect(JSON.parse(readFileSync(firstPath, "utf8")).result).toBe("restored")
-      expect(written(f)).toEqual(initial)
+      expectRecoveryWrites(f, initial, waiting.id)
       expect(f.live()).toBe(id(3))
       expect((await f.run("", sha)).code).toBe(9)
     }
@@ -663,7 +695,7 @@ for (const interrupt of [false, true]) {
       result: "restored",
       servingVersion: id(2),
     })
-    expect(written(f)).toEqual([...initial, `deploy ${id(2)}`])
+    expectRecoveryWrites(f, initial, waiting.id, `deploy ${id(2)}`)
     expect(f.live()).toBe(id(2))
     expect((await f.run("", sha)).code).toBe(0)
   }, 25_000)
@@ -844,10 +876,17 @@ test("the release stops if the currently deployed archive was changed", async ()
 test("a source map upload that outlives a killed release holds no lock", async () => {
   const f = await prepared()
   const release = f.start("maps-orphan", sha)
-  await eventually(() => f.mapsPid() > 0)
+  await eventually(() => {
+    if (!f.mapsPid()) return false
+    const rollout = f.record().id
+    const events = f.events()
+    return ["bridge", "next", "stop"].every((stage) =>
+      events.includes(`upload ${rollout}-${stage}`),
+    )
+  })
   release.child.kill("SIGKILL")
-  await release.result
   try {
+    expect((await release.result).code).toBe(137)
     expect(await f.run("", sha)).toMatchObject({ code: 0 })
     expect(process.kill(f.mapsPid(), 0)).toBe(true)
   } finally {

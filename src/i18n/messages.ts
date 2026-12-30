@@ -1,4 +1,4 @@
-import notFoundDisplay from "../edition/not-found-display.json"
+import notFoundDisplay from "../edition/not-found-display.json" with { type: "json" }
 import { errorMessages, missingHeading } from "./error-messages"
 import type { Locale } from "./preferences"
 const messages = {

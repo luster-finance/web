@@ -48,7 +48,7 @@ function avatar(wallet: ReturnType<typeof walletScope>, signal: AbortSignal) {
         const seed = Array.from(
           new TextEncoder().encode(wallet.address.normalize("NFKC").toLowerCase()),
         )
-        slot.replaceChildren(jazzicon(36, seed))
+        slot.replaceChildren(jazzicon(33, seed))
       })
       .catch(() => {
         // Keep the person icon if the chunk cannot load or the image cannot be drawn.

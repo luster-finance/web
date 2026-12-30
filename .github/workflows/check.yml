@@ -43,7 +43,6 @@ jobs:
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_COUNT: ${{ github.event.pull_request.changed_files }}
           FORCE_FULL: ${{ inputs.force_full || contains(github.event.pull_request.labels.*.name, 'full-e2e') }}
         run: bun scripts/ci-scope.ts
 
@@ -94,14 +93,16 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/playwright
         with:
-          browsers: chromium
+          browsers: chromium webkit
       - name: Run related public Worker tests
         env:
           SPECS: ${{ needs.classify.outputs.specs }}
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/related-results.json
         run: |
           read -ra files <<< "$SPECS"
           test "${#files[@]}" -gt 0
-          bunx playwright test --project=desktop-chromium "${files[@]}"
+          bunx playwright test --project=desktop-chromium --project=mobile-webkit --forbid-only --reporter=line,json "${files[@]}"
+          jq -e '.stats | .expected == 2 and .skipped == 0 and .unexpected == 0 and .flaky == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
 
   # Each row builds and serves its own Worker, then runs its commands in order. e2e/serve.ts gives the Worker fixed data
   # and no way out, and e2e/test.ts fails a test that reaches an outside address.
@@ -232,6 +233,9 @@ jobs:
       - name: Run the tests
         id: tests
         run: ${{ matrix.tests }}
+      - name: Check Profile paging beside the page number
+        if: matrix.name == 'routes'
+        run: bunx playwright test profile-pagination.spec.ts --project=desktop-chromium --project=mobile-webkit
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
@@ -280,11 +284,17 @@ jobs:
           fi
           jq -e '
             .classify.outputs.tier as $tier |
+            .classify.outputs.unit_only as $unit_only |
+            (.classify.outputs.specs // "") as $specs |
             (["1", "2", "3", "4"] | index($tier) != null) and
+            (if $tier == "2" and $unit_only == "false"
+              then $specs == "e2e/profile-pagination.spec.ts"
+              else $specs == "" and $unit_only == (if $tier == "2" then "true" else "false" end)
+            end) and
             map_values(.result) == {
               classify: "success", static: "success", build: "success",
               unit: (if $tier == "1" then "skipped" else "success" end),
-              related: (if $tier == "2" and .classify.outputs.unit_only != "true" then "success" else "skipped" end),
+              related: (if $tier == "2" and $unit_only == "false" then "success" else "skipped" end),
               e2e: (if $tier == "3" or $tier == "4" then "success" else "skipped" end)
             }
           ' <<< "$NEEDS"

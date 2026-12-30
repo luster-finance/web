@@ -13,6 +13,8 @@ interface Context {
   waitUntil(task: Promise<unknown>): void
 }
 
+declare const PUBLIC_TESTNET_CRONS: readonly string[]
+
 const testnetHost = "testnet.luster.finance"
 
 function pageResponse(page: Response, url: URL) {
@@ -92,10 +94,12 @@ export default {
       )
     }
   },
-  scheduled(_event: unknown, env: IndexEnv, ctx: Context) {
+  scheduled(event: { cron: string }, env: IndexEnv, ctx: Context) {
     if (import.meta.env.MODE === "design-review") return
     ctx.waitUntil(
-      indexRun(env).catch((error) => {
+      indexRun(env, {
+        scheduled: { cron: event.cron, publicTestnetCrons: PUBLIC_TESTNET_CRONS },
+      }).catch((error) => {
         logIndexFailure("scheduled update", error)
         throw new Error(INDEX_RUN_FAILED)
       }),

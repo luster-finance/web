@@ -77,6 +77,7 @@ import {
   isBurnedAsset,
   readTransaction,
 } from "./decode.ts"
+import { isQuickNode, quickNodeToken, rpcCandidates } from "./rpc-config"
 
 export const SIZE = 100
 const LEASE_MS = 120_000
@@ -139,11 +140,7 @@ export function rpcClient(
   wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
   timeoutMs = RPC_TIMEOUT_MS,
 ) {
-  const list = [urls]
-    .flat()
-    .flatMap((u) => String(u).split(","))
-    .map((u) => u.trim())
-    .filter(Boolean)
+  const list = rpcCandidates(urls)
   let id = 0,
     current = 0
   const sendTo = async (url: string, body: RpcRequest): Promise<Reply | null> => {
@@ -151,8 +148,8 @@ export function rpcClient(
     if (!endpoint) throw new RpcFailure("Invalid RPC URL")
     const headers = new Headers({ "content-type": "application/json" })
     let target = url
-    if (endpoint.hostname.replace(/\.$/, "").endsWith(".quiknode.pro")) {
-      const token = /^\/([^/]+)\/?$/.exec(endpoint.pathname)?.[1]
+    if (isQuickNode(endpoint.hostname)) {
+      const token = quickNodeToken(endpoint.pathname)
       if (
         endpoint.protocol !== "https:" ||
         endpoint.username ||

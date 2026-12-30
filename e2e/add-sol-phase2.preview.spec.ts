@@ -5,7 +5,6 @@ import { test } from "./test"
 
 const origin = process.env.PR_PREVIEW_URL
 test.skip(!origin, "Requires the isolated PR preview")
-test.use({ screenshot: "off" })
 
 async function openFromMenu(page: Page, label: string) {
   const opener = page.locator(".account-trigger")
@@ -100,6 +99,13 @@ for (const [lang, text] of Object.entries(labels)) {
     await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
   })
 }
+
+test("a lamport short reads naturally in the Chinese Draw sheet", async ({ page }) => {
+  await page.goto(`${origin}/?purchase=ready&balance=short&wallet=external&lang=zh-CN`)
+  await page.locator("#m-action > button").click()
+  const dialog = page.getByRole("dialog", { name: "存入 SOL" })
+  await expect(dialog.locator(".deposit-requirement p")).toHaveText("抽取还差 不到 0.0001 SOL")
+})
 
 test("Profile and Add SOL show the same current balance for the same fixture account", async ({
   page,

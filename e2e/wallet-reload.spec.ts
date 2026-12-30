@@ -290,6 +290,9 @@ for (const scenario of [
   test(`external SIWS Add SOL protects the address and restores focus and list position (${scenario})`, async ({
     page,
   }, info) => {
+    const disconnected = scenario === "disconnected after reload"
+    // Fix Date before any balance cache captures Date.now, including on the reloaded page.
+    if (disconnected) await page.clock.setFixedTime(Date.now())
     const mainnet = scenario === "connected on Mainnet"
     const { control, requests } = await setup(
       page,
@@ -302,7 +305,6 @@ for (const scenario of [
     await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
     const connected = [{ address, chains: [mainnet ? "solana:mainnet" : "solana:devnet"] }]
     await expect.poll(() => connectedAccounts(page)).toEqual(connected)
-    const disconnected = scenario === "disconnected after reload"
     if (disconnected) {
       await page.reload()
       await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
@@ -317,7 +319,6 @@ for (const scenario of [
 
     const sheet = page.getByRole("dialog", { name: "Add SOL" })
     const narrow = (page.viewportSize()?.width ?? 0) < 768
-    if (disconnected) await page.clock.setFixedTime(Date.now())
     await page.evaluate(() => document.fonts.ready.then(() => undefined))
     await page.evaluate((y) => window.scrollTo(0, y), narrow ? 900 : 240)
     const opener = narrow ? page.locator("#draw-bar button") : draw(page)

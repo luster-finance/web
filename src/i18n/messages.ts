@@ -164,7 +164,7 @@ const messages = {
     "无法确认抽取所需金额",
     "뽑기에 필요한 금액을 확인할 수 없습니다",
   ],
-  "<0.0001 SOL": ["0.0001 SOL未満", "不足 0.0001 SOL", "0.0001 SOL 미만"],
+  "<0.0001 SOL": ["0.0001 SOL未満", "不到 0.0001 SOL", "0.0001 SOL 미만"],
   "You need {1} more to draw.": ["あと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
   "For your draw": ["抽選用SOL", "抽取所需的 SOL", "뽑기용 SOL"],
   "Balance increased. You still need more SOL to draw.": [

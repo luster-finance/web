@@ -159,27 +159,55 @@ export function ticker(
     focused = view.contains(event.relatedTarget as Node | null)
     sync()
   })
-  still.addEventListener("change", () => show(pulls), { signal })
+  still.addEventListener(
+    "change",
+    () => {
+      if (pulls.length) show(pulls)
+    },
+    { signal },
+  )
   signal.addEventListener("abort", dispose, { once: true })
 
   /** Shows the latest pulls. While the row runs, new ones join it as the next to enter. */
-  function show(latest: RecentDraw[]) {
+  function show(latest: RecentDraw[], empty = "No pulls yet. Be the first.") {
     const known = new Set(pulls.map((pull) => pull.signature))
     const joined = latest.some((pull) => !known.has(pull.signature))
+    const same =
+      pulls.length === latest.length &&
+      pulls.every((pull, i) => pull.signature === latest[i].signature)
     pulls = latest
-    if (!pulls.length) return note("No pulls yet. Be the first.")
+    if (!pulls.length) return note(empty)
     if (still.matches) {
+      if (same && view.dataset.mode === "still") return
       stop()
       track.replaceChildren(...pulls.map(item))
       view.dataset.mode = "still"
     } else if (!animation) start()
     else if (joined) next = 0
   }
+  function clear() {
+    pulls = []
+    stop()
+    track.replaceChildren()
+  }
+  function restrict(latest: RecentDraw[]) {
+    const visible = new Set(latest.map(({ signature }) => signature))
+    for (const card of track.children as HTMLCollectionOf<HTMLElement>)
+      if (card.dataset.signature && !visible.has(card.dataset.signature)) {
+        clear()
+        return
+      }
+  }
   /** A message in place of the row. A failed refresh keeps the pulls already shown. */
   function note(text: string) {
     if (pulls.length) return
+    if (
+      track.firstElementChild?.classList.contains("pull-note") &&
+      track.firstElementChild.textContent === text
+    )
+      return
     stop()
     track.replaceChildren(h("li", { className: "pull-note" }, text))
   }
-  return { show, note }
+  return { show, note, clear, restrict }
 }

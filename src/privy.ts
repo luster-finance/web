@@ -36,6 +36,7 @@ let closeLogoutFailure: (() => void) | undefined
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
 let loginWallet: { user: string; address: string } | null = null
+let restorationTimedOut = false
 const STARTUP_MS = 12_000
 // Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
 // without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
@@ -63,6 +64,7 @@ function provider() {
     loading = Promise.race([sdk, timeout])
       .catch((error) => {
         loading = undefined
+        if (startup.signal.aborted) restorationTimedOut = true
         publish({ ready: true })
         throw error
       })
@@ -72,6 +74,8 @@ function provider() {
 }
 
 export const session = () => state
+// A startup timeout restores the account controls before the provider has identified the session.
+export const sessionRestorationTimedOut = () => restorationTimedOut
 export function onSession(listener: (s: Session) => void) {
   listeners.add(listener)
   listener(state)
@@ -221,6 +225,7 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
     connecting?.abort()
     if (!next.authenticated && state.user?.id) forgetWallet(state.user.id)
   }
+  restorationTimedOut = false
   snapshot = { identity: next, linked }
   publishWallet()
 }

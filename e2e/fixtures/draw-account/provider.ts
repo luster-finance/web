@@ -33,7 +33,14 @@ function update() {
       : [],
   )
 }
-export async function start() {
+export async function start(_rpcUrl: string, signal: AbortSignal) {
+  if (sessionStorage.getItem("draw-account-delay-sdk")) {
+    sessionStorage.removeItem("draw-account-delay-sdk")
+    document.documentElement.dataset.drawAccountSdkWaiting = "true"
+    await new Promise<never>((_, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true })
+    })
+  }
   window.addEventListener("draw-account-test-changed", update)
   window.addEventListener("draw-account-test-finish-login", completeLogin)
   window.addEventListener("draw-account-test-cancel-login", () => finishLogin("cancelled"))

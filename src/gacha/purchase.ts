@@ -475,16 +475,20 @@ export function purchaseFlow<Result>({
   }
 
   async function watchPurchase(own: OwnPurchase) {
+    const returning = own.stage === "refunding"
     let read: PurchaseRead<Result>
     try {
       read = await within(
-        own.unread ? SLOW_PURCHASE_READ_MS : PURCHASE_READ_MS,
+        own.unread || (returning && purchaseFailures > 1)
+          ? SLOW_PURCHASE_READ_MS
+          : PURCHASE_READ_MS,
         services.readPurchase(),
       )
     } catch {
       if (lastResultUnavailable) purchaseFailures = 0
       lastResultUnavailable = false
       purchaseFailures++
+      if (returning) return set({ checking: false })
       const unread = own.unread || purchaseFailures > 1
       return set({ own: { ...own, unread }, checking: false })
     }
@@ -493,20 +497,18 @@ export function purchaseFlow<Result>({
       const { stage, paid = own.paid, signature = own.signature, unread } = read
       // A finalized pending ticket can only be drawing before its deadline. If we
       // have already seen it expire, that snapshot cannot take the purchase back.
-      if (own.stage === "refunding" && stage === "drawing") return set({ checking: false })
+      if (returning && stage === "drawing") return set({ checking: false })
       const resultUnavailable = stage === "resultUnavailable"
       if (resultUnavailable !== lastResultUnavailable) purchaseFailures = 0
       lastResultUnavailable = resultUnavailable
       purchaseFailures = unread ? purchaseFailures + 1 : 0
+      if (returning && stage !== "refunding") return set({ checking: false })
       if (resultUnavailable && purchaseFailures === 1) return set({ checking: false })
-      if (
-        stage === "sent" &&
-        !unread &&
-        ["drawing", "refunding", "resultUnavailable"].includes(own.stage)
-      )
+      if (stage === "sent" && !unread && ["drawing", "resultUnavailable"].includes(own.stage))
         return set({ own: { ...own, unread: own.stage === "resultUnavailable" }, checking: false })
       return set({ own: { stage, paid, signature, ticket: own.ticket, unread }, checking: false })
     }
+    if (returning && !("delivered" in read || "refunded" in read)) return set({ checking: false })
     purchaseFailures = 0
     lastResultUnavailable = false
     turn++

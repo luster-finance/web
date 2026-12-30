@@ -255,6 +255,7 @@ function opening(
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
   session,
+  sessionRestorationTimedOut: () => false,
   async signIn(afterLogin: (account: LoginAccount) => void) {
     await signingIn.promise
     afterLogin({ user: buyerId, address: wallet.account?.address ?? null })
@@ -313,7 +314,9 @@ await mock.module("../../src/edition/machine", () => ({
   pullItem() {},
   openResultSheet() {},
 }))
-await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
+await mock.module("../../src/edition/ticker", () => ({
+  ticker: () => ({ show() {}, note() {}, clear() {}, restrict() {} }),
+}))
 await mock.module("../../src/edition/purchase-result", () => ({
   purchaseResultCard(...[, , again, feeSignal]: Parameters<typeof purchaseResultCard>) {
     drawAgain.onclick = again
@@ -1475,18 +1478,18 @@ test("the busy notice does not return with a background pool read", async () => 
   expect(headlines()).toEqual(["Someone is drawing"])
 })
 
-test("Check again can read an unreadable refund without another signature", async () => {
+test("the refund notice stays while the page retries without another signature", async () => {
   await begin()
   await afterRead(() => ({ stage: "refunding" }))
   await afterRead(() => {
     throw new Error("Fixture refund unreadable")
   })
   await time()
-  expect(headlines()).toEqual([returning, unknown])
+  expect(headlines()).toEqual([returning])
   const before = reads
-  toast!.action!.run()
-  await settle()
+  await time(5_000)
   expect(reads).toBe(before + 1)
+  expect(headlines()).toEqual([returning])
   expect(signatures).toBe(1)
 })
 

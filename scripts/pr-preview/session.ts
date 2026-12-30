@@ -48,6 +48,7 @@ const current = (): Session => {
 }
 
 export const session = current
+export const sessionRestorationTimedOut = () => false
 export function onSession(listener: (value: Session) => void) {
   listeners.add(listener)
   listener(current())

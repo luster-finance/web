@@ -4,17 +4,25 @@
 //   src/gacha/purchase-chain.ts  the quote, the one signature and the finalized result, through the contracts SDK
 //   src/edition/purchase-panel.ts  the button, its text and the network cost
 import { emit, receipt } from "../analytics/browser"
+import { clusters } from "../clusters"
 import type { BlockCheck } from "../gacha/block-check"
 import { drawPrice } from "../gacha/draw-price"
 import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
 import { purchaseFlow, type DrawShortfall } from "../gacha/purchase"
-import type { SavedPurchase } from "../gacha/purchase-record"
+import { hasUnopenedPurchases, type SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { noPress, pressedMenu } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
-import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
+import {
+  onSession,
+  reconnectWallet,
+  session,
+  sessionRestorationTimedOut,
+  signIn,
+  type LoginAccount,
+} from "../privy.ts"
 import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
@@ -41,7 +49,7 @@ import {
   type LinkedDraw,
 } from "./draw-intent"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
-import { pullItem, type RecentDraw } from "./machine.ts"
+import { pullItem } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
 import { backGuard } from "./pack-opening/back-guard"
 import {
@@ -55,7 +63,7 @@ import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
 import { purchaseSource, savedPurchases } from "./purchase-source"
 import { clearPurchaseToast } from "./purchase-toast"
-import { isSettlement, recentDraws } from "./recent-draws"
+import { isSettlement, recentDraws, requestSlot, type RecentSettlement } from "./recent-draws"
 import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -221,7 +229,10 @@ export default function market(signal: AbortSignal) {
   if (known) paint()
   let recentEvents = latestPulls()?.items
   let recentFailed = false
-  let shownRecent: RecentDraw[] | undefined
+  const recentUnavailable = "Recent pulls unavailable."
+  let shownRecent: RecentSettlement[] = []
+  let recentWallet = walletScope()
+  let recentRequest: { signature: string; slot: number } | undefined
   let recentDelivery: SavedPurchase | undefined
   let shownTicket: string | undefined
   let stopHoldingForSession = false
@@ -300,22 +311,14 @@ export default function market(signal: AbortSignal) {
     try {
       const answers: Events["items"] = []
       let draws = 0
-      const owner = walletScope()
-      const saved = owner ? savedPurchases(owner.address) : undefined
-      const open = saved?.open
-      let lookingForRequest = open && !saved?.results.some(({ ticket }) => ticket === open.ticket)
-      for (
-        let page = 1, pages = 1;
-        page <= Math.min(pages, 3) && (draws < 8 || lookingForRequest);
-        page++
-      ) {
+      for (let page = 1, pages = 1; page <= Math.min(pages, 3); page++) {
         const batch = await events({ page, limit: 50 })
         if (signal.aborted || !current()) return
         pages = batch.pages
         answers.push(...batch.items)
         draws += batch.items.filter(isSettlement).length
-        if (lookingForRequest && batch.items.some(({ signature }) => signature === open?.signature))
-          lookingForRequest = false
+        const unseen = unseenRecent(walletScope(), answers)
+        if (draws >= 8 && (!unseen || unseen.result || unseen.slot !== undefined)) break
       }
       if (!current()) return
       recentEvents = answers
@@ -328,36 +331,58 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function paintRecent() {
-    if (signal.aborted || (!session().ready && !stopHoldingForSession)) return
-    if (!recentEvents) {
-      if (recentFailed) pulls.note("Recent pulls unavailable.")
-      return
-    }
-    const owner = walletScope()
+  function unseenRecent(owner: ReturnType<typeof walletScope>, items: Events["items"]) {
     const saved = owner ? savedPurchases(owner.address) : undefined
     const open = saved?.open
-    const unseen = open && open.ticket !== shownTicket
-    const knownResult = unseen
-      ? (saved?.results.find(({ ticket }) => ticket === open.ticket) ??
-        (recentDelivery?.ticket === open.ticket ? recentDelivery : undefined))
-      : undefined
-    const visible = recentDraws(
-      recentEvents,
-      shownRecent ?? [],
-      unseen ? [{ request: open.signature, result: knownResult?.signature }] : [],
-    )
-    if (
-      shownRecent?.length === visible.length &&
-      shownRecent.every(({ signature }, i) => signature === visible[i]?.signature)
-    )
+    if (!open || (owner === recentWallet && open.ticket === shownTicket)) return
+    const result = (
+      saved?.results.find(({ ticket }) => ticket === open.ticket) ??
+      (owner === recentWallet && recentDelivery?.ticket === open.ticket
+        ? recentDelivery
+        : undefined)
+    )?.signature
+    const request = open.signature
+    if (result) return { request, result }
+    const remembered = owner === recentWallet && recentRequest?.signature === request
+    const slot = remembered ? recentRequest?.slot : requestSlot(items, request)
+    if (!remembered && slot !== undefined && owner === recentWallet)
+      recentRequest = { signature: request, slot }
+    return { request, slot }
+  }
+
+  function paintRecent() {
+    if (signal.aborted) return
+    const owner = walletScope()
+    if (owner !== recentWallet) {
+      recentWallet = owner
+      recentRequest = undefined
+      recentDelivery = undefined
+      shownTicket = undefined
+      shownRecent = []
+      pulls.clear()
+    }
+    const startupTimedOut = sessionRestorationTimedOut()
+    if (!session().ready || startupTimedOut) {
+      if (!stopHoldingForSession && !startupTimedOut) return
+      if (hasUnopenedPurchases(localStorage, clusters.devnet.programId)) {
+        if (shownRecent.length) {
+          shownRecent = []
+          pulls.clear()
+        }
+        pulls.note(recentUnavailable)
+        return
+      }
+    }
+    if (!recentEvents) {
+      if (recentFailed) pulls.note(recentUnavailable)
       return
-    // The moving row keeps old cards until they scroll off. A result known to
-    // be unseen must leave at once if it was drawn before the wallet restored.
-    if (knownResult && shownRecent?.some(({ signature }) => signature === knownResult.signature))
-      pulls.show([])
+    }
+    const unseen = unseenRecent(owner, recentEvents)
+    const visible = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
+    if (unseen) pulls.restrict(visible)
     shownRecent = visible
-    pulls.show(visible)
+    const withheld = unseen && (!unseen.result || recentEvents.some(isSettlement))
+    pulls.show(visible, withheld ? recentUnavailable : undefined)
   }
 
   // --- The purchase belongs to the current buyer and wallet.

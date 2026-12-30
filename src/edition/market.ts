@@ -359,20 +359,20 @@ export default function market(signal: AbortSignal) {
   function paintRecent() {
     if (signal.aborted) return
     const owner = walletScope()
-    const walletChanged = owner !== recentWallet
-    if (walletChanged) {
+    if (owner !== recentWallet) {
       recentWallet = owner
       recentRequest = undefined
       recentDelivery = undefined
       shownTicket = undefined
       shownRecent = []
+      pulls.clear()
     }
     const { ready, authenticated } = session()
     if (
       (sessionRestorationUnresolved() || (authenticated && !owner)) &&
       hasUnopenedPurchases(clusters.devnet.programId)
     ) {
-      if (walletChanged || shownRecent.length) {
+      if (shownRecent.length) {
         shownRecent = []
         pulls.clear()
       }
@@ -387,12 +387,7 @@ export default function market(signal: AbortSignal) {
     const { visible, canShow } = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
     shownRecent = visible
     const withheld = unseen && (!unseen.result || recentEvents.some(isSettlement))
-    const allowed = walletChanged ? new Set(visible.map(({ signature }) => signature)) : undefined
-    pulls.show(
-      visible,
-      withheld ? recentUnavailable : undefined,
-      allowed ? ({ signature }) => allowed.has(signature) : unseen ? canShow : undefined,
-    )
+    pulls.show(visible, withheld ? recentUnavailable : undefined, unseen ? canShow : undefined)
   }
 
   // --- The purchase belongs to the current buyer and wallet.

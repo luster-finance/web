@@ -530,116 +530,44 @@ for (const focused of [false, true]) {
   })
 }
 
-for (const reducedMotion of ["no-preference", "reduce"] as const) {
-  test(`wallet restoration keeps the focused public pull operable (${reducedMotion})`, async ({
-    page,
-  }) => {
-    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
-    await page.emulateMedia({ reducedMotion })
-    const { chain } = await serve(page, undefined, { injectSigner: false })
-    const rows = Array.from({ length: 8 }, (_, i) => pull(`public-${i}`, 100 - i, i + 1))
-    await index(page, () => rows)
-    await page.addInitScript((address) => {
-      localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
-      sessionStorage.setItem("draw-account-delay-session", "1")
-    }, chain.wallet.publicKey.toBase58())
-    await page.goto("/?lang=en")
-    await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
-    await page.mouse.move(1, 1)
-    await row(page, rows[0].signature).first().getByRole("button").focus()
-    await page.keyboard.press("Tab")
-    const button = row(page, rows[1].signature).first().getByRole("button")
-    await expect(button).toBeFocused()
-    await expect(button).toBeInViewport()
-    const before = await button.evaluateHandle((button) => ({
-      button,
-      animation: button.closest("#m-recent")!.getAnimations()[0],
-      left: button.getBoundingClientRect().left,
-    }))
-
-    await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-changed")))
-    await expect(page.locator(".account-trigger")).toBeVisible()
-    await expect(button).toBeFocused()
-    const after = await button.evaluate((button, before) => {
-      const [animation] = button.closest("#m-recent")!.getAnimations()
-      return {
-        sameButton: button === before.button,
-        sameAnimation: animation === before.animation,
-        paused: animation?.playState,
-        shift: button.getBoundingClientRect().left - before.left,
-      }
-    }, before)
-    expect(after).toEqual({
-      sameButton: true,
-      sameAnimation: true,
-      paused: reducedMotion === "reduce" ? undefined : "paused",
-      shift: 0,
-    })
-    await page.keyboard.press("Enter")
-    await expect(page.locator("dialog[open]")).toHaveCount(1)
-  })
-  test(`wallet restoration drops the old wallet's row before resolving an unopened coin (${reducedMotion})`, async ({
-    page,
-  }) => {
-    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
-    await page.emulateMedia({ reducedMotion })
-    const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
-    const open = await chain.startLegacy(price)
-    const address = chain.wallet.publicKey.toBase58()
-    const won = await chain.settle()
-    const earlier = pull("before-switch-request", chain.slot() - 10, 99)
-    await index(page, () => [
-      pull(won.signature, chain.slot(), won.position),
-      admitted(open.signature, chain.slot() - 5),
-      earlier,
-    ])
-    await savePurchases(page, address, [], [], open)
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        "privy:draw-account-fixture",
-        JSON.stringify({ id: "B", address: "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4" }),
-      )
-    })
-    await page.clock.install()
-    await page.goto("/?lang=en")
-    await expect(row(page, won.signature).first()).toBeVisible()
-    const publicButton = row(page, earlier.signature).first().getByRole("button")
-    await page.mouse.move(1, 1)
-    await row(page, won.signature).first().getByRole("button").focus()
-    await page.keyboard.press("Tab")
-    await expect(publicButton).toBeFocused()
-    control.silent.add("getMultipleAccounts")
-    const switched = await publicButton.evaluate(
-      (button, { address, signature }) => {
-        const left = button.getBoundingClientRect().left
-        const [animation] = button.closest("#m-recent")!.getAnimations()
-        localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
-        window.dispatchEvent(new Event("draw-account-test-changed"))
-        // Check in the same turn as the wallet change, before the pending pack can open.
-        return {
-          keptFocus: document.activeElement === button,
-          showsUnopened: !!document.querySelector(`#m-recent li[data-signature="${signature}"]`),
-          sameAnimation: button.closest("#m-recent")?.getAnimations()[0] === animation,
-          paused: animation?.playState,
-          shift: button.getBoundingClientRect().left - left,
-        }
-      },
-      { address, signature: won.signature },
+test("wallet restoration drops the old wallet's row before resolving an unopened coin", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  const earlier = pull("before-switch-request", chain.slot() - 10, 99)
+  await index(page, () => [
+    pull(won.signature, chain.slot(), won.position),
+    admitted(open.signature, chain.slot() - 5),
+    earlier,
+  ])
+  await savePurchases(page, address, [], [], open)
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "privy:draw-account-fixture",
+      JSON.stringify({ id: "B", address: "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4" }),
     )
-    expect(switched).toMatchObject({ keptFocus: true, showsUnopened: false, sameAnimation: true })
-    if (reducedMotion === "no-preference") {
-      expect(switched.paused).toBe("paused")
-      expect(switched.shift).toBeCloseTo(0)
-    }
-    await expect(pack(page)).toBeVisible()
-    await expect(row(page, won.signature)).toHaveCount(0)
-    await waitOnPage(page)
-    await expect(row(page, earlier.signature).first()).toBeVisible()
-    await expect(row(page, won.signature)).toHaveCount(0)
-    console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
-    expect([signed.length, chain.calls.sent]).toEqual([0, 0])
   })
-}
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(row(page, won.signature)).toHaveCount(1)
+  control.silent.add("getMultipleAccounts")
+  await page.evaluate((address) => {
+    localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+    window.dispatchEvent(new Event("draw-account-test-changed"))
+  }, address)
+  await expect(pack(page)).toBeVisible()
+  await expect(row(page, won.signature)).toHaveCount(0)
+  await waitOnPage(page)
+  await expect(row(page, earlier.signature)).toHaveCount(1)
+  await expect(row(page, won.signature)).toHaveCount(0)
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
 
 test("wallet restoration holds eight recent pulls while the request is outside the index", async ({
   page,

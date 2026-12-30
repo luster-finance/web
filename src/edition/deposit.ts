@@ -275,14 +275,12 @@ export function openDeposit(
   handoff?: SheetHandoff,
   draw?: { shortfall?: DrawShortfall },
 ) {
-  const linked = !draw && drawTab().linkedDraw
-  // Read the destination before cancelling the Draw. Only that client transition may carry this sheet.
+  const tab = drawTab()
+  const navigation = !draw && tab.drawLinkNavigation
+  // A sheet opened while the same page is on the way can follow it even after the Draw has been cancelled.
   const arrival =
-    linked &&
-    linked.route === "client" &&
-    linked.source === location.href &&
-    new URL(linked.target).pathname === "/"
-      ? linked.target
+    navigation && navigation.source === location.href && new URL(navigation.target).pathname === "/"
+      ? navigation
       : undefined
   if (!draw) {
     clearLinkedDrawIntent()
@@ -408,7 +406,7 @@ export function openDeposit(
       if (!sheet.isOpen) return
       if (location.pathname === page) return update()
       const destination = location.href
-      if (destination === arrival) {
+      if (destination === arrival?.target && tab.drawLinkNavigation === arrival) {
         page = location.pathname
         return update(true)
       }

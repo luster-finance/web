@@ -37,6 +37,8 @@ type Tab = Document & {
   /** The last complete session of this document. */
   tabAccount?: DrawAccount | null
   linkedDraw?: LinkedDraw
+  /** The router's current Draw-link transition can outlive the press that opened it. */
+  drawLinkNavigation?: Pick<LinkedDraw, "source" | "target">
   linkedDrawOpening?: { press: LinkedDraw; path: "/market" }
   routedDrawClick?: MouseEvent
   stopFreeDraw?: () => void
@@ -156,6 +158,7 @@ export function routeLinkedDraw(
   try {
     sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
     tab.routedDrawClick = event
+    return { source: pending.source, target: pending.target }
   } catch {
     discardLinkedDraw()
   }

@@ -37,7 +37,8 @@ export function purchasePanel({
 
   for (const control of controls) {
     control.onclick = (event) => {
-      if (look === "draw") onDraw(event)
+      if (look === "blocked") event.preventDefault()
+      else onDraw(event)
     }
   }
 

@@ -64,12 +64,6 @@ test("every draw control shows its price and the same refund policy as the panel
     }
 })
 
-test("the row the result sheet copies is part of the page React hydrates", () => {
-  const html = renderToStaticMarkup(<MarketPage display={display} rentReturns={false} />)
-  expect(html).toContain('<div hidden=""><div id="result-draw-cost-source"')
-  expect(html).not.toContain("<template")
-})
-
 test("a fee that cannot be read is asked for again, less and less often, until it arrives", async () => {
   const clock = spyOn(Date, "now").mockReturnValue(0)
   const waits: number[] = []

@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
+import pageNumber from "../src/edition/profile-pagination-label.json"
 import { useTestWallet } from "./read-only-wallet"
 import { test } from "./test"
 
@@ -41,17 +42,18 @@ test("Profile readers can press Next and Previous beside the page number", async
   if (!preview) await page.locator(".account .sign-in").click()
 
   const pager = page.getByRole("navigation", { name: "Coin pages" })
+  const number = pager.locator("span")
   const previous = pager.getByRole("button", { name: "Previous" })
   const next = pager.getByRole("button", { name: "Next" })
   const cards = page.locator("#p-coins button.prize")
-  await expect(pager).toContainText(/1 (of|\/) 2/)
+  await expect(number).toHaveJSProperty("textContent", `1${pageNumber.separator}2`)
   await expect(cards).toHaveCount(20)
   await expect(previous).toBeDisabled()
   await press(page, next, hasTouch)
-  await expect(pager).toContainText(/2 (of|\/) 2/)
+  await expect(number).toHaveJSProperty("textContent", `2${pageNumber.separator}2`)
   await expect(cards).toHaveCount(1)
   await expect(next).toBeDisabled()
   await press(page, previous, hasTouch)
-  await expect(pager).toContainText(/1 (of|\/) 2/)
+  await expect(number).toHaveJSProperty("textContent", `1${pageNumber.separator}2`)
   await expect(cards).toHaveCount(20)
 })

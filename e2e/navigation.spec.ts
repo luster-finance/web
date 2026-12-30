@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import notFoundDisplay from "../src/edition/not-found-display.json"
 import { serve } from "./draw-chain"
 import { useTestWallet } from "./read-only-wallet"
 import { answerRent } from "./rent"
@@ -393,7 +394,7 @@ test("a missing page warms the menu too, although it has no page module", async 
     if (isPayload(url) && Object.hasOwn(h1, url.pathname)) payloads++
   })
   await page.goto("/no-such-page?lang=en")
-  await expect(page.locator("#content h1")).toHaveText("Page not found")
+  await expect(page.locator("#content h1")).toHaveText(notFoundDisplay.heading)
   await expect.poll(() => payloads).toBe(3)
   await page.waitForLoadState("networkidle")
   await press(page, "/market", isMobile)

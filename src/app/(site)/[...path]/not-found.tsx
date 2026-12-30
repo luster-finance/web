@@ -1,3 +1,4 @@
+import notFoundDisplay from "../../../edition/not-found-display.json"
 import { missingAction, missingHeading } from "../../../i18n/error-messages"
 import { labels } from "../../../i18n/labels"
 import { requestDisplay } from "../../../i18n/server"
@@ -14,7 +15,7 @@ export default async function NotFound() {
   return (
     <Screen path={null}>
       <div className="empty">
-        <h1>{copy(missingHeading)}</h1>
+        <h1>{display.locale === "en" ? notFoundDisplay.heading : copy(missingHeading)}</h1>
         <a
           className="btn btn-primary"
           data-locale-path="/market"

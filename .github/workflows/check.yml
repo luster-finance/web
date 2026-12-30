@@ -88,6 +88,8 @@ jobs:
     needs: classify
     if: needs.classify.outputs.tier == '2' && needs.classify.outputs.unit_only != 'true'
     runs-on: ubuntu-latest
+    outputs:
+      verified_spec: ${{ steps.display.outputs.verified_spec }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -95,14 +97,19 @@ jobs:
         with:
           browsers: chromium webkit
       - name: Run related public Worker tests
+        id: display
         env:
           SPECS: ${{ needs.classify.outputs.specs }}
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/related-results.json
         run: |
-          read -ra files <<< "$SPECS"
-          test "${#files[@]}" -gt 0
-          bunx playwright test --project=desktop-chromium --project=mobile-webkit --forbid-only --reporter=line,json "${files[@]}"
-          jq -e '.stats | .expected == 2 and .skipped == 0 and .unexpected == 0 and .flaky == 0' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+          jq -e --arg spec "$SPECS" 'any(.[]; "e2e/" + .spec == $spec)' scripts/ci-display-surfaces.json
+          bunx playwright test --project=desktop-chromium --project=mobile-webkit --forbid-only --reporter=line,json "$SPECS"
+          jq -e --arg file "${SPECS#e2e/}" '
+            ([.suites[].file] == [$file]) and
+            ([.suites[] | recurse(.suites[]?) | .specs[]?.tests[]?.projectName] | sort == ["desktop-chromium", "mobile-webkit"]) and
+            (.stats | .expected == 2 and .skipped == 0 and .unexpected == 0 and .flaky == 0)
+          ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+          printf 'verified_spec=%s\n' "$SPECS" >> "$GITHUB_OUTPUT"
 
   # Each row builds and serves its own Worker, then runs its commands in order. e2e/serve.ts gives the Worker fixed data
   # and no way out, and e2e/test.ts fails a test that reaches an outside address.
@@ -233,9 +240,12 @@ jobs:
       - name: Run the tests
         id: tests
         run: ${{ matrix.tests }}
-      - name: Check Profile paging beside the page number
+      - name: Check the interactions beside registered display data
         if: matrix.name == 'routes'
-        run: bunx playwright test profile-pagination.spec.ts --project=desktop-chromium --project=mobile-webkit
+        run: |
+          registered=$(jq -er '.[] | "e2e/" + .spec' scripts/ci-display-surfaces.json)
+          mapfile -t specs <<< "$registered"
+          bunx playwright test --project=desktop-chromium --project=mobile-webkit "${specs[@]}"
       - name: Show the server log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/server.log"
@@ -279,8 +289,8 @@ jobs:
           fi
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
           if jq -e '.classify.outputs.review == "true"' <<< "$NEEDS" >/dev/null; then
-            echo '::notice::購入・署名・サインインに関わるため、独立レビューが必要です。'
-            echo '購入・署名・サインインに関わるため、独立レビューが必要です。' >> "$GITHUB_STEP_SUMMARY"
+            echo '::notice::変更範囲を照合できないか、購入・署名・サインインなどに影響するため、独立レビューが必要です。'
+            echo '変更範囲を照合できないか、購入・署名・サインインなどに影響するため、独立レビューが必要です。' >> "$GITHUB_STEP_SUMMARY"
           fi
           jq -e '
             .classify.outputs.tier as $tier |
@@ -288,7 +298,7 @@ jobs:
             (.classify.outputs.specs // "") as $specs |
             (["1", "2", "3", "4"] | index($tier) != null) and
             (if $tier == "2" and $unit_only == "false"
-              then $specs == "e2e/profile-pagination.spec.ts"
+              then ($specs | test("^e2e/[a-z0-9-]+\\.spec\\.ts$")) and .related.outputs.verified_spec == $specs
               else $specs == "" and $unit_only == (if $tier == "2" then "true" else "false" end)
             end) and
             map_values(.result) == {

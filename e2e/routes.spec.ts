@@ -6,6 +6,7 @@ import { Keypair } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
 import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
+import notFoundDisplay from "../src/edition/not-found-display.json"
 import { drawPrice } from "../src/gacha/draw-price"
 import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
@@ -113,7 +114,7 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
     "Profile",
   ])
   await page.goto("/missing")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(notFoundDisplay.heading)
 })
 
 test("route frames distinguish the reserved scrollbar gutter from horizontal movement", async ({

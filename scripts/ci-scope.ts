@@ -1,8 +1,10 @@
 import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, readFileSync } from "node:fs"
 
-const pagerLabel = "src/edition/profile-pagination-label.json"
-const pagerSpec = "profile-pagination.spec.ts"
+import displaySurfaces from "./ci-display-surfaces.json"
+
+const displays: Readonly<Record<string, { field: string; pattern: string; spec: string }>> =
+  displaySurfaces
 const fullSHA = /^[a-f0-9]{40}$/
 
 const reviewPaths = [
@@ -50,22 +52,28 @@ export function classify(
   const fields = diff.split("\0")
   const terminated = fields.pop() === ""
   let tier = forceFull || !terminated ? 4 : 1
-  let review = false
+  let review = !terminated
   let count = 0
   const scopes = new Set<string>()
+  let displayPath: string | undefined
   for (let i = 0; i < fields.length;) {
     const status = fields[i++]
     const rename = /^R[0-9]+$/.test(status)
-    if (!rename && !/^[ADMT]$/.test(status)) tier = 4
+    if (!rename && !/^[ADMT]$/.test(status)) {
+      tier = 4
+      review = true
+    }
     count++
     for (let n = 0; n < (rename ? 2 : 1); n++) {
       const path = fields[i++]
       if (!path) {
         tier = 4
+        review = true
         break
       }
-      if (path === pagerLabel && status === "M") {
-        scopes.add("pager")
+      if (Object.hasOwn(displays, path) && status === "M") {
+        displayPath = path
+        scopes.add(path)
       } else if (
         /^[ADM]$/.test(status) &&
         (path === "README.md" || path === "AGENTS.md" || /^docs\/.+\.md$/.test(path))
@@ -90,19 +98,29 @@ export function classify(
       } else tier = 4
     }
   }
-  if (!count || (expectedCount !== undefined && count !== expectedCount)) tier = 4
+  if (!count || (expectedCount !== undefined && count !== expectedCount)) {
+    tier = 4
+    review = true
+  }
   if (scopes.size > 1) tier = 4
   const specs: string[] = []
-  if (tier < 3 && scopes.has("pager")) {
-    const separator =
-      /^[ \t\r\n]*\{[ \t\r\n]*"separator"[ \t\r\n]*:[ \t\r\n]*" (of|\/) "[ \t\r\n]*\}[ \t\r\n]*$/
-    const blobs = count === 1 && readBlobs?.(pagerLabel)
-    const from = blobs && separator.exec(blobs[0])?.[1]
-    const to = blobs && separator.exec(blobs[1])?.[1]
-    if (from && to && from !== to && exists("e2e/" + pagerSpec)) {
+  if (tier < 3 && displayPath) {
+    const { field, pattern, spec } = displays[displayPath]
+    // Match the whole single-field JSON object, including duplicate-key rejection.
+    const shape = new RegExp(
+      String.raw`^[ \t\r\n]*\{[ \t\r\n]*"${field}"[ \t\r\n]*:[ \t\r\n]*"(${pattern})"[ \t\r\n]*\}[ \t\r\n]*$`,
+    )
+    const blobs = readBlobs?.(displayPath)
+    const from = blobs && shape.exec(blobs[0])?.[1]
+    const to = blobs && shape.exec(blobs[1])?.[1]
+    const specAvailable = exists("e2e/" + spec)
+    if (count === 1 && from && to && from !== to && specAvailable) {
       tier = 2
-      specs.push(pagerSpec)
-    } else tier = 4
+      specs.push(spec)
+    } else {
+      tier = 4
+      if (!blobs || !specAvailable) review = true
+    }
   }
   return { tier, review, count, specs }
 }

@@ -11,6 +11,7 @@ const css = modified("src/style.css")
 const purchase = modified("src/gacha/purchase.ts")
 const demo = modified("src/app/trade-demo/page.tsx")
 const pager = modified("src/edition/profile-pagination-label.json")
+const notFound = modified("src/edition/not-found-display.json")
 const before = '{"separator":" of "}'
 const after = '{"separator":" / "}'
 const proof = {
@@ -25,6 +26,25 @@ test("the Profile page indicator waits for the browser test that presses both pa
   })
   expect(classify(pager, { ...proof, forceFull: true }).tier).toBe(4)
   expect(classify(pager, { ...proof, exists: () => false }).tier).toBe(4)
+})
+
+test("a 404 heading change waits for the browser test that recovers through Market", () => {
+  const options = {
+    readBlobs: () => ['{"heading":"Page not found"}', '{"heading":"Page Not Found"}'] as const,
+    exists: (path: string) => path === "e2e/not-found-recovery.spec.ts",
+  }
+  expect(classify(notFound, options)).toMatchObject({
+    tier: 2,
+    review: false,
+    specs: ["not-found-recovery.spec.ts"],
+  })
+  expect(classify(notFound + pager, options).tier).toBe(4)
+  expect(classify(notFound, { ...options, exists: () => false })).toMatchObject({
+    tier: 4,
+    review: true,
+  })
+  const unrelatedHeading = () => ['{"heading":"Page not found"}', '{"heading":"Sign in"}'] as const
+  expect(classify(notFound, { ...options, readBlobs: unrelatedHeading }).tier).toBe(4)
 })
 
 test("unknown, malformed or mixed display data cannot hide a change in how the site works", () => {
@@ -129,8 +149,11 @@ test("empty, truncated, unknown and infrastructure changes require the full suit
     expect(classify(diff).tier).toBe(4)
   }
   expect(classify(css, { expectedCount: 2 }).tier).toBe(4)
-  expect(classify(pager, { ...proof, expectedCount: 2 }).tier).toBe(4)
+  expect(classify(pager, { ...proof, expectedCount: 2 })).toMatchObject({ tier: 4, review: true })
   expect(classify(pager, { ...proof, expectedCount: 1 }).tier).toBe(2)
+  for (const diff of ["", css.slice(0, -1), "R100\0src/style.css\0", "unknown\0file\0"]) {
+    expect(classify(diff)).toMatchObject({ tier: 4, review: true })
+  }
 })
 
 const scopeScript = resolve("scripts/ci-scope.ts")
@@ -228,11 +251,16 @@ test("PR classification proves the exact merge parents and refuses incomplete di
       scopeEvent(dir, merge, "pull_request", { pull_request: { ...pull, ...overrides } }, full)
     expect(run()).toContain("specs=e2e/profile-pagination.spec.ts")
     expect(run({}, true)).toContain("tier=4")
-    expect(run({ changed_files: 2 })).toContain("tier=4")
-    expect(run({ changed_files: undefined })).toContain("tier=4")
-    expect(run({ base: { sha: source } })).toContain("tier=4")
-    expect(run({ head: { sha: base } })).toContain("tier=4")
-    expect(scopeEvent(dir, source, "pull_request", { pull_request: pull })).toContain("tier=4")
+    for (const result of [
+      run({ changed_files: 2 }),
+      run({ changed_files: undefined }),
+      run({ base: { sha: source } }),
+      run({ head: { sha: base } }),
+      scopeEvent(dir, source, "pull_request", { pull_request: pull }),
+    ]) {
+      expect(result).toContain("tier=4")
+      expect(result).toContain("review=true")
+    }
   })
 })
 
@@ -270,12 +298,13 @@ esac
     const event = { ref: "refs/heads/main", forced: false, before: base, after: display }
     github([passed])
     expect(scopeEvent(dir, display, "push", event)).toContain("tier=2")
-    expect(scopeEvent(dir, display, "push", { ...event, before: "a".repeat(40) })).toContain(
-      "tier=4",
-    )
+    const mismatched = scopeEvent(dir, display, "push", { ...event, before: "a".repeat(40) })
+    expect(mismatched).toContain("tier=4")
+    expect(mismatched).toContain("review=true")
     expect(scopeEvent(dir, display, "push", { ...event, forced: true })).toContain("tier=4")
     github([passed], "skipped")
     expect(scopeEvent(dir, display, "push", event)).toContain("tier=4")
+    expect(scopeEvent(dir, display, "push", event)).toContain("review=true")
     github([{ ...passed, conclusion: "failure" }, passed])
     expect(scopeEvent(dir, display, "push", event)).toContain("tier=4")
     github([passed])
@@ -298,6 +327,47 @@ const workflow = readWorkflow("check")
 const decision = workflow.jobs.check.steps[0].run
 const success = { result: "success" }
 const skipped = { result: "skipped" }
+
+test("a related job only reports verification for the registered spec on both browsers", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ci-display-"))
+  try {
+    // Feed the workflow reports that Playwright could produce, without starting a browser here.
+    writeFileSync(join(dir, "bunx"), "#!/bin/sh\nexit 0\n", { mode: 0o755 })
+    const report = join(dir, "playwright.json")
+    const output = join(dir, "output")
+    const step = workflow.jobs.related.steps.find(({ run }) => run?.includes("verified_spec="))!
+    const spec = "not-found-recovery.spec.ts"
+    const browsers = ["desktop-chromium", "mobile-webkit"]
+    const run = (selection: string, file: string, projects: string[]) => {
+      writeFileSync(output, "")
+      writeFileSync(
+        report,
+        JSON.stringify({
+          suites: [{ file, specs: [{ tests: projects.map((projectName) => ({ projectName })) }] }],
+          stats: { expected: projects.length, skipped: 0, unexpected: 0, flaky: 0 },
+        }),
+      )
+      return spawnSync("bash", ["-ec", step.run], {
+        env: {
+          ...process.env,
+          PATH: dir + ":" + process.env.PATH,
+          SPECS: "e2e/" + selection,
+          GITHUB_OUTPUT: output,
+          PLAYWRIGHT_JSON_OUTPUT_FILE: report,
+        },
+      }).status
+    }
+    expect(run(spec, spec, browsers)).toBe(0)
+    expect(readFileSync(output, "utf8")).toBe("verified_spec=e2e/" + spec + "\n")
+    expect(run(spec, "profile-pagination.spec.ts", browsers)).toBe(1)
+    expect(run(spec, spec, [browsers[0], browsers[0]])).toBe(1)
+    expect(run("unregistered.spec.ts", "unregistered.spec.ts", browsers)).toBe(1)
+    expect(readFileSync(output, "utf8")).toBe("")
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 function check(tier: string, override: Record<string, unknown> = {}, draft = false) {
   const needs = {
     classify: {
@@ -312,7 +382,10 @@ function check(tier: string, override: Record<string, unknown> = {}, draft = fal
     static: success,
     build: success,
     unit: tier === "1" ? skipped : success,
-    related: tier === "2" ? success : skipped,
+    related:
+      tier === "2"
+        ? { ...success, outputs: { verified_spec: "e2e/profile-pagination.spec.ts" } }
+        : skipped,
     e2e: ["3", "4"].includes(tier) ? success : skipped,
     ...override,
   }
@@ -332,6 +405,11 @@ test("check accepts only the skips selected by a successful classifier", () => {
   expect(workflow.jobs.check.if).toBe("always()")
   for (const tier of ["1", "2", "3", "4"]) expect(check(tier).status).toBe(0)
   expect(check("3").stdout).toContain("独立レビュー")
+  expect(
+    check("4", {
+      classify: { ...success, outputs: { tier: "4", review: "true", unit_only: "false" } },
+    }).stdout,
+  ).toContain("変更範囲を照合できない")
   for (const result of ["skipped", "cancelled", "failure"]) {
     expect(check("1", { classify: { result, outputs: { tier: "1" } } }).status).toBe(1)
     expect(check("4", { e2e: { result } }).status).toBe(1)
@@ -356,6 +434,16 @@ test("the merge and release check refuses a missing browser selection or a parti
   })
   expect(check("2", { classify: classifyOutput("", "false") }).status).toBe(1)
   expect(check("2", { classify: classifyOutput(undefined, "false") }).status).toBe(1)
+  expect(
+    check("2", {
+      classify: classifyOutput("e2e/not-found-recovery.spec.ts", "false"),
+      related: { ...success, outputs: { verified_spec: "e2e/not-found-recovery.spec.ts" } },
+    }).status,
+  ).toBe(0)
+  expect(check("2", { classify: classifyOutput("e2e/unregistered.spec.ts", "false") }).status).toBe(
+    1,
+  )
+  expect(check("2", { related: success }).status).toBe(1)
   expect(
     check("2", { classify: classifyOutput("e2e/profile-pagination.spec.ts", "") }).status,
   ).toBe(1)

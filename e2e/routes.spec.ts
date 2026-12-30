@@ -729,7 +729,7 @@ test("the sign-in modal uses the current language after closing and reopening", 
   await page.getByRole("menuitem", { name: "日本語", exact: true }).click()
   await openSignIn("ログイン")
   await expect(modal.getByText("Lusterにログイン", { exact: true })).toBeVisible()
-  await expect(modal.getByText("Devnetのデモです。テスト用のトークンのみ使えます。")).toBeVisible()
+  await expect(modal.getByText("Devnetデモ。テスト用トークンのみ。")).toBeVisible()
   await expect(modal.getByRole("button", { name: "Google", exact: true })).toBeVisible()
 })
 

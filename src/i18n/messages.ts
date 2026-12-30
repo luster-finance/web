@@ -506,7 +506,7 @@ const messages = {
   "Sign out": ["ログアウト", "退出", "로그아웃"],
   "Sign in to Luster": ["Lusterにログイン", "Sign in to Luster", "Sign in to Luster"],
   "Devnet demo. Test tokens only.": [
-    "Devnetのデモです。テスト用のトークンのみ使えます。",
+    "Devnetデモ。テスト用トークンのみ。",
     "Devnet demo. Test tokens only.",
     "Devnet demo. Test tokens only.",
   ],

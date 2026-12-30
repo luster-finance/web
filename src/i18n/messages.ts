@@ -1,4 +1,5 @@
-import { errorMessages } from "./error-messages"
+import notFoundDisplay from "../edition/not-found-display.json"
+import { errorMessages, missingHeading } from "./error-messages"
 import type { Locale } from "./preferences"
 const messages = {
   ...errorMessages,
@@ -639,6 +640,7 @@ const messages = {
 } satisfies Record<string, [string, string, string]>
 
 const keyedMessages = {
+  "not-found.heading": [notFoundDisplay.heading, ...errorMessages[missingHeading]],
   // The coin page’s Proof tab also shows who holds the coin, so its Japanese name differs.
   "purchase.proof": ["Proof", "抽選の証明", "证明", "증명"],
   // Chinese puts no space after its colon, so the space belongs to each language.

@@ -688,7 +688,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
 @media(prefers-reduced-motion:no-preference) {
   /* Clip the enlarged loop horizontally while leaving room above the stage for the raised pack. */
-  #m-stage {overflow-x:clip;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
+  #m-stage {overflow:clip visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
   #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
   #m-stage > video {transform-origin:50% 79.2%;transition:scale 200ms var(--ease-out),opacity 200ms var(--ease-out)}
   #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}

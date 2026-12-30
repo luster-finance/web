@@ -11,6 +11,7 @@ export type Frame = {
   rootX: number
   overflowX: number
   heads: string[]
+  headingTop: number | null
   opening: boolean
   filter: string
   opacity: number
@@ -242,15 +243,15 @@ export function installRecorder() {
     const photo = content.querySelector("#coin-page .coin-photo img")
     const main = content.getBoundingClientRect()
     const root = document.documentElement
+    const heads = [...content.querySelectorAll("h1")].filter((head) => head.checkVisibility())
     motion.frames.push({
       t: Math.round(performance.now() - at),
       // Body layout excludes the reserved scrollbar gutter even when the page is too short to scroll.
       mainOffsetX: main.left - (document.body.clientWidth - main.width) / 2,
       rootX: root.getBoundingClientRect().x,
       overflowX: root.scrollWidth - root.clientWidth,
-      heads: [...content.querySelectorAll("h1")]
-        .filter((head) => head.checkVisibility())
-        .map((head) => head.textContent ?? ""),
+      heads: heads.map((head) => head.textContent ?? ""),
+      headingTop: heads[0]?.getBoundingClientRect().top ?? null,
       opening: !!content.querySelector("[data-route-skeleton]"),
       opacity,
       transform: style.transform,

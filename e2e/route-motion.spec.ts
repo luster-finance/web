@@ -570,6 +570,69 @@ test.describe("menu presses", () => {
     expect(result.fades).toEqual([])
   })
 
+  for (const to of ["/", "/market", "/profile"] as const)
+    test(`the ${h1[to]} heading stays in place from its first frame when leaving a coin`, async ({
+      page,
+      isMobile,
+    }, testInfo) => {
+      const response = Promise.withResolvers<void>()
+      await page.route(
+        (url) => url.pathname === to && isMenuPayload(url),
+        async (route) => {
+          await response.promise
+          await route.continue().catch(() => {})
+        },
+      )
+      await page.addInitScript(installRecorder)
+      await page.goto("/coins/51?lang=en")
+      await expect(page.locator("#coin-page").getByRole("heading", { level: 1 })).toBeVisible()
+      await expect(page.locator(".account .sign-in")).toBeEnabled()
+
+      await page.evaluate(() => (window as unknown as Recorder).motion.arm())
+      try {
+        await press(page, to, isMobile)
+        // Let the opening heading render before the route payload can replace it.
+        await page.waitForFunction((heading) => {
+          const frame = (window as unknown as Recorder).motion.frames.at(-1)
+          return frame?.opening && frame.heads[0] === heading && frame.opacity > 0
+        }, h1[to])
+      } finally {
+        response.resolve()
+      }
+      await expect(page).toHaveURL(to + "?lang=en")
+      await page.waitForFunction((heading) => {
+        const frame = (window as unknown as Recorder).motion.frames.at(-1)
+        return (
+          frame?.heads[0] === heading &&
+          !frame.opening &&
+          frame.fadeTime === null &&
+          frame.opacity === 1
+        )
+      }, h1[to])
+
+      const frames = await page.evaluate(() => (window as unknown as Recorder).motion.stop())
+      const isVisible = (frame: Frame) => frame.heads[0] === h1[to] && frame.opacity > 0
+      const first = frames.findIndex(isVisible)
+      expect(first).toBeGreaterThanOrEqual(0)
+      const visible = frames.slice(first)
+      expect(visible[0]!.opening).toBe(true)
+      expect(visible.at(-1)!.opening).toBe(false)
+      const tops = visible.map((frame) => {
+        expect(isVisible(frame), `destination heading at ${frame.t} ms`).toBe(true)
+        return frame.headingTop!
+      })
+      const movement = Math.max(...tops.map((top) => Math.abs(top - tops[0]!)))
+      const summary = `${page.viewportSize()!.width}px ${to}: ${tops[0]} → ${tops.at(-1)} px, max movement ${movement} px (${tops.length} frames)`
+      console.log(summary)
+      await testInfo.attach("heading-position", {
+        body: JSON.stringify(
+          visible.map(({ t, headingTop, opening }) => ({ t, headingTop, opening })),
+        ),
+        contentType: "application/json",
+      })
+      expect(movement, summary).toBe(0)
+    })
+
   test(
     "a press during a fade shows its page at full strength at once, and the next action moves",
     againWithoutAnswer(async ({ page }) => {

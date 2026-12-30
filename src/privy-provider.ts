@@ -5,6 +5,7 @@ import {
   useLoginWithSiws,
   useModalStatus,
   usePrivy,
+  type PrivyClientConfig,
 } from "@privy-io/react-auth"
 import {
   toSolanaWalletConnectors,
@@ -16,10 +17,12 @@ import { getWallets } from "@wallet-standard/app"
 import type { Wallet } from "@wallet-standard/base"
 // Privy sign-in for the whole app. React runs only Privy's provider and modal; a bridge component copies
 // Privy's state into a small store that the vanilla pages read, and exposes sign-in, sign-out and signing.
-import { createElement as e, useEffect } from "react"
+import { createElement as e, useEffect, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 
 import { countLoginAfterReload } from "./analytics/browser"
+import { message } from "./i18n/messages"
+import type { Locale } from "./i18n/preferences"
 import { registerReconnectingPhantom } from "./phantom-wallet"
 import {
   CHAIN,
@@ -232,6 +235,30 @@ async function signInOnDevnet(address: string, sign: (message: Uint8Array) => Pr
   }
 }
 
+function subscribeToDisplay(change: () => void) {
+  document.addEventListener("luster-display", change)
+  return () => document.removeEventListener("luster-display", change)
+}
+
+function LocalizedPrivyProvider({ appId, config }: { appId: string; config: PrivyClientConfig }) {
+  const locale = useSyncExternalStore(
+    subscribeToDisplay,
+    () => document.documentElement.lang as Locale,
+  )
+  return e(PrivyProvider, {
+    appId,
+    config: {
+      ...config,
+      appearance: {
+        ...config.appearance,
+        landingHeader: message("Sign in to Luster", locale),
+        loginMessage: message("Devnet demo. Test tokens only.", locale),
+      },
+    },
+    children: e(Bridge),
+  })
+}
+
 function mount(rpcUrl: string) {
   const host = document.getElementById("privy-root")
   if (!host) throw new Error("The shared layout is missing its Privy host.")
@@ -243,7 +270,7 @@ function mount(rpcUrl: string) {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
   const root = createRoot(host)
   root.render(
-    e(PrivyProvider, {
+    e(LocalizedPrivyProvider, {
       appId: privyAppId(location.origin),
       config: {
         loginMethodsAndOrder: {
@@ -263,8 +290,6 @@ function mount(rpcUrl: string) {
           theme: "light",
           accentColor: "#16140F",
           logo: "https://luster.finance/brand/avatar-ink-400.png",
-          landingHeader: "Sign in to Luster",
-          loginMessage: "Devnet demo. Test tokens only.",
         },
         embeddedWallets: {
           solana: { createOnLogin: "users-without-wallets" },
@@ -282,7 +307,6 @@ function mount(rpcUrl: string) {
           },
         },
       },
-      children: e(Bridge),
     }),
   )
   return root

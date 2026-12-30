@@ -1730,7 +1730,7 @@ test("signing out after choosing a wallet discards the draw before another buyer
       })
     }, linked(wrong))
     await page.getByRole("menuitem", { name: "Sign out" }).click()
-    const signInControl = page.getByRole("button", { name: "SIGN IN", exact: true })
+    const signInControl = page.getByRole("button", { name: "Sign in", exact: true })
     await expect(signInControl).toBeVisible({ timeout: 2000 })
     expect(await countLogins()).toBe("0")
     releaseBalance.resolve()
@@ -1782,7 +1782,7 @@ test("changing buyers before intake returns discards the unselected buyer's draw
       [linked(wrong), linked(other)],
     )
     await page.getByRole("menuitem", { name: "Sign out" }).click()
-    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(account(page)).toBeVisible()
     releaseIntake.resolve()
 
@@ -1849,7 +1849,7 @@ test("changing buyers while Gacha loads discards a draw from Market", async ({ p
       },
       linked(wrong, 20, "different_test_wallet"),
     )
-    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(account(page)).toBeVisible()
     await account(page).click()
     await expect(page.locator("#menu-account")).toContainText(short(wrong.toBase58()))
@@ -1943,7 +1943,7 @@ test("a late refusal is never told to the next buyer who signs in", async ({ pag
   await expect.poll(() => requests.signatures).toBe(1)
   await account(page).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.getByRole("button", { name: "Sign in", exact: true }).waitFor()
   await page.evaluate((wallet) => {
     sessionStorage.setItem(
       "wallet-reload-test",
@@ -1951,7 +1951,7 @@ test("a late refusal is never told to the next buyer who signs in", async ({ pag
     )
     sessionStorage.setItem("wallet-connect-mode", "wrong")
   }, linked(wrong))
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(account(page)).toBeVisible()
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
   await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-refuse")))
@@ -2069,7 +2069,7 @@ test("a second buyer can sign in during a connection without taking over the dra
   await expect.poll(() => requests.connects).toBe(2)
   await account(page).click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).waitFor()
+  await page.getByRole("button", { name: "Sign in", exact: true }).waitFor()
   await page.evaluate((wallet) => {
     sessionStorage.setItem(
       "wallet-reload-test",
@@ -2077,7 +2077,7 @@ test("a second buyer can sign in during a connection without taking over the dra
     )
     sessionStorage.setItem("wallet-connect-mode", "wrong")
   }, linked(wrong))
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await expect(account(page)).toBeVisible()
   await page.evaluate(() => window.dispatchEvent(new Event("wallet-test-approve")))
   await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")

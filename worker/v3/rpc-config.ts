@@ -13,11 +13,9 @@ export const isQuickNode = (hostname: string) =>
 
 export const quickNodeToken = (path: string) => /^\/([^/]+)\/?$/.exec(path)?.[1]
 
-function compatibleEndpoint(value: string) {
+export function isSupportedRpcEndpoint(value: string, endpoint: URL) {
   const parts = /^https:\/\/[^/?#@\\\s\p{Cc}]+(\/[^?#\\\s\p{Cc}]*)?$/iu.exec(value)
-  if (!parts) return false
-  const endpoint = URL.parse(value)
-  if (!endpoint || endpoint.pathname !== (parts[1] ?? "/")) return false
+  if (!parts || endpoint.pathname !== (parts[1] ?? "/")) return false
   if (!isQuickNode(endpoint.hostname) || endpoint.pathname === "/") return true
 
   const token = quickNodeToken(endpoint.pathname)
@@ -27,10 +25,4 @@ function compatibleEndpoint(value: string) {
   } catch {
     return false
   }
-}
-
-export function rpcConfigCompatibility(urls: RpcUrls | undefined): "はい" | "いいえ" | "未評価" {
-  if (urls === undefined) return "未評価"
-  const candidates = rpcCandidates(urls)
-  return candidates.length > 0 && candidates.every(compatibleEndpoint) ? "はい" : "いいえ"
 }

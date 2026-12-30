@@ -721,6 +721,77 @@ for (const entry of ["/", "/market", "/coins/10", "/profile"]) {
   })
 }
 
+for (const surface of ["page button", "fixed bar"] as const) {
+  for (const input of ["pointer", "Space"] as const) {
+    test(`deposit handoff: ${surface} discards a ${input} press started while checking`, async ({
+      page,
+    }) => {
+      const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+      const calls = await installSession(page, alice, null)
+      if (surface === "fixed bar") await page.setViewportSize({ width: 390, height: 664 })
+      await page.goto("/?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+      const balance = Promise.withResolvers<void>()
+      const reads = control.asked.getBalance ?? 0
+      control.waitForBalance = balance.promise
+      try {
+        await panel(page).click()
+        await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(reads)
+        await openDepositFromAccount(page)
+        await depositSheet(page).getByRole("button", { name: "Back to page" }).click()
+        await expect(depositSheet(page)).toHaveCount(0)
+        await expect(account(page)).toBeFocused()
+        const button = surface === "fixed bar" ? page.locator("#draw-bar > button") : panel(page)
+        if (surface === "fixed bar")
+          await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+        await expect(button).toHaveText("Checking…")
+        await expect(button).toBeDisabled()
+        await button.evaluate((control) => {
+          control.addEventListener(
+            "click",
+            (event) => {
+              document.documentElement.dataset.drawAccountHandled = String(event.defaultPrevented)
+            },
+            { once: true },
+          )
+        })
+        if (input === "pointer") {
+          await button.hover()
+          await page.mouse.down()
+        } else {
+          await button.focus()
+          await expect(button).toBeFocused()
+          await page.keyboard.down("Space")
+        }
+
+        balance.resolve()
+        await expect(button).toHaveText("Draw now")
+        await expect(button).toBeEnabled()
+        if (input === "pointer") await page.mouse.up()
+        else await page.keyboard.up("Space")
+        await expect(page.locator("html")).toHaveAttribute("data-draw-account-handled", "true", {
+          timeout: 1_500,
+        })
+        expect(control.quoted).toHaveLength(0)
+        expect(calls.signatures).toHaveLength(0)
+        expect(chain.calls.sent).toBe(0)
+
+        if (input === "pointer") await button.click()
+        else await button.press("Space")
+        await expect
+          .poll(() => calls.signatures, { timeout: 5_000 })
+          .toEqual([{ address: alice.address }])
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+        expect(control.quoted).toEqual([BigInt(price)])
+        expect(chain.calls.sent).toBe(0)
+      } finally {
+        balance.resolve()
+      }
+    })
+  }
+}
+
 for (const [entry, dismiss] of [
   ["/market", "Close"],
   ["/coins/10", "Escape"],
@@ -743,6 +814,12 @@ for (const [entry, dismiss] of [
         await page.locator("#p-wallet").getByRole("button", { name: "Add SOL" }).click()
         await expect(sheet).toBeVisible()
       } else await openDepositFromAccount(page)
+      if (entry === "/market") {
+        await page.keyboard.press("Escape")
+        await expect(sheet).toHaveCount(0)
+        await expect(account(page)).toBeFocused()
+        await openDepositFromAccount(page)
+      }
       const details = sheet.getByText("Show full address", { exact: true })
       await details.press("Enter")
       await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
@@ -791,6 +868,10 @@ for (const change of ["wallet changed", "wallet still loading"] as const) {
       await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
       await drawLink(page).click({ noWaitAfter: true })
       await openDepositFromAccount(page)
+      await page.keyboard.press("Escape")
+      await expect(sheet).toHaveCount(0)
+      await expect(account(page)).toBeFocused()
+      await openDepositFromAccount(page)
       await sheet.getByText("Show full address", { exact: true }).press("Enter")
       await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
       if (change === "wallet changed") await changeWallet(page, changedWallet)
@@ -831,7 +912,20 @@ test("deposit handoff: the first Draw on the Market opening screen from a 404 wo
 }) => {
   const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
   const calls = await installSession(page, alice, null)
-  const showMarket = await holdPayload(page, "/market")
+  const requestedMarket = Promise.withResolvers<void>()
+  const showMarket = Promise.withResolvers<void>()
+  const returnedMarket = Promise.withResolvers<number>()
+  await page.route(
+    (url) => url.pathname === "/market" && url.searchParams.has("_rsc"),
+    async (route) => {
+      const response = await route.fetch()
+      requestedMarket.resolve()
+      await showMarket.promise
+      // A superseded navigation can abort its request before the server's response is released.
+      await route.fulfill({ response }).catch(() => {})
+      returnedMarket.resolve(response.status())
+    },
+  )
   try {
     const response = await page.goto("/no-such-page?lang=en")
     expect(response?.status()).toBe(404)
@@ -841,6 +935,7 @@ test("deposit handoff: the first Draw on the Market opening screen from a 404 wo
     const opening = page.locator('[data-route-skeleton="/market"]')
     await expect(opening).toBeVisible()
     await expect(page).toHaveURL("/no-such-page?lang=en")
+    await requestedMarket.promise
     await opening.locator("a[data-free-draw]").click()
     await expect(page).toHaveURL("/?lang=en")
     await expect
@@ -849,8 +944,21 @@ test("deposit handoff: the first Draw on the Market opening screen from a 404 wo
     await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
     expect(control.quoted).toEqual([BigInt(price)])
     expect(chain.calls.sent).toBe(0)
+    showMarket.resolve()
+    expect(await returnedMarket.promise).toBe(200)
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    )
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(page.getByRole("heading", { name: "Luster Coin Pack" })).toBeVisible()
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(calls.signatures).toEqual([{ address: alice.address }])
+    expect(chain.calls.sent).toBe(0)
   } finally {
-    showMarket()
+    showMarket.resolve()
   }
 })
 

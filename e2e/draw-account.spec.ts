@@ -1037,6 +1037,163 @@ for (const change of ["wallet changed", "wallet still loading"] as const) {
   })
 }
 
+test("deposit handoff: keep the connected external wallet's guidance on arrival without a user ID", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page, testChain({ buyer: a }))
+  let signatures = 0
+  control.signing = async () => {
+    signatures++
+    throw new Error("Unexpected signature request")
+  }
+  const resume = await holdGacha(page)
+  const sheet = depositSheet(page)
+  const guidance = sheet.getByText("You can’t add SOL from this screen with an external wallet.")
+  try {
+    await page.goto("/market?lang=en&signer=injected")
+    await signIn(page).click()
+    await expect(account(page)).toBeVisible()
+    const sameDocument = await markDocument(page)
+    await drawLink(page).click({ noWaitAfter: true })
+    await openDepositFromAccount(page)
+    await expect(guidance).toBeVisible()
+    const back = sheet.getByRole("button", { name: "Back to page" })
+    await back.focus()
+    resume()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    expect(await sameDocument()).toBe(true)
+    await expect(guidance).toBeVisible({ timeout: 2_000 })
+    await expect(back).toBeFocused()
+    await expect(sheet.getByRole("button", { name: "Check again" })).toHaveCount(0)
+    await expect(sheet.getByText("Show full address")).toHaveCount(0)
+    expect(control.quoted).toHaveLength(0)
+    expect(signatures).toBe(0)
+    expect(chain.calls.sent).toBe(0)
+  } finally {
+    resume()
+  }
+})
+
+test("deposit handoff: check again for an authenticated external wallet without a user ID", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+  const calls = await installSession(page, alice, null)
+  const resume = await holdGacha(page)
+  const sheet = depositSheet(page)
+  const checkAgain = sheet.getByRole("button", { name: "Check again", exact: true })
+  try {
+    await page.goto("/market?lang=en")
+    await expect(account(page)).toBeVisible()
+    await drawLink(page).click({ noWaitAfter: true })
+    await openDepositFromAccount(page)
+    await sheet.getByText("Show full address", { exact: true }).press("Enter")
+    await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
+    await changeWallet(page, null)
+    await expect(signIn(page)).toBeVisible()
+    await expect(sheet.getByText(alice.address, { exact: true })).toHaveCount(0)
+    resume()
+    await expect(page).toHaveURL("/?lang=en")
+    await checkAgain.press("Enter")
+    await expect(checkAgain).toBeVisible()
+    await expect(sheet.getByText("Show full address")).toHaveCount(0)
+
+    await changeWallet(page, { id: null, address: bob.address, external: true })
+    await expect(account(page)).toBeVisible()
+    await expect(checkAgain).toBeVisible()
+    await checkAgain.press("Enter")
+    await expect(
+      sheet.getByText("You can’t add SOL from this screen with an external wallet."),
+    ).toBeVisible({ timeout: 2_000 })
+    await expect(sheet.getByRole("button", { name: "Back to page" })).toBeFocused()
+    await expect(sheet.getByText("Show full address")).toHaveCount(0)
+    expect(control.quoted).toHaveLength(0)
+    expect(calls.signatures).toHaveLength(0)
+    expect(chain.calls.sent).toBe(0)
+  } finally {
+    resume()
+  }
+})
+
+for (const direction of ["Back", "Forward"] as const) {
+  test(`deposit handoff: keyboard Add SOL keeps the account menu closed after browser ${direction}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    const sheet = depositSheet(page)
+    const menu = page.getByRole("menu", { name: "Account", exact: true })
+    const add = menu.getByRole("menuitem", { name: "Add SOL", exact: true })
+    await page.goto("/market?lang=en")
+    const sameDocument = await markDocument(page)
+    await expect(account(page)).toBeVisible()
+    if (direction === "Forward") {
+      await page.locator('#main-navigation a[data-locale-path="/profile"]').click()
+      await expect(page).toHaveURL("/profile?lang=en")
+      await page.goBack({ waitUntil: "commit" })
+      await expect(page).toHaveURL("/market?lang=en")
+    }
+    // Use an unprefetched Draw URL so the Gacha request remains pending during traversal.
+    const gacha = "/?lang=en&deposit-handoff=history"
+    const held = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    await page.route(
+      (url) =>
+        url.pathname === "/" &&
+        url.searchParams.get("deposit-handoff") === "history" &&
+        url.searchParams.has("_rsc"),
+      async (route) => {
+        held.resolve()
+        await release.promise
+        await route.continue().catch(() => {})
+      },
+    )
+    try {
+      await drawLink(page).evaluate((link, href) => link.setAttribute("href", href), gacha)
+      await drawLink(page).click({ noWaitAfter: true })
+      await held.promise
+      await expect(page).toHaveURL("/market?lang=en")
+      await account(page).press("Enter")
+      await expect(menu.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
+      await page.keyboard.press("ArrowDown")
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Space")
+      await expect(sheet).toBeVisible()
+      await page.keyboard.press("Escape")
+      await expect(sheet).toHaveCount(0)
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Space")
+      await expect(sheet).toBeVisible()
+
+      if (direction === "Back") {
+        release.resolve()
+        await expect(page).toHaveURL(gacha)
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+        await expect(sheet.getByText("Solana Devnet")).toBeVisible()
+        await page.goBack({ waitUntil: "commit" })
+        await expect(page).toHaveURL("/market?lang=en")
+      } else {
+        await page.goForward({ waitUntil: "commit" })
+        await expect(page).toHaveURL("/profile?lang=en")
+        await expect(page.locator("#p-wallet")).toBeVisible()
+        release.resolve()
+      }
+      await expect(sheet).toHaveCount(0)
+      await expect.soft(menu).toBeHidden({ timeout: 2_000 })
+      await expect.soft(account(page)).toHaveAttribute("aria-expanded", "false", { timeout: 2_000 })
+      await expect.soft(account(page)).toBeFocused({ timeout: 2_000 })
+      expect(await sameDocument()).toBe(true)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      release.resolve()
+    }
+  })
+}
+
 test("deposit handoff: the first Draw on the Market opening screen from a 404 works once", async ({
   page,
 }) => {

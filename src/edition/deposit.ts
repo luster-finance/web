@@ -270,6 +270,10 @@ function sameDepositContext(before: DepositContext, now: DepositContext) {
   )
 }
 
+function canConfirmDeposit(context: DepositContext) {
+  return context.ready && context.authenticated && context.kind !== null
+}
+
 export function openDeposit(
   event?: MouseEvent,
   handoff?: SheetHandoff,
@@ -327,7 +331,7 @@ export function openDeposit(
       className: "btn btn-secondary",
       onclick() {
         const next = depositContext()
-        if (context || location.pathname !== page || !next.ready || !next.user || !next.kind) return
+        if (context || location.pathname !== page || !canConfirmDeposit(next)) return
         context = next
         showRecipient()
         const nextControl = next.kind === "embedded" ? check : back
@@ -389,8 +393,7 @@ export function openDeposit(
     if (!arrival && location.pathname !== page) return sheet.dispose()
     if (!context) return
     const now = depositContext()
-    if (sameDepositContext(context, now) && (!arrived || (now.ready && now.user && now.kind)))
-      return
+    if (sameDepositContext(context, now) && (!arrived || canConfirmDeposit(now))) return
     if (!arrival) return sheet.dispose()
     const focused = document.activeElement
     context = undefined
@@ -414,7 +417,7 @@ export function openDeposit(
       // A cached Back can commit before this sheet's popstate listener sees it.
       requestAnimationFrame(() => {
         if (location.href !== destination) return
-        if (historyReturn === destination) sheet.close()
+        if (historyReturn === destination) sheet.close(undefined, "opener")
         else sheet.dispose()
       })
     },

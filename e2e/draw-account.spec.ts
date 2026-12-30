@@ -659,6 +659,201 @@ for (const entry of ["Profile", "the menu"])
     }
   })
 
+const depositSheet = (page: Page) => page.getByRole("dialog", { name: "Add SOL", exact: true })
+
+async function openDepositFromAccount(page: Page) {
+  await account(page).click()
+  await page.getByRole("menuitem", { name: "Add SOL" }).click()
+  await expect(depositSheet(page)).toBeVisible()
+}
+
+for (const entry of ["/", "/market", "/coins/10", "/profile"]) {
+  test(`deposit handoff from ${entry}: the first available draw works once`, async ({ page }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    await page.goto(entry + "?lang=en")
+    await expect(account(page)).toBeVisible()
+    await expect(fee(page, entry)).toHaveText(/^≈0\.\d+ SOL$/)
+
+    const balance = Promise.withResolvers<void>()
+    const reads = control.asked.getBalance ?? 0
+    control.waitForBalance = balance.promise
+    try {
+      if (entry === "/") await panel(page).click()
+      else await drawLink(page).click()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(reads)
+      await page.evaluate(() => document.fonts.ready.then(() => {}))
+      // Check the button's layout before deposit and through both labels.
+      const drawPosition = () =>
+        panel(page).evaluate((button: HTMLButtonElement) => ({
+          left: button.offsetLeft,
+          top: button.offsetTop,
+          width: button.offsetWidth,
+          height: button.offsetHeight,
+        }))
+      const before = await drawPosition()
+
+      await openDepositFromAccount(page)
+      await depositSheet(page).getByRole("button", { name: "Back to page" }).click()
+      await expect(depositSheet(page)).toHaveCount(0)
+      expect.soft(await panel(page).textContent()).toBe("Checking…")
+      expect.soft(await panel(page).getAttribute("aria-disabled")).toBe("true")
+      expect(await drawPosition()).toEqual(before)
+      await panel(page).press("Enter")
+      expect(control.quoted).toHaveLength(0)
+
+      balance.resolve()
+      await expect(panel(page)).toHaveText("Draw now")
+      await expect(panel(page)).toBeEnabled()
+      expect(await drawPosition()).toEqual(before)
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      await panel(page).click()
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      balance.resolve()
+    }
+  })
+}
+
+for (const [entry, dismiss] of [
+  ["/market", "Close"],
+  ["/coins/10", "Escape"],
+  ["/profile", "Back to page"],
+  ["/profile", "Browser Back"],
+] as const) {
+  test(`deposit handoff from ${entry}: the open sheet keeps its recipient and focus until ${dismiss}`, async ({
+    page,
+  }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    const resume = await holdGacha(page)
+    const sheet = depositSheet(page)
+    try {
+      await page.goto(entry + "?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, entry)).toHaveText(/^≈0\.\d+ SOL$/)
+      await drawLink(page).click({ noWaitAfter: true })
+      if (entry === "/profile") {
+        await page.locator("#p-wallet").getByRole("button", { name: "Add SOL" }).click()
+        await expect(sheet).toBeVisible()
+      } else await openDepositFromAccount(page)
+      const details = sheet.getByText("Show full address", { exact: true })
+      await details.press("Enter")
+      await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
+      await expect(details).toBeFocused()
+
+      resume()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+      await expect(sheet.getByText("Solana Devnet")).toBeVisible({ timeout: 1_500 })
+      await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
+      await expect(details).toBeFocused()
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("1 SOL")
+      await sheet.getByRole("button", { name: "Check balance" }).press("Enter")
+      await expect(
+        sheet.getByRole("status").filter({ hasText: "No balance increase yet" }),
+      ).toBeVisible()
+
+      if (dismiss === "Browser Back") {
+        await page.goBack()
+        await expect(page).toHaveURL(entry + "?lang=en")
+      } else if (dismiss === "Escape") await page.keyboard.press("Escape")
+      else await sheet.getByRole("button", { name: dismiss, exact: true }).press("Enter")
+      await expect(sheet).toHaveCount(0)
+      if (dismiss === "Browser Back") {
+        const from = page.locator("#p-wallet").getByRole("button", { name: "Add SOL" })
+        await expect(page.locator(":focus").and(from.or(account(page)))).toHaveCount(1)
+      } else await expect(account(page)).toBeFocused()
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      resume()
+    }
+  })
+}
+
+for (const change of ["wallet changed", "wallet still loading"] as const) {
+  test(`deposit handoff: hide the old recipient when the ${change}`, async ({ page }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    const resume = await holdGacha(page)
+    const sheet = depositSheet(page)
+    try {
+      await page.goto("/market?lang=en")
+      await expect(account(page)).toBeVisible()
+      await expect(fee(page, "/market")).toHaveText(/^≈0\.\d+ SOL$/)
+      await drawLink(page).click({ noWaitAfter: true })
+      await openDepositFromAccount(page)
+      await sheet.getByText("Show full address", { exact: true }).press("Enter")
+      await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
+      if (change === "wallet changed") await changeWallet(page, changedWallet)
+      else {
+        await setLoading(page, true)
+        await changeWallet(page, bob)
+        await expect(page.locator("html")).toHaveAttribute("data-session", "unknown")
+      }
+      resume()
+      await expect(page).toHaveURL("/?lang=en")
+      await expect(sheet.getByText(alice.address, { exact: true })).toHaveCount(0)
+      const check = sheet.getByRole("button", { name: "Check again", exact: true })
+      await expect(check).toBeVisible({ timeout: 1_500 })
+      if (change === "wallet still loading") {
+        await check.press("Enter")
+        await expect(sheet.getByText("Show full address", { exact: true })).toHaveCount(0)
+        await changeWallet(page, alice)
+        await setLoading(page, false)
+      }
+      await check.press("Enter")
+      await sheet.getByText("Show full address", { exact: true }).press("Enter")
+      await expect(
+        sheet.getByText(change === "wallet changed" ? changedWallet.address : alice.address, {
+          exact: true,
+        }),
+      ).toBeVisible()
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      resume()
+    }
+  })
+}
+
+test("deposit handoff: the first Draw on the Market opening screen from a 404 works once", async ({
+  page,
+}) => {
+  const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+  const calls = await installSession(page, alice, null)
+  const showMarket = await holdPayload(page, "/market")
+  try {
+    const response = await page.goto("/no-such-page?lang=en")
+    expect(response?.status()).toBe(404)
+    await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible()
+    await expect(account(page)).toBeVisible()
+    await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+    const opening = page.locator('[data-route-skeleton="/market"]')
+    await expect(opening).toBeVisible()
+    await expect(page).toHaveURL("/no-such-page?lang=en")
+    await opening.locator("a[data-free-draw]").click()
+    await expect(page).toHaveURL("/?lang=en")
+    await expect
+      .poll(() => calls.signatures, { timeout: 5_000 })
+      .toEqual([{ address: alice.address }])
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    expect(control.quoted).toEqual([BigInt(price)])
+    expect(chain.calls.sent).toBe(0)
+  } finally {
+    showMarket()
+  }
+})
+
 for (const [name, selector] of [
   ["the logo", ".brand"],
   ["the Gacha menu", '#main-navigation a[data-locale-path="/"]'],

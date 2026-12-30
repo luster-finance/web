@@ -667,6 +667,120 @@ async function openDepositFromAccount(page: Page) {
   await expect(depositSheet(page)).toBeVisible()
 }
 
+for (const [width, height] of [
+  [1440, 960],
+  [1440, 900],
+  [390, 664],
+]) {
+  test(`deposit handoff: Gacha stays in place at ${width}×${height}`, async ({
+    page,
+    browserName,
+  }, info) => {
+    test.skip(browserName !== "chromium", "Replays the Chromium pointer path")
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    await page.goto("/?lang=en")
+    const button = panel(page)
+    await expect(account(page)).toBeVisible()
+    await expect(button).toBeEnabled()
+    await expect(fee(page, "/")).toHaveText(/^≈0\.\d+ SOL$/)
+    await page.evaluate(() => document.fonts.ready.then(() => {}))
+
+    const measure = () =>
+      button.evaluate((draw) => {
+        const { x, y, width, height } = draw.getBoundingClientRect()
+        return {
+          viewportWidth: document.documentElement.clientWidth,
+          documentWidth: document.documentElement.scrollWidth,
+          scrollX,
+          draw: { x, y, width, height },
+        }
+      })
+    const before = await measure()
+    const center = {
+      x: before.draw.x + before.draw.width / 2,
+      y: before.draw.y + before.draw.height / 2,
+    }
+    const samples = [{ phase: "before", ...before }]
+    const record = async (phase: string) => {
+      const geometry = await measure()
+      samples.push({ phase, ...geometry })
+      expect.soft(geometry.documentWidth, phase).toEqual(geometry.viewportWidth)
+      expect.soft(geometry.scrollX, phase).toBe(0)
+      expect.soft(geometry.draw, phase).toEqual(before.draw)
+    }
+    const clickAt = async (control: Locator) => {
+      await expect(control).toBeVisible()
+      const rect = (await control.boundingBox())!
+      await page.mouse.click(rect.x + rect.width / 2, rect.y + rect.height / 2)
+    }
+    const settleStage = () =>
+      page
+        .locator("#m-stage")
+        .evaluate((stage) =>
+          Promise.allSettled(
+            stage.getAnimations({ subtree: true }).map((motion) => motion.finished),
+          ),
+        )
+
+    const balance = Promise.withResolvers<void>()
+    const reads = control.asked.getBalance ?? 0
+    control.waitForBalance = balance.promise
+    try {
+      await page.mouse.click(center.x, center.y)
+      await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(reads)
+      await expect(action(page)).toHaveAttribute("data-purchase-step", "preparing")
+      await settleStage()
+      await record("preparing")
+
+      await clickAt(account(page))
+      const addSol = page.getByRole("menuitem", { name: "Add SOL", exact: true })
+      await addSol.evaluate((row) =>
+        Promise.allSettled(
+          row
+            .closest("#site-menu-panel")!
+            .getAnimations()
+            .map((motion) => motion.finished),
+        ),
+      )
+      await clickAt(addSol)
+      await expect(depositSheet(page)).toBeVisible()
+      await record("deposit open")
+      await page.keyboard.press("Escape")
+      await expect(depositSheet(page)).toHaveCount(0)
+      await expect(account(page)).toBeFocused()
+      await expect(button).toHaveText("Checking…")
+      await expect(button).toBeDisabled()
+      await record("checking after Escape")
+
+      await page.mouse.move(center.x, center.y)
+      await page.mouse.down()
+      balance.resolve()
+      await expect(button).toHaveText("Draw now")
+      await expect(button).toBeEnabled()
+      await page.mouse.up()
+      await settleStage()
+      await record("ready")
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+
+      await page.mouse.click(center.x, center.y)
+      await expect.poll(() => calls.signatures).toEqual([{ address: alice.address }])
+      expect(control.quoted).toEqual([BigInt(price)])
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      balance.resolve()
+      await info.attach("pointer and viewport geometry", {
+        body: JSON.stringify({ center, samples }, null, 2),
+        contentType: "application/json",
+      })
+    }
+  })
+}
+
 for (const entry of ["/", "/market", "/coins/10", "/profile"]) {
   test(`deposit handoff from ${entry}: the first available draw works once`, async ({ page }) => {
     const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })

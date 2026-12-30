@@ -501,10 +501,15 @@ const messages = {
   "Your coins": ["保有コイン", "我的硬币", "내 코인"],
   "Your pulls": ["抽選履歴", "我的抽取", "내 추첨"],
   "Sign in": ["ログイン", "登录", "로그인"],
-  "SIGN IN": ["サインイン", "登录", "로그인"],
   "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
   "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
-  "Sign out": ["サインアウト", "退出", "로그아웃"],
+  "Sign out": ["ログアウト", "退出", "로그아웃"],
+  "Sign in to Luster": ["Lusterにログイン", "Sign in to Luster", "Sign in to Luster"],
+  "Devnet demo. Test tokens only.": [
+    "Devnetデモ。テスト用トークンのみ。",
+    "Devnet demo. Test tokens only.",
+    "Devnet demo. Test tokens only.",
+  ],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
     "登录查看你的硬币",

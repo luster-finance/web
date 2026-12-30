@@ -25,7 +25,7 @@ async function headerSample(page: Page, member = true) {
       })
     }
     await page.goto("/market?lang=en&signer=injected")
-    if (member) await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    if (member) await page.getByRole("button", { name: "Sign in", exact: true }).click()
   }
   const account = page.getByRole("button", { name: "Account", exact: true })
   const menu = page.getByRole("button", { name: "Menu", exact: true })
@@ -152,7 +152,7 @@ test("390px guest and member retain the combined menu, its order and Add SOL ret
   await page.setViewportSize({ width: 390, height: 844 })
   const { menu } = await headerSample(page, false)
   const panel = page.getByRole("menu", { name: "Menu", exact: true })
-  await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
   await menu.tap()
   await expect(panel.getByRole("menuitem")).toHaveCount(5)
   await page.keyboard.press("Escape")

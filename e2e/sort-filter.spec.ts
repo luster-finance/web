@@ -682,7 +682,7 @@ test("the next document holds the account rectangle while waiting for auth", asy
     !(await page.evaluate(() => "onpagereveal" in window)),
     "Native route motion unavailable",
   )
-  const signIn = page.getByRole("banner").getByRole("button", { name: "SIGN IN", exact: true })
+  const signIn = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true })
   await expect(signIn).toBeEnabled()
   const before = await signIn.evaluate((button) => ({
     height: button.getBoundingClientRect().height,

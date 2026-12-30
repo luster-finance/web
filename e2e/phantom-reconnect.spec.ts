@@ -21,7 +21,7 @@ async function open(page: Page, baseURL: string | undefined, name?: string) {
   return { asked, control, service }
 }
 async function chooseWallet(page: Page, name = "Phantom") {
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await pickWallet(page, name)
 }
 async function pickWallet(page: Page, name = "Phantom") {
@@ -52,7 +52,7 @@ async function expectSignedIn(page: Page, asked: string[]) {
   await page.keyboard.press("Escape")
   await page.getByRole("link", { name: "Profile" }).first().click()
   await expect(page).toHaveURL(/\/profile/)
-  await expect(page.getByRole("button", { name: "SIGN IN", exact: true })).toHaveCount(0)
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toHaveCount(0)
   await page.goBack()
   await draw(page).click()
   await expect.poll(() => asked.at(-1)).toBe("signTransaction")
@@ -303,7 +303,7 @@ test.describe("Phantom's in-app browser", () => {
     await expect.poll(() => asked.at(-1)).toBe("signMessage for devnet")
     await modal(page).getByRole("button", { name: "close modal" }).click()
     await expect(modal(page)).toHaveCount(0)
-    await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+    await page.getByRole("button", { name: "Sign in", exact: true }).click()
     await expect(modal(page)).toBeVisible()
     await page.evaluate(() => {
       window.phantomTest.sign = "approve"
@@ -426,7 +426,7 @@ test("a draw declined in Solflare keeps the usual notice and the connection", as
 
 test("email signs in without asking a wallet", async ({ page, baseURL }) => {
   const { asked } = await open(page, baseURL)
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await modal(page).locator("input[type=email]").fill("buyer@example.com")
   await page.keyboard.press("Enter")
   await modal(page).locator("input[name=code-0]").click()

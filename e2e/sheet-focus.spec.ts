@@ -800,7 +800,7 @@ test("design review the menu returns focus after language change and sign-out", 
   await expect(page.getByRole("button", { name: "メニュー", exact: true })).toBeFocused()
 
   await page.locator(".account-trigger").click()
-  await page.getByRole("menuitem", { name: "サインアウト", exact: true }).click()
+  await page.getByRole("menuitem", { name: "ログアウト", exact: true }).click()
   await expect(page.locator(".account-trigger")).toHaveCount(0)
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(page.locator(".account .sign-in")).toBeFocused()

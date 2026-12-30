@@ -16,7 +16,8 @@ import { injectWallet } from "./wallet"
 
 test("keyboard focus moves from sign in to the language menu and back", async ({ page }) => {
   await page.goto("/?lang=en")
-  const signIn = page.getByRole("button", { name: "SIGN IN", exact: true })
+  const signIn = page.getByRole("banner").getByRole("button", { name: "Sign in", exact: true })
+  await expect(signIn).toHaveJSProperty("innerText", "Sign in", { timeout: 5000 })
   const menu = page.getByRole("button", { name: "Menu", exact: true })
   await expect(menu).toBeEnabled()
   await expect(menu).toHaveCSS("background-color", "rgba(0, 0, 0, 0)")

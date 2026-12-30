@@ -19,7 +19,7 @@ import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
-import type { Inventory } from "../v3/types"
+import type { Events, Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
@@ -53,9 +53,9 @@ import {
 } from "./pack-reveal"
 import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
-import { purchaseSource } from "./purchase-source"
+import { purchaseSource, savedPurchases } from "./purchase-source"
 import { clearPurchaseToast } from "./purchase-toast"
-import { settlements } from "./recent-draws"
+import { isSettlement, recentDraws } from "./recent-draws"
 import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -219,8 +219,26 @@ export default function market(signal: AbortSignal) {
   if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
   if (known) paint()
-  const recent = latestPulls()
-  if (recent) pulls.show(settlements(recent).slice(0, 8))
+  let recentEvents = latestPulls()?.items
+  let recentFailed = false
+  let shownRecent: RecentDraw[] | undefined
+  let recentDelivery: SavedPurchase | undefined
+  let shownTicket: string | undefined
+  let stopHoldingForSession = false
+  const recentSessionTimeout = setTimeout(() => {
+    stopHoldingForSession = true
+    paintRecent()
+  }, 12_000)
+  const offRecentSession = onSession(paintRecent)
+  window.addEventListener("storage", paintRecent, { signal })
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(recentSessionTimeout)
+      offRecentSession()
+    },
+    { once: true },
+  )
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
 
@@ -280,17 +298,66 @@ export default function market(signal: AbortSignal) {
   async function loadRecent() {
     const current = recentLoad()
     try {
-      const draws: RecentDraw[] = []
-      for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
+      const answers: Events["items"] = []
+      let draws = 0
+      const owner = walletScope()
+      const saved = owner ? savedPurchases(owner.address) : undefined
+      const open = saved?.open
+      let lookingForRequest = open && !saved?.results.some(({ ticket }) => ticket === open.ticket)
+      for (
+        let page = 1, pages = 1;
+        page <= Math.min(pages, 3) && (draws < 8 || lookingForRequest);
+        page++
+      ) {
         const batch = await events({ page, limit: 50 })
         if (signal.aborted || !current()) return
         pages = batch.pages
-        draws.push(...settlements(batch))
+        answers.push(...batch.items)
+        draws += batch.items.filter(isSettlement).length
+        if (lookingForRequest && batch.items.some(({ signature }) => signature === open?.signature))
+          lookingForRequest = false
       }
-      if (current()) pulls.show(draws.slice(0, 8))
+      if (!current()) return
+      recentEvents = answers
+      recentFailed = false
+      paintRecent()
     } catch {
-      if (!signal.aborted && current()) pulls.note("Recent pulls unavailable.")
+      if (signal.aborted || !current()) return
+      recentFailed = true
+      paintRecent()
     }
+  }
+
+  function paintRecent() {
+    if (signal.aborted || (!session().ready && !stopHoldingForSession)) return
+    if (!recentEvents) {
+      if (recentFailed) pulls.note("Recent pulls unavailable.")
+      return
+    }
+    const owner = walletScope()
+    const saved = owner ? savedPurchases(owner.address) : undefined
+    const open = saved?.open
+    const unseen = open && open.ticket !== shownTicket
+    const knownResult = unseen
+      ? (saved?.results.find(({ ticket }) => ticket === open.ticket) ??
+        (recentDelivery?.ticket === open.ticket ? recentDelivery : undefined))
+      : undefined
+    const visible = recentDraws(
+      recentEvents,
+      shownRecent ?? [],
+      unseen ? [{ request: open.signature, result: knownResult?.signature }] : [],
+    )
+    if (
+      shownRecent?.length === visible.length &&
+      shownRecent.every(({ signature }, i) => signature === visible[i]?.signature)
+    )
+      return
+    // The moving row keeps old cards until they scroll off. A result known to
+    // be unseen must leave at once if it was drawn before the wallet restored.
+    if (knownResult && shownRecent?.some(({ signature }) => signature === knownResult.signature))
+      pulls.show([])
+    shownRecent = visible
+    pulls.show(visible)
   }
 
   // --- The purchase belongs to the current buyer and wallet.
@@ -694,6 +761,7 @@ export default function market(signal: AbortSignal) {
       hidden: () => document.hidden,
       onChange(next) {
         if (!active()) return
+        queueMicrotask(paintRecent)
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
@@ -848,7 +916,9 @@ export default function market(signal: AbortSignal) {
           if (state) show(state, { unseen: entry.ready })
         },
         () => {
+          shownTicket = entry.id
           entry.seen?.()
+          paintRecent()
           if (pending === entry) {
             pending = undefined
             paintPending()
@@ -953,6 +1023,8 @@ export default function market(signal: AbortSignal) {
 
     function deliver(result: SavedPurchase, seen: () => void) {
       if (!active()) return
+      recentDelivery = result
+      paintRecent()
       forgetDraw()
       if (result.ticket === openedElsewhere) return
       const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))

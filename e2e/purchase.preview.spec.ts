@@ -1286,7 +1286,7 @@ for (const [balance, opens] of [
     expect(await signatures()).toBe(opens ? "0" : "1")
     if (!opens) return
     await expect(sheet).toContainText(
-      `You need ${balance === "short" ? "0.000000001 SOL" : "0.0035 SOL"} more to draw.`,
+      `You need ${balance === "short" ? "<0.0001 SOL" : "0.0035 SOL"} more to draw.`,
     )
     await expect(button).toHaveText("Draw now")
     for (const width of [360, 390, 1440]) {

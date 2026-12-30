@@ -764,7 +764,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 
 .deposit-body {display:grid;gap:12px}
 .deposit-body p,.deposit-footer p {margin:0}
-.deposit-requirement {min-block-size:1.5em;padding-inline-start:10px;border-inline-start:2px solid var(--outline)}
+.deposit-requirement {min-block-size:3em;padding-inline-start:10px;border-inline-start:2px solid var(--outline)}
 .deposit-recipient,.deposit-method {min-width:0;padding:12px;border:1px solid var(--outline);border-radius:var(--r-lg);background:var(--surface)}
 .deposit-chain {float:inline-end;padding:4px 8px;border:1px solid var(--outline);border-radius:var(--r-md);background:var(--neutral);font-size:12px;text-align:end}
 .deposit-short {display:block;margin-block:3px}

@@ -170,7 +170,7 @@ jobs:
             tests: |
               bunx playwright test purchase.preview.spec.ts result-draw-cost.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
-              bunx playwright test add-sol.preview.spec.ts --project=desktop-chromium --project=mobile-webkit
+              bunx playwright test add-sol.preview.spec.ts add-sol-phase2.preview.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: draw from another page
             server: draw-account
             browsers: chromium webkit

@@ -958,10 +958,12 @@ for (const [entry, dismiss] of [
       resume()
       await expect(page).toHaveURL("/?lang=en")
       await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
-      await expect(sheet.getByText("Solana Devnet")).toBeVisible({ timeout: 1_500 })
+      await expect(sheet.locator(".deposit-chain")).toContainText("Solana Devnet", {
+        timeout: 1_500,
+      })
       await expect(sheet.getByText(alice.address, { exact: true })).toBeVisible()
       await expect(details).toBeFocused()
-      await expect(sheet.locator(".deposit-balance b")).toHaveText("1 SOL")
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("1.0000 SOL")
       await sheet.getByRole("button", { name: "Check balance" }).press("Enter")
       await expect(
         sheet.getByRole("status").filter({ hasText: "No balance increase yet" }),
@@ -1048,7 +1050,7 @@ test("deposit handoff: keep the connected external wallet's guidance on arrival 
   }
   const resume = await holdGacha(page)
   const sheet = depositSheet(page)
-  const guidance = sheet.getByText("You can’t add SOL from this screen with an external wallet.")
+  const guidance = sheet.getByText("The network selected in your wallet is unconfirmed.")
   try {
     await page.goto("/market?lang=en&signer=injected")
     await signIn(page).click()
@@ -1065,6 +1067,7 @@ test("deposit handoff: keep the connected external wallet's guidance on arrival 
     expect(await sameDocument()).toBe(true)
     await expect(guidance).toBeVisible({ timeout: 2_000 })
     await expect(back).toBeFocused()
+    await expect(sheet.getByRole("button", { name: "Check balance" })).toBeVisible()
     await expect(sheet.getByRole("button", { name: "Check again" })).toHaveCount(0)
     await expect(sheet.getByText("Show full address")).toHaveCount(0)
     expect(control.quoted).toHaveLength(0)
@@ -1104,9 +1107,9 @@ test("deposit handoff: check again for an authenticated external wallet without 
     await expect(checkAgain).toBeVisible()
     await checkAgain.press("Enter")
     await expect(
-      sheet.getByText("You can’t add SOL from this screen with an external wallet."),
+      sheet.getByText("The network selected in your wallet is unconfirmed."),
     ).toBeVisible({ timeout: 2_000 })
-    await expect(sheet.getByRole("button", { name: "Back to page" })).toBeFocused()
+    await expect(sheet.getByRole("button", { name: "Check balance" })).toBeFocused()
     await expect(sheet.getByText("Show full address")).toHaveCount(0)
     expect(control.quoted).toHaveLength(0)
     expect(calls.signatures).toHaveLength(0)
@@ -1171,7 +1174,7 @@ for (const direction of ["Back", "Forward"] as const) {
         release.resolve()
         await expect(page).toHaveURL(gacha)
         await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
-        await expect(sheet.getByText("Solana Devnet")).toBeVisible()
+        await expect(sheet.locator(".deposit-chain")).toContainText("Solana Devnet")
         await page.goBack({ waitUntil: "commit" })
         await expect(page).toHaveURL("/market?lang=en")
       } else {

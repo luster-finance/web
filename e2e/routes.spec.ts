@@ -1095,6 +1095,39 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator(".prizes")).not.toContainText("1/3")
 })
 
+test.describe("Gacha retry on touch screens", () => {
+  test.use({ viewport: { width: 360, height: 844 }, isMobile: true, hasTouch: true })
+
+  test("tapping below the visible Retry label re-reads the pool once", async ({
+    page,
+    baseURL,
+  }) => {
+    const pool = new URL("/api/v3/inventory?page=1&limit=1&status=all", baseURL)
+    let reads = 0
+    await page.route(pool.href, (route) => {
+      reads++
+      return route.fulfill({ status: 503, json: { error: "Unavailable" } })
+    })
+
+    await page.goto("/?lang=ja")
+    const retry = page.getByRole("button", { name: "再試行", exact: true })
+    await retry.scrollIntoViewIfNeeded()
+    const button = (await retry.elementHandle())!
+    const box = (await button.boundingBox())!
+    const point = { x: box.x + box.width / 2, y: box.y + box.height + 12 }
+    const hit = await button.evaluate((element, { x, y }) => {
+      return document.elementFromPoint(x, y) === element
+    }, point)
+    expect(hit).toBe(true)
+
+    const readsBeforeTap = reads
+    await page.touchscreen.tap(point.x, point.y)
+    await expect.poll(() => button.evaluate((element) => element.isConnected)).toBe(false)
+    await expect(retry).toBeVisible()
+    expect(reads - readsBeforeTap).toBe(1)
+  })
+})
+
 test("changing Market to English keeps the draw in English", async ({ page }) => {
   await answerRent(page)
   let allowScripts!: () => void

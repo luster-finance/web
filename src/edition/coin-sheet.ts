@@ -129,7 +129,7 @@ export function openCoin(
                   ? a.owner
                     ? addressLink(a.owner)
                     : holder(detail).text
-                  : "Ownership unavailable"
+                  : h("span", { className: "holder-unavailable" }, "Ownership unavailable")
                 : sk("0000…0000"),
             ),
             tile("Asset", a ? (a.id ? addressLink(a.id) : "—") : sk("0000…0000")),

@@ -1209,6 +1209,62 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
+  test("only the configured public testnet cron reports compatibility and keeps the RPC attempts", async () => {
+    const sqlite = indexed()
+    const database = { INDEX_DB: d1FromSqlite(sqlite), V3_PROGRAM_ID: config.programId }
+    const cron = "* * * * *"
+    const scheduled = { cron, publicTestnetCrons: [cron] }
+    const legacy = "https://primary.example/rpc?fixture=legacy"
+    const fallback = "https://fixture.quiknode.pro"
+    const token = "fixture-token"
+    const urls = `${legacy},${fallback}/${token}`
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const request = spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 503 }),
+    )
+    const attempt = (env: IndexEnv, trigger?: typeof scheduled) =>
+      indexRun(env, { scheduled: trigger }).catch((error: Error) => error.message)
+    const requests = () =>
+      request.mock.calls.map(([url, init]) => [
+        url,
+        new Headers(init?.headers).get("x-token"),
+        init?.redirect,
+      ])
+    try {
+      await attempt({ ...database, V3_RPC_URLS: urls })
+      await attempt({ ...database, V3_RPC_URLS: urls }, { cron, publicTestnetCrons: [] })
+      await attempt({ ...database, V3_RPC_URLS: urls }, { ...scheduled, cron: "unconfigured" })
+      expect(info.mock.calls).toEqual([])
+
+      request.mockClear()
+      const baseline = await attempt({ ...database, V3_RPC_URLS: urls })
+      expect(baseline).toBe("Endpoint 1: RPC HTTP 503; Endpoint 2: RPC HTTP 503")
+      const original = requests()
+      expect(original).toEqual([
+        [legacy, null, "error"],
+        [`${fallback}/`, token, "error"],
+      ])
+
+      request.mockClear()
+      expect(await attempt({ ...database, V3_RPC_URLS: urls }, scheduled)).toBe(baseline)
+      expect(requests()).toEqual(original)
+
+      await attempt({ ...database, V3_RPC_URLS: fallback }, scheduled)
+      request.mockClear()
+      await attempt(database, scheduled)
+      expect(request.mock.calls).toEqual([])
+      expect(info.mock.calls).toEqual([
+        [{ rpcConfigCompatibility: "いいえ" }],
+        [{ rpcConfigCompatibility: "はい" }],
+        [{ rpcConfigCompatibility: "未評価" }],
+      ])
+    } finally {
+      info.mockRestore()
+      request.mockRestore()
+      sqlite.close()
+    }
+  })
+
   test(
     "adjacent requests share a snapshot and the next update runs when due",
     withIndexApi(async ({ post, chain }) => {

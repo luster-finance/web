@@ -11,6 +11,7 @@ import {
   runIndex,
   SIZE,
 } from "./indexer.ts"
+import { rpcConfigCompatibility } from "./rpc-config"
 import type { IndexDb, IndexEnv, IndexContext, Statement, IndexRow } from "./types"
 
 const STALE_MS = 15_000
@@ -23,7 +24,7 @@ const MAX_LIMIT = 50
 // endpoints limit the requests of an address, and buyers' browsers need them to check the block value of a draw.
 export const v3Config = (env: IndexEnv) => ({
   programId: env.V3_PROGRAM_ID || clusters.devnet.programId,
-  rpc: env.V3_RPC_URLS ?? "",
+  rpc: env.V3_RPC_URLS,
 })
 
 export class NotFound extends Error {}
@@ -44,12 +45,19 @@ function metadataFetcher(env: IndexEnv) {
   }
 }
 
-export function indexRun(env: IndexEnv, options: Partial<Parameters<typeof runIndex>[0]> = {}) {
+type IndexRunOptions = Partial<Parameters<typeof runIndex>[0]> & {
+  scheduled?: { cron: string; publicTestnetCrons: readonly string[] }
+}
+
+export function indexRun(env: IndexEnv, { scheduled, ...options }: IndexRunOptions = {}) {
   if (!env.INDEX_DB) throw new Error("INDEX_DB is not bound")
+  const config = v3Config(env)
+  if (scheduled?.publicTestnetCrons.includes(scheduled.cron))
+    console.info({ rpcConfigCompatibility: rpcConfigCompatibility(config.rpc) })
   return runIndex({
     db: env.INDEX_DB,
-    rpc: rpcClient(v3Config(env).rpc),
-    config: v3Config(env),
+    rpc: rpcClient(config.rpc ?? ""),
+    config,
     fetchMetadata: metadataFetcher(env),
     ...options,
   })

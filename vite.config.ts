@@ -15,7 +15,35 @@ const samplePurchases = {
   find: /^(?:\.{1,2}\/)+purchase-source$/,
   replacement: fileURLToPath(new URL("./scripts/pr-preview/purchase-source.ts", import.meta.url)),
 }
-export default defineConfig(({ mode }) => ({
+function workerPlugins(mode: string, building: boolean) {
+  let publicTestnetCrons: readonly string[] = []
+  return [
+    cloudflare({
+      configPath: mode === "pr-preview" ? "wrangler.pr-preview.jsonc" : undefined,
+      viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
+      config(config) {
+        if (
+          building &&
+          mode === "production" &&
+          config.name === "luster-testnet" &&
+          config.workers_dev === false &&
+          config.preview_urls === false
+        )
+          publicTestnetCrons = config.triggers.crons ?? []
+        return {}
+      },
+    }),
+    {
+      name: "public-testnet-crons",
+      configEnvironment(name: string) {
+        if (name === "rsc")
+          return { define: { PUBLIC_TESTNET_CRONS: JSON.stringify(publicTestnetCrons) } }
+      },
+    },
+  ]
+}
+
+export default defineConfig(({ command, mode }) => ({
   resolve: {
     alias:
       mode === "pr-preview"
@@ -66,9 +94,6 @@ export default defineConfig(({ mode }) => ({
     clientErrorMaps(release),
     vinextRouteCommit(),
     vinext({ react: { compiler: true } }),
-    cloudflare({
-      configPath: mode === "pr-preview" ? "wrangler.pr-preview.jsonc" : undefined,
-      viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
-    }),
+    ...workerPlugins(mode, command === "build"),
   ],
 }))

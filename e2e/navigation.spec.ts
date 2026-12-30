@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs"
 import { expect, type Locator, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
-import notFoundDisplay from "../src/edition/not-found-display.json"
+import notFoundDisplay from "../src/edition/not-found-display.json" with { type: "json" }
 import { serve } from "./draw-chain"
 import { useTestWallet } from "./read-only-wallet"
 import { answerRent } from "./rent"

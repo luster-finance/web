@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 
-import notFoundDisplay from "../src/edition/not-found-display.json"
+import notFoundDisplay from "../src/edition/not-found-display.json" with { type: "json" }
 import { markDocument } from "./same-document"
 import { openLanguageMenu, openMenu } from "./site-menu"
 import { test } from "./test"

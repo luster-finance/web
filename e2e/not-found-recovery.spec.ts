@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test"
 
-import notFoundDisplay from "../src/edition/not-found-display.json"
+import notFoundDisplay from "../src/edition/not-found-display.json" with { type: "json" }
 import { test } from "./test"
 
 test("readers can open Market from the 404 page after reading its heading", async ({

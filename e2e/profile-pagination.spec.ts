@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test"
 
 import { clusters } from "../src/clusters"
-import pageNumber from "../src/edition/profile-pagination-label.json"
+import pageNumber from "../src/edition/profile-pagination-label.json" with { type: "json" }
 import { useTestWallet } from "./read-only-wallet"
 import { test } from "./test"
 

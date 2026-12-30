@@ -6,7 +6,7 @@ import { Keypair } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
 import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
-import notFoundDisplay from "../src/edition/not-found-display.json"
+import notFoundDisplay from "../src/edition/not-found-display.json" with { type: "json" }
 import { drawPrice } from "../src/gacha/draw-price"
 import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"

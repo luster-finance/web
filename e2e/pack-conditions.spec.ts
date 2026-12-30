@@ -99,3 +99,87 @@ test("a finalized coin result is still available after the returning notice", as
   console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
   expect([signed.length, chain.calls.sent]).toEqual([1, 1])
 })
+
+async function stallOpening(page: Page) {
+  const release = Promise.withResolvers<void>()
+  const opened = Promise.withResolvers<void>()
+  const answered = Promise.withResolvers<void>()
+  await page.route("**/_next/static/chunks/*.js", async (route) => {
+    const response = await route.fetch()
+    const code = await response.text()
+    if (code.includes("Open your pack") && code.includes("openingId")) {
+      opened.resolve()
+      await release.promise
+      await route.fulfill({ response })
+      answered.resolve()
+      return
+    }
+    await route.fulfill({ response })
+  })
+  return { release: release.resolve, opened: opened.promise, answered: answered.promise }
+}
+
+test("a stalled opening download still lets the buyer see and close the result", async ({
+  page,
+}) => {
+  const { chain, signed } = await serve(page)
+  const download = await stallOpening(page)
+  try {
+    await page.clock.install()
+    await connect(page)
+    await draw(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    await download.opened
+    await chain.settle()
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+    await page.clock.fastForward(15_000)
+    console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+    await expect(result(page)).toBeVisible({ timeout: 1_000 })
+    download.release()
+    await download.answered
+    await page.clock.runFor(500)
+    await expect(pack(page)).toHaveCount(0)
+    await page
+      .getByRole("dialog", { name: /./ })
+      .getByRole("button", { name: "Close", exact: true })
+      .click()
+    await expect(result(page)).toHaveCount(0)
+    expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+  } finally {
+    download.release()
+  }
+})
+
+test("a stalled opening download gives a waiting buyer a way to close and see the coin later", async ({
+  page,
+}) => {
+  const { chain, signed } = await serve(page)
+  const download = await stallOpening(page)
+  try {
+    await page.clock.install()
+    await connect(page)
+    await draw(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    await download.opened
+    await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+    await page.clock.fastForward(15_000)
+    const wait = page.getByText("You can close this and come back later.", { exact: true })
+    console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+    await expect(wait).toBeVisible({ timeout: 1_000 })
+    const waiting = page.getByRole("dialog").filter({ has: wait })
+    download.release()
+    await download.answered
+    await page.clock.runFor(500)
+    await expect(wait).toBeVisible()
+    await waiting.getByRole("button", { name: "Close", exact: true }).click()
+    await expect(waiting).toHaveCount(0)
+    await expect(result(page)).toHaveCount(0)
+    await chain.settle()
+    await notice(page).getByRole("button", { name: "See it" }).click()
+    await pack(page).getByRole("button", { name: "Skip" }).click()
+    await expect(result(page)).toBeVisible()
+    expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+  } finally {
+    download.release()
+  }
+})

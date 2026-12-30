@@ -183,3 +183,75 @@ test("a stalled opening download gives a waiting buyer a way to close and see th
     download.release()
   }
 })
+
+async function closeWaitingPack(page: Page) {
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await page.clock.fastForward(10_100)
+  await pack(page).getByRole("button", { name: "Close", exact: true }).click()
+  await expect(pack(page)).toHaveCount(0)
+}
+
+for (const confirmed of [false, true]) {
+  const when = confirmed ? "records the shown coin" : "shows the coin"
+  test(`pressing Draw now immediately after another tab ${when} never leaves a pack without a result`, async ({
+    page,
+    context,
+  }) => {
+    const { chain, signed } = await serve(page)
+    await page.clock.install()
+    await connect(page)
+    await draw(page).click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    await closeWaitingPack(page)
+    expect(signed).toHaveLength(1)
+    await chain.settle()
+    await expect(notice(page).getByRole("button", { name: "See it" })).toBeVisible()
+    const other = await context.newPage()
+    const followed = await serve(other, chain)
+    await connect(other)
+    await page.evaluate(() => {
+      // Catch even a pack that appears and goes away before the assertion below.
+      const before = document.querySelectorAll("dialog[data-opening-id]").length
+      document.body.dataset.reopenedPacks = String(before)
+      new MutationObserver((mutations) => {
+        for (const mutation of mutations)
+          for (const node of mutation.addedNodes)
+            if (node instanceof Element && node.matches("dialog[data-opening-id]"))
+              document.body.dataset.reopenedPacks = String(
+                Number(document.body.dataset.reopenedPacks) + 1,
+              )
+      }).observe(document.body, { childList: true, subtree: true })
+    })
+    await pack(other).getByRole("button", { name: "Skip" }).click()
+    await expect(result(other)).toBeVisible()
+    if (confirmed) {
+      const key = purchaseKey(chain.wallet.publicKey.toBase58())
+      await expect
+        .poll(() =>
+          other.evaluate((key) => Boolean(JSON.parse(localStorage.getItem(key) ?? "{}").open), key),
+        )
+        .toBe(false)
+    }
+    expect([followed.signed.length, chain.calls.sent]).toEqual([0, 1])
+    // Deliver the press without waiting for the first tab to refresh its purchase state.
+    await draw(page).dispatchEvent("click")
+    await page.clock.runFor(500)
+    const observed = page.locator("body")
+    if (confirmed || (await observed.getAttribute("data-reopened-packs")) === "0") {
+      await expect(observed).toHaveAttribute("data-reopened-packs", "0")
+      await expect(result(page)).toHaveCount(0)
+    } else {
+      await expect(result(page)).toBeVisible()
+    }
+    console.info("mock operations", {
+      firstPress: { signatures: 1, purchases: 1 },
+      secondPress: { signatures: signed.length - 1, purchases: chain.calls.sent - 1 },
+      otherTab: { signatures: followed.signed.length, purchases: 0 },
+    })
+    expect(signed.length - 1).toBeLessThanOrEqual(1)
+    expect(chain.calls.sent - 1).toBeLessThanOrEqual(1)
+    expect(followed.signed).toHaveLength(0)
+    await other.close()
+  })
+}

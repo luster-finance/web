@@ -1096,36 +1096,74 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
 })
 
 test.describe("Gacha retry on touch screens", () => {
-  test.use({ viewport: { width: 360, height: 844 }, isMobile: true, hasTouch: true })
+  test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
 
-  test("tapping below the visible Retry label re-reads the pool once", async ({
-    page,
-    baseURL,
-  }) => {
-    const pool = new URL("/api/v3/inventory?page=1&limit=1&status=all", baseURL)
-    let reads = 0
-    await page.route(pool.href, (route) => {
-      reads++
-      return route.fulfill({ status: 503, json: { error: "Unavailable" } })
+  for (const width of [360, 390]) {
+    test(`tapping the Retry hit area re-reads the pool once at ${width}px`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      const pool = new URL("/api/v3/inventory?page=1&limit=1&status=all", baseURL)
+      let reads = 0
+      await page.route(pool.href, (route) => {
+        if (route.request().method() !== "GET") return route.continue()
+        reads++
+        return route.fulfill({ status: 503, json: { error: "Unavailable" } })
+      })
+
+      try {
+        for (const edge of ["top-left", "bottom-right"]) {
+          await test.step(edge, async () => {
+            await page.goto("/?lang=ja")
+            const retry = page.getByRole("button", { name: "再試行", exact: true })
+            await expect(retry).toBeVisible()
+            const scrollY = await page.evaluate(async () => {
+              await document.fonts.ready
+              return window.scrollY
+            })
+            expect(scrollY).toBe(0)
+            const odds = page.locator(".odds")
+            await expect(odds).toHaveJSProperty("open", false)
+            const box = (await retry.boundingBox())!
+            const right = box.x + box.width
+            const point =
+              edge === "top-left"
+                ? { x: right - 43, y: Math.ceil(box.y - 4) }
+                : { x: right - 1, y: box.y + 39.5 }
+            const directHit = await retry.evaluate(
+              (button, { x, y }) => document.elementFromPoint(x, y) === button,
+              point,
+            )
+            await page.evaluate(() => {
+              document.addEventListener(
+                "click",
+                (event) => {
+                  const target =
+                    event.target instanceof Element ? event.target.closest("button,summary") : null
+                  if (event.isTrusted && target?.matches("#m-fresh button")) {
+                    document.documentElement.dataset.retryTap = "true"
+                  }
+                },
+                { capture: true, once: true },
+              )
+            })
+
+            const readsBeforeTap = reads
+            await page.touchscreen.tap(point.x, point.y)
+            expect(directHit).toBe(true)
+            await expect(page.locator("html")).toHaveAttribute("data-retry-tap", "true", {
+              timeout: 3000,
+            })
+            await expect.poll(() => reads - readsBeforeTap).toBe(1)
+            await expect(odds).toHaveJSProperty("open", false)
+          })
+        }
+      } finally {
+        await page.unroute(pool.href)
+      }
     })
-
-    await page.goto("/?lang=ja")
-    const retry = page.getByRole("button", { name: "再試行", exact: true })
-    await retry.scrollIntoViewIfNeeded()
-    const button = (await retry.elementHandle())!
-    const box = (await button.boundingBox())!
-    const point = { x: box.x + box.width / 2, y: box.y + box.height + 12 }
-    const hit = await button.evaluate((element, { x, y }) => {
-      return document.elementFromPoint(x, y) === element
-    }, point)
-    expect(hit).toBe(true)
-
-    const readsBeforeTap = reads
-    await page.touchscreen.tap(point.x, point.y)
-    await expect.poll(() => button.evaluate((element) => element.isConnected)).toBe(false)
-    await expect(retry).toBeVisible()
-    expect(reads - readsBeforeTap).toBe(1)
-  })
+  }
 })
 
 test("changing Market to English keeps the draw in English", async ({ page }) => {

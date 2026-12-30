@@ -838,9 +838,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .pool .prize-left {line-height:16px}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
-/* Extend Retry into the space below the odds without moving the label or its focus ring. */
+/* Leave space below the odds so touch adjustment picks Retry at the top edge. */
 #m-fresh .link-button {position:relative}
-#m-fresh .link-button::after {content:"";position:absolute;inset:-8px 0 auto auto;width:max(100%,44px);height:44px}
+#m-fresh .link-button::after {content:"";position:absolute;inset:-4px 0 auto auto;width:max(100%,44px);height:44px}
 .machine .action {position:relative}
 /* The cost and button keep their sizes while the purchase state changes. */
 /* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */

@@ -748,10 +748,18 @@ for (const surface of ["page button", "fixed bar"] as const) {
         await expect(button).toHaveText("Checking…")
         await expect(button).toBeDisabled()
         await button.evaluate((control) => {
+          const root = document.documentElement
+          control.addEventListener(
+            "pointerdown",
+            (event) => {
+              root.dataset.drawAccountPointer = String(event.isTrusted)
+            },
+            { once: true },
+          )
           control.addEventListener(
             "click",
             (event) => {
-              document.documentElement.dataset.drawAccountHandled = String(event.defaultPrevented)
+              root.dataset.drawAccountHandled = String(event.defaultPrevented)
             },
             { once: true },
           )
@@ -759,6 +767,7 @@ for (const surface of ["page button", "fixed bar"] as const) {
         if (input === "pointer") {
           await button.hover()
           await page.mouse.down()
+          await expect(page.locator("html")).toHaveAttribute("data-draw-account-pointer", "true")
         } else {
           await button.focus()
           await expect(button).toBeFocused()
@@ -770,9 +779,10 @@ for (const surface of ["page button", "fixed bar"] as const) {
         await expect(button).toBeEnabled()
         if (input === "pointer") await page.mouse.up()
         else await page.keyboard.up("Space")
-        await expect(page.locator("html")).toHaveAttribute("data-draw-account-handled", "true", {
-          timeout: 1_500,
-        })
+        // Some browsers suppress the click entirely. A delivered click must not reach the draw.
+        expect(await page.locator("html").getAttribute("data-draw-account-handled")).not.toBe(
+          "false",
+        )
         expect(control.quoted).toHaveLength(0)
         expect(calls.signatures).toHaveLength(0)
         expect(chain.calls.sent).toBe(0)

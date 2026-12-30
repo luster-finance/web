@@ -1209,6 +1209,120 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
+  test.each([
+    "advanced",
+    "unchanged",
+    "older",
+    "initial write",
+    "no-op",
+    "missing result",
+    "failed result",
+    "write exception",
+    "lease skip",
+    "lease loss",
+    "lease loss after write",
+    "lease loss at release",
+    "outside configured cron",
+  ] as const)("scheduled index write marker: %s", async (scenario) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    const at = 1_000_000
+    const before = scenario === "unchanged" ? at : scenario === "older" ? at + 1 : at - 1
+    if (scenario !== "initial write")
+      sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(before)])
+    const stealLease = () =>
+      sqlite.run("INSERT OR REPLACE INTO v3_meta (key, value) VALUES ('lease', '999999999:other')")
+    if (scenario === "lease skip") stealLease()
+    if (scenario === "lease loss") {
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = async (calls) => {
+        stealLease()
+        return rpcBatch(calls)
+      }
+    }
+    if (scenario === "lease loss at release") {
+      const prepare = db.prepare.bind(db)
+      db.prepare = (sql) => {
+        const statement = prepare(sql)
+        if (!sql.startsWith("UPDATE v3_meta SET value = '0:'")) return statement
+        return {
+          ...statement,
+          bind: (...values) => {
+            const bound = statement.bind(...values)
+            return {
+              ...bound,
+              run: async () => {
+                stealLease()
+                return bound.run()
+              },
+            }
+          },
+        }
+      }
+    }
+    if (scenario === "no-op" || scenario === "write exception") {
+      const raise = scenario === "no-op" ? "IGNORE" : "ABORT, 'synthetic write failure'"
+      sqlite.exec(`CREATE TRIGGER fixture_write BEFORE UPDATE ON v3_meta WHEN OLD.key = 'indexed_at'
+        BEGIN SELECT RAISE(${raise}); END`)
+    }
+    if (["missing result", "failed result", "lease loss after write"].includes(scenario)) {
+      const batch = db.batch.bind(db)
+      db.batch = async (statements) => {
+        const results = await batch(statements)
+        // The main index batch writes 100 assets before the timestamp and its readback.
+        if (results.length < 100) return results
+        if (scenario === "lease loss after write") stealLease()
+        if (scenario === "missing result") results.splice(-3, 1)
+        if (scenario === "failed result")
+          results[results.length - 3] = { ...results.at(-3), success: false }
+        return results
+      }
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const run = indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          fetchMetadata,
+          clock: () => at,
+          scheduled: {
+            cron,
+            publicTestnetCrons: scenario === "outside configured cron" ? [] : [cron],
+          },
+        },
+      )
+      if (
+        scenario === "write exception" ||
+        scenario === "lease loss" ||
+        scenario === "lease loss after write"
+      ) {
+        expect(await run.catch((error: unknown) => error)).toBeInstanceOf(Error)
+      } else if (scenario === "lease skip") {
+        expect(await run).toMatchObject({ skipped: true })
+      } else {
+        expect(await run).toMatchObject({ indexedSlot: chain.slot })
+      }
+      const preserved = ["no-op", "write exception", "lease skip", "lease loss"].includes(scenario)
+      expect(
+        await db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'").first(),
+      ).toMatchObject({ value: String(preserved ? before : at) })
+      const vote = [{ rpcConfigCompatibility: "未評価" }]
+      expect(info.mock.calls).toEqual(
+        scenario === "advanced"
+          ? [vote, [{ indexWriteCommitted: true }]]
+          : scenario === "outside configured cron"
+            ? []
+            : [vote],
+      )
+    } finally {
+      info.mockRestore()
+      sqlite.close()
+    }
+  })
+
   test("only the configured public testnet cron reports compatibility and keeps the RPC attempts", async () => {
     const sqlite = indexed()
     const database = { INDEX_DB: d1FromSqlite(sqlite), V3_PROGRAM_ID: config.programId }

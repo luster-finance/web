@@ -22,6 +22,7 @@ type IndexOptions = {
   owner?: string
   pause?: (ms: number) => Promise<void>
   mode?: UpdateMode
+  onIndexWriteCommitted?: () => void
 }
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 class RpcFailure extends Error {
@@ -286,6 +287,40 @@ const fence = (db: IndexDb, lease: string) =>
 const fenced = (db: IndexDb, lease: string, statements: Statement[]) =>
   db.batch([fence(db, lease), ...statements])
 
+async function commitIndexState(
+  db: IndexDb,
+  lease: string,
+  state: Statement[],
+  at: number,
+  confirmAdvancement: boolean,
+) {
+  const write = setMeta(db, "indexed_at", at)
+  const clearError = setMeta(db, "last_error", null)
+  if (!confirmAdvancement) {
+    await fenced(db, lease, [...state, write, clearError])
+    return false
+  }
+  // D1 batches commit in statement order as one transaction. Read both values inside the fence
+  // because a successful upsert can match a row whose timestamp stays the same.
+  const read = db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'")
+  const results = await fenced(db, lease, [...state, read, write, read, clearError])
+  if (results.length !== state.length + 5 || results.some((result) => result?.success !== true))
+    return false
+  const [before, mutation, after] = results.slice(state.length + 1)
+  const previousValue = before.results?.[0]?.value
+  const previous = Number(previousValue)
+  return (
+    mutation.meta?.changes === 1 &&
+    before.results?.length === 1 &&
+    String(previous) === previousValue &&
+    Number.isSafeInteger(previous) &&
+    previous >= 0 &&
+    previous < at &&
+    after.results?.length === 1 &&
+    after.results[0]?.value === String(at)
+  )
+}
+
 type Admission = { lease: string } | { skipped: true | "fresh"; retryAfterMs: number }
 
 // One run at a time across isolates: a lease row in D1, taken with a conditional upsert.
@@ -407,6 +442,7 @@ export async function runIndex({
   owner = crypto.randomUUID(),
   pause = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
   mode = "background",
+  onIndexWriteCommitted,
 }: IndexOptions) {
   const at = clock()
   const admission = await takeLease(db, owner, at, mode)
@@ -475,10 +511,8 @@ export async function runIndex({
       ),
       setMeta(db, "indexed_slot", stateSlot),
       setMeta(db, "chain_slot", pool.context?.slot ?? stateSlot),
-      setMeta(db, "indexed_at", at),
-      setMeta(db, "last_error", null),
     )
-    await fenced(db, lease, state)
+    const advanced = await commitIndexState(db, lease, state, at, !!onIndexWriteCommitted)
 
     // 2–3. History: discover into the queue, then process it oldest first. A rate limit pauses history; state stays.
     let processed = 0,
@@ -668,7 +702,9 @@ export async function runIndex({
             ),
         ),
       )
-    await release()
+    const released = await release()
+    if (advanced && released?.success === true && released.meta?.changes === 1)
+      onIndexWriteCommitted?.()
     return {
       events: processed,
       backlog,

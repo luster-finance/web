@@ -127,6 +127,7 @@ jobs:
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values|above the tab bar"
               bunx playwright test sort-filter.spec.ts
               bunx playwright test sheet-focus.spec.ts --grep-invert "design review"
+              bunx playwright test holder-retry.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: navigation, desktop
             server: public
             browsers: chromium webkit

@@ -3,7 +3,8 @@ import { PublicKey } from "@solana/web3.js"
 
 import { testChain } from "../tests/purchase-fixture"
 import { serve } from "./draw-chain"
-import { injectPhantom, phantomUserAgent, servePrivy } from "./phantom"
+import { loopback } from "./inside-fetch"
+import { app, injectPhantom, phantomUserAgent, servePrivy } from "./phantom"
 import { test } from "./test"
 
 const buyer = new PublicKey(new Uint8Array(32).fill(7))
@@ -12,9 +13,9 @@ const draw = (page: Page) => page.locator("#m-action > button")
 const modal = (page: Page) => page.locator("#privy-modal-content")
 const toast = (page: Page) => page.locator(".operation-toast")
 
-async function open(page: Page, name?: string) {
+async function open(page: Page, baseURL: string | undefined, name?: string) {
   const { control } = await serve(page, testChain({ buyer }), { injectSigner: false })
-  const service = await servePrivy(page, buyer)
+  const service = await servePrivy(page, buyer, { baseURL })
   const asked = await injectPhantom(page, buyer, { name })
   await page.goto("/?lang=en")
   return { asked, control, service }
@@ -62,6 +63,41 @@ async function signOut(page: Page) {
   await expect(account(page)).toHaveCount(0)
 }
 
+for (const [title, override] of [
+  ["the public origin opens its public sign-in app", false],
+  ["an explicit public app overrides the loopback app", true],
+] as const) {
+  test(title, async ({ page, baseURL }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop-chromium", "Desktop Chromium covers app selection")
+    const local = new URL(baseURL!)
+    test.skip(!loopback.includes(local.hostname), "This test serves a local build")
+
+    const origin = "https://testnet.luster.finance"
+    const publicAppId = "cmxg0cqis00lw0gjtz1oy8b28"
+    const asked = await servePrivy(
+      page,
+      buyer,
+      override ? { baseURL, appId: publicAppId } : { baseURL: origin },
+    )
+    await page.route(`${origin}/**`, async (route) => {
+      const { pathname, search } = new URL(route.request().url())
+      const upstream = new URL(local.origin)
+      upstream.pathname = pathname
+      upstream.search = search
+      const response = await route.fetch({ url: upstream.href, maxRedirects: 0 })
+      await route.fulfill({ response })
+    })
+
+    await page.goto(`${origin}/profile?lang=en`)
+    await page.locator("#p-wallet").getByRole("button", { name: "Sign in", exact: true }).click()
+    const settingsRequest = () => asked.find((request) => request.startsWith("GET /api/v1/apps/"))
+    await expect.poll(settingsRequest).toBeDefined()
+    expect(settingsRequest()).toBe(`GET /api/v1/apps/${publicAppId}`)
+    await expect(modal(page).locator('input[type="email"]')).toBeVisible()
+    expect(asked).not.toContain(`GET /api/v1/apps/${app.id}`)
+  })
+}
+
 test.describe("Phantom's in-app browser", () => {
   test.use({
     userAgent: phantomUserAgent,
@@ -85,8 +121,11 @@ test.describe("Phantom's in-app browser", () => {
     ["a reload", (page) => page.reload(), ["connect", "signMessage"]],
   ]
   for (const [name, end, requests] of endings) {
-    test(`after ${name}, the buyer signs in again and reaches the signature`, async ({ page }) => {
-      const { asked, control } = await open(page)
+    test(`after ${name}, the buyer signs in again and reaches the signature`, async ({
+      page,
+      baseURL,
+    }) => {
+      const { asked, control } = await open(page, baseURL)
       await chooseWallet(page)
       await expect(account(page)).toBeVisible()
       await signOut(page)
@@ -107,8 +146,8 @@ test.describe("Phantom's in-app browser", () => {
     })
   }
 
-  test("a Phantom on Devnet signs in with one reload", async ({ page }) => {
-    const { asked, control, service } = await open(page)
+  test("a Phantom on Devnet signs in with one reload", async ({ page, baseURL }) => {
+    const { asked, control, service } = await open(page, baseURL)
     await onDevnet(page)
     const loads = countLoads(page)
     await chooseWallet(page)
@@ -123,8 +162,11 @@ test.describe("Phantom's in-app browser", () => {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a Phantom on Devnet signs in again after a silent disconnect", async ({ page }) => {
-    const { asked, service } = await open(page)
+  test("a Phantom on Devnet signs in again after a silent disconnect", async ({
+    page,
+    baseURL,
+  }) => {
+    const { asked, service } = await open(page, baseURL)
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
     await signOut(page)
@@ -146,8 +188,11 @@ test.describe("Phantom's in-app browser", () => {
     expect(logins(service)).toBe(2)
   })
 
-  test("a silent disconnect that cannot be released still connects again", async ({ page }) => {
-    const { asked, control } = await open(page)
+  test("a silent disconnect that cannot be released still connects again", async ({
+    page,
+    baseURL,
+  }) => {
+    const { asked, control } = await open(page, baseURL)
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
     await page.evaluate(() => {
@@ -163,8 +208,11 @@ test.describe("Phantom's in-app browser", () => {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a guest's draw waits for another press after a Devnet sign-in", async ({ page }) => {
-    const { asked, control } = await open(page)
+  test("a guest's draw waits for another press after a Devnet sign-in", async ({
+    page,
+    baseURL,
+  }) => {
+    const { asked, control } = await open(page, baseURL)
     await onDevnet(page)
     const loads = countLoads(page)
     await draw(page).click()
@@ -182,8 +230,9 @@ test.describe("Phantom's in-app browser", () => {
 
   test("a Devnet sign-in that ends after the window closed shows the buyer signed in", async ({
     page,
+    baseURL,
   }) => {
-    const { asked } = await open(page)
+    const { asked } = await open(page, baseURL)
     // The same buyer signed out here before.
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
@@ -209,8 +258,8 @@ test.describe("Phantom's in-app browser", () => {
     expect(loads.count).toBe(1)
   })
 
-  test("a Devnet sign-in that the service refuses does not reload", async ({ page }) => {
-    await open(page)
+  test("a Devnet sign-in that the service refuses does not reload", async ({ page, baseURL }) => {
+    await open(page, baseURL)
     await onDevnet(page)
     const loads = countLoads(page)
     await page.route("**/api/v1/siws/authenticate", (route) =>
@@ -234,8 +283,8 @@ test.describe("Phantom's in-app browser", () => {
     await expect(account(page)).toHaveCount(0)
   })
 
-  test("a buyer who declines the message is not asked again", async ({ page }) => {
-    const { asked, service } = await open(page)
+  test("a buyer who declines the message is not asked again", async ({ page, baseURL }) => {
+    const { asked, service } = await open(page, baseURL)
     await page.evaluate(() => (window.phantomTest.sign = "decline"))
     await chooseWallet(page)
     await expect(modal(page).getByRole("button", { name: "Retry" })).toBeVisible()
@@ -243,8 +292,11 @@ test.describe("Phantom's in-app browser", () => {
     expect(logins(service)).toBe(0)
   })
 
-  test("a Devnet message answered after the window closed signs nobody in", async ({ page }) => {
-    const { asked, service } = await open(page)
+  test("a Devnet message answered after the window closed signs nobody in", async ({
+    page,
+    baseURL,
+  }) => {
+    const { asked, service } = await open(page, baseURL)
     await onDevnet(page)
     await page.evaluate(() => (window.phantomTest.sign = "hold"))
     await chooseWallet(page)
@@ -266,8 +318,9 @@ test.describe("Phantom's in-app browser", () => {
 
   test("a draw after a silent disconnect offers Retry, which connects and asks to sign", async ({
     page,
+    baseURL,
   }) => {
-    const { asked, control } = await open(page)
+    const { asked, control } = await open(page, baseURL)
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
     await page.evaluate(() => window.phantomTest.drop("silent"))
@@ -281,8 +334,8 @@ test.describe("Phantom's in-app browser", () => {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a draw that cannot connect again says so and can be retried", async ({ page }) => {
-    const { asked, control } = await open(page)
+  test("a draw that cannot connect again says so and can be retried", async ({ page, baseURL }) => {
+    const { asked, control } = await open(page, baseURL)
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
     await page.evaluate(() => {
@@ -301,8 +354,8 @@ test.describe("Phantom's in-app browser", () => {
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-  test("a refused reconnection says what to do and can be retried", async ({ page }) => {
-    const { asked, control } = await open(page)
+  test("a refused reconnection says what to do and can be retried", async ({ page, baseURL }) => {
+    const { asked, control } = await open(page, baseURL)
     await chooseWallet(page)
     await expect(account(page)).toBeVisible()
     await signOut(page)
@@ -324,9 +377,10 @@ test.describe("Phantom's in-app browser", () => {
 
 test("a desktop Phantom extension keeps its connection when the buyer signs in again", async ({
   page,
+  baseURL,
 }) => {
   test.skip(!!test.info().project.use.isMobile, "Desktop only")
-  const { asked } = await open(page)
+  const { asked } = await open(page, baseURL)
   await chooseWallet(page)
   await expect(account(page)).toBeVisible()
   await signOut(page)
@@ -336,8 +390,8 @@ test("a desktop Phantom extension keeps its connection when the buyer signs in a
 })
 
 for (const name of ["Solflare", "Jupiter"]) {
-  test(`${name} signs in with one message, and gets no second one`, async ({ page }) => {
-    const { asked, service } = await open(page, name)
+  test(`${name} signs in with one message, and gets no second one`, async ({ page, baseURL }) => {
+    const { asked, service } = await open(page, baseURL, name)
     await onDevnet(page)
     await chooseWallet(page, name)
     await expect(modal(page).getByRole("button", { name: "Retry" })).toBeVisible({
@@ -352,8 +406,11 @@ for (const name of ["Solflare", "Jupiter"]) {
   })
 }
 
-test("a draw declined in Solflare keeps the usual notice and the connection", async ({ page }) => {
-  const { asked, control } = await open(page, "Solflare")
+test("a draw declined in Solflare keeps the usual notice and the connection", async ({
+  page,
+  baseURL,
+}) => {
+  const { asked, control } = await open(page, baseURL, "Solflare")
   await chooseWallet(page, "Solflare")
   await expect(account(page)).toBeVisible({ timeout: 10_000 })
   await page.evaluate(() => (window.phantomTest.sign = "decline"))
@@ -367,8 +424,8 @@ test("a draw declined in Solflare keeps the usual notice and the connection", as
   expect(control.asked.sendTransaction).toBeUndefined()
 })
 
-test("email signs in without asking a wallet", async ({ page }) => {
-  const { asked } = await open(page)
+test("email signs in without asking a wallet", async ({ page, baseURL }) => {
+  const { asked } = await open(page, baseURL)
   await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
   await modal(page).locator("input[type=email]").fill("buyer@example.com")
   await page.keyboard.press("Enter")

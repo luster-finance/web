@@ -1581,14 +1581,17 @@ test("a declined signature and a refusal both leave the draw to the buyer", asyn
 })
 
 /** Signs in by email with the wallet Privy made. The fee then goes up at each press, so Privy asks to confirm. */
-async function confirmByEmail(page: Page) {
+async function confirmByEmail(page: Page, baseURL: string | undefined) {
   const { chain } = await serve(page)
   const service = { signatures: 0, fails: false }
-  await servePrivy(page, chain.wallet.publicKey, (unsigned) => {
-    service.signatures++
-    const transaction = Transaction.from(Buffer.from(unsigned, "base64"))
-    transaction.partialSign(chain.wallet)
-    return transaction.serialize().toString("base64")
+  await servePrivy(page, chain.wallet.publicKey, {
+    baseURL,
+    embedded: (unsigned) => {
+      service.signatures++
+      const transaction = Transaction.from(Buffer.from(unsigned, "base64"))
+      transaction.partialSign(chain.wallet)
+      return transaction.serialize().toString("base64")
+    },
   })
   await page.route("https://auth.privy.io/api/v1/wallets/*/rpc", (route) =>
     service.fails && route.request().method() === "POST"
@@ -1648,8 +1651,9 @@ async function confirmByEmail(page: Page) {
 
 test("closing the confirmation is not a failure, and a press after the fee rises again asks to confirm again", async ({
   page,
+  baseURL,
 }) => {
-  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page, baseURL)
   const close = modal.getByRole("button", { name: "close modal" })
   for (const leave of [
     () => close.click(),
@@ -1675,8 +1679,9 @@ test("closing the confirmation is not a failure, and a press after the fee rises
 
 test("a signature that failed in the confirmation still tells the buyer after it is closed", async ({
   page,
+  baseURL,
 }) => {
-  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page, baseURL)
   service.fails = true
   await draw()
   await approve.click()
@@ -1689,8 +1694,9 @@ test("a signature that failed in the confirmation still tells the buyer after it
 
 test("a Retry that signs in the confirmation tells the buyer to draw again, and the next press buys once", async ({
   page,
+  baseURL,
 }) => {
-  const { chain, service, modal, approve, draw } = await confirmByEmail(page)
+  const { chain, service, modal, approve, draw } = await confirmByEmail(page, baseURL)
   const signedAndClosed = async () => {
     await approve.click()
     await expect(modal).toContainText("Transaction signed!")

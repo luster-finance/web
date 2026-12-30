@@ -70,6 +70,17 @@ const pressAndBubble = (link: DrawLink) => {
   window.dispatchEvent(event)
 }
 
+test("restoring Profile from history dismisses an opening screen without a pointer release", async () => {
+  pressAndBubble(new DrawLink())
+  const resumed = noPress(new AbortController().signal)
+  send("pageshow", { persisted: false })
+  expect(heldOpening().active).toBe(true)
+
+  send("pageshow", { persisted: true })
+  expect(heldOpening().active).toBe(false)
+  await resumed
+})
+
 test("a new primary press ends a hold whose release did not arrive", () => {
   pressAndBubble(new DrawLink())
   expect(heldOpening().active).toBe(true)

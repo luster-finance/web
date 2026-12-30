@@ -91,6 +91,13 @@ export function holdOpening(event: PointerEvent) {
   )
   // The window can lose focus without receiving the release. Ignore blur on elements within it.
   window.addEventListener("blur", end, { signal: life.signal })
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      if (event.persisted) cancelOpening()
+    },
+    { signal: life.signal },
+  )
   // WebKit can end a link drag without a pointerup or pointercancel.
   window.addEventListener("dragend", end, options)
   window.addEventListener(

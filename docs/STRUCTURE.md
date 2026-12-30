@@ -15,6 +15,7 @@
 | [src/app/trade-demo](../src/app/trade-demo)                                                        | コイン #79 の出品・購入デモ。参加者、出品価格、売買履歴をタブ内に保存する。                                    |
 | [src/routes.ts](../src/routes.ts)・[src/proxy.ts](../src/proxy.ts)                                 | 画面の定義、canonical URL と共有用メタデータ、廃止 URL の 301 転送                                             |
 | [src/privy.ts](../src/privy.ts)・[src/privy-provider.ts](../src/privy-provider.ts)                 | セッションの状態と、ログイン・セッション復元時の Privy SDK 読み込み                                            |
+| [src/privy-app.ts](../src/privy-app.ts)                                                            | オリジンに応じた公開用・確認用のPrivyアプリの選択                                                              |
 | [src/wallet-access.ts](../src/wallet-access.ts)                                                    | 認証済みセッションに表示するアドレスの選択と、署名可能なウォレットの区別                                       |
 | [src/phantom-wallet.ts](../src/phantom-wallet.ts)                                                  | Phantomが署名を断った時のつなぎ直しと、Devnetの文面への切り替え                                                |
 | [src/account-menu.ts](../src/account-menu.ts)・[src/wallet-controls.ts](../src/wallet-controls.ts) | ヘッダーのアカウントの入口、メニューの口座の行とサインアウト、ページに対応するクライアントモジュールの読み込み |

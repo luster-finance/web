@@ -2,8 +2,18 @@ import type { Events } from "../v3/types"
 import type { RecentDraw } from "./machine"
 
 type RecentEvent = Events["items"][number]
+export type RecentEvents = ReadonlyMap<string, RecentEvent>
 type UnseenPurchase = { request: string; result?: string; slot?: number }
 export type RecentSettlement = RecentDraw & { slot: number }
+
+export function collectRecentEvents(
+  items: RecentEvent[],
+  collected = new Map<string, RecentEvent>(),
+) {
+  // A new event between page reads can move the last row of one page onto the next page.
+  for (const item of items) if (!collected.has(item.signature)) collected.set(item.signature, item)
+  return collected
+}
 
 export const isSettlement = ({ kind, ok, serials }: RecentEvent) =>
   kind === "settle" && ok && serials.length === 1
@@ -15,17 +25,15 @@ const drawOf = ({ signature, serials, blockTime }: RecentEvent): RecentDraw => (
 })
 
 export const settlements = ({ items }: Pick<Events, "items">): RecentDraw[] =>
-  items.filter(isSettlement).map(drawOf)
+  Array.from(collectRecentEvents(items).values()).filter(isSettlement).map(drawOf)
 
-export function requestSlot(items: RecentEvent[], request: string) {
-  return items.find(
-    ({ kind, ok, signature, slot }) =>
-      kind === "request" && ok && signature === request && Number.isSafeInteger(slot),
-  )?.slot
+export function requestSlot(events: RecentEvents, request: string) {
+  const event = events.get(request)
+  if (event?.kind === "request" && event.ok && Number.isSafeInteger(event.slot)) return event.slot
 }
 
 export function recentDraws(
-  events: RecentEvent[],
+  events: RecentEvents,
   shown: RecentSettlement[],
   unseen: UnseenPurchase[],
 ) {
@@ -35,9 +43,14 @@ export function recentDraws(
     if (result) continue
     before = Math.min(before, slot ?? requestSlot(events, request) ?? -Infinity)
   }
-  const canShow = ({ signature, slot }: { signature: string; slot: number }) =>
-    !hidden.has(signature) && (before === Infinity || (Number.isSafeInteger(slot) && slot < before))
-  const visible = events
+  const canShow = (draw: Pick<RecentSettlement, "signature" | "slot">) => {
+    if (hidden.has(draw.signature)) return false
+    if (before === Infinity) return true
+    const event = events.get(draw.signature)
+    const slot = event ? event.slot : draw.slot
+    return Number.isSafeInteger(slot) && slot < before
+  }
+  const visible = Array.from(events.values())
     .filter((event) => isSettlement(event) && canShow(event))
     .map((event) => ({ ...drawOf(event), slot: event.slot }))
   // Keep proven earlier pulls even when they have moved off the index page.

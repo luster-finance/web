@@ -614,3 +614,263 @@ test("wallet restoration holds eight recent pulls while the request is outside t
   console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
   expect([signed.length, chain.calls.sent]).toEqual([0, 0])
 })
+
+const publicPulls = Array.from({ length: 8 }, (_, i) => pull(`public-${i}`, 100 - i, i + 1))
+const accountTrigger = (page: Page) => page.locator(".account-trigger")
+
+async function recentAccount(page: Page, address: string, delayed = false) {
+  await page.addInitScript(
+    ({ address, delayed }) => {
+      localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "reader", address }))
+      if (delayed) sessionStorage.setItem("draw-account-delay-session", "1")
+    },
+    { address, delayed },
+  )
+}
+
+async function tabToPull(page: Page, index: number) {
+  await page.mouse.move(1, 1)
+  await row(page, publicPulls[index - 1].signature)
+    .first()
+    .locator("button")
+    .focus()
+  await page.keyboard.press("Tab")
+  const selected = row(page, publicPulls[index].signature).first().locator("button")
+  await expect(selected).toBeFocused()
+  await expect(selected).toBeInViewport()
+  return selected
+}
+
+async function refreshPulls(page: Page) {
+  const response = page.waitForResponse("**/api/v3/events?**")
+  await page.clock.fastForward(10_600)
+  await response
+  await page.clock.runFor(300)
+}
+
+async function restoreRecentAccount(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-changed")))
+  await expect(accountTrigger(page)).toBeVisible()
+}
+
+async function opensFocusedPull(page: Page, selected: ReturnType<Page["locator"]>, name: string) {
+  await expect.soft(selected).toBeFocused({ timeout: 400 })
+  await expect.soft(selected).toBeInViewport({ timeout: 400 })
+  await page.keyboard.press("Enter")
+  await expect(page.locator("dialog[open]")).toHaveCount(1, { timeout: 1500 })
+  await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
+}
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  // After a delayed return to the wallet, Enter should still open the card the reader selected.
+  test(`wallet restoration keeps the selected public pull (${reducedMotion})`, async ({ page }) => {
+    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+    const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+    await page.emulateMedia({ reducedMotion })
+    await index(page, () => publicPulls)
+    await recentAccount(page, chain.wallet.publicKey.toBase58(), true)
+    await page.goto("/?lang=en")
+    await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+    const selected = await tabToPull(page, 1)
+    const name = await selected.locator("b").innerText()
+    await restoreRecentAccount(page)
+    await opensFocusedPull(page, selected, name)
+    expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+  })
+
+  // A ninth pull arriving during restoration should not send a keyboard reader back to the start.
+  test(`wallet restoration keeps the selected ninth pull (${reducedMotion})`, async ({ page }) => {
+    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+    const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+    await page.emulateMedia({ reducedMotion })
+    let rows = publicPulls
+    await index(page, () => rows)
+    await recentAccount(page, chain.wallet.publicKey.toBase58(), true)
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+    const selected = await tabToPull(page, 7)
+    const name = await selected.locator("b").innerText()
+    rows = [pull("new-public", 101, 25), ...rows]
+    await refreshPulls(page)
+    await expect.soft(selected).toBeFocused({ timeout: 400 })
+    await restoreRecentAccount(page)
+    await opensFocusedPull(page, selected, name)
+    expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+  })
+}
+
+// When a result becomes public in another tab, Enter should still open the other person's selected card.
+test("wallet restoration keeps a public selection when another tab sees its result", async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  const result = savedPurchase(address, {
+    ...open,
+    serial: won.position,
+    signature: won.signature,
+    purchaseSignature: open.signature,
+  })
+  const myPull = pull(won.signature, chain.slot(), won.position)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await recentAccount(page, address)
+  await index(page, () => [myPull, admitted(open.signature, chain.slot() - 1), ...publicPulls])
+  await page.goto("/?lang=en")
+  await expect(accountTrigger(page)).toBeVisible()
+  const other = await context.newPage()
+  await other.route("**/other-tab", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Other tab</title>" }),
+  )
+  await other.goto("/other-tab")
+  await page.bringToFront()
+  const key = purchaseKey(address)
+  const save = (opened: boolean) =>
+    other.evaluate(
+      ([key, record]) => localStorage.setItem(key, record),
+      [key, JSON.stringify({ results: [result], refunds: [], open: opened ? undefined : open })],
+    )
+  await save(false)
+  await expect(row(page, myPull.signature)).toHaveCount(0)
+  const selected = await tabToPull(page, 1)
+  const name = await selected.locator("b").innerText()
+  await save(true)
+  await expect(row(page, myPull.signature)).toHaveCount(1)
+  await opensFocusedPull(page, selected, name)
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+// A public refresh should not force readers using reduced motion to find their card a second time.
+test("new public pulls preserve the ticker selection in reduced motion", async ({ page }) => {
+  const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  let rows = publicPulls
+  await index(page, () => rows)
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  const selected = await tabToPull(page, 1)
+  const name = await selected.locator("b").innerText()
+  rows = [pull("new-public", 101, 25), ...rows]
+  await refreshPulls(page)
+  await expect(row(page, "new-public")).toHaveCount(1)
+  await opensFocusedPull(page, selected, name)
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+// A history page shifting between reads should neither duplicate buttons nor expose an unopened coin on account change.
+test("wallet restoration handles duplicate settlements across history pages", async ({ page }) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const buyer = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  const mine = pull(won.signature, chain.slot(), won.position)
+  const prior = pull("before-my-request", mine.slot - 3, 99)
+  const request = admitted(open.signature, mine.slot - 2)
+  const newerTransfers = Array.from({ length: 49 }, (_, i) => ({
+    ...admitted(`transfer-${i}`, mine.slot + 49 - i),
+    kind: "transfer",
+  }))
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await index(page, () => [])
+  await page.route("**/api/v3/events?**", (route) => {
+    const pageNumber = new URL(route.request().url()).searchParams.get("page")
+    return route.fulfill({
+      json: {
+        pages: 2,
+        items: pageNumber === "1" ? [...newerTransfers, mine] : [mine, request, prior],
+      },
+    })
+  })
+  await recentAccount(page, "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4")
+  await savePurchases(page, buyer, [], [], open)
+  await page.goto("/?lang=en")
+  await expect(row(page, prior.signature)).toHaveCount(1)
+  expect.soft(await row(page, mine.signature).count()).toBe(1)
+  control.silent.add("getMultipleAccounts")
+  const ownCards = await page.evaluate(
+    ({ buyer, signature }) => {
+      localStorage.setItem(
+        "privy:draw-account-fixture",
+        JSON.stringify({ id: "buyer", address: buyer }),
+      )
+      window.dispatchEvent(new Event("draw-account-test-changed"))
+      return [...document.querySelectorAll<HTMLElement>("#m-recent li")].filter(
+        (card) => card.dataset.signature === signature,
+      ).length
+    },
+    { buyer, signature: mine.signature },
+  )
+  expect(ownCards).toBe(0)
+  await expect(row(page, prior.signature)).toHaveCount(1)
+  await expect(row(page, mine.signature)).toHaveCount(0)
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+// Several cards may become private at once. Readers should still see the eligible cards without waiting or moving the pointer.
+test("wallet restoration keeps eligible pulls in view after repeated removals and resizing", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const buyer = chain.wallet.publicKey.toBase58()
+  const open = await chain.startLegacy(price)
+  const requestSigns = ["2", "3", "4", "5"].map((head) => head + open.signature.slice(1))
+  const requests = [1, 4, 6].map((index, i) => admitted(requestSigns[i], publicPulls[index].slot))
+  await recentAccount(page, buyer)
+  await index(page, () => [...publicPulls, ...requests])
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.goto("/?lang=en")
+  await expect(accountTrigger(page)).toBeVisible()
+  const view = page.locator(".ticker")
+  await view.scrollIntoViewIfNeeded()
+  await view.hover({ position: { x: 20, y: 20 } })
+  const track = page.locator("#m-recent")
+  await track.evaluate((element) => (element.getAnimations()[0].currentTime = 0))
+  const visiblePulls = () =>
+    view.evaluate((view) => {
+      const edge = view.getBoundingClientRect()
+      return [...view.querySelectorAll("li[data-signature]")].flatMap((card) => {
+        const box = card.getBoundingClientRect()
+        return box.left < edge.right && box.right > edge.left
+          ? [card.getAttribute("data-signature")]
+          : []
+      })
+    })
+  const pauseAt = (request: string) =>
+    page.evaluate(
+      ({ key, value }) => {
+        localStorage.setItem(key, value)
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }))
+        return [...document.querySelectorAll<HTMLElement>("#m-recent li[data-signature]")].map(
+          (card) => card.dataset.signature,
+        )
+      },
+      {
+        key: purchaseKey(buyer),
+        value: JSON.stringify({ open: { ...open, signature: request }, results: [], refunds: [] }),
+      },
+    )
+
+  control.silent.add("getMultipleAccounts")
+  const anchor = row(page, publicPulls[2].signature).first()
+  const before = await anchor.boundingBox()
+  expect(await visiblePulls()).toContain(publicPulls[2].signature)
+  expect(await pauseAt(requests[0].signature)).not.toContain(publicPulls[1].signature)
+  expect(await visiblePulls()).toContain(publicPulls[2].signature)
+  expect((await anchor.boundingBox())!.x).toBeCloseTo(before!.x, 0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(visiblePulls, { timeout: 1500 }).toContain(publicPulls[2].signature)
+  expect(await pauseAt(requests[1].signature)).not.toContain(publicPulls[4].signature)
+  await expect.poll(visiblePulls, { timeout: 1500 }).toContain(publicPulls[5].signature)
+  expect(await pauseAt(requests[2].signature)).not.toContain(publicPulls[6].signature)
+  await expect.poll(visiblePulls, { timeout: 1500 }).toContain(publicPulls[7].signature)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await expect.poll(visiblePulls, { timeout: 1500 }).toContain(publicPulls[7].signature)
+  expect(await pauseAt(requestSigns[3])).toEqual([])
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})

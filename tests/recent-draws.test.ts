@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 
-import { recentDraws } from "../src/edition/recent-draws"
+import { collectRecentEvents, recentDraws } from "../src/edition/recent-draws"
 
 const settlement = (signature: string, slot: number) => ({
   kind: "settle",
@@ -29,7 +29,7 @@ test("recent pulls use the earliest unfinished request and exclude its very slot
   ]
   expect(
     recentDraws(
-      events,
+      collectRecentEvents(events),
       [],
       [
         { request: "pending-later" },
@@ -47,24 +47,42 @@ test("only pulls proven earlier than the request carry over while awaiting the r
     { signature: "same-slot", serial: 3, blockTime: null, slot: 10 },
     { signature: "delivered-unseen", serial: 4, blockTime: null, slot: 11 },
   ]
-  expect(recentDraws(events, alreadyVisible, [{ request: "off-page" }]).visible).toEqual([])
-  expect(recentDraws(events, alreadyVisible, [{ request: "off-page", slot: 10 }]).visible).toEqual([
-    alreadyVisible[0],
-  ])
   expect(
-    recentDraws(events, alreadyVisible, [
+    recentDraws(collectRecentEvents(events), alreadyVisible, [{ request: "off-page" }]).visible,
+  ).toEqual([])
+  expect(
+    recentDraws(collectRecentEvents(events), alreadyVisible, [{ request: "off-page", slot: 10 }])
+      .visible,
+  ).toEqual([alreadyVisible[0]])
+  expect(
+    recentDraws(collectRecentEvents(events), alreadyVisible, [
       { request: "off-page", result: "delivered-unseen" },
     ]).visible.map(({ signature }) => signature),
   ).toEqual(["latest"])
-  expect(recentDraws(events, alreadyVisible, []).visible.map(({ signature }) => signature)).toEqual(
-    ["latest", "delivered-unseen"],
-  )
+  expect(
+    recentDraws(collectRecentEvents(events), alreadyVisible, []).visible.map(
+      ({ signature }) => signature,
+    ),
+  ).toEqual(["latest", "delivered-unseen"])
 })
 
 test("a pull that leaves the latest eight can finish moving through the ticker", () => {
   const events = Array.from({ length: 10 }, (_, i) => settlement(`pull-${i}`, 20 - i))
-  const { visible, canShow } = recentDraws(events, [], [{ request: "known", result: "pull-0" }])
+  const { visible, canShow } = recentDraws(
+    collectRecentEvents(events),
+    [],
+    [{ request: "known", result: "pull-0" }],
+  )
   expect(visible.map(({ signature }) => signature)).not.toContain("pull-9")
   expect(canShow(events[9])).toBe(true)
   expect(canShow(events[0])).toBe(false)
+})
+
+// If later index data cannot prove an old card preceded the request, the reader cannot open that card.
+test("current history determines whether a queued pull can still be shown", () => {
+  const shown = { signature: "queued", serial: 1, slot: 9, blockTime: null }
+  const events = collectRecentEvents([settlement("queued", Number.NaN), request("waiting", 10)])
+  const { visible, canShow } = recentDraws(events, [shown], [{ request: "waiting" }])
+  expect(visible).toEqual([])
+  expect(canShow(shown)).toBe(false)
 })

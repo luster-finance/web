@@ -1,9 +1,14 @@
-import { expect } from "@playwright/test"
+import { setTimeout as delay } from "node:timers/promises"
+
+import { expect, type Request } from "@playwright/test"
 
 import type { Detail } from "../src/v3/types"
 import { test } from "./test"
 
-test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
+const dpr = 3
+const observationMs = 1_000
+
+test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: dpr })
 
 for (const width of [360, 390]) {
   test.describe(`Japanese mobile at ${width}px`, () => {
@@ -58,21 +63,34 @@ for (const width of [360, 390]) {
     for (const target of ["Retry top-center", "Retry top-right", "Drop rates bottom-right"]) {
       test(`Gacha dispatches a touch at ${target}`, async ({ page, baseURL }) => {
         const pool = new URL("/api/v3/inventory?page=1&limit=1&status=all", baseURL)
-        let reads = 0
+        const reads = new Map<Request, { startedAt: number; finishedAt: number | null }>()
+        const isPoolRead = (request: Request) =>
+          request.method() === "GET" && request.url() === pool.href
+        page.on("request", (request) => {
+          if (isPoolRead(request))
+            reads.set(request, { startedAt: performance.now(), finishedAt: null })
+        })
+        page.on("requestfinished", (request) => {
+          const read = reads.get(request)
+          if (read) read.finishedAt = performance.now()
+        })
         await page.route(pool.href, (route) => {
-          if (route.request().method() !== "GET") return route.fallback()
-          reads++
+          if (!isPoolRead(route.request())) return route.fallback()
           return route.fulfill({ status: 503, json: { error: "Unavailable" } })
         })
 
-        await page.goto("/?lang=ja")
+        const [initial] = await Promise.all([
+          page.waitForResponse((response) => isPoolRead(response.request())),
+          page.goto("/?lang=ja"),
+        ])
+        expect(initial.status()).toBe(503)
+        expect(await initial.finished()).toBeNull()
         const retry = page.getByRole("button", { name: "再試行", exact: true })
         const summary = page.locator('summary[aria-label="排出率"]')
         const odds = page.locator("details").filter({ has: summary })
         await expect(retry).toBeVisible({ timeout: 5_000 })
         await expect(odds).toHaveJSProperty("open", false)
         await page.evaluate(() => document.fonts.ready)
-        expect(reads, "Initial fixture read").toBeGreaterThan(0)
 
         const openOdds = target === "Drop rates bottom-right"
         if (openOdds) {
@@ -84,26 +102,100 @@ for (const width of [360, 390]) {
           )
           expect.soft(hitsRetry, "Retry leaves the space toward Drop rates clear").toBe(false)
         }
-        const box = (await (openOdds ? summary : retry).boundingBox())!
-        const x = box.x + (target === "Retry top-center" ? box.width / 2 : box.width - 2)
-        const y = openOdds ? box.y + box.height - 2 : Math.ceil(box.y - 4)
-        const readsBeforeTap = reads
-        await page.touchscreen.tap(x, y)
+        const action = openOdds ? summary : retry
+        const box = (await action.boundingBox())!
+        const point = {
+          x: box.x + (target === "Retry top-center" ? box.width / 2 : box.width - 2),
+          // Sample the first device pixel at or inside the intended upper edge.
+          y: openOdds ? box.y + box.height - 2 : Math.ceil((box.y - 4) * dpr) / dpr,
+        }
+        const tapTargets = await action.evaluateHandle((element, { x, y }) => {
+          function describe(target: Element | null) {
+            const control = target?.closest("button, summary")
+            return {
+              tag: target?.localName ?? null,
+              label: control?.getAttribute("aria-label") ?? control?.textContent?.trim() ?? null,
+              hit: element.contains(target),
+            }
+          }
+          const targets = {
+            direct: describe(document.elementFromPoint(x, y)),
+            click: null as
+              | (ReturnType<typeof describe> & { trusted: boolean; x: number; y: number })
+              | null,
+            dpr: devicePixelRatio,
+          }
+          document.addEventListener(
+            "click",
+            (event) => {
+              targets.click = {
+                ...describe(event.target instanceof Element ? event.target : null),
+                trusted: event.isTrusted,
+                x: event.clientX,
+                y: event.clientY,
+              }
+            },
+            { capture: true, once: true },
+          )
+          return targets
+        }, point)
+
+        await expect
+          .poll(() => [...reads.values()].every((read) => read.finishedAt !== null), {
+            message: "Initial pool requests are finished before touch",
+            timeout: 3_000,
+          })
+          .toBe(true)
+        const readsBeforeTap = reads.size
+        const readsAfterTap = () => [...reads.values()].slice(readsBeforeTap)
+        const tappedAt = performance.now()
+        await page.touchscreen.tap(point.x, point.y)
 
         if (openOdds) {
           await expect
             .soft(odds, "Drop rates opens when tapped next to Retry")
             .toHaveJSProperty("open", true, { timeout: 3_000 })
         } else {
-          await expect
-            .poll(() => reads - readsBeforeTap, {
-              message: "Pool re-reads after touch",
+          await expect.soft
+            .poll(() => readsAfterTap().some((read) => read.finishedAt !== null), {
+              message: "Pool re-read completes after Retry",
               timeout: 3_000,
             })
-            .toBe(1)
-          await expect(odds).toHaveJSProperty("open", false)
+            .toBe(true)
         }
-        expect(reads - readsBeforeTap, "Pool re-reads after touch").toBe(openOdds ? 0 : 1)
+
+        // Count late requests for a full interval after the action has taken effect.
+        const observationStartedAt = performance.now()
+        await delay(observationMs)
+        const observed = readsAfterTap()
+        const observationEndedAt = performance.now()
+        const targets = await tapTargets.jsonValue()
+        await tapTargets.dispose()
+        await test.info().attach("touch and pool reads", {
+          contentType: "application/json",
+          body: JSON.stringify({
+            point,
+            ...targets,
+            initial: { status: initial.status(), completed: readsBeforeTap },
+            observation: {
+              startMsAfterTap: Math.round(observationStartedAt - tappedAt),
+              endMsAfterTap: Math.round(observationEndedAt - tappedAt),
+              durationMs: observationMs,
+            },
+            reads: observed.map(({ startedAt, finishedAt }) => ({
+              startMsAfterTap: Math.round(startedAt - tappedAt),
+              finishMsAfterTap: finishedAt === null ? null : Math.round(finishedAt - tappedAt),
+            })),
+          }),
+        })
+
+        expect.soft(targets.direct, `Direct hit at ${target}`).toMatchObject({ hit: true })
+        expect.soft(targets.click, `Trusted click reaches ${target}`).toMatchObject({
+          trusted: true,
+          hit: true,
+        })
+        if (!openOdds) await expect(odds).toHaveJSProperty("open", false, { timeout: 3_000 })
+        expect(observed, "Pool re-reads after touch observation").toHaveLength(openOdds ? 0 : 1)
       })
     }
   })

@@ -491,6 +491,9 @@ export function purchaseFlow<Result>({
     if (signal.aborted) return
     if ("stage" in read) {
       const { stage, paid = own.paid, signature = own.signature, unread } = read
+      // A finalized pending ticket can only be drawing before its deadline. If we
+      // have already seen it expire, that snapshot cannot take the purchase back.
+      if (own.stage === "refunding" && stage === "drawing") return set({ checking: false })
       const resultUnavailable = stage === "resultUnavailable"
       if (resultUnavailable !== lastResultUnavailable) purchaseFailures = 0
       lastResultUnavailable = resultUnavailable

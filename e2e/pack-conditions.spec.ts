@@ -1,0 +1,101 @@
+import { expect, type Page } from "@playwright/test"
+import { PublicKey } from "@solana/web3.js"
+
+import { clusters } from "../src/clusters"
+import { serve } from "./draw-chain"
+import { purchaseKey } from "./saved-purchase"
+import { test } from "./test"
+
+const action = (page: Page) => page.locator("#m-action")
+const draw = (page: Page) => action(page).getByRole("button")
+const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
+const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
+const notice = (page: Page) => page.locator(".operation-toast")
+
+async function connect(page: Page) {
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+}
+
+/** Overrides just the finalized slot on a real fixture ticket snapshot. */
+async function reportTicketSlot(
+  page: Page,
+  chain: Awaited<ReturnType<typeof serve>>["chain"],
+  slot: number,
+) {
+  const key = purchaseKey(chain.wallet.publicKey.toBase58())
+  const ticket = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).open.ticket,
+    key,
+  )
+  const replied = Promise.withResolvers<void>()
+  let reported = false
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getMultipleAccounts" || params[0][0] !== ticket || reported)
+      return route.fallback()
+    reported = true
+    const value = await Promise.all(
+      (params[0] as string[]).map(async (address) => {
+        const account = await chain.rpc.getAccountInfo(new PublicKey(address))
+        return (
+          account && {
+            owner: account.owner.toBase58(),
+            data: [account.data.toString("base64"), "base64"],
+            executable: false,
+            lamports: 1,
+            rentEpoch: 0,
+            space: account.data.length,
+          }
+        )
+      }),
+    )
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result: { context: { slot }, value } } })
+    replied.resolve()
+  })
+  return replied
+}
+
+test("an older finalized snapshot does not reverse a refund in progress", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await page.clock.install()
+  await connect(page)
+  await draw(page).click()
+  await expect(pack(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+  const slotBeforeExpiry = chain.slot()
+  chain.pass({ slots: 100 })
+  await expect(notice(page)).toContainText("Returning")
+  await expect(pack(page)).toHaveCount(0)
+  const replied = await reportTicketSlot(page, chain, slotBeforeExpiry)
+  await replied.promise
+  await page.clock.runFor(750)
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  await expect(notice(page)).toContainText("Returning", { timeout: 300 })
+  await expect(pack(page)).toHaveCount(0)
+  expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+})
+
+test("a finalized coin result is still available after the returning notice", async ({ page }) => {
+  const { chain, signed } = await serve(page)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.install()
+  await connect(page)
+  await draw(page).click()
+  await expect(pack(page)).toBeVisible()
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+  // The first provider sees an expired pending ticket. The finalized result that
+  // follows settled before the deadline and comes from a newer snapshot.
+  const reportedSlot = chain.slot() + 100
+  await reportTicketSlot(page, chain, reportedSlot)
+  await expect(notice(page)).toContainText("Returning")
+  await expect(pack(page)).toHaveCount(0)
+  await chain.settle()
+  chain.pass({ slots: reportedSlot - chain.slot() + 1 })
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(result(page)).toBeVisible()
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+})

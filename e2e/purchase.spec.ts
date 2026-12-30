@@ -1627,7 +1627,7 @@ async function confirmByEmail(page: Page, baseURL: string | undefined) {
   })
   const modal = page.locator("#privy-modal-content")
   await page.goto("/?lang=en")
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await modal.locator("input[type=email]").fill("buyer@example.com")
   await page.keyboard.press("Enter")
   await modal.locator("input[name=code-0]").click()

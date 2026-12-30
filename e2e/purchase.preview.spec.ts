@@ -1439,7 +1439,7 @@ test.describe("the block check in the proof", () => {
     }
     await open(page, { "draw-proof": "unknown" })
     await expect(resultSheet(page)).toHaveCount(0)
-    await expect(page.locator(".account button")).toHaveText("Sign in", { ignoreCase: true })
+    await expect(page.locator(".account button")).toHaveText("Sign in")
   })
 
   for (const lang of languages)

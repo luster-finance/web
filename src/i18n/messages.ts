@@ -87,6 +87,11 @@ const messages = {
   "Back to draw": ["抽選に戻る", "返回抽取", "뽑기로 돌아가기"],
   "Back to page": ["元の画面に戻る", "返回原页面", "이전 화면으로 돌아가기"],
   "Check balance": ["残高を確認", "查询余额", "잔액 확인"],
+  "Confirm your Solana Devnet wallet to see the recipient.": [
+    "受取先を表示するには、Solana Devnetのウォレットを確認してください。",
+    "请确认您的 Solana Devnet 钱包以查看接收地址。",
+    "받는 주소를 보려면 Solana Devnet 지갑을 확인하세요.",
+  ],
   "Checking balance…": ["残高を確認中…", "正在查询余额…", "잔액 확인 중…"],
   "You need {1} more to draw.": ["抽選まであと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
   "For your draw": ["抽選用SOL", "抽取所需的 SOL", "뽑기용 SOL"],
@@ -303,6 +308,7 @@ const messages = {
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
   "Not open now": ["準備中", "准备中", "준비 중"],
   "Check again": ["もう一度確認", "再次确认", "다시 확인"],
+  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
   "You weren’t charged for the draw": [
     "代金はかかっていません",
     "未扣除抽取费用",
@@ -502,10 +508,15 @@ const messages = {
   "Your coins": ["保有コイン", "我的硬币", "내 코인"],
   "Your pulls": ["抽選履歴", "我的抽取", "내 추첨"],
   "Sign in": ["ログイン", "登录", "로그인"],
-  "SIGN IN": ["サインイン", "登录", "로그인"],
   "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
   "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
-  "Sign out": ["サインアウト", "退出", "로그아웃"],
+  "Sign out": ["ログアウト", "退出", "로그아웃"],
+  "Sign in to Luster": ["Lusterにログイン", "Sign in to Luster", "Sign in to Luster"],
+  "Devnet demo. Test tokens only.": [
+    "Devnetデモ。テスト用トークンのみ。",
+    "Devnet demo. Test tokens only.",
+    "Devnet demo. Test tokens only.",
+  ],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",
     "登录查看你的硬币",

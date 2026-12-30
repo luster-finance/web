@@ -11,6 +11,7 @@ import { leavePurchaseToast, tellPurchase } from "./purchase-toast"
 export function purchasePanel({
   action,
   bar,
+  waitingForCancelledDraw,
   onDraw,
   onCheck,
   onStock,
@@ -18,6 +19,7 @@ export function purchasePanel({
 }: {
   action: HTMLElement
   bar: HTMLElement
+  waitingForCancelledDraw: () => boolean
   onDraw: (event: MouseEvent) => void
   onCheck: () => void
   onStock: (soldOut: boolean) => void
@@ -35,7 +37,8 @@ export function purchasePanel({
 
   for (const control of controls) {
     control.onclick = (event) => {
-      if (look === "draw") onDraw(event)
+      if (look === "blocked") event.preventDefault()
+      else onDraw(event)
     }
   }
 
@@ -51,8 +54,9 @@ export function purchasePanel({
   ) {
     const view = purchaseView(state)
     const before = shown && purchaseView(shown)
-    const nextLook = unseen ? "draw" : view.look
-    const nextLabel = unseen ? "Draw now" : view.label
+    const waiting = waitingForCancelledDraw()
+    const nextLook = waiting ? "blocked" : unseen ? "draw" : view.look
+    const nextLabel = waiting ? "Checking…" : unseen ? "Draw now" : view.label
     action.dataset.purchaseStep = view.step
     const nextCost = visibleCost(state)
     if (!shown || visibleCost(shown) !== nextCost) {

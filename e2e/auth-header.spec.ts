@@ -300,7 +300,7 @@ for (const lang of ["en", "ja"] as const) {
     for (const width of isMobile ? [390, 360] : [1440]) {
       const signedOut = await openState("auth-out", width)
       await expect(signedOut.locator(".account .sign-in")).toHaveText(
-        lang === "en" ? "SIGN IN" : "サインイン",
+        lang === "en" ? "Sign in" : "ログイン",
       )
       await expect(signedOut.locator(".account .sign-in")).toBeEnabled()
       const guest = await buttons(signedOut)
@@ -372,7 +372,12 @@ for (const lang of ["en", "ja"] as const) {
     await visit(page, "logout-error", lang)
     const member = page.locator(".account-trigger")
     await member.click()
-    await page.getByRole("menuitem", { name: message("Sign out", lang) }).click()
+    await page
+      .getByRole("menuitem", {
+        name: lang === "en" ? "Sign out" : "ログアウト",
+        exact: true,
+      })
+      .click()
     await failure("Couldn’t sign out.", "ログアウトできませんでした")
     await expect(member).toBeVisible()
     await retry().click()
@@ -641,7 +646,8 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const avatar = trigger(page).locator(".account-avatar")
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
-  await expect(icon).toHaveCSS("width", "36px")
+  await expect(icon).toHaveCSS("width", "33px")
+  await expect(icon).toHaveCSS("height", "33px")
   const renderedGraphic = () =>
     avatar.evaluate((slot) => {
       const svg = slot.querySelector(":scope > div > svg")

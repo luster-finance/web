@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 import type { Events } from "../src/v3/types"
 import { price, serve } from "./draw-chain"
@@ -644,8 +644,16 @@ async function tabToPull(page: Page, index: number) {
 async function refreshPulls(page: Page) {
   const response = page.waitForResponse("**/api/v3/events?**")
   await page.clock.fastForward(10_600)
-  await response
-  await page.clock.runFor(300)
+  await (await response).finished()
+}
+
+async function seekTickerTo(target: Locator) {
+  await target.evaluate((target) => {
+    const card = target.closest("li")!
+    const [animation] = card.parentElement!.getAnimations()
+    const pixelsPerSecond = 40
+    animation.currentTime = (parseFloat(card.style.translate) / pixelsPerSecond) * 1000
+  })
 }
 
 async function restoreRecentAccount(page: Page) {
@@ -691,11 +699,39 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
     const selected = await tabToPull(page, 7)
     const name = await selected.locator("b").innerText()
-    rows = [pull("new-public", 101, 25), ...rows]
+    const arrival = pull("new-public", 101, 25)
+    const fresh = row(page, arrival.signature)
+    const track = page.locator("#m-recent")
+    const playState = () => track.evaluate((track) => track.getAnimations()[0]?.playState)
+    rows = [arrival, ...rows]
     await refreshPulls(page)
-    await expect.soft(selected).toBeFocused({ timeout: 400 })
+
+    if (reducedMotion === "reduce") {
+      await expect(fresh).toHaveCount(1)
+      await expect(track.locator("li[data-signature]").nth(8).locator("button")).toBeFocused()
+    } else {
+      await expect.poll(playState).toBe("paused")
+      // Recycle the cards ahead of the selection so the next arrival is queued while focus still holds.
+      await seekTickerTo(selected)
+      await page.clock.runFor(1000)
+      await expect(fresh.first()).toBeAttached()
+      await expect(fresh.first()).not.toBeInViewport()
+    }
+
+    await expect(selected).toBeFocused()
     await restoreRecentAccount(page)
+    if (reducedMotion === "no-preference") await expect.poll(playState).toBe("paused")
     await opensFocusedPull(page, selected, name)
+
+    if (reducedMotion === "no-preference") {
+      await page.keyboard.press("Escape")
+      await expect(page.locator("dialog[open]")).toHaveCount(0)
+      await action(page).getByRole("button", { name: "Draw now" }).focus()
+      await expect.poll(playState).toBe("running")
+      // Bring the queued arrival into view without waiting for the whole ticker to pass.
+      await seekTickerTo(fresh.first())
+      await expect(fresh.first()).toBeInViewport()
+    }
     expect([signed.length, chain.calls.sent]).toEqual([0, 0])
   })
 }

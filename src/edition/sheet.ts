@@ -149,6 +149,7 @@ export function bindSheet(
   onClose?: () => void,
   onReopen?: () => void,
   handoff?: SheetHandoff,
+  fallbackFocus?: () => HTMLElement | null,
 ) {
   const scope = new AbortController()
   const { signal } = scope
@@ -168,7 +169,8 @@ export function bindSheet(
     handoffPress = undefined
     const deferred = pendingFocus.get(dialog)
     pendingFocus.delete(dialog)
-    const returnTo = deferred?.opener ?? opener
+    const original = deferred?.opener ?? opener
+    const returnTo = original?.isConnected ? original : (fallbackFocus?.() ?? original)
     const stop = stopExit
     stopExit = undefined
     delete dialog.dataset.shade
@@ -344,13 +346,23 @@ type SheetOptions = {
   actions?: HTMLElement
   onClose?: () => void
   opener?: HTMLElement | null
+  fallbackFocus?: () => HTMLElement | null
   handoff?: SheetHandoff
   entrance?: "sheet" | "media"
   fullHeight?: boolean
 }
 
 export function openSheet(label: string, content: Child, options: SheetOptions = {}): Sheet {
-  const { title, actions, onClose, opener, handoff, entrance = "sheet", fullHeight } = options
+  const {
+    title,
+    actions,
+    onClose,
+    opener,
+    fallbackFocus,
+    handoff,
+    entrance = "sheet",
+    fullHeight,
+  } = options
   const body = h("div", { className: "sheet-body" }, content)
   const close = h(
     "button",
@@ -397,6 +409,7 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       motion.open()
     },
     handoff,
+    fallbackFocus,
   )
   const resetDrag = header
     ? bindSheetDrag(

@@ -161,7 +161,15 @@ export function ShellControls() {
       if (!menu) {
         cancelDeferred()
         committed()
-        if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
+        if (link.hasAttribute("data-free-draw")) {
+          // From a 404 the Market opening screen can take a Draw press before Market commits.
+          const marketOpening =
+            event.isTrusted &&
+            !asPagePath(location.pathname) &&
+            opening === "/market" &&
+            link.closest('[data-route-skeleton="/market"]')
+          routeLinkedDraw(event, to.href, marketOpening ? { opening } : undefined)
+        }
         try {
           const leaving = to.pathname !== location.pathname
           router.push(target)
@@ -290,6 +298,7 @@ export function LiveControls({
         }),
       )
       requestAnimationFrame(() => {
+        if (document.querySelector("dialog[data-deposit-handoff]:modal")) return
         const focused = document.activeElement
         if (focused === settled || focused === document.body)
           document.getElementById("content")?.focus({ preventScroll: true })

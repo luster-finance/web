@@ -37,6 +37,7 @@ type Tab = Document & {
   /** The last complete session of this document. */
   tabAccount?: DrawAccount | null
   linkedDraw?: LinkedDraw
+  linkedDrawOpening?: { press: LinkedDraw; path: "/market" }
   routedDrawClick?: MouseEvent
   stopFreeDraw?: () => void
 }
@@ -44,6 +45,7 @@ export const drawTab = () => document as Tab
 
 export function forgetDrawRecord(tab: Tab, key: string) {
   delete tab.linkedDraw
+  delete tab.linkedDrawOpening
   try {
     sessionStorage.removeItem(key)
   } catch {}
@@ -139,17 +141,18 @@ export function rememberLinkedDrawWallet(account: DrawAccount) {
   }
 }
 
-/** `taken` names both pages when the press stays on the page that is still open under the pressed one. */
+/** Route the press on the same document. An opening can show a different page from the current history entry. */
 export function routeLinkedDraw(
   event: MouseEvent,
   target: string,
-  taken?: Pick<LinkedDraw, "source" | "target">,
+  route?: Pick<LinkedDraw, "source" | "target"> | { opening: "/market" },
 ) {
   const tab = drawTab()
   const pending = tab.linkedDraw
   if (!pending || pending.target !== target) return
   pending.route = "client"
-  Object.assign(pending, taken)
+  if (route && "opening" in route) tab.linkedDrawOpening = { press: pending, path: route.opening }
+  else if (route) Object.assign(pending, route)
   try {
     sessionStorage.setItem(drawIntentKey, JSON.stringify(pending))
     tab.routedDrawClick = event
@@ -183,12 +186,22 @@ export function takeLinkedDraw(): LinkedDraw | undefined {
     )
       return
     const source = new URL(intent.source)
+    const opening = tab.linkedDrawOpening
+    if (
+      opening &&
+      opening.press === current &&
+      current?.id === intent.id &&
+      intent.route === "client"
+    ) {
+      source.pathname = opening.path
+      source.hash = ""
+    }
     if (
       source.origin !== location.origin ||
       !/^\/(?:profile|market|coins\/\d{1,3})\/?$/.test(source.pathname)
     )
       return
-    if (current?.id === intent.id) return intent
+    if (current?.id === intent.id) return { ...intent, source: source.href }
     if (intent.route !== "document") return
     source.hash = ""
     const navigation = performance.getEntriesByType("navigation")[0] as

@@ -25,6 +25,7 @@ import type {
   ChainTransaction,
   IndexDb,
   IndexEnv,
+  IndexResult,
   Statement,
 } from "../worker/v3/types"
 import { testChain } from "./purchase-fixture"
@@ -1209,6 +1210,145 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
+  const malformedState: Record<string, (results: IndexResult[]) => unknown> = {
+    "absent batch": () => undefined,
+    "array-like batch": (results) => Object.assign({ length: results.length }, results),
+    "sparse state": (results) => {
+      Reflect.deleteProperty(results, 1)
+      return results
+    },
+    "sparse timestamp": (results) => {
+      Reflect.deleteProperty(results, results.length - 2)
+      return results
+    },
+    "missing acknowledgment": (results) => {
+      delete results[1].success
+      return results
+    },
+    "array-like rows": (results) => {
+      Object.assign(results[0], { results: { 0: { value: "999999" }, length: 1 } })
+      return results
+    },
+    "invalid old timestamp": (results) => {
+      Object.assign(results[0], { results: [{ value: "999998.5" }] })
+      return results
+    },
+    "coercible row value": (results) => {
+      Object.assign(results[0], { results: [{ value: { toString: () => "999999" } }] })
+      return results
+    },
+    "missing changes": (results) => {
+      delete results[results.length - 2].meta
+      return results
+    },
+    "invalid changes": (results) => {
+      Object.assign(results[results.length - 2], { meta: { changes: "1" } })
+      return results
+    },
+    "stale returned timestamp": (results) => {
+      Object.assign(results[results.length - 2], { results: [{ value: "999999" }] })
+      return results
+    },
+    "missing returned timestamp": (results) => {
+      delete results[results.length - 2].results
+      return results
+    },
+  }
+  test.each([
+    ...Object.keys(malformedState),
+    "history rollback",
+    "history retry",
+    "metadata failure",
+  ])("scheduled index write marker ignores %s", async (fault) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    if (fault === "history retry") {
+      chain.seed()
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = (calls) =>
+        calls[0][0] === "getTransaction" ? Promise.resolve([null]) : rpcBatch(calls)
+    }
+    const at = 1_000_000
+    sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(at - 1)])
+    const batch = db.batch.bind(db)
+    let wroteState = false
+    let failedHistory = false
+    db.batch = async (statements) => {
+      if (wroteState && fault === "history rollback" && !failedHistory) {
+        failedHistory = true
+        return batch([...statements, db.prepare("SELECT json('synthetic history failure')")])
+      }
+      const results = await batch(statements)
+      if (!wroteState && statements.length >= 100) {
+        wroteState = true
+        const corrupt = malformedState[fault]
+        if (corrupt) return corrupt(results) as IndexResult[]
+      }
+      return results
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const error = spyOn(console, "error").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const result = await indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          async fetchMetadata(uri) {
+            if (fault === "metadata failure") throw new Error("synthetic metadata failure")
+            return fetchMetadata(uri)
+          },
+          clock: () => at,
+          scheduled: { cron, publicTestnetCrons: [cron] },
+        },
+      )
+      expect(result).toMatchObject({ indexedSlot: chain.slot })
+      const status = await db
+        .prepare(
+          "SELECT key, value FROM v3_meta WHERE key IN ('indexed_at', 'last_error', 'history_error')",
+        )
+        .all()
+      expect(
+        Object.fromEntries<string | null>(status.results.map(({ key, value }) => [key, value])),
+      ).toEqual({
+        indexed_at: String(at),
+        last_error: null,
+        history_error: fault === "history rollback" ? "The index history could not update." : null,
+      })
+      if (fault === "history rollback") {
+        expect(result).toMatchObject({ historyError: expect.any(String) })
+        expect(
+          await db
+            .prepare(
+              "SELECT COUNT(*) AS n FROM v3_meta WHERE key = 'scan:pool' OR key = 'cursor:pool'",
+            )
+            .first(),
+        ).toMatchObject({ n: 0 })
+      }
+      if (fault === "metadata failure") {
+        expect(result).toMatchObject({ metadataLoaded: 0 })
+        expect(
+          await db
+            .prepare("SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1")
+            .first(),
+        ).toMatchObject({
+          metadata_error: "The asset metadata could not update.",
+          metadata_retry_at: at + 600_000,
+        })
+      }
+      if (fault === "history retry") {
+        expect(result).toMatchObject({ backlog: 1, historyError: null })
+        expect(await db.prepare("SELECT misses FROM v3_queue").first()).toMatchObject({ misses: 1 })
+      }
+      expect(info.mock.calls).toEqual([[{ rpcConfigCompatibility: "未評価" }]])
+    } finally {
+      info.mockRestore()
+      error.mockRestore()
+      sqlite.close()
+    }
+  })
+
   test.each([
     "advanced",
     "unchanged",
@@ -1270,12 +1410,12 @@ describe("index updates", () => {
       const batch = db.batch.bind(db)
       db.batch = async (statements) => {
         const results = await batch(statements)
-        // The main index batch writes 100 assets before the timestamp and its readback.
+        // The main index batch writes 100 assets before the timestamp update.
         if (results.length < 100) return results
         if (scenario === "lease loss after write") stealLease()
-        if (scenario === "missing result") results.splice(-3, 1)
+        if (scenario === "missing result") results.splice(-2, 1)
         if (scenario === "failed result")
-          results[results.length - 3] = { ...results.at(-3), success: false }
+          results[results.length - 2] = { ...results.at(-2), success: false }
         return results
       }
     }

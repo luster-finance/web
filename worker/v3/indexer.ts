@@ -253,10 +253,11 @@ async function meta(db: IndexDb, key: string) {
     (await db.prepare("SELECT value FROM v3_meta WHERE key = ?").bind(key).first())?.value ?? null
   )
 }
-const setMeta = (db: IndexDb, key: string, value: Binding) =>
+const setMeta = (db: IndexDb, key: string, value: Binding, returnValue = false) =>
   db
     .prepare(
-      "INSERT INTO v3_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      "INSERT INTO v3_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value" +
+        (returnValue ? " RETURNING value" : ""),
     )
     .bind(key, value == null ? null : String(value))
 
@@ -278,14 +279,53 @@ async function migrateWriter(db: IndexDb, lease: string) {
 
 // Aborts the whole batch (one transaction) unless this run still holds the lease it took: json() on invalid text
 // raises an error inside the transaction, so nothing in the batch is written.
-const fence = (db: IndexDb, lease: string) =>
+const fence = (db: IndexDb, lease: string, readIndexedAt = false) =>
   db
     .prepare(
-      `SELECT CASE WHEN EXISTS (SELECT 1 FROM v3_meta WHERE key = 'lease' AND value = ?) THEN 1 ELSE json('lease lost') END`,
+      `SELECT CASE WHEN EXISTS (SELECT 1 FROM v3_meta WHERE key = 'lease' AND value = ?) THEN ${
+        readIndexedAt ? "(SELECT value FROM v3_meta WHERE key = 'indexed_at')" : "1"
+      } ELSE json('lease lost') END${readIndexedAt ? " AS value" : ""}`,
     )
     .bind(lease)
 const fenced = (db: IndexDb, lease: string, statements: Statement[]) =>
   db.batch([fence(db, lease), ...statements])
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+function changedOne(result: unknown) {
+  return (
+    isRecord(result) &&
+    result.success === true &&
+    isRecord(result.meta) &&
+    result.meta.changes === 1
+  )
+}
+
+function returnedTimestamp(result: unknown) {
+  if (!isRecord(result) || !Array.isArray(result.results) || result.results.length !== 1) return
+  const [row] = result.results
+  if (isRecord(row) && typeof row.value === "string") return row.value
+}
+
+function indexAdvanced(results: unknown, statementCount: number, at: number) {
+  if (!Array.isArray(results) || results.length !== statementCount || !Number.isSafeInteger(at))
+    return false
+  for (const result of results) {
+    if (!isRecord(result) || result.success !== true) return false
+  }
+  const previousValue = returnedTimestamp(results[0])
+  const mutation = results[statementCount - 2]
+  if (previousValue === undefined || !changedOne(mutation)) return false
+  const previous = Number(previousValue)
+  return (
+    Number.isSafeInteger(previous) &&
+    String(previous) === previousValue &&
+    previous >= 0 &&
+    previous < at &&
+    returnedTimestamp(mutation) === String(at)
+  )
+}
 
 async function commitIndexState(
   db: IndexDb,
@@ -294,31 +334,15 @@ async function commitIndexState(
   at: number,
   confirmAdvancement: boolean,
 ) {
-  const write = setMeta(db, "indexed_at", at)
-  const clearError = setMeta(db, "last_error", null)
-  if (!confirmAdvancement) {
-    await fenced(db, lease, [...state, write, clearError])
-    return false
-  }
-  // D1 batches commit in statement order as one transaction. Read both values inside the fence
-  // because a successful upsert can match a row whose timestamp stays the same.
-  const read = db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'")
-  const results = await fenced(db, lease, [...state, read, write, read, clearError])
-  if (results.length !== state.length + 5 || results.some((result) => result?.success !== true))
-    return false
-  const [before, mutation, after] = results.slice(state.length + 1)
-  const previousValue = before.results?.[0]?.value
-  const previous = Number(previousValue)
-  return (
-    mutation.meta?.changes === 1 &&
-    before.results?.length === 1 &&
-    String(previous) === previousValue &&
-    Number.isSafeInteger(previous) &&
-    previous >= 0 &&
-    previous < at &&
-    after.results?.length === 1 &&
-    after.results[0]?.value === String(at)
-  )
+  // Compare the fence's snapshot with the upsert's returned value in the same atomic batch.
+  const statements = [
+    fence(db, lease, confirmAdvancement),
+    ...state,
+    setMeta(db, "indexed_at", at, confirmAdvancement),
+    setMeta(db, "last_error", null),
+  ]
+  const results: unknown = await db.batch(statements)
+  return confirmAdvancement && indexAdvanced(results, statements.length, at)
 }
 
 type Admission = { lease: string } | { skipped: true | "fresh"; retryAfterMs: number }
@@ -517,6 +541,7 @@ export async function runIndex({
     // 2–3. History: discover into the queue, then process it oldest first. A rate limit pauses history; state stays.
     let processed = 0,
       historyError = null,
+      historyNeedsRetry = false,
       scanning = false
     try {
       for (const [name, address] of [
@@ -587,6 +612,7 @@ export async function runIndex({
           if (!tx) {
             if (s.misses + 1 < MAX_MISSES) {
               // Probably not visible yet: keep order and try this one again next run.
+              historyNeedsRetry = true
               writes.push(
                 db
                   .prepare("UPDATE v3_queue SET misses = misses + 1 WHERE signature = ?")
@@ -703,7 +729,13 @@ export async function runIndex({
         ),
       )
     const released = await release()
-    if (advanced && released?.success === true && released.meta?.changes === 1)
+    if (
+      advanced &&
+      historyError === null &&
+      !historyNeedsRetry &&
+      loaded.every(([, , error]) => error === null) &&
+      changedOne(released)
+    )
       onIndexWriteCommitted?.()
     return {
       events: processed,

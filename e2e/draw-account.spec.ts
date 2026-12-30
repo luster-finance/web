@@ -745,6 +745,7 @@ for (const surface of ["page button", "fixed bar"] as const) {
         const button = surface === "fixed bar" ? page.locator("#draw-bar > button") : panel(page)
         if (surface === "fixed bar")
           await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
+        await expect(button).toBeVisible()
         await expect(button).toHaveText("Checking…")
         await expect(button).toBeDisabled()
         await button.evaluate((control) => {

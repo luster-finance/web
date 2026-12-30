@@ -9,6 +9,7 @@ import { test } from "./test"
 const action = (page: Page) => page.locator("#m-action")
 const draw = (page: Page) => action(page).getByRole("button")
 const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
+const waitingPack = (page: Page) => page.getByRole("dialog", { name: "Your pack", exact: true })
 const result = (page: Page) => page.getByRole("region", { name: "Draw result" })
 const notice = (page: Page) => page.locator(".operation-toast")
 
@@ -150,6 +151,29 @@ test("a stalled opening download still lets the buyer see and close the result",
   }
 })
 
+test("a waiting sheet switches straight to the result when the coin arrives", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, signed } = await serve(page)
+  const download = await stallOpening(page)
+  try {
+    await page.clock.install()
+    await connect(page)
+    await draw(page).click()
+    await download.opened
+    await page.clock.fastForward(3_500)
+    const waiting = waitingPack(page)
+    await expect(waiting.getByRole("heading", { name: "Your pack", exact: true })).toBeVisible()
+    await expect(result(page)).toHaveCount(0)
+    await chain.settle()
+    await expect(result(page)).toBeVisible()
+    await expect(waiting).toHaveCount(0)
+    await expect(pack(page)).toHaveCount(0)
+    expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+  } finally {
+    download.release()
+  }
+})
+
 test("a stalled opening download gives a waiting buyer a way to close and see the coin later", async ({
   page,
 }) => {
@@ -166,7 +190,8 @@ test("a stalled opening download gives a waiting buyer a way to close and see th
     const wait = page.getByText("You can close this and come back later.", { exact: true })
     console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
     await expect(wait).toBeVisible({ timeout: 1_000 })
-    const waiting = page.getByRole("dialog").filter({ has: wait })
+    const waiting = waitingPack(page)
+    await expect(waiting.getByRole("heading", { name: "Your pack", exact: true })).toBeVisible()
     download.release()
     await download.answered
     await page.clock.runFor(500)

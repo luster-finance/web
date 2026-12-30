@@ -136,6 +136,7 @@ const messages = {
   Balance: ["残高", "余额", "잔액"],
   "Copy address": ["アドレスをコピー", "复制地址", "주소 복사"],
   "Open your pack": ["パック開封", "打开卡包", "팩 개봉"],
+  "Your pack": ["購入したパック", "你的卡包", "내 팩"],
   "Market · Luster Devnet": [
     "マーケット · Luster Devnet",
     "市场 · Luster Devnet",

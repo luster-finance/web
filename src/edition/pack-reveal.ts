@@ -160,10 +160,10 @@ export function presentPackReveal(
           if (signal.aborted || !isCurrent()) return
           if (!settled)
             waitingSheet = openSheet(
-              "Open your pack",
+              "Your pack",
               h("p", { role: "status" }, "You can close this and come back later."),
               {
-                title: "Open your pack",
+                title: "Your pack",
                 onClose() {
                   if (waitingSheet) finish(true)
                 },

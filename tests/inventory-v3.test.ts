@@ -23,11 +23,6 @@ describe("Edition V3 metadata", () => {
     expect(() => asset(0)).toThrow()
     expect(() => asset(101)).toThrow()
   })
-  test("file names: two digits up to 99, then 100", () => {
-    expect(metadataPath(1)).toBe("/inventory/v3/01.json")
-    expect(metadataPath(99)).toBe("/inventory/v3/99.json")
-    expect(metadataPath(100)).toBe("/inventory/v3/100.json")
-  })
   test("every published file equals the source and carries every field", () => {
     for (let s = 1; s <= SIZE; s++) {
       const file = JSON.parse(

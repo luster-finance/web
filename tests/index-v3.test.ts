@@ -1,11 +1,18 @@
 import { Database } from "bun:sqlite"
-import { describe, expect, test } from "bun:test"
+import { describe, expect, jest, spyOn, test } from "bun:test"
 import { readFileSync } from "node:fs"
 
-import type { Inventory, Transfer, Detail } from "../src/v3/types"
-import { handleV3 } from "../worker/v3/api.ts"
+import { PublicKey } from "@solana/web3.js"
+import bs58 from "bs58"
+
+import { settlements } from "../src/edition/recent-draws"
+import { short } from "../src/ui"
+import type { Inventory, Transfer, Detail, Events } from "../src/v3/types"
+import { holder, wasDrawn } from "../src/v3/view"
+import { handleV3, indexRun } from "../worker/v3/api.ts"
 import {
   availableSerials,
+  CORE_PROGRAM,
   decodeAsset,
   decodePool,
   eventKind,
@@ -13,8 +20,28 @@ import {
 } from "../worker/v3/decode.ts"
 import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
-import type { IndexDb, IndexEnv, Statement } from "../worker/v3/types"
-import { ALL, addr, assetBytes, buyer, config, fakeChain, poolBytes } from "./v3-chain"
+import type {
+  AccountData,
+  ChainTransaction,
+  IndexDb,
+  IndexEnv,
+  IndexResult,
+  Statement,
+} from "../worker/v3/types"
+import { testChain } from "./purchase-fixture"
+import {
+  ALL,
+  addr,
+  assetBytes,
+  burnedAccount,
+  buyer,
+  collectedAccount,
+  config,
+  fakeChain,
+  poolBytes,
+  ran,
+  stranger,
+} from "./v3-chain"
 
 const fetchMetadata = async (uri: string) => ({
   name: "Coin " + uri.match(/(\d+)\.json$/)![1],
@@ -56,13 +83,53 @@ const api = async <const P extends string>(env: IndexEnv, path: P, at = 2_000_00
             serial: number
           })[]
         }
-      : Inventory
+      : P extends `/events${string}`
+        ? Events
+        : Inventory
+}
+const log = (name: string) => `Program log: Instruction: ${name}`
+
+const endpoint = "https://rpc.example/private-key"
+const second = "https://second.example/private-key"
+/**
+ * The chain behind the index's own JSON-RPC client. As a validator does, it refuses a transaction whose version is
+ * above the one the request allows. An entry of `answers` replaces the first endpoint's reply for its signature.
+ */
+const served = (chain: ReturnType<typeof fakeChain>, urls = [endpoint]) => {
+  const answers = new Map<string, () => Response>()
+  const direct = chain.rpc
+  const rpc = rpcClient(
+    urls,
+    async (url, init) => {
+      const { method, params } = JSON.parse(init.body as string) as {
+        method: string
+        params: [string, { maxSupportedTransactionVersion?: number }?]
+      }
+      const body = (reply: object) => Response.json({ jsonrpc: "2.0", id: 1, ...reply })
+      if (method === "getTransaction") {
+        const [signature, { maxSupportedTransactionVersion: highest = -1 } = {}] = params
+        const answer = url === endpoint && answers.get(signature)
+        if (answer) return answer()
+        const { version } = chain.txs.find((tx) => tx.signature === signature)?.json ?? {}
+        if (typeof version === "number" && version > highest)
+          return body({
+            error: {
+              code: -32015,
+              message: `Transaction version (${version}) is not supported by the requesting client. ${endpoint}`,
+            },
+          })
+      }
+      return body({ result: await direct.call(method, params) })
+    },
+    async () => {},
+  )
+  return { rpc, answers }
 }
 
 describe("decoders", () => {
   test("the index follows the same PDAs as the drawing wallet", async () => {
     const { poolAddress, collectionAddress, assetAddress } =
-      await import("../src/contracts/inventory-draw")
+      await import("../src/contracts/idl/sdk/gacha.mts")
     expect([addr.pool, addr.collection, ...addr.assets]).toEqual(
       [poolAddress, collectionAddress, ...addr.assets.map((_, i) => assetAddress(i + 1))].map((a) =>
         a.toBase58(),
@@ -76,7 +143,7 @@ describe("decoders", () => {
       owner: buyer,
       authority: { type: "collection", address: addr.collection },
       name: "Coin #7",
-      uri: "https://testnet.luster.finance/inventory/v3/07.json",
+      uri: "https://testnet.luster.finance/inventory/07.json",
     })
     expect(() => decodeAsset(Buffer.from([2, 0]))).toThrow()
   })
@@ -87,13 +154,392 @@ describe("decoders", () => {
     expect(availableSerials(p.available, 100)).toHaveLength(99)
     expect(availableSerials(p.available, 100)).not.toContain(10)
   })
+  test("the pool reads the same through the program's own IDL", async () => {
+    const chain = testChain()
+    await chain.set({ stock: ALL & ~(1n << 41n), seeded: 100, busy: true })
+    const { data } = (await chain.rpc.getAccountInfo(new PublicKey(addr.pool)))!
+    const { admin, ...pool } = decodePool(data)
+    expect(pool).toMatchObject({
+      seeded: 100,
+      settled: 0,
+      pending: 1,
+      available: ALL & ~(1n << 41n),
+    })
+    expect(admin).toBe(chain.facts.treasury)
+  })
   test("transactions: inner Core transfers and program instruction names", () => {
     const chain = fakeChain()
     chain.settle(10)
-    const read = readTransaction(chain.txs[0].json)
-    expect(read.core).toEqual([{ kind: "transfer", asset: addr.assets[9], owner: buyer }])
+    const read = readTransaction(chain.txs[0].json, config.programId)
+    expect(read.core).toEqual([
+      { kind: "transfer", asset: addr.assets[9], authority: addr.pool, owner: buyer },
+    ])
     expect(eventKind(read)).toBe("settle")
   })
+  for (const [name, core, kind] of [
+    ["SettleEcvrf", "transfer", "settle"],
+    ["RequestEcvrf", null, "request"],
+    ["Seed", "create", "seed"],
+    ["Initialize", null, "initialize"],
+    ["RefundEcvrf", null, "other"],
+    ["ClaimPayment", null, "other"],
+    ["SettleEcvrfLater", "transfer", "transfer"],
+    ["PreSettle", "transfer", "transfer"],
+    [null, "transfer", "transfer"],
+    [null, "burn", "burn"],
+    [null, null, "other"],
+  ] as const)
+    test(`${name ?? "no instruction"} with ${core ?? "no Core call"} is ${kind}`, () => {
+      expect(
+        eventKind({
+          ...readTransaction(fakeChain().transfer(10, buyer).json, config.programId),
+          names: name ? [name] : [],
+          core: core ? [{ kind: core, asset: addr.assets[9], authority: buyer, owner: buyer }] : [],
+        }),
+      ).toBe(kind)
+    })
+  test("instruction names count only when this program logged them", () => {
+    const chain = fakeChain()
+    const kind = (json: (typeof chain.txs)[number]["json"], logs: string[]) =>
+      eventKind(
+        readTransaction({ ...json, meta: { ...json.meta, logMessages: logs } }, config.programId),
+      )
+    const settled = chain.ecvrf.settle(10).json
+    const own = settled.meta!.logMessages!
+    expect(kind(settled, [...ran(stranger, [log("RequestEcvrf")]), ...own])).toBe("settle")
+    expect(kind(settled, [...own, ...ran(stranger, [log("Seed")])])).toBe("settle")
+    // Called by another program, whose own name does not count.
+    const nested = own.map((line) => line.replace("[2]", "[3]").replace("[1]", "[2]"))
+    expect(kind(settled, ran(stranger, [log("RequestEcvrf"), ...nested]))).toBe("settle")
+    // A name logged by a program this one calls does not count, and its own next lines still do.
+    const requested = chain.ecvrf.request().json
+    expect(
+      kind(
+        requested,
+        ran(config.programId, [...ran(stranger, [log("SettleEcvrf")], 2), log("RequestEcvrf")]),
+      ),
+    ).toBe("request")
+    expect(kind(settled, ran(stranger, [log("SettleEcvrf")]))).toBe("transfer")
+  })
+})
+
+describe("version 1 transactions", () => {
+  test("a recorded transaction reads into its accounts, calls and instruction names", async () => {
+    const tx = (await Bun.file("tests/fixtures/transaction-v1.json").json()) as ChainTransaction
+    expect(tx.version).toBe(1)
+    const program = "DwnaUnQcmQGnxgvSnXvWcWpSC6NQvtVpfHfcSEsTbcm5"
+    const read = readTransaction(tx, program)
+    expect(read).toEqual({
+      keys: tx.transaction.message.accountKeys,
+      core: [],
+      names: ["CloseOrderProgress"],
+      ok: true,
+      slot: 537036156,
+      blockTime: tx.blockTime!,
+    })
+    expect(eventKind(read)).toBe("other")
+    expect(eventKind(readTransaction(tx, config.programId))).toBe("other")
+  })
+
+  const start = async (urls?: string[]) => {
+    const { db, chain, env } = setup()
+    const { rpc, answers } = served(chain, urls)
+    chain.rpc = rpc
+    let at = 1_000_000
+    const run = () =>
+      runIndex({
+        db,
+        rpc,
+        config,
+        fetchMetadata,
+        clock: () => (at += 1000),
+        pause: async () => {},
+      })
+    chain.seed()
+    await run()
+    const rows = async () => [
+      (
+        await db
+          .prepare(
+            "SELECT signature, slot, block_time, ok, kind, assets FROM v3_events ORDER BY signature",
+          )
+          .all()
+      ).results,
+      (await db.prepare("SELECT * FROM v3_transfers ORDER BY signature, asset").all()).results,
+      (await db.prepare("SELECT * FROM v3_queue").all()).results,
+    ]
+    const owners = async (serial: number) =>
+      (await api(env, `/assets/${serial}`)).history.map(({ from, to }) => [from, to])
+    /** What an operator runs once the Worker reads the version. See docs/TECHNOLOGY.md. */
+    const requeue = async () => {
+      for (const sql of readFileSync("worker/v3/requeue-unread.sql", "utf8").split(/;\s*$/m))
+        if (sql.trim()) await db.prepare(sql).run()
+    }
+    return { chain, db, env, answers, run, rows, owners, requeue }
+  }
+
+  test("a version 1 settlement is read, and so is the transaction after it", async () => {
+    const { chain, env, run, owners } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 1
+    const next = chain.transfer(10, stranger)
+    expect(await run()).toMatchObject({ events: 2, backlog: 0, historyError: null })
+    const list = await api(env, "/events?limit=50")
+    expect(settlements(list).map(({ signature, serial }) => [signature, serial])).toEqual([
+      [settled.signature, 10],
+    ])
+    expect(list.items[0]).toMatchObject({ signature: next.signature, kind: "transfer" })
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+  })
+
+  test("an unread version is recorded with its reason and logged, and later history continues", async () => {
+    const { chain, env, run, owners } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    const next = chain.transfer(10, stranger)
+    const later = chain.transfer(10, buyer)
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({ events: 2, backlog: 0 })
+      expect(logged.mock.calls).toEqual([
+        [
+          "Index transaction not read",
+          JSON.stringify({
+            signature: settled.signature,
+            slot: settled.slot,
+            reason: "unsupported-version",
+            source: "pool",
+          }),
+        ],
+      ])
+    } finally {
+      logged.mockRestore()
+    }
+    expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+      slot: settled.slot,
+      ok: false,
+      kind: "unsupported-version",
+    })
+    expect((await api(env, `/tx/${next.signature}`)).indexed).toBe(true)
+    // The coin's owner before `next` is in the unread transaction, so it is unknown and never the pool.
+    expect(await owners(10)).toEqual([
+      [stranger, buyer],
+      [null, stranger],
+      [null, addr.pool],
+    ])
+    expect(later.slot).toBeGreaterThan(next.slot)
+    expect(await run()).toMatchObject({ events: 0, backlog: 0, historyError: null })
+  })
+
+  test("reading recorded transactions again fills them in, and a second time adds nothing", async () => {
+    const { chain, run, rows, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    chain.transfer(10, stranger)
+    chain.ecvrf.settle(11)
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      await run()
+      const skipped = await rows()
+      // Still unread: the same record again.
+      await requeue()
+      await run()
+      expect(await rows()).toEqual(skipped)
+      settled.json.version = 1
+      await requeue()
+      await requeue()
+      await run()
+    } finally {
+      logged.mockRestore()
+    }
+    const filled = await rows()
+    expect(filled.map((table) => table.length)).toEqual([4, 103, 0])
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+    await requeue()
+    await run()
+    expect(await rows()).toEqual(filled)
+  })
+
+  const rpcError = (code: number) => () =>
+    Response.json({ jsonrpc: "2.0", id: 1, error: { code, message: "Refused" } })
+  for (const code of [-32015, -32602])
+    test(`an RPC that answers ${code} leaves the transaction to the next one`, async () => {
+      const { chain, answers, env, run } = await start([endpoint, second])
+      const settled = chain.ecvrf.settle(10)
+      answers.set(settled.signature, rpcError(code))
+      expect(await run()).toMatchObject({ events: 1, backlog: 0, historyError: null })
+      expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({ kind: "settle" })
+    })
+
+  for (const [reply, answer] of [
+    ["is offline", () => Promise.reject(new TypeError("offline")) as never],
+    ["is rate-limited", () => new Response("", { status: 429 })],
+    ["refuses the request", rpcError(-32602)],
+  ] as [string, () => Response][])
+    test(`a version is unread only when every RPC says so, not while one ${reply}`, async () => {
+      const { chain, answers, env, run } = await start([endpoint, second])
+      const settled = chain.ecvrf.settle(10)
+      settled.json.version = 2
+      answers.set(settled.signature, answer)
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        expect(await run()).toMatchObject({ events: 0, backlog: 1 })
+        expect((await api(env, `/tx/${settled.signature}`)).indexed).toBe(false)
+        answers.clear()
+        expect(await run()).toMatchObject({ events: 0, backlog: 0 })
+      } finally {
+        logged.mockRestore()
+      }
+      expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+        kind: "unsupported-version",
+      })
+    })
+
+  test("a settlement comes from the pool, also after an unrelated unread transaction", async () => {
+    const { chain, run, owners, requeue } = await start()
+    chain.noise(1)
+    chain.txs.at(-1)!.json.version = 2
+    chain.ecvrf.settle(10)
+    chain.ecvrf.settle(11)
+    const next = chain.transfer(11, stranger)
+    const expected = [
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ]
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({ events: 3, backlog: 0 })
+      expect(await owners(10)).toEqual(expected)
+      expect(await owners(11)).toEqual([[buyer, stranger], ...expected])
+      expect(next.slot).toBe(chain.slot)
+      await requeue()
+      await run()
+      expect(await owners(10)).toEqual(expected)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  test("a coin that moves twice in one transaction ends with its last receiver", async () => {
+    const { chain, run, owners } = await start()
+    // The pool sends coin 10 to the buyer in a call of the first instruction. The second one sends it on.
+    const { json } = chain.ecvrf.settle(10)
+    const { accountKeys, instructions } = json.transaction.message
+    accountKeys.push(stranger)
+    const at = (key: string) => accountKeys.indexOf(key)
+    instructions.push({
+      programIdIndex: at(CORE_PROGRAM),
+      accounts: [addr.assets[9], addr.collection, buyer, buyer, stranger].map(at),
+      data: bs58.encode(Buffer.from([14, 0])),
+    })
+    chain.owners[9] = stranger
+    await run()
+    expect((await owners(10))[0]).toEqual([addr.pool, stranger])
+    // Two instructions of the holder: back to the buyer, then to the pool.
+    const twice = chain.transfer(10, buyer).json.transaction.message
+    twice.accountKeys.push(addr.pool)
+    twice.instructions.push({
+      ...twice.instructions[0]!,
+      accounts: [3, 1, 4, 4, twice.accountKeys.length - 1],
+    })
+    chain.owners[9] = addr.pool
+    await run()
+    expect((await owners(10))[0]).toEqual([stranger, addr.pool])
+    chain.settle(10)
+    await run()
+    expect((await owners(10))[0]).toEqual([addr.pool, buyer])
+  })
+
+  test("a transaction the RPC did not return can be read again", async () => {
+    const { chain, answers, env, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    answers.set(settled.signature, () => Response.json({ jsonrpc: "2.0", id: 1, result: null }))
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 5; i++) await run()
+    } finally {
+      logged.mockRestore()
+    }
+    expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({
+      kind: "unavailable",
+    })
+    answers.clear()
+    await requeue()
+    expect(await run()).toMatchObject({ events: 1, backlog: 0 })
+    expect((await owners(10))[0]).toEqual([addr.pool, buyer])
+  })
+
+  test("reading a settlement again corrects a later transfer recorded as from the pool", async () => {
+    const { chain, db, answers, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    const next = chain.transfer(10, stranger)
+    answers.set(settled.signature, () => Response.json({ jsonrpc: "2.0", id: 1, result: null }))
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      for (let i = 0; i < 5; i++) await run()
+    } finally {
+      logged.mockRestore()
+    }
+    // An earlier Worker took the previous owner from the transfer before the settlement.
+    await db
+      .prepare("UPDATE v3_transfers SET from_owner = ? WHERE signature = ?")
+      .bind(addr.pool, next.signature)
+      .run()
+    answers.clear()
+    await requeue()
+    expect(await run()).toMatchObject({ events: 1, backlog: 0 })
+    expect(await owners(10)).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+  })
+
+  for (const [failure, answer] of [
+    ["a network failure", () => Promise.reject(new TypeError("offline")) as never],
+    ["an HTTP error", () => new Response("", { status: 503 })],
+    ["a reply that is not JSON", () => new Response("<html>")],
+    ["a reply without a transaction", () => Response.json({ jsonrpc: "2.0", id: 1, result: {} })],
+    [
+      "another RPC error",
+      () =>
+        Response.json({
+          jsonrpc: "2.0",
+          id: 1,
+          error: { code: -32602, message: "Invalid params" },
+        }),
+    ],
+    [
+      "an error without a message",
+      () => Response.json({ jsonrpc: "2.0", id: 1, error: { code: -32015 } }),
+    ],
+  ] as [string, () => Response][])
+    test(`${failure} keeps the transaction and everything after it queued`, async () => {
+      const { chain, answers, env, run } = await start()
+      const settled = chain.ecvrf.settle(10)
+      const next = chain.transfer(10, stranger)
+      answers.set(settled.signature, answer)
+      const logged = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        for (let i = 0; i < 6; i++) expect(await run()).toMatchObject({ events: 0, backlog: 2 })
+      } finally {
+        logged.mockRestore()
+      }
+      expect((await api(env, `/tx/${settled.signature}`)).indexed).toBe(false)
+      answers.clear()
+      expect(await run()).toMatchObject({ events: 2, backlog: 0, historyError: null })
+      expect((await api(env, `/tx/${next.signature}`)).transfers).toMatchObject([
+        { from: buyer, to: stranger },
+      ])
+    })
 })
 
 describe("index schema", () => {
@@ -286,8 +732,8 @@ describe("index runs", () => {
     const run = () => runIndex({ db, rpc: chain.rpc, config, fetchMetadata })
     expect(await run().catch((e: Error) => e.message)).toContain("unavailable_migration")
     expect(chain.calls).toBe(0)
-    expect((await api({ INDEX_DB: db }, "/inventory")).index.lastError).toContain(
-      "unavailable_migration",
+    expect((await api({ INDEX_DB: db }, "/inventory")).index.lastError).toBe(
+      "The index could not update. Try again in a moment.",
     )
     broken = false
     expect((await run()).indexedSlot).toBe(chain.slot)
@@ -342,6 +788,179 @@ describe("index runs", () => {
     expect((await api(env, "/inventory?status=escrow")).total).toBe(99)
     expect((await api(env, "/inventory")).index.pool?.pending).toBe(0)
   })
+  test("a burned coin has no owner, and its burn is in the history", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    chain.settle(10)
+    await run()
+    const sig = chain.burn(10)
+    chain.settle(11)
+    expect(await run()).toMatchObject({ indexedSlot: chain.slot, backlog: 0, historyError: null })
+
+    const inv = await api(env, "/inventory")
+    expect(inv.index.lastError).toBe(null)
+    expect(inv.counts).toEqual({ size: 100, indexed: 100, minted: 99, inEscrow: 98, claimed: 1 })
+    expect(inv.index.pool?.availableSerials).toHaveLength(98)
+    expect(inv.index.pool?.availableSerials).not.toContain(10)
+    const held = await api(env, `/inventory?owner=${buyer}`)
+    expect(held.items.map(({ serial }) => serial)).toEqual([11])
+
+    const { asset, history } = await api(env, "/assets/10")
+    expect(asset).toMatchObject({
+      minted: false,
+      owner: null,
+      inEscrow: false,
+      name: "Coin #10",
+      lastSignature: sig,
+    })
+    expect(history.map(({ kind, from, to }) => [kind, from, to])).toEqual([
+      ["burn", buyer, null],
+      ["transfer", addr.pool, buyer],
+      ["create", null, addr.pool],
+    ])
+  })
+  test("the coin detail says Burned only once the burn is in the history", async () => {
+    const { chain, run, env } = setup()
+    const shown = async (serial: number) => {
+      const detail = await api(env, `/assets/${serial}`)
+      return { ...holder(detail), drawn: wasDrawn(detail) }
+    }
+    const notMinted = { text: "Not minted", tone: "warn", drawn: false }
+    chain.seed()
+    chain.accounts.set(11, null)
+    await run()
+    expect(await shown(10)).toEqual({ text: "In the pool", tone: "ok", drawn: false })
+    expect(await shown(11)).toEqual(notMinted)
+
+    chain.settle(10)
+    await run()
+    const held = { text: "Held by " + short(buyer), tone: "", drawn: true }
+    expect(await shown(10)).toEqual(held)
+
+    // The account is read before the transaction that burned it is listed.
+    chain.burn(10)
+    const burn = chain.txs.pop()!
+    await run()
+    expect(await shown(10)).toEqual(notMinted)
+
+    chain.txs.push(burn)
+    await run()
+    expect(await shown(10)).toEqual({ text: "Burned", tone: "", drawn: true })
+    expect(await shown(11)).toEqual(notMinted)
+  })
+  test("both accounts of a burned coin read the same", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    chain.settle(10)
+    chain.burn(10)
+    await run()
+    const { asset } = await api(env, "/assets/10")
+    chain.accounts.set(10, collectedAccount)
+    chain.settle(11)
+    expect(await run()).toMatchObject({ indexedSlot: chain.slot, backlog: 0, historyError: null })
+    expect((await api(env, "/assets/10")).asset).toEqual({ ...asset, updatedSlot: chain.slot })
+    expect((await api(env, "/assets/11")).asset.owner).toBe(buyer)
+  })
+  for (const [shape, account] of [
+    ["one zero byte of another program", { ...burnedAccount, owner: stranger }],
+    ["one byte that is not zero", { ...burnedAccount, data: ["AQ==", "base64"] }],
+    ["two zero bytes", { ...burnedAccount, data: ["AAA=", "base64"] }],
+    ["no bytes", { ...burnedAccount, data: ["", "base64"] }],
+    ["the System Program without bytes", { ...collectedAccount, data: ["", "base64"] }],
+  ] satisfies [string, AccountData][])
+    test(`an account of ${shape} is not read as a burned coin`, async () => {
+      const { chain, run, env } = setup()
+      chain.seed()
+      chain.settle(10)
+      await run()
+      const before = await api(env, "/assets/10")
+      chain.accounts.set(10, account)
+      expect(await run().catch((error: Error) => error)).toMatchObject({
+        message: "Not a Core AssetV1 account",
+      })
+      const after = await api(env, "/assets/10")
+      expect(after.asset).toEqual(before.asset)
+      expect(after.index.lastError).toBe("The index could not update. Try again in a moment.")
+    })
+  test("an ECVRF settlement is one arrival of its coin in the history, the API and recent pulls", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const requested = chain.ecvrf.request()
+    const settled = chain.ecvrf.settle(10)
+    const claimed = chain.ecvrf.claim()
+    await run()
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items.map(({ signature, kind, ok }) => ({ signature, kind, ok }))).toEqual([
+      { signature: claimed.signature, kind: "other", ok: true },
+      { signature: settled.signature, kind: "settle", ok: true },
+      { signature: requested.signature, kind: "request", ok: true },
+      { signature: chain.txs[0].signature, kind: "seed", ok: true },
+    ])
+    expect(settlements(list)).toEqual([
+      { signature: settled.signature, serial: 10, blockTime: settled.json.blockTime! },
+    ])
+    expect((await api(env, `/tx/${settled.signature}`)).transfers).toEqual([
+      {
+        asset: addr.assets[9],
+        serial: 10,
+        from: addr.pool,
+        to: buyer,
+        kind: "transfer",
+        slot: settled.slot,
+      },
+    ])
+    const inventory = await api(env, "/inventory?status=claimed")
+    expect(inventory.total).toBe(1)
+    expect(inventory.items[0]).toMatchObject({
+      serial: 10,
+      owner: buyer,
+      inEscrow: false,
+      lastSignature: settled.signature,
+    })
+    // The next transfer starts from the winner, and is not another draw.
+    const next = chain.transfer(10, stranger, ran(stranger, [log("SettleEcvrf")]))
+    await run()
+    expect((await api(env, "/assets/10")).history.map(({ from, to }) => [from, to])).toEqual([
+      [buyer, stranger],
+      [addr.pool, buyer],
+      [null, addr.pool],
+    ])
+    const later = await api(env, "/events?limit=50")
+    expect(later.items[0]).toMatchObject({ signature: next.signature, kind: "transfer" })
+    expect(settlements(later)).toEqual(settlements(list))
+  })
+  test("an ECVRF request, refund and claim are recorded but never shown as recent pulls", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    chain.ecvrf.request()
+    chain.ecvrf.refund()
+    chain.ecvrf.claim()
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items.map((event) => event.kind)).toEqual(["other", "other", "request", "seed"])
+    expect(settlements(list)).toEqual([])
+    expect((await api(env, "/inventory")).counts.inEscrow).toBe(100)
+  })
+  test("a failed ECVRF settlement moves nothing and is not a recent pull", async () => {
+    const { chain, run, env } = setup()
+    chain.seed()
+    await run()
+    const failed = chain.ecvrf.settle(10, { fails: true })
+    await run()
+    const list = await api(env, "/events?limit=50")
+    expect(list.items[0]).toMatchObject({
+      signature: failed.signature,
+      kind: "settle",
+      ok: false,
+      serials: [10],
+    })
+    expect(settlements(list)).toEqual([])
+    expect((await api(env, `/tx/${failed.signature}`)).transfers).toEqual([])
+    expect((await api(env, "/assets/10")).history).toHaveLength(1)
+  })
   test("cursors: a second run with nothing new reads no transactions again", async () => {
     const { chain, run } = setup()
     chain.seed()
@@ -371,7 +990,7 @@ describe("index runs", () => {
       message: expect.stringContaining("503"),
     })
     const inv = await api(env, "/inventory")
-    expect(inv.index.lastError).toBe("RPC HTTP 503")
+    expect(inv.index.lastError).toBe("The index could not update. Try again in a moment.")
     expect(inv.index.indexedAt).toBe(before.index.indexedAt)
     expect(inv.index.indexedSlot).toBe(before.index.indexedSlot)
     expect(inv.index.lastErrorAt).toBeGreaterThan(inv.index.indexedAt!)
@@ -392,7 +1011,7 @@ describe("index runs", () => {
     expect(r.historyError).toContain("429")
     let inv = await api(env, `/inventory?owner=${buyer}`)
     expect(inv.items.map((i) => i.serial)).toEqual([7]) // owner already current from getMultipleAccounts
-    expect(inv.index.historyError).toContain("429")
+    expect(inv.index.historyError).toBe("The index history could not update.")
     expect(inv.index.backlog).toBe(1)
     expect((await api(env, `/tx/${sig}`)).indexed).toBe(false)
     chain.rpc.batch = batch
@@ -412,7 +1031,7 @@ describe("index runs", () => {
     expect((await run()).backlog).toBe(2)
     expect((await run()).backlog).toBe(0)
   })
-  test("POST /refresh does not run again within a minute of the last run", async () => {
+  test("a regular update reuses a recent snapshot", async () => {
     const { chain, run, env } = setup()
     chain.seed()
     await run()
@@ -449,6 +1068,7 @@ describe("index runs", () => {
     await run()
     const lost = chain.settle(4)
     const later = chain.settle(5)
+    chain.transfer(4, stranger)
     const batch = chain.rpc.batch
     chain.rpc.batch = async (calls) =>
       calls[0][0] === "getTransaction" && calls[0][1][0] === lost ? [null] : batch(calls)
@@ -457,6 +1077,7 @@ describe("index runs", () => {
     expect(r.historyError).toContain("recorded as unavailable")
     expect((await api(env, `/tx/${later}`)).indexed).toBe(true)
     expect((await api(env, `/tx/${lost}`)).event).toMatchObject({ kind: "unavailable", ok: false })
+    expect((await api(env, "/assets/4")).history[0]).toMatchObject({ from: null, to: stranger })
     expect(r.backlog).toBe(0)
   })
   test("a run that lost its lease cannot overwrite the newer run", async () => {
@@ -507,7 +1128,7 @@ describe("index runs", () => {
     const failed = await db
       .prepare("SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1")
       .first()
-    expect(failed?.metadata_error).toBe("HTTP 500")
+    expect(failed?.metadata_error).toBe("The asset metadata could not update.")
     expect(failed?.metadata_retry_at).toBeGreaterThan(t - 2000)
   })
   test("rejects bad paging and owner input", async () => {
@@ -522,6 +1143,667 @@ describe("index runs", () => {
         (error: Error) => error,
       ),
     ).toMatchObject({ message: expect.stringContaining("owner") })
+  })
+})
+
+const fixtureEndpoint = "https://rpc.example/fixture-key"
+function withIndexApi(
+  verify: (fixture: {
+    chain: ReturnType<typeof fakeChain>
+    env: () => IndexEnv
+    post: (at: number, options?: { delivery?: boolean }) => ReturnType<typeof handleV3>
+    run: (at: number) => ReturnType<typeof runIndex>
+    fail: () => void
+  }) => Promise<void>,
+) {
+  return async () => {
+    const sqlite = indexed()
+    const chain = fakeChain()
+    const env = () => ({
+      INDEX_DB: d1FromSqlite(sqlite),
+      V3_PROGRAM_ID: config.programId,
+      V3_RPC_URLS: fixtureEndpoint,
+      ASSETS: {
+        fetch: async (request: Request) => Response.json(await fetchMetadata(request.url)),
+      },
+    })
+    let failing = false
+    const preconnect = fetch.preconnect.bind(fetch)
+    const rpcFetch = async (url: RequestInfo | URL, init?: RequestInit) => {
+      expect(url).toBe(fixtureEndpoint)
+      if (typeof init?.body !== "string") throw new Error("Expected an RPC request body")
+      const { id, method, params } = JSON.parse(init.body)
+      if (failing)
+        return Response.json({
+          id,
+          error: { code: -32603, message: `Fixture from ${fixtureEndpoint}` },
+        })
+      return Response.json({ id, result: await chain.rpc.call(method, params) })
+    }
+    const request = spyOn(globalThis, "fetch").mockImplementation(
+      Object.assign(rpcFetch, { preconnect }),
+    )
+    const post = (at: number, { delivery = true } = {}) =>
+      handleV3(
+        new Request(`http://x/api/v3/refresh${delivery ? "?force=1" : ""}`, { method: "POST" }),
+        env(),
+        null,
+        at,
+      )
+    const run = (at: number) =>
+      runIndex({
+        db: env().INDEX_DB,
+        rpc: chain.rpc,
+        config,
+        fetchMetadata,
+        clock: () => at,
+        pause: async () => {},
+      })
+    try {
+      chain.seed()
+      await verify({ chain, env, post, run, fail: () => (failing = true) })
+    } finally {
+      request.mockRestore()
+      sqlite.close()
+    }
+  }
+}
+
+describe("index updates", () => {
+  const malformedState: Record<string, (results: IndexResult[]) => unknown> = {
+    "absent batch": () => undefined,
+    "array-like batch": (results) => Object.assign({ length: results.length }, results),
+    "sparse state": (results) => {
+      Reflect.deleteProperty(results, 1)
+      return results
+    },
+    "sparse timestamp": (results) => {
+      Reflect.deleteProperty(results, results.length - 2)
+      return results
+    },
+    "missing acknowledgment": (results) => {
+      delete results[1].success
+      return results
+    },
+    "array-like rows": (results) => {
+      Object.assign(results[0], { results: { 0: { value: "999999" }, length: 1 } })
+      return results
+    },
+    "invalid old timestamp": (results) => {
+      Object.assign(results[0], { results: [{ value: "999998.5" }] })
+      return results
+    },
+    "coercible row value": (results) => {
+      Object.assign(results[0], { results: [{ value: { toString: () => "999999" } }] })
+      return results
+    },
+    "missing changes": (results) => {
+      delete results[results.length - 2].meta
+      return results
+    },
+    "invalid changes": (results) => {
+      Object.assign(results[results.length - 2], { meta: { changes: "1" } })
+      return results
+    },
+    "stale returned timestamp": (results) => {
+      Object.assign(results[results.length - 2], { results: [{ value: "999999" }] })
+      return results
+    },
+    "missing returned timestamp": (results) => {
+      delete results[results.length - 2].results
+      return results
+    },
+  }
+  test.each([
+    ...Object.keys(malformedState),
+    "history rollback",
+    "history retry",
+    "metadata failure",
+  ])("scheduled index write marker ignores %s", async (fault) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    if (fault === "history retry") {
+      chain.seed()
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = (calls) =>
+        calls[0][0] === "getTransaction" ? Promise.resolve([null]) : rpcBatch(calls)
+    }
+    const at = 1_000_000
+    sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(at - 1)])
+    const batch = db.batch.bind(db)
+    let wroteState = false
+    let failedHistory = false
+    db.batch = async (statements) => {
+      if (wroteState && fault === "history rollback" && !failedHistory) {
+        failedHistory = true
+        return batch([...statements, db.prepare("SELECT json('synthetic history failure')")])
+      }
+      const results = await batch(statements)
+      if (!wroteState && statements.length >= 100) {
+        wroteState = true
+        const corrupt = malformedState[fault]
+        if (corrupt) return corrupt(results) as IndexResult[]
+      }
+      return results
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const error = spyOn(console, "error").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const result = await indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          async fetchMetadata(uri) {
+            if (fault === "metadata failure") throw new Error("synthetic metadata failure")
+            return fetchMetadata(uri)
+          },
+          clock: () => at,
+          scheduled: { cron, publicTestnetCrons: [cron] },
+        },
+      )
+      expect(result).toMatchObject({ indexedSlot: chain.slot })
+      const status = await db
+        .prepare(
+          "SELECT key, value FROM v3_meta WHERE key IN ('indexed_at', 'last_error', 'history_error')",
+        )
+        .all()
+      expect(
+        Object.fromEntries<string | null>(status.results.map(({ key, value }) => [key, value])),
+      ).toEqual({
+        indexed_at: String(at),
+        last_error: null,
+        history_error: fault === "history rollback" ? "The index history could not update." : null,
+      })
+      if (fault === "history rollback") {
+        expect(result).toMatchObject({ historyError: expect.any(String) })
+        expect(
+          await db
+            .prepare(
+              "SELECT COUNT(*) AS n FROM v3_meta WHERE key = 'scan:pool' OR key = 'cursor:pool'",
+            )
+            .first(),
+        ).toMatchObject({ n: 0 })
+      }
+      if (fault === "metadata failure") {
+        expect(result).toMatchObject({ metadataLoaded: 0 })
+        expect(
+          await db
+            .prepare("SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1")
+            .first(),
+        ).toMatchObject({
+          metadata_error: "The asset metadata could not update.",
+          metadata_retry_at: at + 600_000,
+        })
+      }
+      if (fault === "history retry") {
+        expect(result).toMatchObject({ backlog: 1, historyError: null })
+        expect(await db.prepare("SELECT misses FROM v3_queue").first()).toMatchObject({ misses: 1 })
+      }
+      expect(info.mock.calls).toEqual([[{ rpcConfigCompatibility: "未評価" }]])
+    } finally {
+      info.mockRestore()
+      error.mockRestore()
+      sqlite.close()
+    }
+  })
+
+  test.each([
+    "advanced",
+    "unchanged",
+    "older",
+    "initial write",
+    "no-op",
+    "missing result",
+    "failed result",
+    "write exception",
+    "lease skip",
+    "lease loss",
+    "lease loss after write",
+    "lease loss at release",
+    "outside configured cron",
+  ] as const)("scheduled index write marker: %s", async (scenario) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    const at = 1_000_000
+    const before = scenario === "unchanged" ? at : scenario === "older" ? at + 1 : at - 1
+    if (scenario !== "initial write")
+      sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(before)])
+    const stealLease = () =>
+      sqlite.run("INSERT OR REPLACE INTO v3_meta (key, value) VALUES ('lease', '999999999:other')")
+    if (scenario === "lease skip") stealLease()
+    if (scenario === "lease loss") {
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = async (calls) => {
+        stealLease()
+        return rpcBatch(calls)
+      }
+    }
+    if (scenario === "lease loss at release") {
+      const prepare = db.prepare.bind(db)
+      db.prepare = (sql) => {
+        const statement = prepare(sql)
+        if (!sql.startsWith("UPDATE v3_meta SET value = '0:'")) return statement
+        return {
+          ...statement,
+          bind: (...values) => {
+            const bound = statement.bind(...values)
+            return {
+              ...bound,
+              run: async () => {
+                stealLease()
+                return bound.run()
+              },
+            }
+          },
+        }
+      }
+    }
+    if (scenario === "no-op" || scenario === "write exception") {
+      const raise = scenario === "no-op" ? "IGNORE" : "ABORT, 'synthetic write failure'"
+      sqlite.exec(`CREATE TRIGGER fixture_write BEFORE UPDATE ON v3_meta WHEN OLD.key = 'indexed_at'
+        BEGIN SELECT RAISE(${raise}); END`)
+    }
+    if (["missing result", "failed result", "lease loss after write"].includes(scenario)) {
+      const batch = db.batch.bind(db)
+      db.batch = async (statements) => {
+        const results = await batch(statements)
+        // The main index batch writes 100 assets before the timestamp update.
+        if (results.length < 100) return results
+        if (scenario === "lease loss after write") stealLease()
+        if (scenario === "missing result") results.splice(-2, 1)
+        if (scenario === "failed result")
+          results[results.length - 2] = { ...results.at(-2), success: false }
+        return results
+      }
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const run = indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          fetchMetadata,
+          clock: () => at,
+          scheduled: {
+            cron,
+            publicTestnetCrons: scenario === "outside configured cron" ? [] : [cron],
+          },
+        },
+      )
+      if (
+        scenario === "write exception" ||
+        scenario === "lease loss" ||
+        scenario === "lease loss after write"
+      ) {
+        expect(await run.catch((error: unknown) => error)).toBeInstanceOf(Error)
+      } else if (scenario === "lease skip") {
+        expect(await run).toMatchObject({ skipped: true })
+      } else {
+        expect(await run).toMatchObject({ indexedSlot: chain.slot })
+      }
+      const preserved = ["no-op", "write exception", "lease skip", "lease loss"].includes(scenario)
+      expect(
+        await db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'").first(),
+      ).toMatchObject({ value: String(preserved ? before : at) })
+      const vote = [{ rpcConfigCompatibility: "未評価" }]
+      expect(info.mock.calls).toEqual(
+        scenario === "advanced"
+          ? [vote, [{ indexWriteCommitted: true }]]
+          : scenario === "outside configured cron"
+            ? []
+            : [vote],
+      )
+    } finally {
+      info.mockRestore()
+      sqlite.close()
+    }
+  })
+
+  test("only the configured public testnet cron reports compatibility and keeps the RPC attempts", async () => {
+    const sqlite = indexed()
+    const database = { INDEX_DB: d1FromSqlite(sqlite), V3_PROGRAM_ID: config.programId }
+    const cron = "* * * * *"
+    const scheduled = { cron, publicTestnetCrons: [cron] }
+    const legacy = "https://primary.example/rpc?fixture=legacy"
+    const fallback = "https://fixture.quiknode.pro"
+    const token = "fixture-token"
+    const urls = `${legacy},${fallback}/${token}`
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const request = spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 503 }),
+    )
+    const attempt = (env: IndexEnv, trigger?: typeof scheduled) =>
+      indexRun(env, { scheduled: trigger }).catch((error: Error) => error.message)
+    const requests = () =>
+      request.mock.calls.map(([url, init]) => [
+        url,
+        new Headers(init?.headers).get("x-token"),
+        init?.redirect,
+      ])
+    try {
+      await attempt({ ...database, V3_RPC_URLS: urls })
+      await attempt({ ...database, V3_RPC_URLS: urls }, { cron, publicTestnetCrons: [] })
+      await attempt({ ...database, V3_RPC_URLS: urls }, { ...scheduled, cron: "unconfigured" })
+      expect(info.mock.calls).toEqual([])
+
+      request.mockClear()
+      const baseline = await attempt({ ...database, V3_RPC_URLS: urls })
+      expect(baseline).toBe("Endpoint 1: RPC HTTP 503; Endpoint 2: RPC HTTP 503")
+      const original = requests()
+      expect(original).toEqual([
+        [legacy, null, "error"],
+        [`${fallback}/`, token, "error"],
+      ])
+
+      request.mockClear()
+      expect(await attempt({ ...database, V3_RPC_URLS: urls }, scheduled)).toBe(baseline)
+      expect(requests()).toEqual(original)
+
+      await attempt({ ...database, V3_RPC_URLS: fallback }, scheduled)
+      request.mockClear()
+      await attempt(database, scheduled)
+      expect(request.mock.calls).toEqual([])
+      expect(info.mock.calls).toEqual([
+        [{ rpcConfigCompatibility: "いいえ" }],
+        [{ rpcConfigCompatibility: "はい" }],
+        [{ rpcConfigCompatibility: "未評価" }],
+      ])
+    } finally {
+      info.mockRestore()
+      request.mockRestore()
+      sqlite.close()
+    }
+  })
+
+  test(
+    "adjacent requests share a snapshot and the next update runs when due",
+    withIndexApi(async ({ post, chain }) => {
+      const at = Date.now()
+      expect(await post(at)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+      const calls = chain.calls
+      expect(await post(at + 9_999)).toMatchObject({
+        status: 200,
+        body: { result: { skipped: "fresh", retryAfterMs: 1 } },
+      })
+      expect(chain.calls).toBe(calls)
+      expect(await post(at + 10_000)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+      expect(chain.calls).toBeGreaterThan(calls)
+    }),
+  )
+
+  test(
+    "concurrent requests share one update",
+    withIndexApi(async ({ post, chain }) => {
+      const at = Date.now()
+      const call = chain.rpc.call.bind(chain.rpc)
+      let ownershipReads = 0
+      chain.rpc.call = (method, params) => {
+        if (method === "getMultipleAccounts") ownershipReads++
+        return call(method, params)
+      }
+      const results = await Promise.all([post(at), post(at)])
+      expect(results.map(({ status }) => status)).toEqual([200, 200])
+      expect(results.filter(({ body }) => "result" in body && body.result.skipped)).toHaveLength(1)
+      expect(ownershipReads).toBe(1)
+    }),
+  )
+
+  test(
+    "a purchase update follows a running scheduled update",
+    withIndexApi(async ({ post, run, chain }) => {
+      const started = Promise.withResolvers<void>()
+      const release = Promise.withResolvers<void>()
+      const batch = chain.rpc.batch.bind(chain.rpc)
+      chain.rpc.batch = async (calls) => {
+        started.resolve()
+        await release.promise
+        return batch(calls)
+      }
+      const at = Date.now()
+      const scheduled = run(at)
+      try {
+        await started.promise
+        expect(await post(at + 100)).toMatchObject({
+          status: 200,
+          body: { result: { skipped: true, retryAfterMs: 1000 } },
+        })
+      } finally {
+        release.resolve()
+        await scheduled
+      }
+      chain.settle(10)
+      expect(await post(at + 1100)).toMatchObject({
+        status: 200,
+        body: { result: { indexedSlot: chain.slot } },
+      })
+    }),
+  )
+
+  for (const previous of ["none", "scheduled", "regular"]) {
+    test(
+      `a delivered coin appears in the lists${previous === "none" ? "" : ` after a ${previous} update`}`,
+      withIndexApi(async ({ env, post, run, chain }) => {
+        const at = Date.now()
+        if (previous === "scheduled") await run(at)
+        if (previous === "regular") await post(at, { delivery: false })
+        if (previous !== "none") {
+          expect((await api(env(), "/inventory", at + 100)).counts.inEscrow).toBe(100)
+        }
+        const sig = chain.settle(10)
+        const updateAt = at + 100
+        expect(await post(updateAt)).toMatchObject({
+          status: 200,
+          body: { result: { indexedSlot: chain.slot } },
+        })
+        expect((await api(env(), "/inventory", updateAt)).counts.inEscrow).toBe(99)
+        expect((await api(env(), `/tx/${sig}`, updateAt)).indexed).toBe(true)
+      }),
+    )
+  }
+
+  test(
+    "without V3_RPC_URLS nothing is asked, and the last stock stays with a failed update",
+    withIndexApi(async ({ env, post, chain }) => {
+      // The update that a local read starts runs at the current time.
+      const at = Date.now() - 200_000
+      await post(at)
+      const before = await api(env(), "/inventory", at)
+      const { V3_RPC_URLS: _, ...unset } = env()
+      const calls = chain.calls
+      const log = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        const tasks: Promise<unknown>[] = []
+        const read = (now: number) =>
+          handleV3(
+            new Request("http://localhost/api/v3/inventory"),
+            unset,
+            { local: true, waitUntil: (task) => void tasks.push(task) },
+            now,
+          )
+        // A local server updates on a stale read, production on its cron. Both go through the same run.
+        await read(at + 200_000)
+        expect(tasks).toHaveLength(1)
+        await Promise.all(tasks)
+        expect(
+          await indexRun(unset, { clock: () => at + 300_000 }).catch(
+            (error: Error) => error.message,
+          ),
+        ).toContain("V3_RPC_URLS")
+
+        const after = await api(unset, "/inventory", at + 300_000)
+        expect(chain.calls).toBe(calls)
+        expect(after.items).toEqual(before.items)
+        expect(after.index).toMatchObject({
+          indexedAt: before.index.indexedAt,
+          ageMs: 300_000,
+          lastError: "The index could not update. Try again in a moment.",
+          lastErrorAt: at + 300_000,
+        })
+        expect(JSON.stringify(after)).not.toMatch(/RPC|\.env/)
+        // The server's log says what to set.
+        expect(log.mock.calls).toEqual([
+          [
+            "Index update failed",
+            "local update",
+            expect.stringContaining("V3_RPC_URLS is not set"),
+          ],
+        ])
+      } finally {
+        log.mockRestore()
+      }
+    }),
+  )
+
+  test(
+    "an unavailable update has a stable answer and a later update can start",
+    withIndexApi(async ({ post, env, fail, chain }) => {
+      const at = Date.now()
+      const log = spyOn(console, "error").mockImplementation(() => {})
+      try {
+        fail()
+        const failure = {
+          status: 502,
+          body: { error: "The index could not update. Try again in a moment.", code: "upstream" },
+        }
+        const calls = () => log.mock.calls.length
+        expect(await post(at)).toEqual(failure)
+        expect(log.mock.calls).toEqual([
+          ["Index update failed", "refresh", "Endpoint 1: RPC -32603"],
+        ])
+        const inventory = await api(env(), "/inventory", at)
+        expect(inventory.index.indexedAt).toBeNull()
+        expect(inventory.index.lastError).toBe(failure.body.error)
+        expect(await post(at + 9_999)).toMatchObject({
+          status: 200,
+          body: { result: { skipped: "fresh", retryAfterMs: 1 } },
+        })
+        expect(await post(at + 44_999, { delivery: false })).toMatchObject({
+          status: 200,
+          body: { result: { skipped: "fresh" } },
+        })
+        expect(chain.calls).toBe(0)
+        expect(calls()).toBe(1)
+        expect(await post(at + 45_000, { delivery: false })).toEqual(failure)
+        expect(calls()).toBe(2)
+      } finally {
+        log.mockRestore()
+      }
+    }),
+  )
+})
+
+describe("purchase delivery", () => {
+  async function openIndexClient() {
+    const location = Object.getOwnPropertyDescriptor(globalThis, "location")
+    Object.defineProperty(globalThis, "location", {
+      configurable: true,
+      value: new URL("http://localhost/"),
+    })
+    try {
+      return await import("../src/v3/api")
+    } finally {
+      if (location) Object.defineProperty(globalThis, "location", location)
+      else Reflect.deleteProperty(globalThis, "location")
+    }
+  }
+
+  test("follows an update that is already in progress", async () => {
+    const { refreshAfterDraw } = await openIndexClient()
+    const request = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ result: { skipped: true } }))
+      .mockResolvedValueOnce(Response.json({ result: { indexedSlot: 1010 } }))
+    const firstSnapshot = Promise.withResolvers<void>()
+    jest.useFakeTimers()
+    try {
+      const finished = refreshAfterDraw(new AbortController().signal, firstSnapshot.resolve)
+      await firstSnapshot.promise
+      jest.advanceTimersByTime(999)
+      expect(request).toHaveBeenCalledTimes(1)
+      jest.advanceTimersByTime(1)
+      await finished
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally {
+      jest.useRealTimers()
+      request.mockRestore()
+    }
+  })
+
+  for (const leave of [false, true]) {
+    test(
+      leave
+        ? "leaving the page stops a pending update"
+        : "reads the lists once more when the update wait ends",
+      async () => {
+        const { events, inventory, refreshAfterDraw } = await openIndexClient()
+        const reply = Promise.withResolvers<Response>()
+        const firstSnapshot = Promise.withResolvers<void>()
+        const request = spyOn(globalThis, "fetch")
+          .mockReturnValueOnce(reply.promise)
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+          .mockResolvedValueOnce(Response.json({}))
+        const lifetime = new AbortController()
+        const snapshots: Promise<unknown>[] = []
+        jest.useFakeTimers()
+        try {
+          const finished = refreshAfterDraw(lifetime.signal, () => {
+            snapshots.push(Promise.all([inventory(), events()]))
+            firstSnapshot.resolve()
+          })
+          jest.advanceTimersByTime(27_000)
+          reply.resolve(Response.json({ result: { skipped: "fresh", retryAfterMs: 10_000 } }))
+          await firstSnapshot.promise
+          expect(snapshots).toHaveLength(1)
+          await Promise.all(snapshots)
+          if (leave) lifetime.abort()
+          else jest.advanceTimersByTime(3000)
+          await finished
+          await Promise.all(snapshots)
+          jest.advanceTimersByTime(10_000)
+          expect(snapshots).toHaveLength(leave ? 1 : 2)
+          const paths = request.mock.calls.map(([path]) =>
+            typeof path === "string" ? path.split("?")[0] : null,
+          )
+          const lists = ["/api/v3/inventory", "/api/v3/events"]
+          expect(paths).toEqual(["/api/v3/refresh", ...lists, ...(leave ? [] : lists)])
+        } finally {
+          jest.useRealTimers()
+          request.mockRestore()
+        }
+      },
+    )
+  }
+
+  test("the update deadline ends a pending read and reloads the lists", async () => {
+    const { refreshAfterDraw } = await openIndexClient()
+    const reply = Promise.withResolvers<Response>()
+    const request = spyOn(globalThis, "fetch").mockReturnValueOnce(reply.promise)
+    let reads = 0
+    jest.useFakeTimers()
+    try {
+      const result = refreshAfterDraw(new AbortController().signal, () => reads++).catch(() => {})
+      const signal = request.mock.calls[0][1]?.signal
+      signal?.addEventListener("abort", () => reply.reject(signal.reason), { once: true })
+      jest.advanceTimersByTime(30_000)
+      expect(signal?.aborted).toBe(true)
+      await result
+      expect(reads).toBe(1)
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      jest.useRealTimers()
+      request.mockRestore()
+    }
   })
 })
 
@@ -556,7 +1838,7 @@ describe("RPC client", () => {
       const error = await rpc.call("getSlot", []).catch((cause: Error) => cause.message)
       expect(calls).toEqual(["A", "B"])
       expect(waits).toEqual([])
-      expect(error).toMatch(/invalid .*response.*a\.example/i)
+      expect(error).toMatch(/endpoint 1: invalid rpc response/i)
       expect(error).toContain("403")
       expect(error).not.toMatch(/429|https?:\/\/|upstream payload/)
     })
@@ -635,7 +1917,7 @@ describe("RPC client", () => {
       redirect: RequestRedirect | undefined
     }> = []
     const quickNode = "https://example.solana-devnet.quiknode.pro"
-    const fallback = "https://public.example/"
+    const fallback = "https://public.example"
     let quickNodeCalls = 0
     const fetch = async (url: string, init: RequestInit) => {
       const token = new Headers(init.headers).get("x-token")
@@ -650,8 +1932,20 @@ describe("RPC client", () => {
     expect(seen).toEqual([
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
       { url: `${quickNode}/`, token: "dummy-token", redirect: "error" },
-      { url: fallback, token: null, redirect: undefined },
+      { url: fallback, token: null, redirect: "error" },
     ])
+  })
+  test("tries the next URL when the first RPC returns a redirect", async () => {
+    const first = "https://first.example"
+    const fallback = "https://second.example"
+    const seen: string[] = []
+    const fetch = async (url: string, init: RequestInit) => {
+      seen.push(url)
+      if (url === first && init.redirect === "error") throw new TypeError("Unexpected redirect")
+      return reply(200, { result: url === fallback ? 42 : 41 })
+    }
+    expect(await rpcClient([first, fallback], fetch).call("getSlot", [])).toBe(42)
+    expect(seen).toEqual([first, fallback])
   })
   test("fails over to the next URL on a retryable JSON-RPC error in an HTTP 200 reply", async () => {
     const seen: string[] = []

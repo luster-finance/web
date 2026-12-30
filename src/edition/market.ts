@@ -1,100 +1,63 @@
-import type { TransactionInstruction, PublicKey } from "@solana/web3.js"
-
-import { emit, receipt as analyticsReceipt } from "../analytics/browser"
-import { errorDetails } from "../errors"
-import type { Intent } from "../nft"
-import type { Session } from "../privy"
-import type { Inventory } from "../v3/types"
-type Before = { inEscrow: number; claimed: number; slot: number | null; available: number[] | null }
-type DrawResult = {
-  serial: number
-  asset: string
-  owner?: string
-  name?: string
-  uri?: string
-  replayed: number | null
-  receipt: string
-  randomness: string
-  sequence: number
-  requestSig?: string
-  settleSig: string | null
-  before?: Before | null
-  poolBefore?: number | null
-  ownerOk: boolean
-  replayOk: boolean
-}
-type DrawIntent = Intent & {
-  receipt?: string
-  before?: Before | null
-  requestSig?: string
-  requestFailed?: boolean
-  requestExpiry?: number
-  serial?: number
-  settleSigs?: { sig: string; receipt: string; serial: number; ours: boolean }[]
-  verified?: DrawResult
-}
-type DrawStore = {
-  intent?: DrawIntent
-  draws: (DrawResult & { indexedSlot: number | null; at: number })[]
-}
 // Market: the draw panel, the prize pool and recent pulls. The page itself is server-rendered
-// (src/market-page.tsx); this module fills its placeholders and runs the draw.
-// Edition V3 draw: one of the 100 pre-minted coins leaves escrow for your wallet.
-//   1. request  — you sign one transaction; the program records a receipt and asks ORAO VRF for randomness.
-//   2. settle   — once ORAO has answered, anyone may settle the oldest open request (FIFO). The page settles
-//                 the queue head with your signature until your own receipt has a serial.
-//   3. verify   — the page re-derives the serial from ORAO's output, checks the asset's on-chain owner,
-//                 and waits for the index to show the transfer, so Market and Profile agree.
-import { Buffer } from "buffer"
-
-import { decodeAsset } from "../../worker/v3/decode.ts"
-import { clusters } from "../catalog.ts"
-import { percent, poolOdds, prizeOf, type PoolOdds } from "../gacha/prizes.ts"
-import { recordedDraw } from "../gacha/recorded-draw.ts"
+// (src/market-page.tsx); this module fills its placeholders and runs the purchase of one draw.
+//   src/gacha/purchase.ts        when to read, when the wallet may open, and what each answer means
+//   src/gacha/purchase-chain.ts  the quote, the one signature and the finalized result, through the contracts SDK
+//   src/edition/purchase-panel.ts  the button, its text and the network cost
+import { emit, receipt } from "../analytics/browser"
+import type { BlockCheck } from "../gacha/block-check"
+import { drawPrice } from "../gacha/draw-price"
+import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
+import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
+import { purchaseFlow, type DrawShortfall } from "../gacha/purchase"
+import type { SavedPurchase } from "../gacha/purchase-record"
+import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
-import { ensureIntent, fromHex } from "../nft.ts"
-import { showOperationFailure } from "../operation-notice"
-import { onSession, session, signIn, signTransaction } from "../privy.ts"
+import { noPress, pressedMenu } from "../menu-press"
+import { showWalletConnectionFailure } from "../operation-notice"
+import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
+import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
-import {
-  assetBySerial,
-  events,
-  inventory,
-  refresh as refreshIndex,
-  indexPoll,
-  invalidateIndex,
-  latestPool,
-  latestPulls,
-} from "../v3/api.ts"
-import type { Events } from "../v3/types.ts"
-import { loading, txLink } from "../v3/view.ts"
+import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
+import { availableIn, indexedPool } from "../v3/pool"
+import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
-import { feeReserve, invalidateBalance, openDeposit, walletBalance, readBalance } from "./deposit"
-import { pullItem, resultCard, type RecentDraw } from "./machine.ts"
-import { presentPackReveal, type PackResult, type PackReveal } from "./pack-reveal"
-import { openSheet, type Sheet } from "./sheet.ts"
+import { invalidateBalance, openDeposit, readBalance } from "./deposit"
+import { shownDrawAmounts } from "./draw-amounts"
+import { prepareDrawAudio } from "./draw-audio"
+import {
+  bindFirstDrawWallet,
+  claimLinkedDraw,
+  drawDeadline,
+  drawInteractiveWaitMs,
+  drawTab,
+  pressIsCurrent,
+  sameDrawAccount,
+  sameTabUser,
+  takeLinkedDraw,
+  type DrawAccount,
+  type DrawPress,
+  type LinkedDraw,
+} from "./draw-intent"
+import { takeLinkedDrawAudio } from "./free-draw-intent"
+import { pullItem, type RecentDraw } from "./machine.ts"
+import { packSpeaker } from "./pack-opening/audio-context"
+import { backGuard } from "./pack-opening/back-guard"
+import {
+  presentPackReveal,
+  type PackDraw,
+  type PackResult,
+  type PackReveal,
+  type PackWait,
+} from "./pack-reveal"
+import { purchasePanel } from "./purchase-panel"
+import { purchaseResultCard } from "./purchase-result"
+import { purchaseSource } from "./purchase-source"
+import { clearPurchaseToast } from "./purchase-toast"
+import { settlements } from "./recent-draws"
+import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
-
-globalThis.Buffer ??= Buffer
-export function classify(value: unknown) {
-  const error = errorDetails(value)
-  const text = [error?.message, ...error.logs].join("\n")
-  if (/reject|denied|cancel|User rejected/i.test(text) || error?.code === 4001) return "rejected"
-  if (/insufficient\s*(funds|lamports)|prior credit|Attempt to debit/i.test(text)) return "noFunds"
-  if (/already in use/i.test(text)) return "alreadyRequested"
-  if (/No available inventory|SoldOut|sold out/i.test(text)) return "soldOut"
-  if (/blockhash not found|block height exceeded|expired/i.test(text)) return "expired"
-  return null
-}
-const MESSAGES = {
-  rejected: "Signature cancelled. Nothing was sent.",
-  noFunds: "Add about 0.01 Devnet SOL for fees.",
-  alreadyRequested: "This draw was already requested. Following it.",
-  soldOut: "All 100 coins have been drawn.",
-  expired: "The transaction expired. Press the button to retry the same draw.",
-}
 
 const slot = <T extends HTMLElement = HTMLElement>(id: string) => {
   const node = document.getElementById(id)
@@ -108,73 +71,106 @@ const fill = (node: Element | null | undefined, text: string) => {
   node.classList.remove("sk")
 }
 
-const activeDraws = new Map<string, Promise<void>>()
+function pendingPack(id: string) {
+  return {
+    id,
+    result: Promise.withResolvers<PackResult | null>(),
+    live: false,
+    fallback: false,
+    closed: false,
+    failed: false,
+    ready: false,
+    seen: undefined as (() => void) | undefined,
+    waiting: undefined as PackWait | undefined,
+  }
+}
 
-const settlements = ({ items }: Events): RecentDraw[] =>
-  items
-    .filter(({ kind, ok, serials }) => kind === "settle" && ok && serials.length === 1)
-    .map(({ signature, serials, blockTime }) => ({ signature, serial: serials[0], blockTime }))
+type DrawRequest = {
+  press: DrawPress
+  owner: DrawAccount | null
+  noticeOnly?: boolean
+  loginStarted?: boolean
+  loginExpired?: boolean
+  loginCancelled?: boolean
+  login?: LoginAccount
+  waitingForWallet?: boolean
+  connectionMs?: number
+  connectionExpired?: boolean
+  selecting?: boolean
+  /** Keeps the lift and the sound while the wallet chosen for this press replaces the purchase flow. */
+  handoff?: boolean
+}
 
-export default async function market(signal: AbortSignal) {
+/** A press without a known buyer, or too old to draw, only tells the buyer why nothing starts. */
+const onlyNotice = (intent: LinkedDraw) => intent.noticeOnly === true || !pressIsCurrent(intent)
+
+export default function market(signal: AbortSignal) {
   const machine = slot("m-action"),
+    machinePack = slot("m-stage"),
     evBox = slot("m-ev"),
     leftBox = slot("m-left"),
     recentBox = slot("m-recent"),
     fresh = slot("m-fresh")
-  let fromCoin = false
-  let drawAfterLogin = false
-  try {
-    const pending = JSON.parse(sessionStorage.getItem("luster-open-free") ?? "null") as {
-      at: number
-      source: string
-      target: string
-    } | null
-    sessionStorage.removeItem("luster-open-free")
-    const elapsed = pending ? Date.now() - pending.at : -1
-    fromCoin =
-      pending?.target === location.href &&
-      elapsed >= 0 &&
-      elapsed < 30000 &&
-      /^(?:\/market|\/coins\/\d+)\/?$/.test(pending.source)
-  } catch {}
-
-  document.addEventListener(
-    "luster-display",
-    () => {
-      paint()
-      render()
+  const path = location.pathname
+  // A press that has to wait: for the sign-in it opened, or for the page this visit came from.
+  const linkedIntent = takeLinkedDraw()
+  let awaitingClaim = linkedIntent
+  let drawWhenReady: DrawRequest | undefined
+  let manuallyPressed = false
+  let pageDrawRevision = 0
+  let walletWaitTimer: ReturnType<typeof setTimeout> | undefined
+  let drawAudio = (linkedIntent && takeLinkedDrawAudio()) || packSpeaker()
+  // Guests have no buyer ID. A signed-in buyer without a Privy ID can still have a pending draw.
+  let buyerId: string | null | undefined
+  let buyerLifetime = new AbortController()
+  prepareDrawAudio(signal)
+  const back = backGuard(signal, linkedIntent?.route === "client" ? linkedIntent.at : undefined)
+  const restDrawAudio = () => drawAudio.rest()
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener(
+    "change",
+    (event) => {
+      if (event.matches) restDrawAudio()
     },
     { signal },
   )
-  let snapshot: Inventory | null = null,
-    odds: PoolOdds | null = null,
-    store: DrawStore | null = null,
-    key: string | null = null,
-    busy: string | null = null,
-    notice: { text: string; tone: string; link?: Node } | null = null,
-    phase = "idle",
-    wallet: string | null = null,
-    started = false,
-    reveal: PackReveal | null = null,
-    shown: { v: DrawResult; indexed: Parameters<typeof resultCard>[1] } | null = null
-  let reviewContinuation: (() => void) | null = null
-  let reviewSheet: ReturnType<typeof openSheet> | undefined
-  const recentLoad = loads()
-  // One payment controller for the life of the page: closing and reopening the sheet shows the same one, so a
-  // payment still confirming never runs beside a second controller writing the same saved request.
-  const paid = h("div", { id: "machine", className: "pay" }, loading("Loading…"))
-  const mine = h("div", { id: "mine" })
-  let payMounted = false
-  let coinSheet: Sheet | null = null
-  let paySheet: Sheet | undefined
-  let disposePaid: (() => void) | undefined
-  // The last answer fills the page until the new one arrives. A draw records `snapshot`, never this.
-  let known = latestPool() ?? null
-  const live = () => {
-    const pool = (snapshot ?? known)?.index.pool
-    return pool ? new Set(pool.availableSerials) : null
+  document.addEventListener("luster-display", paint, { signal })
+  // WebKit can show a keyboard outline when focus moves from a pointer-activated dialog.
+  let pointerPressed = linkedIntent?.pointer === true
+  const inputEvents = { capture: true, signal }
+  const showFocus = () => {
+    pointerPressed = false
+    for (const control of document.querySelectorAll("[data-pack-pointer-focus]"))
+      control.removeAttribute("data-pack-pointer-focus")
   }
-  const showCoin = (serial: number) => {
+  document.addEventListener("pointerdown", () => (pointerPressed = true), inputEvents)
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      // Switching to the wallet's window with a shortcut is not a use of the page.
+      if (!event.metaKey && !event.altKey && !event.ctrlKey) showFocus()
+    },
+    inputEvents,
+  )
+  // A screen reader or a switch can activate a control without a key. The browser can add a pointer press of its own.
+  document.addEventListener("click", ({ detail }) => detail || showFocus(), inputEvents)
+  function focusControl(control: HTMLElement) {
+    control.toggleAttribute("data-pack-pointer-focus", pointerPressed)
+    control.focus({ preventScroll: true })
+  }
+
+  let snapshot: Inventory | null = null,
+    reveal: PackReveal | null = null,
+    coinSheet: Sheet | null = null
+  // The chain says so before the index has counted the last draw.
+  let soldOut = false
+  const indexLoad = loads()
+  const recentLoad = loads()
+  // The last answer fills the page until the new one arrives.
+  let known = latestPool() ?? null
+  const index = () => (snapshot ?? known)?.index
+  const live = () => availableIn(index())
+  const showCoin = (serial: number, opener?: HTMLButtonElement) => {
+    const { signature } = opener?.closest("li")?.dataset ?? {}
     coinSheet = openCoin(
       serial,
       () => {
@@ -183,18 +179,26 @@ export default async function market(signal: AbortSignal) {
       },
       undefined,
       signal,
+      opener,
     )
+    // The recent pulls move on under an open sheet, so the pressed card may be gone. The same pull comes round again.
+    coinSheet?.dialog.addEventListener("close", () => {
+      if (!signature || opener?.isConnected || document.activeElement !== document.body) return
+      recentBox
+        .querySelector<HTMLElement>(`[data-signature="${CSS.escape(signature)}"] [tabindex="0"]`)
+        ?.focus({ preventScroll: true })
+    })
   }
 
   const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
-  const paintGrid = bindCoinGrid(false, signal)
+  const paintGrid = bindCoinGrid(false, signal, () => {
+    // The loop is larger than the rest of the page. Downloading beside the details, it holds them back.
+    const loop = machinePack.querySelector("video")
+    if (!loop) return
+    loop.autoplay = true
+    loop.load()
+  })
   const drawBar = slot("draw-bar")
-  const stickyButton = drawBar.querySelector("button")!
-  stickyButton.onclick = (event) => {
-    const button = machine.querySelector("button")
-    if (button?.onclick === openDeposit) openDeposit(event)
-    else button?.click()
-  }
   const observer = new IntersectionObserver((entries) => {
     const entry = entries.at(-1)! // A busy page can deliver several frames at once. The last one is current.
     drawBar.hidden = entry.isIntersecting || entry.boundingClientRect.bottom >= 0
@@ -204,101 +208,26 @@ export default async function market(signal: AbortSignal) {
     "abort",
     () => {
       observer.disconnect()
-      disposePaid?.()
-      coinSheet?.close()
-      paySheet?.close()
-      reveal?.close()
-      if (import.meta.env.MODE === "design-review") reviewSheet?.close()
+      coinSheet?.dispose()
+      reveal?.dispose()
     },
     { once: true },
   )
-  const drawAction = () => machine.querySelector("button")?.click()
-  const requestDraw = () => void run(true)
-  document.addEventListener("luster-balance", render, { signal })
-  const params = new URLSearchParams(location.search)
-  const linked = Number(params.get("coin"))
-  if (Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
-  // No control opens the token ticket any more; the retired /pay address and the Devnet payment test still do.
-  else if (params.has("pay")) void openPay()
+  const linked = Number(new URLSearchParams(location.search).get("coin"))
+  // A press that goes on to a draw comes first. The coin's sheet would cover it.
+  const drawsAtStart = !!linkedIntent && !onlyNotice(linkedIntent)
+  if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
-  if (known) {
-    odds = known.index.pool ? poolOdds(known.index.pool.availableSerials) : null
-    paint()
-  }
+  if (known) paint()
   const recent = latestPulls()
   if (recent) pulls.show(settlements(recent).slice(0, 8))
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
-  // Sign-in and the token ticket do not wait for the Solana libraries; drawing does (`started`).
-  const early = onSession(() => {
-    if (!started) render()
-  })
-  signal.addEventListener("abort", early, { once: true })
-  let loaded:
-    | Promise<
-        [
-          typeof import("@solana/web3.js"),
-          typeof import("../contracts/inventory-draw.ts"),
-          typeof import("bs58").default,
-        ]
-      >
-    | undefined
-  const libraries = () =>
-    (loaded ??= Promise.all([
-      import("@solana/web3.js"),
-      import("../contracts/inventory-draw.ts"),
-      import("bs58").then((m) => m.default),
-    ]))
-  // Development only: `/?preview=<beat>` shows one beat of the reveal from a recorded Devnet draw, so the
-  // stage and the result can be reviewed without a wallet. It never sends anything.
-  const beat = import.meta.env.DEV ? params.get("preview") : null
-  // A signed-out visitor never downloads the Solana libraries: they load once the session has a wallet.
-  await new Promise<void>((resolve) => {
-    let off: (() => void) | undefined
-    const stop = () => off?.()
-    off = onSession((s) => {
-      if (!s.wallet && !beat) return
-      resolve()
-      queueMicrotask(stop)
-    })
-    signal.addEventListener(
-      "abort",
-      () => {
-        stop()
-        resolve()
-      },
-      { once: true },
-    )
-  })
-  if (signal.aborted) return
-  const [{ Connection, PublicKey, Transaction, SendTransactionError }, v3, bs58] = await libraries()
-  if (signal.aborted) return
-  const {
-    assetAddress,
-    nextSettlement,
-    poolAddress,
-    readOracleOutput,
-    readReceipt,
-    receiptAddress,
-    requestInstructions,
-    selectSerial,
-  } = v3
-  const config = clusters.devnet
-  const connection = new Connection(config.rpc, {
-    commitment: "confirmed",
-    disableRetryOnRateLimit: true,
-  })
-
-  const recall = (storageKey: string): DrawStore | null => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) ?? "null")
-    } catch {
-      return null
-    }
-  }
 
   // Coins left, expected value and drop rates go into the placeholders the server rendered.
   function paint() {
+    const available = soldOut ? [] : live()
+    const odds = available && poolOdds(available)
     fill(evBox, odds?.expectedJpy == null ? "—" : yen(odds.expectedJpy))
     if (odds)
       leftBox.replaceChildren(h("span", {}, String(odds.left)), h("small", {}, "/" + odds.size))
@@ -322,19 +251,18 @@ export default async function market(signal: AbortSignal) {
 
   async function loadIndex() {
     if (signal.aborted || !fresh.isConnected) return
+    const current = indexLoad()
     void loadRecent()
     try {
       const data = await inventory({ limit: 1 })
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       snapshot = data
       schedule(snapshot.index)
       fresh.replaceChildren()
-      odds = snapshot.index.pool ? poolOdds(snapshot.index.pool.availableSerials) : null
     } catch {
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       snapshot = null
       known = null
-      odds = null
       fresh.replaceChildren(
         h("span", {}, "Pool unavailable "),
         h(
@@ -345,8 +273,6 @@ export default async function market(signal: AbortSignal) {
       )
     }
     paint()
-    // Coins may have left the pool since the controls were drawn (sold out, queue length).
-    if (started) render()
   }
 
   // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
@@ -367,753 +293,840 @@ export default async function market(signal: AbortSignal) {
     }
   }
 
-  // The token ticket: the yen price paid in a Solana token at a CoinGecko quote (src/live-paid.ts).
-  function ticketAmount() {
-    return slot("m-price").querySelector("s")?.textContent ?? "—"
+  // --- The purchase belongs to the current buyer and wallet.
+  type Flow = ReturnType<typeof purchaseFlow<SavedPurchase>>
+  const price = drawPrice()
+  let flow: Flow | undefined
+  let sourceFailed = false
+  let state: PurchaseState | undefined
+  let current: ReturnType<typeof walletScope> | undefined
+  let running: AbortController | undefined
+  /** The press the purchase flow is answering. */
+  let drawing: DrawRequest | undefined
+  let connectionNotice: (() => void) | undefined
+  signal.addEventListener("abort", dropDraw, { once: true })
+  /** A purchase that has not asked for its signature ends when the buyer leaves the draw. */
+  function leave() {
+    pageDrawRevision++
+    dropDraw()
   }
-  async function openPay() {
-    paySheet = openSheet("Pay with a token", [
-      h("h2", {}, `Pay ${ticketAmount()} with any token`),
-      h(
-        "p",
-        { className: "fine" },
-        "Priced in yen, paid in a Solana token at the live CoinGecko rate. This ticket draws from the earlier V2 pool, which mints the coin on draw.",
-      ),
-      paid,
-      h("details", { className: "paid-mine" }, h("summary", {}, "Your paid draws"), mine),
-    ])
-    if (payMounted) return
-    payMounted = true
-    try {
-      const m = await import("../live-paid.ts")
-      if (!signal.aborted) disposePaid = m.mountLivePaid("devnet", { machine: paid, mine })
-    } catch (error) {
-      if (signal.aborted) return
-      console.error(error)
-      payMounted = false
-      setText(paid, "The ticket could not load. Close this and try again.")
-    }
-  }
-
-  // Always one button and one status block of fixed minimum height, whatever the session says. The pack and the
-  // panel keep their size in every state: progress shows only inside the button.
-  function render() {
-    if (signal.aborted) return
-    const s = session()
-    const balance = walletBalance()
-    const cta = (label: Parameters<typeof h>[2], props: Record<string, unknown> = {}) =>
-      h("button", { type: "button", className: "btn btn-primary btn-draw", ...props }, label)
-    const lines: (Node | string)[] = []
-    let button
-    // Until the session is known the button looks settled but starts nothing, as on the server-rendered page.
-    if (!s.ready) button = cta("Draw now", { ariaDisabled: "true" })
-    else if (!s.authenticated) {
-      // Signed out, the draw opens Privy, and the draw continues by itself once a wallet is ready.
-      button = cta("Draw now", {
-        onclick: () =>
-          void signIn(() => {
-            drawAfterLogin = true
-            render()
-          }),
-      })
-    } else if (!s.wallet || !started) button = cta("Draw now", { disabled: true })
-    else {
-      const continuation = import.meta.env.MODE === "design-review" ? reviewContinuation : null
-      const left = odds?.left ?? null
-      const short =
-        !continuation &&
-        balance != null &&
-        balance < feeReserve &&
-        (!store?.intent || store.intent.requestFailed)
-      const label = continuation
-        ? "Continue this draw"
-        : store?.intent?.verified
-          ? "Check the index again"
-          : store?.intent?.requestSig && !store.intent.requestFailed
-            ? "Continue this draw"
-            : store?.intent
-              ? "Retry the same draw"
-              : "Draw now"
-      button =
-        left === 0 && !store?.intent && !continuation
-          ? cta("All coins drawn", { disabled: true })
-          : short
-            ? cta("Draw now", { onclick: openDeposit })
-            : cta(
-                [
-                  busy ? h("span", { className: "spinner", ariaHidden: "true" }) : "",
-                  busy ?? label,
-                ],
-                {
-                  className: "btn btn-primary btn-draw" + (busy ? " loading" : ""),
-                  disabled: !!busy,
-                  onclick: continuation ?? requestDraw,
-                },
-              )
-      if (busy) lines.push(h("p", { className: "sr-only", role: "status" }, busy))
-    }
-    if (notice)
-      lines.push(
-        h(
-          "p",
-          {
-            className: "notice " + (notice.tone ?? ""),
-            role: notice.tone === "error" ? "alert" : "status",
-          },
-          notice.text,
-          notice.link ?? "",
-        ),
+  window.addEventListener("pagehide", leave, { signal })
+  document.addEventListener("luster-leave", leave, { signal })
+  document.addEventListener("luster-deposit-press", leave, { signal })
+  document.addEventListener(
+    "luster-draw-cancel",
+    () => {
+      if (
+        awaitingClaim ||
+        (drawWhenReady && drawWhenReady !== drawing && "id" in drawWhenReady.press)
       )
-    if (store?.intent?.requestSig)
-      lines.push(h("p", {}, "Request ", txLink(store.intent.requestSig)))
-    if (reveal?.playing) button.disabled = true
-    stickyButton.disabled = button.disabled
-    stickyButton.ariaDisabled = button.ariaDisabled
-    stickyButton.replaceChildren(...[...button.childNodes].map((node) => node.cloneNode(true)))
-    // A balance or inventory read can finish between pointer-down and pointer-up.
-    const current = machine.firstElementChild
-    const status = h("div", { className: "status" }, lines)
-    if (
-      current instanceof HTMLButtonElement &&
-      current.onclick === button.onclick &&
-      current.isEqualNode(button)
-    )
-      machine.lastElementChild!.replaceWith(status)
-    else machine.replaceChildren(button, status)
-    if (
-      (fromCoin || (drawAfterLogin && s.authenticated)) &&
-      s.ready &&
-      !button.disabled &&
-      (!s.authenticated || (key && balance !== null))
-    ) {
-      fromCoin = false
-      drawAfterLogin = false
-      if (!store?.intent && !(import.meta.env.MODE === "design-review" && reviewContinuation))
-        queueMicrotask(() => {
-          if (session().wallet?.address === s.wallet?.address && !busy) drawAction()
-        })
-    }
-  }
+        dropDraw()
+    },
+    { signal },
+  )
+  window.addEventListener(
+    "popstate",
+    () => {
+      if (location.pathname !== path) leave()
+    },
+    { signal },
+  )
+  signal.addEventListener("abort", () => connectionNotice?.(), { once: true })
+  /** The signature of the purchase on the page, which identifies it to the analytics. */
+  let purchased: string | undefined
+  let resumePurchase = (_check = false, _activate = false) => false
+  /** The last press, and its button: an event forgets its button once it has been handled. */
+  let pressed: { event?: MouseEvent; button?: EventTarget | null } = {}
 
-  async function onWallet(s: Session) {
-    const address = s.wallet?.address ?? null
-    if (address === wallet) return render()
-    wallet = address
-    if (import.meta.env.MODE === "design-review") {
-      reviewContinuation = null
-      reviewSheet?.close()
-      reviewSheet = undefined
-    }
-    // A finished reveal belongs to the wallet that drew it.
-    shown = null
-    reveal?.close()
-    reveal = null
-    if (!busy) {
-      phase = "idle"
-      notice = null
-    }
-    if (!address) {
-      key = null
-      store = null
-      return render()
-    }
-    key = ["luster-v3", poolAddress.toBase58(), address].join(":")
-    store = recall(key) ?? { draws: [] }
-    store.draws ??= []
-    const last = store.draws[0]
-    if (!store.intent && last?.ownerOk && last.replayOk) phase = "done"
-    render()
-    void readBalance(address).catch(() => {})
-    if (store.intent?.requestSig && !store.intent.requestFailed && !busy) void run() // a reload in the middle of a draw continues it
-  }
+  const show = purchasePanel({
+    action: machine,
+    bar: drawBar,
+    onDraw: draw,
+    onCheck() {
+      if (resumePurchase(true, true)) return
+      if (flow) return void flow.check()
+      if (state) onState({ ...state, checking: true })
+      startFlow(true)
+    },
+    onStock(next) {
+      soldOut = next
+      paint()
+    },
+    signal,
+  })
 
-  async function send(
-    instructions: TransactionInstruction[],
-    payer: PublicKey,
-    label: string,
-    assertActive: () => void,
-    beforeBroadcast?: (sig: string, expiry: number) => void,
-    onSubmitted?: () => void,
-  ) {
-    assertActive()
-    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed")
-    assertActive()
-    const tx = new Transaction({ feePayer: payer, blockhash, lastValidBlockHeight }).add(
-      ...instructions,
-    )
-    busy = "Confirm in your wallet…"
-    render()
-    // Queue settlement and replacement of an expired reservation can both need the wallet UI.
-    const restoreOpening = reveal?.playing ? reveal.suspend() : undefined
-    const signedBytes = await signTransaction(
-      tx.serialize({ requireAllSignatures: false, verifySignatures: false }),
-      payer.toBase58(),
-    ).finally(restoreOpening)
-    assertActive()
-    const signed = Transaction.from(signedBytes)
-    if (
-      !signed.signature ||
-      !signed.serializeMessage().equals(tx.serializeMessage()) ||
-      !signed.verifySignatures()
-    )
-      throw new Error(
-        "The wallet returned a transaction that differs from the one shown. Nothing was sent.",
-      )
-    const sig = bs58.encode(signed.signature)
-    beforeBroadcast?.(sig, lastValidBlockHeight)
-    busy = label
-    render()
-    try {
-      const submission = connection.sendRawTransaction(signedBytes, {
-        preflightCommitment: "confirmed",
-      })
-      onSubmitted?.()
-      await submission
-    } catch (error) {
-      if (error instanceof SendTransactionError) {
-        const logs = await error.getLogs(connection).catch(() => error.logs)
-        throw Object.assign(new Error(error.message), {
-          logs,
-          preflightFailed: /simulation failed/i.test(error.message),
-        })
+  /** One press: signs in, and comes back here, or starts the purchase. */
+  function draw(event?: MouseEvent, shown?: DrawPress["shown"]) {
+    const { ready, authenticated, user, wallet } = session()
+    if (!ready) return
+    const account =
+      walletScope() ??
+      ((wallet.kind === "unselected" || wallet.kind === "creating") && user?.id
+        ? { user: user.id, address: null }
+        : null)
+    if (event) {
+      const activation = drawTab().drawActivation?.(event, account)
+      if (activation === "cancel") {
+        event.preventDefault()
+        return
       }
+      if (activation === "draw") shown = shownDrawAmounts(event.currentTarget)
+      pressed = { event, button: event.currentTarget }
     }
-    if (beforeBroadcast) return { sig, lastValidBlockHeight }
-    for (let delay = 1000; ; delay = Math.min(delay * 1.5, 4000)) {
-      assertActive()
-      const {
-        value: [seen],
-      } = await connection.getSignatureStatuses([sig])
-      if (seen?.err)
-        throw Object.assign(
-          new Error("The transaction failed on chain: " + JSON.stringify(seen.err)),
-          { sig },
-        )
-      if (["confirmed", "finalized"].includes(seen?.confirmationStatus ?? ""))
-        return { sig, lastValidBlockHeight }
-      if ((await connection.getBlockHeight("confirmed")) > lastValidBlockHeight)
-        throw new Error("blockhash expired")
-      await new Promise((r) => setTimeout(r, delay))
-    }
+    manuallyPressed = true
+    if (answeredByPurchase(shown, event?.isTrusted)) return
+    if (authenticated && !account) return
+    clearTimeout(walletWaitTimer)
+    reloadFailedSource()
+    if (event?.isTrusted) drawAudio.activate()
+    drawWhenReady = { press: { at: Date.now(), account, shown }, owner: account }
+    continueDraw()
   }
-
-  async function run(requested = false) {
-    if (busy || reveal?.playing || signal.aborted) return
-    if (import.meta.env.MODE === "design-review") return reviewRun()
-    notice = null
-    const s = session()
+  /** Whether the purchase on the page answers a press by itself, so that the press starts no other. */
+  function answeredByPurchase(shown: ShownDrawAmounts | undefined, activate?: boolean) {
+    // The press that is choosing a wallet goes on by itself.
+    if (drawWhenReady?.handoff) return true
+    if (!flow || current !== walletScope()) return false
+    flow.noteDrawAmounts(shown)
+    if (resumePurchase(false, activate) || state?.own || state?.checking) return true
+    // Only a reload can start another purchase. The same notice answers the press.
+    if (state?.quoteIssue !== "reload") return false
+    show(state, { asked: true })
+    return true
+  }
+  function reloadFailedSource() {
+    if (flow || !sourceFailed) return
+    clearPurchaseToast()
+    startFlow(true)
+  }
+  /** Not enough SOL for one draw. Pressing the draw again while the sheet leaves starts over. */
+  function addSol(shortfall?: DrawShortfall) {
+    const { event, button } = pressed
+    const trigger =
+      button instanceof HTMLElement && button.isConnected && button.getClientRects().length
+        ? button
+        : (drawBar.getClientRects().length ? drawBar : machine).querySelector("button")!
+    openDeposit(event, { trigger, open: draw, onPress: () => drawAudio.activate() }, { shortfall })
+  }
+  function continueDraw() {
+    const pending = drawWhenReady
+    if (!pending || signal.aborted) return
+    if (location.pathname !== path) return dropDraw()
+    if (pending.selecting) return
+    const discard = () => {
+      if (drawWhenReady === pending) dropDraw()
+    }
+    const { ready, authenticated, user, wallet } = session()
+    if (!pending.noticeOnly && !pending.press.account && !pressIsCurrent(pending.press)) {
+      if (!pending.loginStarted) return discard()
+      pending.loginExpired = true
+      clearTimeout(walletWaitTimer)
+    }
+    if (!ready) return
     const scope = walletScope()
-    if (!scope || !s.wallet || !key || !store) return
-    const record = { key, store }
-    const here = () => !signal.aborted && walletScope() === scope
-    const assertActive = () => {
-      if (!here()) throw new DOMException("Draw page or wallet changed.", "AbortError")
-    }
-    busy = "Loading…"
-    render()
-    const prior = activeDraws.get(key)
-    if (prior) {
-      await prior
-      busy = null
-      if (!here()) return
-      store = recall(record.key) ?? { draws: [] }
-      if (store.intent) void run()
-      else {
-        phase = store.draws.length ? "done" : "idle"
-        render()
-      }
+    if (pending.noticeOnly) {
+      const owner = pending.owner
+      if (
+        authenticated &&
+        pending.press.tabAccount &&
+        !sameTabUser(pending.press, user?.id ?? null)
+      )
+        return discard()
+      if (owner && (!authenticated || owner.user !== (user?.id ?? null))) return discard()
+      if (owner?.address && scope && !sameDrawAccount(owner, scope)) return discard()
+      if (!flow || current !== scope || (authenticated && wallet.kind === "creating")) return
+      discard()
+      flow.noteExpiredPress()
       return
     }
-    const completion = Promise.withResolvers<void>()
-    activeDraws.set(key, completion.promise)
-    const buyer = new PublicKey(s.wallet.address)
-    // This run keeps writing to the record of the wallet it started with, even if the session changes meanwhile:
-    // a sign-out must not erase the request ID of a draw that is already on chain.
-    const outcome = Promise.withResolvers<PackResult | null>()
-    let presented = false
-    const submitted = (id: string) => {
-      if (presented || !here() || !machine.isConnected) return
-      presented = true
-      beginOpening(id, outcome.promise)
+    if (pending.loginExpired) {
+      if (pending.loginCancelled) {
+        if (authenticated) return discard()
+      } else {
+        if (!pending.login || !authenticated) return
+        if (pending.login.user !== (user?.id ?? null)) return discard()
+        if (!scope) return
+      }
+      if (!flow || current !== scope) return
+      discard()
+      flow.noteExpiredPress()
+      return
     }
-    // When the same wallet is active again (it may have signed out and back in), the page shows this run's record.
-    const keep = () => {
-      if (key === record.key) store = record.store
-      try {
-        localStorage.setItem(record.key, JSON.stringify(record.store))
-        return true
-      } catch {
-        return false
+    if (!pending.owner && !pending.login) {
+      if (pending.loginStarted) return
+      if (authenticated) return discard()
+      pending.loginStarted = true
+      const loginAbandoned = () => {
+        if (drawWhenReady !== pending || signal.aborted) return
+        if (!pending.loginExpired && pressIsCurrent(pending.press)) return discard()
+        pending.loginCancelled = true
+        continueDraw()
       }
+      walletWaitTimer = setTimeout(continueDraw, drawDeadline(pending.press) - Date.now())
+      void signIn(
+        (account) => {
+          if (drawWhenReady !== pending || signal.aborted) return
+          if (!account) return loginAbandoned()
+          pending.login = account
+          continueDraw()
+        },
+        (retryable) => {
+          if (!retryable) loginAbandoned()
+        },
+      ).catch(loginAbandoned)
+      return
     }
-    try {
-      if ((await connection.getGenesisHash()) !== config.genesisHash)
-        throw new Error("The RPC is not Solana Devnet.")
-      assertActive()
-      const fresh = !record.store.intent
-      const intent: DrawIntent = ensureIntent(record.store, (bytes) =>
-        crypto.getRandomValues(bytes),
-      )
-      if (!keep())
-        throw new Error(
-          "This browser could not save the draw’s request ID, so a reload could not resume it. Check private browsing or storage settings.",
-        )
-      if (fresh) {
-        emit("operation_start", { operation: "draw", transaction_mode: "on_chain" })
-        analyticsReceipt("remember", "draw", intent.requestId)
-      }
-      const requestId = fromHex(intent.requestId)
-      const receipt = receiptAddress(buyer, requestId)
-      intent.receipt = receipt.toBase58()
-
-      // 1. Request (skipped when the receipt already exists: a retry never requests twice).
-      if (intent.requestSig && !intent.requestFailed) submitted(receipt.toBase58())
-      let existing = await readReceipt(connection, receipt)
-      const clearAttempt = () => {
-        delete intent.requestSig
-        delete intent.requestExpiry
-        delete intent.requestFailed
-        keep()
-      }
-      // Only an explicit retry may replace a definitively failed transaction.
-      if (!existing && intent.requestFailed) clearAttempt()
-      if (existing) submitted(receipt.toBase58())
-      for (let poll = 0; !existing; poll++) {
-        assertActive()
-        if (poll >= 120)
-          throw new Error("The reservation is still unconfirmed. Continue this draw later.")
-        if (!intent.requestSig) {
-          phase = "requesting"
-          await loadIndex()
-          intent.before = snapshot
-            ? {
-                inEscrow: snapshot.counts.inEscrow,
-                claimed: snapshot.counts.claimed,
-                slot: snapshot.index.indexedSlot,
-                available: snapshot.index.pool?.availableSerials ?? null,
-              }
-            : null
-          keep()
-          await send(
-            await requestInstructions(connection, buyer, requestId),
-            buyer,
-            "Sealing your draw in the queue…",
-            assertActive,
-            (sig, expiry) => {
-              intent.requestSig = sig
-              intent.requestExpiry = expiry
-              if (!keep()) {
-                delete intent.requestSig
-                delete intent.requestExpiry
-                throw new Error("Could not save the signed request. Nothing was sent.")
-              }
-            },
-            () => submitted(receipt.toBase58()),
-          )
-        } else {
-          const sig = intent.requestSig
-          const {
-            value: [status],
-          } = await connection.getSignatureStatuses([sig], { searchTransactionHistory: true })
-          if (
-            status?.err &&
-            (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")
-          ) {
-            existing = await readReceipt(connection, receipt)
-            if (existing) break
-            intent.requestFailed = true
-            keep()
-            const transaction = await connection
-              .getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 })
-              .catch(() => null)
-            throw Object.assign(
-              new Error("The reservation failed on chain: " + JSON.stringify(status.err)),
-              { logs: transaction?.meta?.logMessages ?? [], sig },
-            )
-          }
-          if (
-            !status &&
-            intent.requestExpiry &&
-            (await connection.getBlockHeight("finalized")) > intent.requestExpiry
-          ) {
-            // Read the PDA again after finalized expiry, before reusing this exact request ID.
-            existing = await readReceipt(connection, receipt)
-            if (existing) break
-            clearAttempt()
-            continue
-          }
-        }
-        phase = "waiting"
-        busy = "Waiting for reservation confirmation…"
-        render()
-        existing = await readReceipt(connection, receipt)
-        if (!existing) {
-          await new Promise((resolve) => setTimeout(resolve, 2500))
-          assertActive()
-          existing = await readReceipt(connection, receipt)
-        }
-      }
-
-      // 2–3. Wait for ORAO, then settle the queue head until this receipt has a serial.
-      for (let rounds = 0; !existing || existing.serial <= 0; rounds++) {
-        assertActive()
-        if (rounds > 120)
-          throw new Error(
-            "Randomness is taking longer than usual. Your request is saved; press Continue later.",
-          )
-        phase = "waiting"
-        busy = "Waiting for ORAO randomness…"
-        render()
-        const next = existing ? await nextSettlement(connection, buyer) : null
-        if (next) {
-          phase = "settling"
-          const ours = next.receipt.equals(receipt)
-          const { sig } = await send(
-            [next.instruction],
-            buyer,
-            ours
-              ? "Transferring your coin from the pool…"
-              : "Settling an earlier draw in the queue first…",
-            assertActive,
-          )
-          intent.settleSigs = [
-            ...(intent.settleSigs ?? []),
-            { sig, receipt: next.receipt.toBase58(), serial: next.serial, ours },
-          ]
-          keep()
-        } else await new Promise((r) => setTimeout(r, 2500))
-        assertActive()
-        existing = await readReceipt(connection, receipt)
-      }
-
-      // 4. Verify: selection replay, on-chain owner, then the index.
-      phase = "verifying"
-      busy = "Verifying the result…"
-      render()
+    if (!pending.owner) {
+      if (!authenticated) return
       if (
-        !existing.buyer.equals(buyer) ||
-        !Buffer.from(existing.requestId).equals(Buffer.from(requestId))
-      ) {
-        throw new Error("The receipt does not match this wallet and request.")
+        !pending.login ||
+        pending.login.user !== (user?.id ?? null) ||
+        pending.login.address === undefined
+      )
+        return discard()
+      if (!scope && wallet.kind !== "unselected") return
+      pending.owner = { user: pending.login.user, address: pending.login.address }
+    }
+    let owner = pending.owner
+    if (!authenticated || owner.user !== (user?.id ?? null) || !ownSession(pending.press))
+      return discard()
+    if (scope && owner.address === null) pending.owner = owner = scope
+    if (scope && !sameDrawAccount(owner, scope)) return discard()
+    if (wallet.kind === "connecting") pending.waitingForWallet = true
+    if (pending.waitingForWallet) {
+      clearTimeout(walletWaitTimer)
+      if (!pressIsCurrent(pending.press)) {
+        if (flow) {
+          discard()
+          flow.noteExpiredPress()
+        }
+        return
       }
-      const serial = existing.serial
-      const asset = assetAddress(serial)
-      const randomness = existing.randomness
-      const output = await readOracleOutput(connection, existing)
-      const replayed = output ? selectSerial(output, existing.before) : null
-      const info = await connection.getAccountInfo(asset)
-      const core = info ? decodeAsset(new Uint8Array(info.data)) : null
-      const settle = intent.settleSigs?.find((x) => x.ours)?.sig ?? null
-      intent.serial = serial
-      keep()
+      if (wallet.kind === "connecting") {
+        walletWaitTimer = setTimeout(continueDraw, drawDeadline(pending.press) - Date.now())
+        return
+      }
+      if (wallet.kind !== "connected") return discard()
+    }
+    if (!scope && wallet.kind !== "unselected") return
+    if (!flow || current !== scope) return
+    if (resumePurchase() || state?.own || state?.checking) return discard()
+    connectionNotice?.()
+    clearTimeout(walletWaitTimer)
+    pending.selecting = !scope
+    if (scope) drawWhenReady = undefined
+    const revision = pageDrawRevision
+    drawing = pending
+    void flow
+      .draw((quoted) => {
+        // Back changes the address before `popstate` tells this page that the buyer leaves it.
+        if (signal.aborted || pageDrawRevision !== revision || location.pathname !== path)
+          return "differentAccount"
+        if (!ownSession(pending.press)) return "differentAccount"
+        if (scope) {
+          if (!sameDrawAccount(owner, walletScope())) return "differentAccount"
+        } else if (drawWhenReady !== pending || session().user?.id !== owner.user) {
+          return "differentAccount"
+        }
+        return !pending.connectionExpired &&
+          (quoted || pressIsCurrent(pending.press, Date.now(), pending.connectionMs))
+          ? null
+          : "expired"
+      }, pending.press.shown)
+      .finally(() => {
+        if (pending.selecting) discard()
+      })
+  }
 
-      const verified = {
-        serial,
-        asset: asset.toBase58(),
-        owner: core?.owner,
-        name: core?.name,
-        uri: core?.uri,
-        replayed,
-        receipt: receipt.toBase58(),
-        randomness: randomness.toBase58(),
-        sequence: existing.sequence,
-        requestSig: intent.requestSig,
-        settleSig: settle,
-        before: intent.before,
-        poolBefore: BigInt(existing.before.toString()).toString(2).replaceAll("0", "").length,
-        ownerOk: core?.owner === buyer.toBase58(),
-        replayOk: replayed === serial,
-      }
-      if (!verified.ownerOk || !verified.replayOk)
-        throw new Error("The draw settled but a check failed.")
-      analyticsReceipt("confirm", "draw", intent.requestId)
-      const saved = { ...verified, indexedSlot: null as number | null, at: Date.now() }
-      record.store.draws.unshift(saved)
-      delete record.store.intent
-      keep()
-      if (here()) {
-        phase = "done"
-        submitted(verified.receipt)
-        outcome.resolve(confirmedResult(verified, { pending: true }))
-      }
-      // Ownership and ORAO prove the result now. The index only enriches its proof.
-      // The pool count is read again first, so the proof never pairs the transfer with a stale count.
-      invalidateIndex()
-      void indexedTransfer(serial, buyer.toBase58(), here).then(async (indexed) => {
-        await loadIndex()
-        if (indexed) {
-          const latest = recall(record.key)
-          const entry = latest?.draws.find((draw) => draw.receipt === verified.receipt)
-          if (entry && latest) {
-            entry.indexedSlot = indexed.slot
-            try {
-              localStorage.setItem(record.key, JSON.stringify(latest))
-            } catch {}
-            saved.indexedSlot = indexed.slot
+  /** A visitor's press gets its account from the sign-in it opens. */
+  function ownSession(press: DrawPress) {
+    const { authenticated, user } = session()
+    return !press.account || sameTabUser(press, authenticated ? (user?.id ?? null) : undefined)
+  }
+
+  function forgetDraw() {
+    clearTimeout(walletWaitTimer)
+    awaitingClaim = undefined
+    drawWhenReady = undefined
+  }
+  /** Ends a press that starts no purchase. */
+  function dropDraw() {
+    if (drawWhenReady?.handoff) {
+      // The old wallet was waiting to connect. Its next state must not stop the same speaker again.
+      if (state?.own?.stage === "wallet") state = { ...state, own: null }
+      delete machinePack.dataset.purchaseLift
+    }
+    forgetDraw()
+    restDrawAudio()
+  }
+
+  function onState(next: PurchaseState, panel?: Parameters<typeof show>[1]) {
+    const timedOut =
+      next.after?.kind === "signatureTimeout" && state?.after?.kind !== next.after.kind
+    if (state?.own && (!next.own || next.own.unread) && !drawWhenReady?.handoff) {
+      const speaker = drawAudio
+      // Delivery takes the speaker synchronously just after the purchase is cleared.
+      queueMicrotask(() => {
+        if (drawAudio === speaker) speaker.rest()
+      })
+    }
+    if (next.own?.stage === "preparing" && state?.own?.stage !== "preparing") {
+      machinePack.dataset.purchaseLift = ""
+      void import("./pack-opening/opening").catch(reportError)
+    } else if (!next.own && !drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
+    state = next
+    show(next, panel)
+    if (timedOut) focusPurchase()
+    const signature = next.own?.signature
+    if (!signature || signature === purchased) return
+    purchased = signature
+    emit("operation_start", { operation: "draw", transaction_mode: "on_chain" })
+    receipt("remember", "draw", signature)
+  }
+
+  function focusPurchase() {
+    if (!machine.isConnected || location.pathname !== path) return
+    const trigger = pressed.button instanceof HTMLElement ? pressed.button : null
+    const visible = trigger?.getClientRects().length ? trigger : machine.querySelector("button")
+    if (visible) focusControl(visible)
+  }
+
+  function startFlow(restart = false) {
+    const scope = walletScope()
+    if (signal.aborted || (!restart && scope === current)) return
+    if (restart || current) restDrawAudio()
+    current = scope
+    sourceFailed = false
+    running?.abort()
+    connectionNotice?.()
+    running = new AbortController()
+    const flowSignal = AbortSignal.any([signal, running.signal])
+    void runFlow(scope, flowSignal).catch((error: unknown) => {
+      if (flowSignal.aborted || !machine.isConnected) return
+      const asked = !!(drawWhenReady || awaitingClaim)
+      dropDraw()
+      if (location.pathname !== path) return
+      sourceFailed = true
+      console.error(error)
+      onState({ ...initialPurchase, pool: "unreadable" }, { asked })
+    })
+  }
+  async function runFlow(scope: ReturnType<typeof walletScope>, flowSignal: AbortSignal) {
+    // Selecting a wallet starts its own flow, but the buyer's connection can finish across that change.
+    const connectionSignal = scope ? flowSignal : AbortSignal.any([signal, buyerLifetime.signal])
+    // A finished reveal belongs to the wallet that drew it.
+    reveal?.dispose()
+    reveal = null
+    flow = undefined
+    resumePurchase = () => false
+    if (!drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
+    const active = () => !flowSignal.aborted && walletScope() === scope
+    const onPage = () => active() && machine.isConnected && location.pathname === path
+    const wallet = scope?.address ?? null
+    const source = await purchaseSource({
+      wallet,
+      price: price ?? 0,
+      active,
+      indexedPool: () => indexedPool(index()),
+      signal: flowSignal,
+    })
+    if (!active()) return
+    if (source.start.own) {
+      forgetDraw()
+      delete machinePack.dataset.purchaseLift
+    }
+    purchased = source.start.own?.signature
+    const restored = source.start.own?.ticket
+    let pending = restored ? pendingPack(restored) : undefined
+    let openedElsewhere: string | undefined
+    let onVisible: (() => void) | undefined
+    let clearReady: (() => void) | undefined
+    let showTimer: ReturnType<typeof setTimeout> | undefined
+    function stopShowTimer() {
+      clearTimeout(showTimer)
+      showTimer = undefined
+    }
+    function paintPending() {
+      if (state) show(state, { tell: false, unseen: !!pending?.ready })
+    }
+    flowSignal.addEventListener(
+      "abort",
+      () => {
+        stopShowTimer()
+        clearReady?.()
+      },
+      { once: true },
+    )
+    flow = purchaseFlow({
+      services: {
+        ...source.services,
+        // Without a valid price there is nothing to offer, whatever the chain says.
+        ...(price === null && { readIntake: () => Promise.reject(new Error("No price is set")) }),
+        async canPay(cost) {
+          // When no account has been selected, the new wallet's flow checks its balance after connection.
+          if (!wallet && session().wallet.kind === "unselected") return true
+          return source.services.canPay(cost)
+        },
+        buy: (progress) =>
+          source.services.buy({
+            ...progress,
+            // A page pressed in the menu ends this one, unless the buyer takes the press back.
+            async canStart(wait) {
+              const { signal, when } = wait
+              const stays = () => !signal.aborted && !flowSignal.aborted && progress.canStart(wait)
+              if (when === "quoteReceived") return stays()
+              if (when === "openingWallet") return !pressedMenu() && stays()
+              if (!stays()) return false
+              await noPress(signal)
+              return stays()
+            },
+          }),
+        connectWallet(walletOpens) {
+          if (wallet && session().wallet.signer?.address === wallet) return
+          const request = drawing
+          if (!request) return
+          return connectForDraw(request, walletOpens)
+        },
+      },
+      price: price ?? 0,
+      start: { ...source.start, rentReturns: !!document.documentElement.dataset.rentReturns },
+      signal: flowSignal,
+      hidden: () => document.hidden,
+      onChange(next) {
+        if (!active()) return
+        // Two refusals in a row can also mean that the site builds its quotes wrong.
+        if (next.held && !state?.held && next.after?.kind === "refused")
+          reportError(new Error("Two purchases in a row were refused"))
+        const live = pending?.live ?? false
+        if (
+          pending &&
+          !pending.seen &&
+          (next.own?.stage === "refunding" ||
+            next.after?.kind === "refused" ||
+            next.after?.kind === "refunded")
+        ) {
+          pending.failed = true
+          pending.result.resolve(null)
+          if (!live && !pending.fallback) {
+            pending = undefined
+            onVisible = undefined
+            stopShowTimer()
+            // The purchase stays while its refund is on the way, and no pack will open to lower this one.
+            delete machinePack.dataset.purchaseLift
           }
-          if (here() && shown?.v.receipt === verified.receipt) {
-            shown.indexed = indexed
-            reveal?.refresh()
+        }
+        if (live) reveal?.unread(!!next.own?.unread && !next.checking)
+        onState(next, {
+          tell: !live && !(pending && next.own?.unread && !pending.closed && !pending.fallback),
+          unseen: !!pending?.ready,
+        })
+        const ticket = next.own?.ticket
+        // Another tab has shown the result of `openedElsewhere`, so no result comes for its pack here.
+        if (ticket && ticket !== openedElsewhere && !pending && next.own?.stage !== "refunding") {
+          // The fresh send sets its own 600ms limit below in this turn. An existing purchase can open at once.
+          queueMicrotask(() => {
+            if (!onPage() || pending || state?.own?.ticket !== ticket) return
+            pending = pendingPack(ticket)
+            displayPending(pending)
+          })
+        }
+      },
+      onSubmitted(submission) {
+        if (!active()) return
+        const entry = (pending = pendingPack(submission.ticket))
+        let opened = false
+        const open = () => {
+          if (opened || pending !== entry) return
+          opened = true
+          stopShowTimer()
+          displayPending(entry, machinePack)
+        }
+        showTimer = setTimeout(open, Math.max(0, submission.signedAt + 600 - performance.now()))
+        void submission.accepted.then((accepted) => {
+          if (accepted) open()
+        })
+      },
+      onDelivered: deliver,
+      onShort: addSol,
+      onConnectionFailure(result) {
+        restDrawAudio()
+        connectionNotice = showWalletConnectionFailure(result, {
+          address: wallet ?? undefined,
+          purchase: true,
+          retry: () => {
+            if (active()) draw()
+          },
+        })
+      },
+    })
+    const { resume } = flow
+    resumePurchase = (check, activate) => {
+      if (state?.own?.stage === "refunding" && !pending?.live) {
+        if (check) void flow?.check()
+        else {
+          clearPurchaseToast()
+          show(state)
+        }
+        return true
+      }
+      if (!pending) return false
+      if (pending.fallback) {
+        if (state?.own?.unread) {
+          if (check) void flow?.check()
+          else {
+            clearPurchaseToast()
+            show(state)
           }
+        }
+        return true
+      }
+      if (pending.closed && !pending.failed) {
+        if (!canReopen(pending)) return false
+        if (activate) drawAudio.activate()
+        if (check) void flow?.check()
+        displayPending(pending, undefined, true)
+      }
+      return true
+    }
+    if (pending) displayPending(pending)
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.hidden) return
+        resume()
+        onVisible?.()
+      },
+      {
+        signal: flowSignal,
+      },
+    )
+    void source.replaced?.then(() => {
+      if (!active()) return
+      current = undefined
+      startFlow()
+    })
+    if (source.unchecked) void source.checkBlock(source.unchecked)
+    if (wallet) await readBalance(wallet).catch(() => {})
+    if (active() && machine.isConnected) continueDraw()
+
+    function displayPending(
+      entry: NonNullable<typeof pending>,
+      origin?: HTMLElement,
+      fromLight = false,
+    ) {
+      if (!active() || pending !== entry || entry.live || entry.fallback || entry.failed) return
+      if (!onPage()) {
+        const wasClosed = entry.closed
+        entry.closed = true
+        if (!wasClosed && entry.ready && canReopen(entry)) notifyDelivery(entry)
+        return
+      }
+      if (fromLight && !canReopen(entry)) return
+      if (document.hidden) {
+        onVisible = () => displayPending(entry, origin, fromLight)
+        return
+      }
+      onVisible = undefined
+      clearReady?.()
+      clearPurchaseToast()
+      entry.live = true
+      entry.closed = false
+      beginOpening(
+        scope,
+        {
+          id: entry.id,
+          result: entry.result.promise,
+          origin: machinePack,
+          flyFromOrigin: !!origin,
+          fromLight,
+          waiting: entry.ready ? undefined : entry.waiting,
+        },
+        () => {
+          entry.live = false
+          entry.fallback = true
+          delete machinePack.dataset.purchaseLift
+          if (state) show(state, { unseen: entry.ready })
+        },
+        () => {
+          entry.seen?.()
+          if (pending === entry) {
+            pending = undefined
+            paintPending()
+          }
+        },
+        (waiting) => {
+          entry.live = false
+          entry.fallback = false
+          if (!active() || pending !== entry) return
+          stopShowTimer()
+          onVisible = undefined
+          delete machinePack.dataset.purchaseLift
+          entry.waiting = waiting
+          entry.closed = true
+          if (entry.failed) {
+            pending = undefined
+            if (state) show(state)
+            focusPurchase()
+          } else if (entry.ready) {
+            if (canReopen(entry)) notifyDelivery(entry)
+          } else if (state?.own?.unread) {
+            show(state)
+            focusPurchase()
+          }
+        },
+      )
+      reveal?.unread(!!state?.own?.unread && !state?.checking)
+    }
+
+    function canReopen(entry: NonNullable<typeof pending>) {
+      if (source.hasOpen?.(entry.id) !== false) return true
+      openedElsewhere = entry.id
+      pending = undefined
+      onVisible = undefined
+      clearReady?.()
+      paintPending()
+      return false
+    }
+
+    function notifyDelivery(entry: NonNullable<typeof pending>) {
+      clearReady?.()
+      clearReady = showToast({
+        kind: "success",
+        title: "Your coin is here",
+        action: {
+          label: "See it",
+          run() {
+            drawAudio.activate()
+            displayPending(entry, undefined, true)
+          },
+        },
+        stays: true,
+      })
+    }
+
+    async function connectForDraw(request: DrawRequest, walletOpens: () => void) {
+      const before = Date.now()
+      const beforeMs = request.connectionMs ?? 0
+      const limit = request.press.account
+        ? drawInteractiveWaitMs - beforeMs
+        : drawDeadline(request.press) - before
+      if (!pressIsCurrent(request.press, before, beforeMs) || limit <= 0) {
+        request.connectionExpired = true
+        return "cancelled"
+      }
+      walletOpens()
+      if (!wallet) request.handoff = true
+      const timeout = new AbortController()
+      const timer = setTimeout(() => timeout.abort(), limit)
+      const result = await reconnectWallet(
+        AbortSignal.any([connectionSignal, timeout.signal]),
+      ).finally(() => clearTimeout(timer))
+      const waited = Math.max(0, Date.now() - before)
+      request.connectionMs = beforeMs + waited
+      request.connectionExpired = timeout.signal.aborted || waited >= limit
+      if (request.connectionExpired) return "cancelled"
+
+      if (
+        result !== "connected" ||
+        wallet ||
+        connectionSignal.aborted ||
+        !request.selecting ||
+        request !== drawWhenReady
+      )
+        return result
+      const selected = walletScope()
+      const owner = request.owner
+      if (
+        !owner ||
+        !selected ||
+        owner.user !== selected.user ||
+        (owner.address !== null && owner.address !== selected.address)
+      ) {
+        dropDraw()
+        return "mismatch"
+      }
+      request.owner = selected
+      request.selecting = false
+      continueDraw()
+      return result
+    }
+
+    function deliver(result: SavedPurchase, seen: () => void) {
+      if (!active()) return
+      forgetDraw()
+      if (result.ticket === openedElsewhere) return
+      const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
+      if (entry.ready) return
+      if (purchased) receipt("confirm", "draw", purchased)
+      let check: BlockCheck = result.check ?? { kind: "checking" }
+      let card: ReturnType<typeof purchaseResultCard> | undefined
+      const again = (event: MouseEvent) => {
+        if (!active()) return
+        const activation = drawTab().drawActivation?.(event, walletScope())
+        if (activation === "cancel") {
+          event.preventDefault()
+          return
+        }
+        const shown = activation === "draw" ? shownDrawAmounts(event.currentTarget) : undefined
+        reveal?.close()
+        if (event.isTrusted) drawAudio.activate()
+        draw(undefined, shown)
+      }
+      entry.seen = seen
+      entry.ready = true
+      paintPending()
+      entry.result.resolve({
+        tier: prizeOf(result.serial).tier,
+        renderCard: () => (card = purchaseResultCard(result, check, again, flowSignal)),
+      })
+      if (entry.closed) {
+        if (canReopen(entry)) notifyDelivery(entry)
+      } else if (!entry.live && showTimer === undefined) displayPending(entry)
+      void source.checkBlock(result).then((answer) => {
+        if (!answer) return
+        check = answer
+        card?.showCheck(answer)
+        if (answer.kind === "mismatched") {
+          const error = new Error("Both providers contradict the block value of a draw")
+          error.name = "BlockValueMismatch"
+          reportError(error)
         }
       })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return
-      const kind = classify(error)
-      const uncertain =
-        !!record.store.intent?.requestSig &&
-        kind !== "expired" &&
-        kind !== "soldOut" &&
-        !record.store.intent.requestFailed &&
-        !(error && typeof error === "object" && "preflightFailed" in error && error.preflightFailed)
-      notice = {
-        tone: kind === "rejected" ? "" : "error",
-        text:
-          (uncertain
-            ? "Your request is saved. Continue this draw to check the result."
-            : kind && MESSAGES[kind]) ??
-          "The draw could not finish: " +
-            (error instanceof Error ? error.message : String(error)) +
-            ". Press the button to resume the same draw.",
+      if (wallet) {
+        invalidateBalance(wallet)
+        void readBalance(wallet).catch(() => {})
       }
-      if (
-        record.store.intent?.requestSig &&
-        phase === "requesting" &&
-        error &&
-        typeof error === "object" &&
-        "preflightFailed" in error &&
-        error.preflightFailed
-      ) {
-        record.store.intent.requestFailed = true
-        keep()
-      }
-      if (kind === "noFunds")
-        notice.link = h(
-          "button",
-          { type: "button", className: "link-button", onclick: openDeposit },
-          "Add SOL",
-        )
-      if (kind === "soldOut") {
-        delete record.store.intent
-        keep()
-      }
-      if (here() && requested && kind !== "rejected" && kind !== "alreadyRequested") {
-        const retry =
-          !uncertain && kind !== "noFunds" && kind !== "soldOut"
-            ? () => {
-                if (here()) void run(true)
-              }
-            : undefined
-        showOperationFailure(uncertain ? "unconfirmed" : "draw", retry)
-      }
-      phase = record.store?.intent?.requestSig ? "waiting" : "idle"
-    } finally {
-      outcome.resolve(null)
-      busy = null
-      activeDraws.delete(record.key)
-      completion.resolve()
-      const address = buyer.toBase58()
-      if (walletScope() === scope) invalidateBalance(address)
-      render()
-      try {
-        if (here()) await readBalance(address)
-      } catch {}
-      render()
+      void source.indexDelivery(loadIndex).catch(() => {})
     }
   }
 
-  // Asks for one index run, then looks for this asset's transfer to the buyer in its indexed history.
-  async function indexedTransfer(serial: number, buyer: string, active: () => boolean) {
-    await refreshIndex({ force: true }).catch(() => {})
-    for (let attempt = 0; attempt < 20 && active(); attempt++) {
-      const data = await assetBySerial(serial, false).catch(() => null)
-      const hit = data?.history?.find((h) => h.kind === "transfer" && h.to === buyer)
-      if (hit && data?.asset?.owner === buyer)
-        return { slot: hit.slot, from: hit.from, to: hit.to, signature: hit.signature }
-      if (!active()) break
-      await new Promise((resolve) => setTimeout(resolve, 3000))
-    }
-    return null
-  }
-
-  function beginOpening(id: string, result: Promise<PackResult | null>) {
-    const owner = walletScope()
-    const page = location.href
+  function beginOpening(
+    owner: ReturnType<typeof walletScope>,
+    draw: PackDraw,
+    onFallback: () => void,
+    seen: () => void,
+    onExit: (waiting?: PackWait) => void,
+  ) {
     const isCurrent = () =>
       !signal.aborted &&
       machine.isConnected &&
       reveal === opening &&
       walletScope() === owner &&
-      location.href.split("#")[0] === page.split("#")[0]
+      location.pathname === path
+    // A coin can arrive while the buyer reads another sheet. The opening covers it and gives it back.
+    const before = document.activeElement
     const focusDraw = () => {
       if (!isCurrent()) return
-      const button = machine.querySelector<HTMLButtonElement>("button:not(:disabled)")
-      if (button?.getClientRects().length) button.focus({ preventScroll: true })
+      const sheet = topSheet()
+      if (sheet) {
+        const back = sheet.contains(before) ? before : sheet.querySelector(".sheet-close")
+        if (back instanceof HTMLElement) back.focus({ preventScroll: true })
+        return
+      }
+      focusPurchase()
     }
     reveal?.close()
-    const opening = presentPackReveal(
-      { id, result },
-      {
-        isCurrent,
-        onOpeningDone: (failed) => {
-          if (started && isCurrent()) render()
-          if (failed)
-            requestAnimationFrame(() => {
-              if (document.activeElement === document.body) focusDraw()
-            })
-        },
-        onResultClose: focusDraw,
-      },
-    )
-    reveal = opening
-    if (started) render()
-  }
-
-  function confirmedResult(
-    v: DrawResult,
-    indexed: Parameters<typeof resultCard>[1],
-    dismiss = () => reveal?.close(),
-  ): PackResult {
-    const confirmed = { v, indexed }
-    shown = confirmed
-    return {
-      tier: prizeOf(v.serial).tier,
-      renderCard: () =>
-        resultCard(confirmed.v, confirmed.indexed, snapshot?.counts.inEscrow ?? null, () => {
-          dismiss()
-          render()
-          drawAction()
-        }),
-    }
-  }
-
-  if (beat === "sealed" || beat === "randomness" || beat === "handover" || beat === "reveal") {
-    const text = {
-      sealed: "Your draw is in the queue.",
-      randomness: "Waiting for ORAO randomness…",
-      handover: "Transferring your coin from the pool…",
-      reveal: "",
-    }[beat]
-    machine.replaceChildren(
-      h(
-        "button",
-        { type: "button", className: "btn btn-primary btn-draw", disabled: beat !== "reveal" },
-        beat === "reveal" ? "" : h("span", { className: "spinner", ariaHidden: "true" }),
-        beat === "reveal" ? "Draw again" : text,
-      ),
-      h(
-        "div",
-        { className: "status" },
-        h(
-          "p",
-          { className: "notice", role: "status" },
-          "Preview of a recorded draw. Nothing is sent.",
-        ),
-      ),
-    )
-    if (beat === "reveal")
-      beginOpening(
-        recordedDraw.receipt,
-        Promise.resolve(confirmedResult(recordedDraw, recordedDraw.indexed)),
-      )
-    return
-  }
-  async function reviewRun(sealed = false) {
-    if (import.meta.env.MODE !== "design-review") return
-    const { reviewDraw } = await import("../../scripts/design-review/machine")
-    reviewDraw(
-      sealed,
-      (text) => {
-        busy = text
-        render()
-      },
-      async () => {
-        if (signal.aborted) return
-        if (params.get("review") === "draw-error") {
-          busy = null
-          render()
-          showOperationFailure("draw", () => void reviewRun())
-          return
-        }
-        await reviewResult(true)
-      },
-    )
-  }
-
-  async function reviewResult(opening = true) {
-    if (import.meta.env.MODE !== "design-review") return
-    const owner = wallet
-    const { previewDraw } = await import("../../scripts/design-review/pack")
-    if (signal.aborted || owner !== wallet || !machine.isConnected) return
-    const preview = previewDraw(params)
-    const resume = preview.resume
-    let directSheet: ReturnType<typeof openSheet> | undefined
-    const result = preview.result.then((winner) => {
-      if (signal.aborted || owner !== wallet) return null
-      busy = null
-      if (!winner) {
-        if (resume) {
-          reviewContinuation = () => {
-            if (busy || reveal?.playing) return
-            reviewContinuation = null
-            notice = null
-            beginOpening(
-              preview.id,
-              resume().then((winner) => {
-                phase = "done"
-                return confirmedResult(winner, winner.indexed)
-              }),
-            )
-          }
-        }
-        notice = {
-          tone: "error",
-          text: resume
-            ? "Your request is saved. Continue this draw to check the result."
-            : "The draw could not finish.",
-        }
-      } else {
-        notice = null
-        phase = "done"
-        if (
-          preview.legacy &&
-          store &&
-          key &&
-          !store.draws.some((entry) => entry.receipt === winner.receipt)
-        ) {
-          store.draws.unshift({ ...winner, at: Date.now(), indexedSlot: winner.indexed.slot })
-          localStorage.setItem(key, JSON.stringify(store))
-        }
-      }
-      render()
-      return winner
-        ? confirmedResult(winner, winner.indexed, opening ? undefined : () => directSheet?.close())
-        : null
-    })
-    if (opening) beginOpening(preview.id, result)
-    else {
-      const confirmed = await result
-      if (confirmed && !signal.aborted && machine.isConnected && owner === wallet) {
-        reviewSheet?.close()
-        directSheet = reviewSheet = openSheet("Your coin", confirmed.renderCard(), () => {
-          if (!signal.aborted && owner === wallet)
-            machine.querySelector("button")?.focus({ preventScroll: true })
+    const speaker = drawAudio
+    drawAudio = packSpeaker()
+    const opening = presentPackReveal(draw, {
+      speaker,
+      back,
+      isCurrent,
+      focusControl,
+      onFallback,
+      onResultShown: seen,
+      onExit: (waiting) => {
+        onExit(waiting)
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body) focusDraw()
         })
-      }
-    }
+      },
+      onResultClose: focusDraw,
+    })
+    reveal = opening
   }
-  started = true
-  early()
-  const off = onSession(onWallet)
+
+  const off = onSession(({ ready, authenticated, user }) => {
+    if (ready && !authenticated && awaitingClaim?.account) awaitingClaim = undefined
+    const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
+    const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
+    if (buyerChanged) {
+      buyerLifetime.abort()
+      buyerLifetime = new AbortController()
+    }
+    buyerId = nextBuyerId
+    const lostWallet = current != null && walletScope() !== current
+    if (buyerChanged || lostWallet) {
+      // Privy shows the embedded wallet first and names the wallet of this sign-in right after. The press that asked
+      // for the sign-in still waits for that answer.
+      const signingIn = !buyerChanged && drawWhenReady?.loginStarted && !drawWhenReady.login
+      if (!signingIn) {
+        forgetDraw()
+        restDrawAudio()
+        pressed = {}
+      }
+      drawing = undefined
+      running?.abort()
+      running = undefined
+      flow = undefined
+      sourceFailed = false
+      resumePurchase = () => false
+      current = undefined
+      purchased = undefined
+      connectionNotice?.()
+      connectionNotice = undefined
+      reveal?.dispose()
+      reveal = null
+      state = undefined
+      onState(initialPurchase)
+    }
+    if (!ready) return
+    if (authenticated) bindFirstDrawWallet(awaitingClaim, walletScope())
+    startFlow()
+    continueDraw()
+  })
   signal.addEventListener("abort", off, { once: true })
-  render()
-  if (import.meta.env.MODE === "design-review") {
-    const { startReview } = await import("../../scripts/design-review/machine")
-    if (wallet) await readBalance(wallet)
-    startReview({
-      draw: (sealed) => void reviewRun(sealed),
-      open: reviewResult,
-      result: () => void reviewResult(false),
+  function continueLinkedDraw(intent: LinkedDraw) {
+    const noticeOnly = onlyNotice(intent)
+    const claim = noticeOnly ? Promise.resolve(false) : claimLinkedDraw(intent)
+    void claim.then((claimed) => {
+      if (signal.aborted || manuallyPressed) return
+      // A later press waits for its own claim.
+      if (awaitingClaim && awaitingClaim !== intent) return
+      const pending = awaitingClaim
+      awaitingClaim = undefined
+      if (!pending) return restDrawAudio()
+      const expired = Date.now() >= drawDeadline(pending)
+      if (!claimed && !noticeOnly && !expired) return restDrawAudio()
+      drawWhenReady = { press: pending, owner: pending.account, noticeOnly: noticeOnly || expired }
+      continueDraw()
     })
   }
+  if (linkedIntent) continueLinkedDraw(linkedIntent)
+  // A press on the opening screen of another page, over this one.
+  document.addEventListener(
+    "luster-linked-draw",
+    () => {
+      const intent = takeLinkedDraw()
+      if (!intent) return
+      reloadFailedSource()
+      // The press made its speaker the one that plays, so a purchase already under way needs it too.
+      drawAudio = takeLinkedDrawAudio() ?? drawAudio
+      const shown =
+        !onlyNotice(intent) && intent.account && sameDrawAccount(intent.account, walletScope())
+          ? intent.shown
+          : undefined
+      if (answeredByPurchase(shown)) {
+        if (!state?.own && !drawWhenReady?.handoff) restDrawAudio()
+        return
+      }
+      manuallyPressed = false
+      pressed = {}
+      pointerPressed = intent.pointer === true
+      forgetDraw()
+      awaitingClaim = intent
+      continueLinkedDraw(intent)
+    },
+    { signal },
+  )
 }

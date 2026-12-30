@@ -1,0 +1,55 @@
+{
+  "name": "Thessira Orb Solidus",
+  "symbol": "LDEMO",
+  "description": "Thessira Orb Solidus is a fictional gold solidus in the Byzantine style, credited to the imaginary Thessira mint. It belongs to the Luster Coin Pack, a fictional collection on Solana Devnet. Illustrative demo only: no physical coin, no value, not for sale.",
+  "image": "https://testnet.luster.finance/inventory/images/solidus.webp",
+  "external_url": "https://testnet.luster.finance/coins/83",
+  "attributes": [
+    {
+      "trait_type": "Edition",
+      "value": "Luster Coin Pack"
+    },
+    {
+      "trait_type": "Design",
+      "value": "Orb Solidus"
+    },
+    {
+      "trait_type": "Issuer",
+      "value": "Thessira Mint (fictional)"
+    },
+    {
+      "trait_type": "Culture",
+      "value": "Byzantine style"
+    },
+    {
+      "trait_type": "Period",
+      "value": "6th century style"
+    },
+    {
+      "trait_type": "Denomination",
+      "value": "Solidus"
+    },
+    {
+      "trait_type": "Metal",
+      "value": "Gold"
+    },
+    {
+      "trait_type": "Motif",
+      "value": "Facing bust holding an orb"
+    },
+    {
+      "trait_type": "Status",
+      "value": "Fictional demo coin"
+    }
+  ],
+  "properties": {
+    "category": "image",
+    "files": [
+      {
+        "uri": "https://testnet.luster.finance/inventory/images/solidus.webp",
+        "type": "image/webp"
+      }
+    ]
+  },
+  "schema": "luster.demo-coin"
+}

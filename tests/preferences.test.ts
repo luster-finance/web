@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
-import { message, receiptAmount } from "../src/i18n/messages"
+import { message } from "../src/i18n/messages"
 import { preferences, fiat, locales } from "../src/i18n/preferences"
 
 describe("display preferences", () => {
@@ -47,25 +47,17 @@ test("CNY and JPY stay distinct across all picker languages and compact card pri
     }
 })
 
-test("a paid receipt keeps the settled USDC units when displaying a Japanese euro ticket", () => {
-  const pref = { locale: "ja", currency: "EUR", rates: { JPY: 200, EUR: 1 } } as const
-  expect(receiptAmount("3.333334 USDC", 500, pref)).toBe("3.333334 USDC（チケット €2.50）")
-  expect(receiptAmount("3.333334 USDC", undefined, pref)).toBe("3.333334 USDC")
-})
-
-test("the liquidity verdict and chart change use their own translations", () => {
-  const verdict =
-    "Solana pools hold about $10M and traded about $3M in 24h. A payment this size barely moves the price."
-  expect(message(verdict, "ja")).toBe(
-    "Solanaで交換に使える資金は約$10M、過去24時間の取引額は約$3Mです。この支払額が価格に与える影響は小さいと見込まれます。",
-  )
-  expect(message("+5% in 30d", "ja")).toBe(message("30d", "ja") + "間で +5%")
-})
-
-test("the payment sheet translates the complete wallet hint in Japanese", () => {
-  const hint =
-    "To pay, open a wallet that supports Solana Devnet (Phantom, Solflare, Backpack…) in this browser."
-  expect(message(hint, "ja")).toBe(
-    "支払うには、このブラウザでSolana Devnet対応のウォレット（Phantom、Solflare、Backpackなど）を開いてください。",
-  )
-})
+for (const [locale, week, month, all] of [
+  ["en", "in 7D", "in 30D", "all time"],
+  ["ja", "7日間", "30日間", "全期間"],
+  ["zh-CN", "7天内", "30天内", "全部时间"],
+  ["ko", "7일간", "30일간", "전체 기간"],
+] as const) {
+  test(`chart periods stay localized without translating unrelated sentences (${locale})`, () => {
+    expect(message("in 7D", locale)).toBe(week)
+    expect(message("in 30D", locale)).toBe(month)
+    expect(message("all time", locale)).toBe(all)
+    for (const text of ["The index could not answer. Try again in a moment.", "in a moment"])
+      expect(message(text, locale)).toBe(text)
+  })
+}

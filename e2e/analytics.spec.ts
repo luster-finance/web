@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
-import { quote } from "../worker/quote"
 import {
   blockedTagDiagnostic,
   capture,
@@ -33,6 +32,39 @@ test("empty ID makes no tag or collect request after a saved demo listing", asyn
   expect([...cap.names, ...cap.tags, ...cap.unexpected]).toEqual([])
   await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
 })
+test("an automated browser opens no analytics frame", async ({ page, displayURL }) => {
+  const cap = await capture(page, new URL(displayURL).origin, fakeId, false, undefined, "native")
+  await page.goto(displayURL + "/trade-demo?lang=en")
+  expect(await page.evaluate(() => navigator.webdriver)).toBe(true)
+  // A saved listing proves that the page's effects have run.
+  await list(page)
+  await expect(page.locator(".demo-facts")).toContainText("Asking price")
+  await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
+  expect([...cap.names, ...cap.tags, ...cap.unexpected]).toEqual([])
+})
+for (const [automation, value] of [
+  ["off", false],
+  ["missing", undefined],
+] as const) {
+  test(`a browser with navigator.webdriver ${value} opens the analytics frame`, async ({
+    page,
+    displayURL,
+  }) => {
+    const cap = await capture(
+      page,
+      new URL(displayURL).origin,
+      fakeId,
+      false,
+      undefined,
+      automation,
+    )
+    await page.goto(displayURL + "/trade-demo?lang=en")
+    expect(await page.evaluate(() => navigator.webdriver)).toBe(value)
+    await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(1)
+    await expect.poll(() => cap.names).toEqual(["page_view"])
+    expect([...cap.leaks, ...cap.unexpected]).toEqual([])
+  })
+}
 for (const real of [false, true]) {
   test(`${real ? "real offline tag" : "isolated tag"} captures demo actions and fixed pages without a consent step`, async ({
     page,
@@ -123,12 +155,12 @@ test("every page view measures from the first visit, once per screen, with no co
   page.on("console", (m) => {
     if (m.type() === "error" && !blockedTagDiagnostic(m.text())) errors.push(m.text())
   })
-  await page.goto(displayURL + "/profile" + dirty)
+  const response = await page.goto(displayURL + "/profile" + dirty)
+  expect(response?.headers()["content-security-policy"]).toBe("frame-ancestors 'none'")
   await page.locator(".account button").waitFor()
   await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(1)
   await expect(page.locator("#analytics-preferences")).toHaveCount(0)
   await expect(page.locator("footer")).not.toContainText("Analytics")
-  if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
   await page.getByRole("navigation").getByRole("link", { name: "Market", exact: true }).click()
   await expect(page.getByRole("heading", { name: "Market" })).toBeVisible()
   await expect.poll(() => cap.names.filter((n) => n === "page_view").length).toBe(2)
@@ -197,53 +229,6 @@ test("an invalid ID loads no tag", async ({ page, displayURL }) => {
   await page.locator(".account button").waitFor()
   await expect(page.locator('iframe[title="Analytics"]')).toHaveCount(0)
   expect([...cap.names, ...cap.tags, ...cap.unexpected]).toEqual([])
-})
-
-test("guest ticket shows a quote, a quote-only token and a retry after an unavailable quote", async ({
-  page,
-  displayURL,
-}) => {
-  const errors: string[] = []
-  page.on("pageerror", (e) => errors.push(e.message))
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text())
-  })
-  await page.route("https://api.devnet.solana.com/**", (route) =>
-    route.fulfill({
-      json: {
-        jsonrpc: "2.0",
-        id: route.request().postDataJSON()?.id,
-        result: { context: { slot: 1 }, value: null },
-      },
-    }),
-  )
-  let unavailable = false
-  await page.route("**/api/pay/quote", async (route) => {
-    if (unavailable)
-      return route.fulfill({ status: 503, json: { error: "Quote temporarily unavailable." } })
-    return route.fulfill({
-      json: await quote({ COINGECKO_PLAN: "mock" }, route.request().postDataJSON()),
-    })
-  })
-  await page.goto(displayURL + "/?pay=1&lang=en")
-  const dialog = page.getByRole("dialog")
-  await expect(dialog.locator(".pay-amount")).toContainText("SOL")
-  await dialog.locator("input[value=jup]").check({ force: true })
-  await expect(dialog.locator(".pay-amount")).toContainText("JUP")
-  expect(errors).toEqual([])
-  unavailable = true
-  const failure = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/pay/quote" && r.status() === 503,
-  )
-  await dialog.locator("input[value=usdc]").check({ force: true })
-  await failure
-  const toast = dialog.locator(".operation-toast")
-  await expect(toast.getByRole("alert")).toHaveText("Couldn’t get a quote.")
-  await expect(dialog.locator(".quote [role=alert]")).toHaveCount(0)
-  unavailable = false
-  await toast.getByRole("button", { name: "Retry", exact: true }).click()
-  await expect(dialog.locator(".pay-amount")).toContainText("USDC")
-  expect(errors.filter((e) => !e.includes("503"))).toEqual([])
 })
 
 test("the demo still saves a listing when the frame cannot load", async ({ page, displayURL }) => {

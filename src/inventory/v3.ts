@@ -1,7 +1,7 @@
 // Edition V3: 100 Metaplex Core assets, pre-minted into escrow on Solana Devnet, handed out whole, one per draw.
-// This file is the single source of their public metadata (schema `luster.demo-coin/1`, see
-// docs/inventory-v3.md). `bun scripts/inventory-v3.ts` writes it to public/inventory/v3/*.json, which the
-// on-chain asset URIs point at. Once the assets are minted, published entries must never change.
+// This file describes their public metadata (schema `luster.demo-coin/1`, see docs/inventory-v3.md). The
+// on-chain asset URIs point at public/inventory/v3/*.json, which are frozen: no script writes them.
+// scripts/inventory.ts builds the next coins' metadata (docs/inventory.md) from the same designs.
 export const ORIGIN = "https://testnet.luster.finance"
 export const SCHEMA = "luster.demo-coin/1"
 export const EDITION = "V3"
@@ -237,10 +237,10 @@ export const designs = [
 ]
 
 const pad = (n: number) => String(n).padStart(2, "0")
+/** The full-size image of a design, for the site's own pages. */
+export const imagePath = (file: string) => `/inventory/images/${file}`
 export const imageUrl = (file: string) => `${ORIGIN}/inventory/v3/images/${file}`
 export const metadataPath = (serial: number) => `/inventory/v3/${pad(serial)}.json`
-export const metadataUrl = (serial: number) => ORIGIN + metadataPath(serial)
-export const collectionUrl = `${ORIGIN}/inventory/v3/collection.json`
 export const coinPath = (serial: number) => `/coins/${pad(serial)}`
 
 export function asset(serial: number) {

@@ -4,6 +4,7 @@ import bs58 from "bs58"
 import type { ChainTransaction } from "./types"
 
 export const CORE_PROGRAM = "CoREENxT6tW1HoK8ypY1SxRMZTcVPm7R94rH4PZNhX7d"
+const SYSTEM_PROGRAM = "11111111111111111111111111111111"
 // mpl-core instruction discriminators (u8): CreateV1 0, TransferV1 14, CreateV2 20, BurnV1 12.
 const CORE: Record<number, string> = { 0: "create", 12: "burn", 14: "transfer", 20: "create" }
 
@@ -13,11 +14,6 @@ const u32 = (bytes: Uint8Array, at: number) =>
 const u128 = (bytes: Uint8Array, at: number) => {
   let v = 0n
   for (let i = 15; i >= 0; i--) v = (v << 8n) | BigInt(bytes[at + i])
-  return v
-}
-const u64 = (bytes: Uint8Array, at: number) => {
-  let v = 0n
-  for (let i = 7; i >= 0; i--) v = (v << 8n) | BigInt(bytes[at + i])
   return v
 }
 const text = (bytes: Uint8Array, at: number): [string, number] => {
@@ -40,7 +36,14 @@ export function decodeAsset(bytes: Uint8Array) {
   return { owner, authority, name, uri }
 }
 
-// inventory_draw Pool: discriminator, admin, seeded u8, settled u8, root [32], available u128, queue Vec<Pubkey>.
+/**
+ * Core keeps the account of a burned asset, resized to its key alone: Uninitialized (0). Its Collect instruction
+ * later hands that account to the System Program with the byte still in it.
+ */
+export const isBurnedAsset = (owner: string, bytes: Uint8Array) =>
+  (owner === CORE_PROGRAM || owner === SYSTEM_PROGRAM) && bytes.length === 1 && bytes[0] === 0
+
+// The draw program's Pool: discriminator, admin, seeded u8, settled u8, root [32], available u128, queue Vec<Pubkey>.
 export const POOL_DISCRIMINATOR = [241, 154, 109, 4, 17, 177, 109, 188]
 export function decodePool(bytes: Uint8Array) {
   if (!POOL_DISCRIMINATOR.every((b, i) => bytes[i] === b))
@@ -60,56 +63,55 @@ export function decodePool(bytes: Uint8Array) {
   }
 }
 
-export const RECEIPT_DISCRIMINATOR = [39, 154, 73, 106, 80, 102, 145, 153]
-export function decodeReceipt(bytes: Uint8Array) {
-  if (!RECEIPT_DISCRIMINATOR.every((b, i) => bytes[i] === b))
-    throw new Error("Not a draw receipt account")
-  return {
-    buyer: key(bytes, 8),
-    requestId: Array.from(bytes.subarray(40, 56), (b) => b.toString(16).padStart(2, "0")).join(""),
-    sequence: bytes[56],
-    randomness: key(bytes, 121),
-    serial: bytes[169],
-    paymentMint: key(bytes, 170),
-    amount: u64(bytes, 202),
-  }
-}
-
 export const availableSerials = (mask: bigint, size: number) =>
   Array.from({ length: size }, (_, i) => i + 1).filter((s) => (mask >> BigInt(s - 1)) & 1n)
 
 // Reads a `getTransaction` result (encoding "json") into the Core instructions it ran, outer and inner,
-// plus the program's instruction names from its logs.
-export function readTransaction(tx: ChainTransaction) {
+// plus the instruction names `program` logged. Other programs in the transaction can log the same names.
+export function readTransaction(tx: ChainTransaction, program: string) {
   const message = tx.transaction.message
   const keys = [
     ...message.accountKeys,
     ...(tx.meta?.loadedAddresses?.writable ?? []),
     ...(tx.meta?.loadedAddresses?.readonly ?? []),
   ]
+  // In the order they ran: each outer instruction, then the calls it made.
   const all = [
-    ...message.instructions,
-    ...(tx.meta?.innerInstructions ?? []).flatMap((group) => group.instructions),
-  ]
+    ...message.instructions.map((ix, index) => ({ ix, index })),
+    ...(tx.meta?.innerInstructions ?? []).flatMap(({ index, instructions }) =>
+      instructions.map((ix) => ({ ix, index })),
+    ),
+  ].sort((a, b) => a.index - b.index)
   const core = []
-  for (const ix of all) {
+  for (const { ix } of all) {
     if (keys[ix.programIdIndex] !== CORE_PROGRAM) continue
     const data = bs58.decode(ix.data)
     const kind = CORE[data[0]]
     if (!kind) continue
     const accounts = ix.accounts.map((i) => keys[i])
     // TransferV1 accounts: asset, collection, payer, authority, new_owner. CreateV1/V2: asset, collection, authority, payer, owner.
-    core.push({ kind, asset: accounts[0], owner: kind === "burn" ? null : (accounts[4] ?? null) })
+    core.push({
+      kind,
+      asset: accounts[0],
+      authority: accounts[kind === "transfer" ? 3 : 2],
+      owner: kind === "burn" ? null : (accounts[4] ?? null),
+    })
   }
-  const names = (tx.meta?.logMessages ?? [])
-    .map((line) => /^Program log: Instruction: (\w+)/.exec(line)?.[1])
-    .filter(Boolean)
+  const names: string[] = []
+  const running: string[] = []
+  for (const line of tx.meta?.logMessages ?? []) {
+    const invoked = /^Program (\w+) invoke \[\d+\]$/.exec(line)?.[1]
+    const name = /^Program log: Instruction: (\w+)$/.exec(line)?.[1]
+    if (invoked) running.push(invoked)
+    else if (/^Program \w+ (?:success$|failed: )/.test(line)) running.pop()
+    else if (name && running.at(-1) === program) names.push(name)
+  }
   return { keys, core, names, ok: !tx.meta?.err, slot: tx.slot, blockTime: tx.blockTime ?? null }
 }
 
 export function eventKind({ names, core }: ReturnType<typeof readTransaction>) {
-  if (names.includes("Settle")) return "settle"
-  if (names.includes("Request")) return "request"
+  if (names.includes("SettleEcvrf")) return "settle"
+  if (names.includes("RequestEcvrf")) return "request"
   if (names.includes("Seed")) return "seed"
   if (names.includes("Initialize")) return "initialize"
   if (core.some((c) => c.kind === "transfer")) return "transfer"

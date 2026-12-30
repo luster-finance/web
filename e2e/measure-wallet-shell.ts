@@ -9,10 +9,10 @@ if (new URL(origin).hostname !== "127.0.0.1")
 const folder = "shots/lus-105/" + name
 await mkdir(folder, { recursive: true })
 const redaction = `
-  .account-trigger > .data, .hamburger-account > .data,
-  #p-wallet .wallet-address a, .deposit-copy code { font-size: 0 !important }
-  .account-trigger > .data::after, .hamburger-account > .data::after,
-  #p-wallet .wallet-address a::after, .deposit-copy code::after {
+  #menu-account svg + .data,
+  #p-wallet .wallet-id a, :is(.deposit-short,.deposit-address code) { font-size: 0 !important }
+  #menu-account svg + .data::after,
+  #p-wallet .wallet-id a::after, :is(.deposit-short,.deposit-address code)::after {
     content: "TEST…DEMO"; font-size: 13px;
   }
 `
@@ -106,6 +106,7 @@ for (const [engine, browserType, profile] of [
           return {
             path: location.pathname,
             title: document.title,
+            // oxlint-disable-next-line no-restricted-properties -- Recorded in the report, never compared.
             document: performance.timeOrigin,
             header: header === document.querySelector(".site-header"),
             provider: provider
@@ -117,8 +118,6 @@ for (const [engine, browserType, profile] of [
       )
     }
     async function go(path: string) {
-      if (engine === "sp" && !(await page.locator("#header-menu").count()))
-        await page.locator("#menu-toggle").click()
       await page.locator(`#main-navigation a[data-locale-path="${path}"]`).click()
       await settle(path)
     }
@@ -143,12 +142,12 @@ for (const [engine, browserType, profile] of [
       if (await trigger.count()) {
         await page.evaluate(() => scrollTo(0, 0))
         await trigger.click()
-        const menu = page.locator("#account-menu")
+        const menu = page.locator("#site-menu-panel")
         await menu.waitFor()
         await page.waitForTimeout(450)
         await page.screenshot({ path: prefix + "-menu.png", scale: "css" })
         await menu.getByRole("menuitem", { name: /Copy address|アドレスをコピー/ }).click()
-        await trigger.locator(".copy-check").waitFor()
+        await page.locator(".operation-toast").getByRole("status").waitFor()
         await trigger.click()
         await menu.getByRole("menuitem", { name: /Add SOL|SOL を入れる/ }).click()
         await page.getByRole("dialog", { name: /Add SOL|SOL を入れる/ }).waitFor()

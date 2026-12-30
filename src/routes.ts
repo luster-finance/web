@@ -1,3 +1,4 @@
+import { missingDescription, missingHeading } from "./i18n/error-messages"
 import { message } from "./i18n/messages"
 import { locales, type Locale } from "./i18n/preferences"
 import { asset, coinDisplayName, coinPath, ORIGIN, PACK_NAME, SIZE } from "./inventory/v3"
@@ -8,7 +9,7 @@ export const pages = {
     id: "gacha",
     name: "Gacha",
     title: "Coin gacha on Solana Devnet · Luster",
-    description: "Draw one of 100 pre-minted fictional coins on Solana Devnet, free with test SOL.",
+    description: "Draw one of 100 pre-minted fictional coins on Solana Devnet with test SOL.",
   },
   "/market": {
     id: "market",
@@ -52,8 +53,9 @@ const toMarket = new Set(["/draw", "/coins", "/activity", "/shop", "/demo"])
  */
 export function redirectTarget(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, "") || "/"
+  // The token ticket is gone. Market is where its coins are listed now.
+  if (path === "/pay") return "/market"
   if (toMarket.has(path) || path.startsWith("/shop/")) return "/"
-  if (path === "/pay") return "/?pay=1"
   if (path === "/portfolio") return "/profile"
   const serial = /^\/coins\/(\d{1,3})$/.exec(path)?.[1]
   if (serial) {
@@ -67,11 +69,10 @@ export function redirectTarget(pathname: string): string | null {
 const image = ORIGIN + "/images/devnet-social.jpg"
 export function metadataFor(path: PagePath | null, locale: Locale = "en") {
   const page = path ? pageFor(path) : null
-  const title = message(page?.title ?? "Page not found · Luster Devnet", locale)
-  const description = message(
-    page?.description ?? "This page does not exist on the Luster Devnet demo.",
-    locale,
-  )
+  const title = page
+    ? message(page.title, locale)
+    : message(missingHeading, locale) + " · Luster Devnet"
+  const description = message(page?.description ?? missingDescription, locale)
   const base = ORIGIN + (path ?? "/")
   const canonical = base + "?lang=" + locale
   return {

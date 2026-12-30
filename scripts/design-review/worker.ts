@@ -1,9 +1,14 @@
+import { clusters } from "../../src/clusters"
 import { asset } from "../../src/inventory/v3"
-import { config, json } from "../../worker/index"
-import { quote } from "../../worker/quote"
+import { json } from "../../worker/index"
+import { addresses } from "../../worker/v3/indexer"
+import { rentPerByte } from "../pr-preview/purchase-scenarios"
 import { activityFixture, activityStates } from "./coin-activity"
-import { available, fixtureWallet, pool, recent, sample, states } from "./data"
+import { available, firstTimeWallet, fixtureWallet, pool, recent, sample, states } from "./data"
 import { packStates } from "./pack"
+
+// One call derives the addresses of all 100 coins, so later reads reuse the first result.
+let coinIds: string[] | undefined
 
 export async function designRequest(
   request: Request,
@@ -23,7 +28,7 @@ export async function designRequest(
     ageMs: 0,
     backlog: 0,
     pending: 0,
-    pool: { availableSerials: available, pending: 0 },
+    pool: { seeded: 100, availableSerials: available, pending: 0 },
   }
   const item = {
     ...asset(sample.serial),
@@ -34,16 +39,17 @@ export async function designRequest(
     owner: fixtureWallet,
   }
   if (path === "/api/design-rpc") {
-    const { id, method } = (await request.json()) as { id: number; method: string }
+    const { id, method, params } = (await request.json()) as {
+      id: number
+      method: string
+      params?: unknown[]
+    }
     const context = { slot: 1 }
     const readings: Record<string, unknown> = {
-      getGenesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-      getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
-      getAccountInfo: { context, value: null },
-      getTokenAccountBalance: {
-        context,
-        value: { amount: "0", decimals: 6, uiAmount: 0, uiAmountString: "0" },
-      },
+      getMinimumBalanceForRentExemption: (Number(params?.[0]) + 128) * rentPerByte,
+      ...(url.searchParams.get("lamports") !== "unreadable" && {
+        getBalance: { context, value: Number(url.searchParams.get("lamports")) || 0 },
+      }),
     }
     return json(
       Object.hasOwn(readings, method)
@@ -51,16 +57,18 @@ export async function designRequest(
         : { jsonrpc: "2.0", id, error: { code: -32601, message: "Design review is read-only" } },
     )
   }
-  if (path === "/api/v3/inventory")
+  if (path === "/api/v3/inventory") {
+    const items = url.searchParams.get("owner") === firstTimeWallet ? [] : [item]
     return json({
       pool,
       index,
       counts: { size: 100, minted: 100, indexed: 100, inEscrow: available.length, claimed: 1 },
-      items: [item],
-      total: 1,
+      items,
+      total: items.length,
       pages: 1,
       page: 1,
     })
+  }
   if (path === "/api/v3/refresh") return json({ result: { skipped: "design-review" }, index })
   if (path.startsWith("/api/v3/assets/")) {
     const n = Number(path.split("/").pop())
@@ -84,25 +92,24 @@ export async function designRequest(
         reviewTrades: activity.reviewTrades,
       })
     }
+    coinIds ??= (await addresses(clusters.devnet)).assets
     return json({
       pool,
       index,
       asset:
         n === sample.serial
           ? item
-          : { ...asset(n), minted: true, indexed: true, inEscrow: true, owner: pool },
+          : {
+              ...asset(n),
+              id: coinIds[n - 1],
+              minted: true,
+              indexed: true,
+              inEscrow: true,
+              owner: pool,
+            },
       history: [],
     })
   }
   if (path === "/api/v3/events") return json({ items: recent(), pages: 1 })
-  if (path === "/api/pay/config")
-    return json({ ...config({ COINGECKO_PLAN: "mock" }), problems: [] })
-  if (path === "/api/pay/quote") {
-    const referer = request.headers.get("referer")
-    if (referer && new URL(referer).searchParams.get("review") === "quote-error")
-      return new Response(null, { headers: { "content-type": "application/json" } })
-    const { token, cluster } = (await request.json()) as { token: string; cluster: string }
-    return json(await quote({ COINGECKO_PLAN: "mock" }, { token, cluster }))
-  }
   return json({ error: "Unavailable in read-only design review" }, 404)
 }

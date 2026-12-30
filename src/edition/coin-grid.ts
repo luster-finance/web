@@ -1,8 +1,16 @@
+import { appRouterInstance } from "vinext/shims/navigation"
+
+import { documentPrefetchMayStart, prefetchResumedEvent } from "../document-prefetch-departure"
 import { display, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
-import { h } from "../ui"
+import { whenIdle } from "../idle"
+import { h, loads } from "../ui"
 import { indexPoll, inventory, latestPool } from "../v3/api"
+import { availableIn } from "../v3/pool"
 import type { Inventory } from "../v3/types"
+import { mountDrawCost } from "./draw-cost"
+import { showFocused } from "./focus-room"
+import { marketCardDepartureResumedEvent } from "./market-departure-entry"
 import { bindSortFilter } from "./sort-filter"
 
 function restoreResultsPosition(list: HTMLElement) {
@@ -30,9 +38,14 @@ function restoreResultsPosition(list: HTMLElement) {
   requestAnimationFrame(scroll)
 }
 
-export function bindCoinGrid(market = false, signal?: AbortSignal) {
+/** `onDetails` runs once: when no detail of the coins in view is still loading, or after `DETAILS_WAIT_MS`. */
+export function bindCoinGrid(market = false, signal?: AbortSignal, onDetails?: () => void) {
+  const catalog = document.querySelector<HTMLElement>(market ? ".market-catalog" : ".pool")
+  if (catalog && signal) prefetchVisibleCoins(catalog, signal, onDetails)
   const cards = [...document.querySelectorAll<HTMLAnchorElement>(".prize[data-serial]")]
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")]
+  const row = document.querySelector<HTMLElement>(".coin-filters")
+  row?.addEventListener("focusin", (event) => showFocused(row, event.target), { signal })
   const content = document.getElementById("market-filter-fields")
   const trigger = document.querySelector<HTMLButtonElement>("#market-sort-filter")
   const list = document.querySelector<HTMLElement>(".market-catalog .prizes")
@@ -150,27 +163,131 @@ export function bindCoinGrid(market = false, signal?: AbortSignal) {
   }
 }
 
+// Details took 0.3s on a slow line (1,000 KB/s) and 1.2s at worst on the live site. After 3s the loop stops waiting.
+const DETAILS_WAIT_MS = 3_000
+
+function prefetchVisibleCoins(catalog: HTMLElement, signal: AbortSignal, onDetails?: () => void) {
+  const dropped = new Set<HTMLAnchorElement>()
+  let loading = 0
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const finish = () => {
+    clearTimeout(limit)
+    if (signal.aborted) return
+    onDetails?.()
+    onDetails = undefined
+  }
+  const settle = () => {
+    if (!loading) finish()
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (catalog.hasAttribute("data-departing")) return
+      for (const entry of entries) {
+        const link = entry.target
+        if (entry.intersectionRatio < 0.5 || !(link instanceof HTMLAnchorElement)) continue
+        loading++
+        appRouterInstance.prefetch(link.pathname + link.search, {
+          kind: "full",
+          lusterPrefetchSettled: () => {
+            loading--
+            settle()
+          },
+          lusterPrefetchWanted: () => {
+            if (documentPrefetchMayStart()) return true
+            if (!signal.aborted) dropped.add(link)
+            return false
+          },
+        } as Parameters<typeof appRouterInstance.prefetch>[1])
+        observer.unobserve(link)
+      }
+      if (onDetails) limit ??= setTimeout(finish, DETAILS_WAIT_MS)
+      settle()
+    },
+    // A phone opens Gacha with only the top of the first cards showing. On a 1440px Market, 200px would add a whole row.
+    { rootMargin: "0px 0px 150px", threshold: 0.5 },
+  )
+  const observe = () => {
+    if (catalog.hasAttribute("data-departing")) return
+    for (const card of catalog.querySelectorAll("a.prize")) observer.observe(card)
+  }
+  window.addEventListener(
+    prefetchResumedEvent,
+    () => {
+      if (!documentPrefetchMayStart() || catalog.hasAttribute("data-departing")) return
+      for (const link of dropped) if (catalog.contains(link)) observer.observe(link)
+      dropped.clear()
+    },
+    { signal },
+  )
+  let language = document.documentElement.lang
+  let cancel = whenIdle(observe)
+  const restartObserving = () => {
+    dropped.clear()
+    observer.disconnect()
+    cancel()
+    cancel = whenIdle(observe)
+  }
+  const resume = () => {
+    if (!catalog.hasAttribute("data-departing")) return
+    catalog.removeAttribute("data-departing")
+    restartObserving()
+  }
+  catalog.addEventListener(marketCardDepartureResumedEvent, restartObserving, { signal })
+  // A failed document request can leave WebKit on Market without pagehide. Resume
+  // on a new interaction there, or when Back restores the same document.
+  for (const event of ["pointerdown", "keydown", "wheel"])
+    catalog.addEventListener(event, resume, { passive: true, signal })
+  window.addEventListener(
+    "pageshow",
+    (event) => {
+      if (event.persisted) resume()
+    },
+    { signal },
+  )
+  const changeLanguage = () => {
+    if (language === document.documentElement.lang) return
+    language = document.documentElement.lang
+    cancel()
+    observer.disconnect()
+    cancel = whenIdle(observe)
+  }
+  document.addEventListener("luster-display", changeLanguage, { signal })
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(limit)
+      cancel()
+      observer.disconnect()
+    },
+    { once: true },
+  )
+}
+
 export default function marketGrid(signal: AbortSignal) {
+  const catalog = document.querySelector<HTMLElement>(".market-catalog")!
+  void mountDrawCost(catalog, signal)
   const paint = bindCoinGrid(true, signal)
   const status = document.getElementById("market-fresh")!
   const left = document.getElementById("market-left")!
   const show = ({ index }: Inventory) => {
-    const available = index.indexedAt ? index.pool?.availableSerials : null
-    paint(available ? new Set(available) : null)
-    setText(left, available ? `${available.length} of 100 coins left` : "—")
+    const available = availableIn(index)
+    paint(available)
+    setText(left, available ? `${available.size} of 100 coins left` : "—")
   }
   const known = latestPool()
   if (known) show(known)
+  const load = loads()
   const read = async () => {
     if (signal.aborted || !status.isConnected) return
+    const current = load()
     try {
       const data = await inventory({ limit: 1 })
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       show(data)
       status.replaceChildren()
       schedule(data.index)
     } catch {
-      if (signal.aborted) return
+      if (signal.aborted || !current()) return
       paint(null)
       setText(left, "—")
       status.replaceChildren(

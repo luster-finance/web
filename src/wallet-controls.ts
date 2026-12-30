@@ -1,71 +1,92 @@
 import { mountAccountMenu } from "./account-menu"
-import { clusters } from "./catalog"
+import { clusters } from "./clusters"
+import { whenDocumentResumes } from "./document-resume"
+import { shownDrawAmounts } from "./edition/draw-amounts"
+import {
+  discardLinkedDraw,
+  rememberDrawAccount,
+  rememberLinkedDrawWallet,
+  rememberTabAccount,
+  tabAccountKey,
+} from "./edition/draw-intent"
+import {
+  drawIntentSettings,
+  installFreeDrawIntent,
+  primeLinkedDrawAudio,
+  restLinkedDrawAudio,
+  type ObservedDrawAccount,
+} from "./edition/free-draw-intent"
+import { bindMarketDeparture } from "./edition/market-departure-entry"
 import { startPage } from "./idle"
-import { noPress } from "./menu-press"
-import { mountPrivy, onSession } from "./privy"
+import { noPress, openingAccount } from "./menu-press"
+import { mountPrivy, onSession, session } from "./privy"
 import type { PageId } from "./routes"
+import { rememberSession } from "./session-hint"
 import { h } from "./ui"
 import { warmIndex } from "./v3/api"
+import { walletScope } from "./wallet-scope"
+
+function lastTabAccount() {
+  try {
+    return JSON.parse(sessionStorage.getItem(tabAccountKey) ?? "null") ?? undefined
+  } catch {}
+}
+
+function readDrawAccount(account = walletScope()): ObservedDrawAccount {
+  const { ready, authenticated, user, wallet } = session()
+  if (!ready) return
+  if (!authenticated) return null
+  if (account) return account
+  if (user?.id) {
+    const address = wallet.kind === "unselected" || wallet.kind === "creating" ? null : undefined
+    return { user: user.id, address }
+  }
+}
 
 // Fills the server-rendered page: the account button in the header, then the page's own module.
 export function mountShellControls() {
   mountPrivy(clusters.devnet.rpc)
+  openingAccount(lastTabAccount())
+  let buyerId: string | null | undefined
   // For pages rendered without the session, such as Profile: whether the visitor is known to be signed out.
-  const stopSession = onSession(({ ready, authenticated }) => {
+  const stopSession = onSession(({ ready, authenticated, user }) => {
     document.documentElement.dataset.session = !ready ? "unknown" : authenticated ? "in" : "out"
+    if (!ready) return
+    const nextBuyerId = authenticated ? (user?.id ?? null) : undefined
+    const buyerChanged = buyerId !== undefined && buyerId !== nextBuyerId
+    if ((!authenticated || buyerChanged) && discardLinkedDraw("signedIn")) restLinkedDrawAudio()
+    buyerId = nextBuyerId
+    rememberSession(authenticated)
+    const account = walletScope()
+    const tabAccount = account ?? (authenticated ? { user: user?.id ?? null, address: null } : null)
+    openingAccount(tabAccount)
+    rememberTabAccount(tabAccount)
+    document.dispatchEvent(
+      new CustomEvent("luster-draw-account", { detail: readDrawAccount(account) }),
+    )
+    if (account) rememberLinkedDrawWallet(account)
+    if (account || !authenticated || buyerChanged) rememberDrawAccount(account)
   })
   warmIndex()
-  const toggle = document.getElementById("menu-toggle")
-  const closeMenu = () => toggle?.setAttribute("aria-expanded", "false")
-  if (toggle)
-    toggle.onclick = () =>
-      toggle.setAttribute("aria-expanded", String(toggle.getAttribute("aria-expanded") !== "true"))
-  const dismiss = (event: KeyboardEvent) => {
-    if (
-      event.key === "Escape" &&
-      !document.getElementById("pref-panel") &&
-      toggle?.getAttribute("aria-expanded") === "true"
-    ) {
-      closeMenu()
-      toggle.focus()
-    }
-  }
-  document.addEventListener("keydown", dismiss)
-  const requestDraw = (event: MouseEvent) => {
-    const link =
-      event.target instanceof Element &&
-      event.target.closest<HTMLAnchorElement>("a[data-free-draw]")
-    if (
-      !link ||
-      event.defaultPrevented ||
-      event.button ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return
-    try {
-      sessionStorage.setItem(
-        "luster-open-free",
-        JSON.stringify({
-          at: Date.now(),
-          source: location.pathname,
-          target: link.href,
-        }),
-      )
-    } catch {}
-  }
-  document.addEventListener("click", requestDraw)
+  const stopDraw = installFreeDrawIntent(
+    drawIntentSettings,
+    () => {
+      const account = readDrawAccount()
+      if (account && account.address === undefined) return
+      return account
+    },
+    shownDrawAmounts,
+  )
   const account = document.querySelector(".account")
-  const mobileSlot = document.getElementById("menu-account-slot")
   const lifetime = new AbortController()
-  if (account && mobileSlot) mountAccountMenu(account, mobileSlot, lifetime.signal)
+  document.addEventListener("luster-draw-intent", primeLinkedDrawAudio, { signal: lifetime.signal })
+  window.addEventListener("pagehide", restLinkedDrawAudio, { signal: lifetime.signal })
+  if (account) mountAccountMenu(account, lifetime.signal)
   return () => {
     stopSession()
     lifetime.abort()
-    document.removeEventListener("click", requestDraw)
-    document.removeEventListener("keydown", dismiss)
+    restLinkedDrawAudio()
+    stopDraw()
   }
 }
 
@@ -79,6 +100,8 @@ const painted = () =>
 /** Starts the page's own module. After a client-side commit it starts once the new page has been painted; a
  * loaded page is already on screen. */
 export function mountWalletControls(page: PageId | null, committed = false) {
+  const lifetime = new AbortController()
+  if (page === "market" || page === "gacha") bindMarketDeparture(lifetime.signal)
   const load =
     page === "gacha"
       ? import("./edition/market")
@@ -89,7 +112,6 @@ export function mountWalletControls(page: PageId | null, committed = false) {
           : page === "profile"
             ? import("./edition/profile")
             : null
-  const lifetime = new AbortController()
   let leaving = false
   const beforeUnload = () => {
     leaving = true
@@ -134,21 +156,12 @@ export function mountWalletControls(page: PageId | null, committed = false) {
             ),
           )
       }
-      // A 204 leaves this document in place. WebKit resumes resource loading in that case;
-      // while it is replacing the document even an in-memory image cannot load.
-      const whenResumed = () => {
-        if (lifetime.signal.aborted || pending.signal.aborted) return
-        const image = new Image()
-        image.onload = report
-        image.onerror = () => window.setTimeout(whenResumed, 250)
-        image.src =
-          "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>"
-      }
       window.addEventListener("pagehide", hide, { once: true, signal: lifetime.signal })
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           settled()
-          if (leaving) whenResumed()
+          if (leaving)
+            whenDocumentResumes(() => !lifetime.signal.aborted && !pending.signal.aborted, report)
           else report()
         }),
       )

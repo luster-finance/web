@@ -1,0 +1,306 @@
+{
+  "before": {
+    "origin": "http://127.0.0.1:25507",
+    "sha": "607cdc20b734b1c70375345d3e1d8a4fbb42aaab",
+    "version": "before",
+    "routes": [],
+    "journeys": [
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:25507/?purchase=ready&balance=empty&login=email&lang=ja",
+        "status": 200,
+        "heading": "Luster Coin Pack",
+        "console": [
+          "The resource http://127.0.0.1:25507/inventory/images/nymph.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.",
+          "The resource http://127.0.0.1:25507/inventory/images/laureate.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.",
+          "The resource http://127.0.0.1:25507/inventory/images/nymph.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.",
+          "The resource http://127.0.0.1:25507/inventory/images/laureate.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        ],
+        "http": [],
+        "outbound": [],
+        "faucet": [],
+        "writes": [],
+        "copies": 0,
+        "loadShifts": [
+          {
+            "time": 9177.59999999404,
+            "value": 0.0001776406035665295,
+            "afterInput": false,
+            "sources": [
+              {
+                "node": "DIV.header-controls",
+                "interactive": false,
+                "from": {
+                  "x": 1172,
+                  "y": 16,
+                  "width": 148,
+                  "height": 40,
+                  "top": 16,
+                  "right": 1320,
+                  "bottom": 56,
+                  "left": 1172
+                },
+                "to": {
+                  "x": 1228,
+                  "y": 16,
+                  "width": 92,
+                  "height": 40,
+                  "top": 16,
+                  "right": 1320,
+                  "bottom": 56,
+                  "left": 1228
+                }
+              }
+            ]
+          }
+        ],
+        "flowShifts": []
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:25507/?purchase=ready&balance=empty&login=email&lang=ja",
+        "status": 200,
+        "heading": "Luster Coin Pack",
+        "console": [
+          "The resource http://127.0.0.1:25507/images/coins/nymph-320.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.",
+          "The resource http://127.0.0.1:25507/images/coins/nymph-320.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        ],
+        "http": [],
+        "outbound": [],
+        "faucet": [],
+        "writes": [],
+        "copies": 0,
+        "loadShifts": [
+          {
+            "time": 9163.5,
+            "value": 0.001161076967999544,
+            "afterInput": false,
+            "sources": [
+              {
+                "node": "DIV.header-controls",
+                "interactive": false,
+                "from": {
+                  "x": 230,
+                  "y": 12,
+                  "width": 144,
+                  "height": 40,
+                  "top": 12,
+                  "right": 374,
+                  "bottom": 52,
+                  "left": 230
+                },
+                "to": {
+                  "x": 286,
+                  "y": 12,
+                  "width": 88,
+                  "height": 40,
+                  "top": 12,
+                  "right": 374,
+                  "bottom": 52,
+                  "left": 286
+                }
+              }
+            ]
+          }
+        ],
+        "flowShifts": []
+      }
+    ],
+    "checkedAt": "2026-12-27T08:02:24.981Z"
+  },
+  "after": {
+    "origin": "http://127.0.0.1:20384",
+    "sha": "16f647444c2b80c0272e2b6185ca1bc67cb04a12",
+    "version": "after",
+    "routes": [
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/market?lang=ja",
+        "status": 200,
+        "heading": "マーケット"
+      },
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/coins/52?lang=ja",
+        "status": 200,
+        "heading": "Nerissa Dolphin Nymph"
+      },
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/profile?lang=ja&purchase=ready",
+        "status": 200,
+        "heading": "マイページ"
+      },
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/trade-demo?lang=ja",
+        "status": 200,
+        "heading": "Rialva Mandorla Ducat"
+      },
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/purchase-review?lang=ja",
+        "status": 200,
+        "heading": "購入画面の確認"
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/market?lang=ja",
+        "status": 200,
+        "heading": "マーケット"
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/coins/52?lang=ja",
+        "status": 200,
+        "heading": "Nerissa Dolphin Nymph"
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/profile?lang=ja&purchase=ready",
+        "status": 200,
+        "heading": "マイページ"
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/trade-demo?lang=ja",
+        "status": 200,
+        "heading": "Rialva Mandorla Ducat"
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/purchase-review?lang=ja",
+        "status": 200,
+        "heading": "購入画面の確認"
+      }
+    ],
+    "journeys": [
+      {
+        "width": 1440,
+        "url": "http://127.0.0.1:20384/?purchase=ready&balance=empty&login=email&lang=ja",
+        "status": 200,
+        "heading": "Luster Coin Pack",
+        "console": [
+          "The resource http://127.0.0.1:20384/inventory/images/nymph.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally.",
+          "The resource http://127.0.0.1:20384/inventory/images/laureate.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        ],
+        "http": [],
+        "outbound": [],
+        "faucet": ["GET"],
+        "writes": [],
+        "copies": 1,
+        "loadShifts": [],
+        "flowShifts": [
+          {
+            "time": 24421.80000001192,
+            "value": 0.000023407694080075445,
+            "afterInput": false,
+            "sources": [
+              {
+                "node": "B.",
+                "interactive": false,
+                "from": {
+                  "x": 956,
+                  "y": 672.015625,
+                  "width": 39,
+                  "height": 20,
+                  "top": 672.015625,
+                  "right": 995,
+                  "bottom": 692.015625,
+                  "left": 956
+                },
+                "to": {
+                  "x": 924.796875,
+                  "y": 672.015625,
+                  "width": 70.203125,
+                  "height": 20,
+                  "top": 672.015625,
+                  "right": 995,
+                  "bottom": 692.015625,
+                  "left": 924.796875
+                }
+              }
+            ]
+          }
+        ],
+        "footer": [
+          {
+            "x": 886,
+            "y": 743.3125,
+            "width": 109,
+            "height": 48
+          },
+          {
+            "x": 886,
+            "y": 743.3125,
+            "width": 109,
+            "height": 48
+          }
+        ]
+      },
+      {
+        "width": 390,
+        "url": "http://127.0.0.1:20384/?purchase=ready&balance=empty&login=email&lang=ja",
+        "status": 200,
+        "heading": "Luster Coin Pack",
+        "console": [
+          "The resource http://127.0.0.1:20384/images/coins/nymph-320.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        ],
+        "http": [],
+        "outbound": [],
+        "faucet": ["GET"],
+        "writes": [],
+        "copies": 1,
+        "loadShifts": [],
+        "flowShifts": [
+          {
+            "time": 20741.90000000596,
+            "value": 0.00015724492086419603,
+            "afterInput": false,
+            "sources": [
+              {
+                "node": "B.",
+                "interactive": false,
+                "from": {
+                  "x": 335,
+                  "y": 712.703125,
+                  "width": 39,
+                  "height": 20,
+                  "top": 712.703125,
+                  "right": 374,
+                  "bottom": 732.703125,
+                  "left": 335
+                },
+                "to": {
+                  "x": 303.796875,
+                  "y": 712.703125,
+                  "width": 70.203125,
+                  "height": 20,
+                  "top": 712.703125,
+                  "right": 374,
+                  "bottom": 732.703125,
+                  "left": 303.796875
+                }
+              }
+            ]
+          }
+        ],
+        "footer": [
+          {
+            "x": 199,
+            "y": 784,
+            "width": 175,
+            "height": 48
+          },
+          {
+            "x": 199,
+            "y": 784,
+            "width": 175,
+            "height": 48
+          }
+        ]
+      }
+    ],
+    "checkedAt": "2026-12-27T08:03:25.941Z"
+  }
+}

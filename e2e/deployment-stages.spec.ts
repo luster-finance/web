@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
-import { join } from "node:path"
+import { extname, join } from "node:path"
 
 import { expect, test } from "@playwright/test"
 
 const rollout = process.env.ROLLOUT_DIR
+const contentTypes: Record<string, RegExp> = {
+  ".css": /text\/css/,
+  ".js": /javascript/,
+  ".m4a": /^audio\//,
+}
 for (const [stage, origin] of [
   ["bridge", process.env.BRIDGE_URL],
   ["next", process.env.NEXT_URL],
@@ -31,9 +36,7 @@ for (const [stage, origin] of [
         entries.slice(i, i + 16).map(async ([path, hash]) => {
           const response = await request.get(new URL(`/_next/static/${path}`, origin).href)
           expect(response.status(), path).toBe(200)
-          expect(response.headers()["content-type"], path).toMatch(
-            path.endsWith(".css") ? /text\/css/ : /javascript/,
-          )
+          expect(response.headers()["content-type"], path).toMatch(contentTypes[extname(path)]!)
           expect(
             createHash("sha256")
               .update(await response.body())

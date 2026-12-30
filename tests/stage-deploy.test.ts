@@ -86,3 +86,36 @@ test("a same-URL collision leaves no deployable output", async () => {
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test("the recorded sound reaches both stages, and any other unknown file stops the rollout", async () => {
+  const root = mkdtempSync(join(tmpdir(), "luster-stage-"))
+  try {
+    const previous = build(join(root, "previous"), "old", "old00000.js")
+    const nextBuild = join(root, "candidate")
+    const files = join(build(nextBuild, "new", "new00000.js"), "client/_next/static")
+    mkdirSync(join(files, "media"))
+    const sound = "media/recorded.Df9qf4zN.m4a"
+    writeFileSync(join(files, sound), "sound")
+    const rollout = join(root, "rollout")
+    expect(stageDeploy(previous, nextBuild, rollout)).toEqual({ previous: 2, next: 3, union: 4 })
+    for (const stage of ["bridge", "next"])
+      expect(await Bun.file(join(rollout, stage, "dist/client/_next/static", sound)).text()).toBe(
+        "sound",
+      )
+
+    for (const name of [
+      "media/recorded.m4a",
+      "media/recorded.Df9qf4zN.mp3",
+      "chunks/recorded.Df9qf4zN.m4a",
+    ]) {
+      writeFileSync(join(files, name), "unknown")
+      expect(() => stageDeploy(previous, nextBuild, join(root, "stopped"))).toThrow(
+        `Unexpected build asset: ${join(root, "stopped")}`,
+      )
+      expect(await Bun.file(join(root, "stopped/assets.json")).exists()).toBe(false)
+      rmSync(join(files, name))
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

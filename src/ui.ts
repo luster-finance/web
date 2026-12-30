@@ -64,8 +64,8 @@ export const ext = (href: string, text: string, cls = "ext") =>
     h("span", { className: "sr-only" }, " (opens in a new tab)"),
     h("span", { ariaHidden: "true" }, " ↗"),
   )
-export const explorer = (kind: string, value: string, cluster = "devnet") =>
-  `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}?cluster=${cluster}`
+export const explorer = (kind: string, value: string) =>
+  `https://explorer.solana.com/${kind}/${encodeURIComponent(value)}?cluster=devnet`
 export const number = (n: number) => new Intl.NumberFormat("en-US").format(n)
 export function ago(ms: number | null) {
   if (ms == null) return "never"
@@ -79,8 +79,19 @@ export function timeElement(seconds: number | null) {
   const dateTime = new Date(seconds * 1000).toISOString()
   return h("time", { dateTime }, timeLabel(dateTime))
 }
-export const status = (label: string, tone = "") =>
-  h("span", { className: "label-status " + tone }, label)
+// A price move (lp DESIGN.md Price): ▲ or ▼ in the positive or negative colour, spoken as Up or Down.
+export function priceTrend(percent: number) {
+  const value = Math.abs(percent).toFixed(1)
+  const direction = Number(value) === 0 ? null : percent > 0 ? "Up" : "Down"
+  if (!direction) return h("span", { className: "price-change" }, `${value}%`)
+  return h(
+    "span",
+    { className: `price-change price-${direction === "Up" ? "positive" : "negative"}` },
+    h("span", { ariaHidden: "true" }, direction === "Up" ? "▲ " : "▼ "),
+    h("span", { className: "sr-only" }, direction + " "),
+    `${value}%`,
+  )
+}
 
 // Each call starts a new load and returns `current()`, true only while no newer load has started. Pages check it
 // before rendering, so a slow, superseded response (another filter, page or wallet) never overwrites newer state.

@@ -1,3 +1,4 @@
+import { DrawCost } from "./draw-cost"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 
@@ -5,7 +6,7 @@ import type { Display } from "./i18n/server"
 // Each panel carries the signed-out notes and placeholders of the final size. The browser shows the notes only
 // once it knows the visitor is signed out (`html[data-session=out]`), so the screen a menu press draws and the
 // page the router commits agree from their first frame. Profile's module then fills the panels.
-export function ProfilePage({ display }: { display: Display }) {
+export function ProfilePage({ display, rentReturns }: { display: Display; rentReturns: boolean }) {
   const { copy, attrs } = labels(display)
   // The module's sign-in button, which signs in only once the module has replaced it.
   const signIn = (
@@ -16,24 +17,46 @@ export function ProfilePage({ display }: { display: Display }) {
   return (
     <div className="profile">
       <h1>{copy("Profile")}</h1>
-      <section id="p-wallet" className="wallet-card" {...attrs({ "aria-label": "Wallet" })}>
+      <section
+        id="p-wallet"
+        className="wallet-card"
+        tabIndex={-1}
+        {...attrs({ "aria-label": "Wallet" })}
+      >
         <div className="session-out">
           <div>
             <p className="wallet-address">{copy("Not signed in")}</p>
-            <p className="wallet-sub">{copy("Sign in with email or a Solana wallet.")}</p>
+            <p className="wallet-sub">{copy("Sign in with email, Google or a Solana wallet.")}</p>
           </div>
           {signIn}
         </div>
         <div className="session-other">
-          <div>
-            <p className="wallet-address">
-              <span className="sk">0000…0000 · 0.0000 SOL</span>
+          <div className="wallet-summary">
+            <p className="wallet-label">{copy("Balance")}</p>
+            <p className="wallet-balance">
+              <span className="sk">0.0000 SOL</span>
             </p>
-            <p className="wallet-sub">
-              <span className="sk">{copy("Privy embedded wallet")}</span>
+            <p className="wallet-id">
+              <span className="sk">0000…0000 · Devnet</span>
             </p>
           </div>
-          <span className="sk sk-pill" />
+          <div className="wallet-purchase">
+            <DrawCost id="profile-draw-cost" display={display} rentReturns={rentReturns} stacked />
+            <div className="wallet-actions">
+              <button type="button" className="btn btn-secondary" aria-disabled="true">
+                {copy("Add SOL")}
+              </button>
+              <a
+                className="btn btn-secondary"
+                href={display.linkedLocale ? "/?lang=" + display.locale : "/"}
+                data-locale-path="/"
+                data-free-draw=""
+                aria-describedby="profile-draw-cost"
+              >
+                {copy("Draw now")}
+              </a>
+            </div>
+          </div>
         </div>
       </section>
       <fieldset className="tabs">

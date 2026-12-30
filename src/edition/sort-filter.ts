@@ -1,5 +1,5 @@
 import { h } from "../ui"
-import { bindSheet } from "./sheet"
+import { bindSheet, bindSheetDrag } from "./sheet"
 
 interface SortFilterOptions {
   trigger: HTMLButtonElement
@@ -17,7 +17,6 @@ interface SortFilterOptions {
 export function bindSortFilter(options: SortFilterOptions) {
   const { trigger, content, label, clearLabel, applyLabel } = options
   const phone = matchMedia("(max-width: 639px)")
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)")
   const siteHeader = document.querySelector(".site-header")
   let listeners: AbortController | undefined
   const badge = trigger.querySelector<HTMLElement>("[data-sort-filter-count]")
@@ -25,11 +24,11 @@ export function bindSortFilter(options: SortFilterOptions) {
     className: "btn btn-primary",
     type: "button",
     hidden: applyLabel === undefined,
-    onclick: () => {
+    onclick: (event: MouseEvent) => {
       if (!motion.isOpen) return
       options.onApply?.()
       refresh()
-      close()
+      motion.close(event)
     },
   })
   const clear = h(
@@ -53,7 +52,12 @@ export function bindSortFilter(options: SortFilterOptions) {
     h("h2", {}, label),
     h(
       "button",
-      { type: "button", className: "sheet-close", ariaLabel: "Close", onclick: close },
+      {
+        type: "button",
+        className: "sheet-close",
+        ariaLabel: "Close",
+        onclick: (event: MouseEvent) => motion.close(event),
+      },
       "×",
     ),
   )
@@ -74,23 +78,18 @@ export function bindSortFilter(options: SortFilterOptions) {
       apply,
     ),
   )
-  const motion = bindSheet(dialog, () => {
-    listeners?.abort()
-    listeners = undefined
-    drag = undefined
-    dialog.removeAttribute("data-dragging")
-    dialog.removeAttribute("data-settling")
-    dialog.style.removeProperty("--sheet-drag")
-    trigger.setAttribute("aria-expanded", "false")
-    options.onClose?.()
-  })
-  let drag:
-    | { pointer: number; start: number; last: number; time: number; speed: number }
-    | undefined
-
-  function close() {
-    motion.close()
-  }
+  const motion = bindSheet(
+    dialog,
+    () => {
+      listeners?.abort()
+      listeners = undefined
+      resetDrag()
+      trigger.setAttribute("aria-expanded", "false")
+      options.onClose?.()
+    },
+    open,
+  )
+  const resetDrag = bindSheetDrag(dialog, heading, phone, () => motion.isOpen, motion.close)
   function refresh() {
     if (typeof applyLabel === "function") apply.textContent = applyLabel()
     else if (applyLabel) apply.textContent = applyLabel
@@ -144,7 +143,7 @@ export function bindSortFilter(options: SortFilterOptions) {
             !dialog.contains(event.target) &&
             !trigger.contains(event.target)
           )
-            close()
+            motion.close(event)
         },
         { signal },
       )
@@ -158,86 +157,23 @@ export function bindSortFilter(options: SortFilterOptions) {
             event.target instanceof Element ? event.target.closest("dialog[open]") : null
           if (focusedSheet && focusedSheet !== host) return
           event.preventDefault()
-          close()
+          motion.close(event)
         },
         { capture: true, signal },
       )
     }
     place()
-    if (dialog.hasAttribute("data-closing")) {
-      delete dialog.dataset.settling
-      dialog.style.removeProperty("--sheet-drag")
-    }
+    if (dialog.hasAttribute("data-closing")) resetDrag()
     motion.open(phone.matches, trigger)
     trigger.setAttribute("aria-expanded", "true")
   }
-  dialog.addEventListener("click", (event) => {
-    // The modal backdrop still receives taps while the actual trigger is inert.
-    if (
-      event.target !== dialog ||
-      !event.detail ||
-      !dialog.matches(":modal[data-closing]") ||
-      trigger.disabled
-    )
-      return
-    const { left, right, top, bottom } = trigger.getBoundingClientRect()
-    if (
-      event.clientX >= left &&
-      event.clientX < right &&
-      event.clientY >= top &&
-      event.clientY < bottom
-    )
-      open()
-  })
-  heading.addEventListener("pointerdown", (event) => {
-    if (
-      !phone.matches ||
-      !motion.isOpen ||
-      !event.isPrimary ||
-      event.button ||
-      (event.target instanceof Element && event.target.closest("button"))
-    )
-      return
-    heading.setPointerCapture(event.pointerId)
-    drag = {
-      pointer: event.pointerId,
-      start: event.clientY,
-      last: event.clientY,
-      time: event.timeStamp,
-      speed: 0,
-    }
-    dialog.dataset.dragging = ""
-    delete dialog.dataset.settling
-  })
-  heading.addEventListener("pointermove", (event) => {
-    if (drag?.pointer !== event.pointerId) return
-    drag.speed = (event.clientY - drag.last) / Math.max(1, event.timeStamp - drag.time)
-    drag.last = event.clientY
-    drag.time = event.timeStamp
-    if (!reduced.matches)
-      dialog.style.setProperty("--sheet-drag", `${Math.max(0, event.clientY - drag.start)}px`)
-  })
-  function endDrag(event: PointerEvent) {
-    if (drag?.pointer !== event.pointerId) return
-    const distance = event.clientY - drag.start
-    const flick = distance > 24 && drag.speed > 0.65 && event.timeStamp - drag.time < 90
-    drag = undefined
-    delete dialog.dataset.dragging
-    if (event.type === "pointerup" && (distance >= dialog.offsetHeight / 4 || flick)) close()
-    else {
-      dialog.dataset.settling = ""
-      dialog.style.removeProperty("--sheet-drag")
-    }
-  }
-  heading.addEventListener("pointerup", endDrag)
-  heading.addEventListener("lostpointercapture", endDrag)
   content.addEventListener("input", refresh)
   content.addEventListener("change", refresh)
   trigger.setAttribute("aria-haspopup", "dialog")
   trigger.setAttribute("aria-controls", dialog.id)
   trigger.setAttribute("aria-expanded", "false")
-  const toggle = () => {
-    if (motion.isOpen) close()
+  const toggle = (event: MouseEvent) => {
+    if (motion.isOpen) motion.close(event)
     else open()
   }
   trigger.addEventListener("click", toggle)

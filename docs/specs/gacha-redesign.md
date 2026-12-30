@@ -193,7 +193,7 @@ Same payment logic as today. Changes: framing and controls.
 
 ## 7. Visual direction
 
-Luster's design system applies unchanged (`luster-finance/lp` `docs/DESIGN.md`): Limestone `#F6F4EE` page, white
+Luster's design system applies unchanged ([docs/DESIGN.md](../DESIGN.md)): Limestone `#F6F4EE` page, white
 cards with `#E3DFD4` rules, Ink `#16140F` text, Newsreader headlines, Geist UI, Geist Mono labels and numbers.
 White theme only. Premium here means restraint: large serif numbers, tabular figures, thin rules, round coin
 photographs with a short soft shadow, and one slow moment of motion at the reveal.

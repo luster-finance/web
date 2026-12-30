@@ -1,8 +1,11 @@
 import { notFound } from "next/navigation"
 
+import { DrawCost } from "../../../../draw-cost"
+import { coinDetails, coinTabs } from "../../../../edition/coin-details"
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
 import { prizeOf } from "../../../../gacha/prizes"
+import { requestRentReturn } from "../../../../gacha/rent-return.server"
 import { labels } from "../../../../i18n/labels"
 import { fiat } from "../../../../i18n/preferences"
 import { requestDisplay } from "../../../../i18n/server"
@@ -54,27 +57,54 @@ export default async function Page(props: Props) {
             </div>
             <h1>{coinDisplayName(coin)}</h1>
             <p className="coin-kind">
-              {copy(coin.metal)}{" "}
-              {copy(d.locale === "en" ? coin.denomination.toLowerCase() : coin.denomination)}
+              {copy(coin.metal)} {copy(coin.denomination)}
             </p>
             <p className="coin-price">
               <b data-jpy={prize.valueJpy}>{fiat(prize.valueJpy, "JPY", d, d.rates)}</b>
               {copy("gacha value, demo")}
             </p>
             <div className="pack-link">
-              <img src="/gacha/pack.webp" width={40} height={54} alt="" />
+              <DrawCost id="coin-draw-cost" display={d} rentReturns={await requestRentReturn()} />
+              <img src="/gacha/pack.webp" width={36} height={48} alt="" />
               <b>{PACK_NAME}</b>
               <a
                 className="btn btn-primary"
                 href={d.linkedLocale ? "/?lang=" + d.locale : "/"}
                 data-locale-path="/"
                 data-free-draw=""
+                aria-describedby="coin-draw-cost"
               >
                 {copy("Draw now")}
               </a>
             </div>
             <div className="chart-slot">
               <div className="chart sk" aria-hidden="true" />
+            </div>
+            {/* The coin module makes these tabs work. If it added them, the page would grow after Back or Forward had
+                restored its position. */}
+            <div className="tabs-row" role="tablist">
+              {coinTabs.map((name, index) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  className="tab"
+                  aria-selected={index === 0}
+                  aria-disabled="true"
+                >
+                  {copy(name)}
+                </button>
+              ))}
+            </div>
+            <div className="coin-panel" role="tabpanel">
+              <dl className="tiles">
+                {coinDetails(coin).map(([label, value]) => (
+                  <div key={label} className="tile">
+                    <dt>{copy(label)}</dt>
+                    <dd>{copy(value)}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </div>

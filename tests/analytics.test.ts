@@ -1,6 +1,28 @@
 import { describe, expect, test } from "bun:test"
 
-import { isolatedOrigin, payload, validId } from "../src/analytics/events"
+import { isolatedOrigin, measurement, payload, validId } from "../src/analytics/events"
+
+const { vars } = Bun.JSONC.parse(
+  await Bun.file(new URL("../wrangler.jsonc", import.meta.url)).text(),
+) as { vars: Record<string, string> }
+
+describe("the deployed GA4 settings", () => {
+  test("turn on measurement on the production host", () => {
+    expect(measurement("testnet.luster.finance", vars)).toEqual({
+      id: vars.GA4_MEASUREMENT_ID,
+      frame: vars.GA4_FRAME_ORIGIN,
+    })
+  })
+  test.each([
+    "127.0.0.1:5179",
+    "localhost:5179",
+    "2a864f48-luster-web-pr-preview.yamadaasuma.workers.dev",
+    "testnet.luster.finance.example.invalid",
+    null,
+  ])("stay unused on %s", (host) => {
+    expect(measurement(host, vars)).toEqual({ id: "", frame: "" })
+  })
+})
 
 describe("GA4 wire contract", () => {
   test("accepts only a web measurement ID", () => {
@@ -36,7 +58,14 @@ describe("GA4 wire contract", () => {
   })
 })
 
-import { bindAnalytics, emit, onceThisSession, receipt, view } from "../src/analytics/browser"
+import {
+  bindAnalytics,
+  countLoginAfterReload,
+  emit,
+  onceThisSession,
+  receipt,
+  view,
+} from "../src/analytics/browser"
 
 test("every page view opens the tag, and receipt recovery never replays completed UI work", async () => {
   const hits: string[] = []
@@ -111,6 +140,44 @@ test("every page view opens the tag, and receipt recovery never replays complete
     ])
     restored?.()
     expect(closes).toBe(2)
+  } finally {
+    for (const key of Object.keys(mocks)) {
+      const descriptor = descriptors[key as keyof typeof globalThis]
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
+  }
+})
+
+test("a login that reloads the page is sent once, by the next page", () => {
+  const hits: string[] = []
+  const open = () => ({ send: (hit: { name: string }) => hits.push(hit.name), close() {} })
+  const store = new Map<string, string>()
+  const mocks = {
+    document: { querySelector: () => null },
+    sessionStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+  }
+  const descriptors = Object.getOwnPropertyDescriptors(globalThis)
+  for (const [key, value] of Object.entries(mocks))
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  try {
+    // A site without the tag remembers nothing.
+    countLoginAfterReload()
+    expect(store.size).toBe(0)
+    const off = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    countLoginAfterReload()
+    expect(hits).toEqual(["page_view"])
+    off?.()
+    const next = bindAnalytics("G-ABCDEFGHIJ", open)
+    view("market")
+    view("profile")
+    expect(hits).toEqual(["page_view", "page_view", "login", "page_view"])
+    next?.()
   } finally {
     for (const key of Object.keys(mocks)) {
       const descriptor = descriptors[key as keyof typeof globalThis]

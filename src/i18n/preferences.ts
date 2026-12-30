@@ -64,7 +64,7 @@ export function fiat(
       style: "currency",
       currency,
       ...(short ? { notation: "compact" as const, maximumFractionDigits: 1 } : {}),
-      // A free draw reads $0, not $0.00.
+      // Zero reads $0, not $0.00.
       ...(value === 0 ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}),
     })
     return formatter

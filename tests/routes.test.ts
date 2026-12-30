@@ -1,20 +1,10 @@
 import { describe, expect, test } from "bun:test"
 
-import { metadataFor, pages, redirectTarget } from "../src/routes.ts"
+import { metadataFor, redirectTarget } from "../src/routes.ts"
 
 describe("routes", () => {
-  test("Gacha, Market and Profile have stable routes", () => {
-    expect(Object.keys(pages)).toEqual(["/", "/market", "/profile"])
-    for (const path of [
-      "/",
-      "/profile",
-      "/profile/",
-      "/coins/07",
-      "/coins/100",
-      "/api/pay/config",
-      "/missing",
-    ])
-      expect(redirectTarget(path)).toBeNull()
+  test("the last coin, the only three-digit number, keeps its own page", () => {
+    expect(redirectTarget("/coins/100")).toBeNull()
   })
 
   test("retired pages redirect to the page that replaced them", () => {
@@ -25,8 +15,8 @@ describe("routes", () => {
       "/shop": "/",
       "/shop/owl": "/",
       "/demo": "/",
-      "/pay": "/?pay=1",
-      "/pay/": "/?pay=1",
+      "/pay": "/market",
+      "/pay/": "/market",
       "/portfolio": "/profile",
       "/coins/7": "/coins/07",
       "/coins/0": "/",

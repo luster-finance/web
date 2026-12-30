@@ -5,11 +5,21 @@ import { type ReactNode, useEffect, useLayoutEffect } from "react"
 import { mountShellControls, mountWalletControls } from "#wallet-controls"
 
 import { openingImages } from "./coin-grid"
+import { documentPrefetchMayStart, prefetchResumedEvent } from "./document-prefetch-departure"
 import { revealCoinPhoto } from "./edition/coin-photo"
+import { discardLinkedDraw, drawTab, routeLinkedDraw } from "./edition/draw-intent"
 import { updateDisplay } from "./i18n/browser"
 import type { Display } from "./i18n/server"
 import { pageStarted, whenIdle } from "./idle"
-import { menuPathOf, pressedMenu, pressMenu, usePressedMenu } from "./menu-press"
+import {
+  cancelOpening,
+  menuPathOf,
+  openingNavigation,
+  pressedMenu,
+  pressMenu,
+  usePressedMenu,
+} from "./menu-press"
+import { routeMenuPresses } from "./menu-press-entry"
 import { fadeMenuPress, routeArrived, stopRouteMotion } from "./route-motion"
 import { asPagePath, type PageId, type PagePath } from "./routes"
 
@@ -41,7 +51,6 @@ export function SiteNavLink({
 
 export function ShellControls() {
   const router = useRouter()
-  const path = usePathname()
   useEffect(mountShellControls, [])
   useEffect(() => {
     // A burst of presses lasts until a page commits. `from` is where the visitor left; `started` says whether a
@@ -51,6 +60,7 @@ export function ShellControls() {
     const committed = () => {
       from = null
       started = false
+      retryWarm()
     }
     // React draws the pressed page's opening screen at the end of the click and renders the router's page in
     // slices after it, so the opening screen still reaches the next frame. The router's first navigation runs its
@@ -107,18 +117,37 @@ export function ShellControls() {
       )
         return
       const to = new URL(link.href)
-      if (to.origin !== location.origin || !asPagePath(to.pathname)) return
+      const path = asPagePath(to.pathname)
+      if (to.origin !== location.origin || !path) return
+      openingNavigation(path)
       const here = to.pathname === location.pathname && to.search === location.search
-      if (here && pressedMenu()) {
+      const opening = pressedMenu()
+      // Draw now on a menu opening screen over Gacha goes back to the Gacha already on screen.
+      const drawsHere =
+        (opening === "/profile" || (opening === "/market" && !!drawTab().linkedDraw?.account)) &&
+        location.pathname === "/" &&
+        to.pathname === "/" &&
+        link.hasAttribute("data-free-draw") &&
+        !!link.closest(`[data-route-skeleton="${opening}"]`)
+      if (opening && (here || drawsHere)) {
         // The visitor takes back a press whose page has not arrived.
+        // With its hash: the router takes another hash for a scroll, which would not stop the pressed page.
+        const page = location.pathname + location.search + location.hash
         event.preventDefault()
         stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
+        if (drawsHere) {
+          // First, because a press meant for another address ends when the router writes this one.
+          const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
+          routeLinkedDraw(event, to.href, taken)
+        }
         // The pressed page may already be loading; this navigation supersedes it.
-        if (started) router.replace(to.pathname + to.search, { scroll: false })
+        if (started) router.replace(page, { scroll: false })
         if (from !== null) scrollTo(0, from)
         committed()
+        // Gacha never left. It takes the press now, or as it starts.
+        if (drawsHere) document.dispatchEvent(new Event("luster-linked-draw"))
         return
       }
       if (here) {
@@ -132,7 +161,16 @@ export function ShellControls() {
       if (!menu) {
         cancelDeferred()
         committed()
-        router.push(target)
+        if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
+        try {
+          const leaving = to.pathname !== location.pathname
+          router.push(target)
+          // Nothing takes this press back, so the page on screen ends what it was about to start.
+          if (leaving) document.dispatchEvent(new Event("luster-leave"))
+        } catch (error) {
+          discardLinkedDraw()
+          throw error
+        }
         return
       }
       from ??= scrollY
@@ -142,24 +180,49 @@ export function ShellControls() {
       go(target, from)
     }
     // Public markup only: the payload depends on the URL, its language and the exchange rate.
-    const warm = () => {
+    let retryMarketWarm = false
+    const wantedFromMarket = () => {
+      if (documentPrefetchMayStart()) return true
+      if (location.pathname === "/market") retryMarketWarm = true
+      return false
+    }
+    const warmMenu = (prefetchOptions: Parameters<typeof router.prefetch>[1]) => {
       for (const { pathname, search } of document.querySelectorAll<HTMLAnchorElement>(
         "#main-navigation a",
       ))
-        router.prefetch(pathname + search, options)
+        router.prefetch(pathname + search, prefetchOptions)
+    }
+    const warm = () => {
+      const market = location.pathname === "/market"
+      if (
+        market &&
+        retryMarketWarm &&
+        (!documentPrefetchMayStart() || pressedMenu() || document.visibilityState !== "visible")
+      )
+        return
+      retryMarketWarm = false
+      warmMenu(market ? marketOptions : options)
     }
     // A payload lasts five minutes. A hidden tab waits until the visitor returns.
     const renew = () => {
       if (document.visibilityState === "visible") warm()
     }
     const warmAfterHistory = () => {
-      if (!pressedMenu()) renew()
+      if (pressedMenu() || document.visibilityState !== "visible") return
+      warm()
+    }
+    const retryWarm = () => {
+      if (location.pathname !== "/market") retryMarketWarm = false
+      if (retryMarketWarm) warm()
     }
     const options = { kind: "full", onInvalidate: renew } as Parameters<typeof router.prefetch>[1]
-    const release = () => {
+    const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
+    const release = (event: PopStateEvent) => {
       cancelDeferred()
-      committed()
+      if (event.isTrusted) cancelOpening()
+      else openingNavigation(asPagePath(location.pathname))
       pressMenu(null)
+      committed()
     }
     let rest = () => {}
     let gone = false
@@ -171,26 +234,27 @@ export function ShellControls() {
       })
     })
     document.addEventListener("click", navigate)
+    const releaseMenu = routeMenuPresses()
     document.addEventListener("luster-route", committed)
     document.addEventListener("luster-display", warm)
     document.addEventListener("luster-history-restored", warmAfterHistory)
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
+    window.addEventListener(prefetchResumedEvent, retryWarm)
     return () => {
       cancelDeferred()
       gone = true
       rest()
       document.removeEventListener("click", navigate)
+      releaseMenu()
       document.removeEventListener("luster-route", committed)
       document.removeEventListener("luster-display", warm)
       document.removeEventListener("luster-history-restored", warmAfterHistory)
       document.removeEventListener("visibilitychange", renew)
       window.removeEventListener("popstate", release)
+      window.removeEventListener(prefetchResumedEvent, retryWarm)
     }
   }, [router])
-  useLayoutEffect(() => {
-    document.getElementById("menu-toggle")?.setAttribute("aria-expanded", "false")
-  }, [path])
   return null
 }
 
@@ -217,9 +281,19 @@ export function LiveControls({
     // inside the commit that holds the frame back.
     if (currentPath !== undefined && currentPath !== path) {
       routeArrived(path, document.getElementById("content"))
-      requestAnimationFrame(() =>
-        document.getElementById("content")?.focus({ preventScroll: true }),
+      // The router focuses the page's first element in a microtask of this commit. The inner microtask here runs
+      // after that one and before any input. If the focus moves after it, the visitor moved it and keeps it.
+      let settled: Element | null = null
+      queueMicrotask(() =>
+        queueMicrotask(() => {
+          settled = document.activeElement
+        }),
       )
+      requestAnimationFrame(() => {
+        const focused = document.activeElement
+        if (focused === settled || focused === document.body)
+          document.getElementById("content")?.focus({ preventScroll: true })
+      })
     }
     const first = currentPath === undefined
     committed = !first

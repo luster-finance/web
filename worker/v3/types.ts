@@ -25,19 +25,25 @@ export interface IndexRow {
   ok: number
   assets: string
   asset: string
+  address: string
   misses: number
   metadata_retry_at: number
 }
 export type Binding = string | number | null
+export type IndexResult = {
+  success?: boolean
+  meta?: { changes?: number }
+  results?: IndexRow[]
+}
 export interface Statement {
   bind(...values: Binding[]): Statement
   first(): Promise<IndexRow | null>
   all(): Promise<{ results: IndexRow[] }>
-  run(): Promise<unknown>
+  run(): Promise<IndexResult>
 }
 export interface IndexDb {
   prepare(sql: string): Statement
-  batch(statements: Statement[]): Promise<{ results?: IndexRow[] }[]>
+  batch(statements: Statement[]): Promise<IndexResult[]>
 }
 export interface IndexEnv {
   INDEX_DB?: IndexDb
@@ -53,15 +59,16 @@ export type Instruction = { programIdIndex: number; accounts: number[]; data: st
 export type ChainTransaction = {
   slot: number
   blockTime?: number | null
+  version?: "legacy" | number
   transaction: { message: { accountKeys: string[]; instructions: Instruction[] } }
   meta?: {
     err?: unknown
     loadedAddresses?: { writable: string[]; readonly: string[] }
-    innerInstructions?: { instructions: Instruction[] }[]
+    innerInstructions?: { index: number; instructions: Instruction[] }[]
     logMessages?: string[]
   }
 }
-export type AccountData = { data: [string, string] }
+export type AccountData = { data: [string, string]; owner: string }
 export type RpcCall = [string, unknown[]]
 export interface Rpc {
   call(method: string, params: unknown[]): Promise<unknown>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs"
 import { expect, type Page } from "@playwright/test"
 
 import { validId } from "../src/analytics/events"
+import { clusters } from "../src/clusters"
 
 const previewFrame = process.env.FRAME_PREVIEW_URL
 if (
@@ -58,13 +59,23 @@ export function blockedTagDiagnostic(message: string) {
   )
 }
 
+// Automated browsers set navigator.webdriver, and the app does not measure them. "off" and "missing" look like
+// a visitor's browser; "native" keeps the browser's own value.
+type Automation = "off" | "missing" | "native"
+
 export async function capture(
   page: Page,
   origin: string,
   id: string | null,
   real = false,
   rpc?: string,
+  automation: Automation = "off",
 ) {
+  if (automation !== "native")
+    await page.addInitScript(
+      (value) => Object.defineProperty(navigator, "webdriver", { configurable: true, value }),
+      automation === "off" ? false : undefined,
+    )
   let collectRequests = 0
   const names: string[] = [],
     operations: string[] = [],
@@ -128,6 +139,12 @@ export async function capture(
       })
       .join(" ")
     leaks.push(...markers.filter((m) => wire.includes(m)))
+    // Gacha shows a visitor the network cost, which it reads from the public RPC.
+    if (request.url().startsWith(clusters.devnet.rpc)) {
+      const { id, method } = request.postDataJSON()
+      if (method !== "getMinimumBalanceForRentExemption") unexpected.push(method)
+      return route.fulfill({ json: { jsonrpc: "2.0", id, result: 2_610_080 } })
+    }
     if (url.origin === frameOrigin) {
       if (headers.referer || headers.cookie?.includes("luster_"))
         leaks.push("app context reached frame")

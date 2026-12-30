@@ -1,0 +1,13 @@
+name: Set up Node, Bun and dependencies
+description: Install the pinned toolchain and the locked dependencies. Check out the repository first.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.4
+    - run: bun install --frozen-lockfile --ignore-scripts
+      shell: bash

@@ -1,12 +1,15 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
+import { drawPrice } from "../src/gacha/draw-price"
+import { sol } from "../src/gacha/purchase-view"
+import { serve } from "./draw-chain"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
+import { markDocument } from "./same-document"
+import { headerMenu as accountMenu, openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 
 const secondWallet = "SysvarRent111111111111111111111111111111111"
-const clip = (address: string, mobile: boolean) => {
-  const chars = mobile ? 3 : 4
-  return address.slice(0, chars) + "…" + address.slice(-chars)
-}
+const clip = (address: string) => address.slice(0, 4) + "…" + address.slice(-4)
 
 async function navigate(page: Page, to: "/" | "/market" | "/profile") {
   await page.locator(`#main-navigation a[data-locale-path="${to}"]`).click()
@@ -28,7 +31,6 @@ test("a failed sign-in gives one localized error and supports a new attempt", as
 
 test("internal commits retain the header and wallet, with native history and links", async ({
   page,
-  isMobile,
 }) => {
   await useTestWallet(page)
   await page.route("https://api.devnet.solana.com/**", (route) =>
@@ -37,19 +39,19 @@ test("internal commits retain the header and wallet, with native history and lin
   await page.goto("/?lang=ja&signer=injected")
   await page.locator(".account .sign-in").click()
   const account = page.locator(".account-trigger")
-  await expect(account).toContainText(clip(firstWallet, isMobile))
-  const initial = await page.evaluate(() => {
+  await expect(account).toBeVisible()
+  await page.evaluate(() => {
     const header = document.querySelector(".site-header") as HTMLElement
     const address = header.querySelector(".account-trigger") as HTMLElement
     header.dataset.identity = "header"
     address.dataset.identity = "address"
-    return performance.timeOrigin
   })
+  const sameDocument = await markDocument(page)
   const assertShell = async () => {
     await expect(page.locator(".site-header")).toHaveAttribute("data-identity", "header")
     await expect(account).toHaveAttribute("data-identity", "address")
-    await expect(account).toContainText(clip(firstWallet, isMobile))
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(initial)
+    await expect(account).toBeVisible()
+    expect(await sameDocument()).toBe(true)
     await expect(page.locator("html")).toHaveAttribute("lang", "ja")
   }
   await navigate(page, "/market")
@@ -84,17 +86,16 @@ test("internal commits retain the header and wallet, with native history and lin
   await expect(page).toHaveTitle(/プロフィール/)
 })
 
-test("menu reads on demand and old account replies cannot outlive sign-out", async ({
-  page,
-  isMobile,
-}) => {
+test("menu reads on demand and old account replies cannot outlive sign-out", async ({ page }) => {
   await useTestWallet(page)
   const pendingOwner = Promise.withResolvers<void>()
   let slowOwners = 0
   let reads = 0
   await page.route("https://api.devnet.solana.com/**", async (route) => {
-    reads++
-    await route.fulfill({ json: { result: { value: 42000000 } } })
+    const { id, method } = route.request().postDataJSON()
+    if (method === "getBalance") reads++
+    const result = method === "getBalance" ? { value: 42000000 } : 3_000_000
+    await route.fulfill({ json: { jsonrpc: "2.0", id, result } })
   })
   await page.route("**/api/v3/inventory?**", async (route) => {
     const owner = new URL(route.request().url()).searchParams.get("owner")
@@ -109,28 +110,31 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
     const signIn = page.locator(".account .sign-in")
     await signIn.click()
     const account = page.locator(".account-trigger")
-    await expect(account).toContainText(clip(firstWallet, isMobile))
+    await expect(account).toBeVisible()
     expect(reads).toBe(0)
     await account.click()
-    const menu = page.getByRole("menu", { name: /Account menu/ })
+    const menu = accountMenu(page)
+    await expect(menu).toContainText(clip(firstWallet))
     const copy = menu.getByRole("menuitem", { name: "Copy address" })
     await expect(copy).toBeFocused()
     await page.keyboard.press("ArrowDown")
-    await expect(menu.getByRole("menuitem", { name: /Balance/ })).toBeFocused()
+    await expect(menu.getByRole("menuitem", { name: "Add SOL" })).toBeFocused()
     await expect(menu.getByText("0.0420 SOL")).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(menu).toBeHidden()
     await expect(account).toBeFocused()
     await account.click()
     await copy.click()
-    await expect(account.locator(".copy-check")).toBeVisible()
+    await expect(page.locator(".operation-toast").getByRole("status")).toContainText(
+      "Address copied",
+    )
     expect(await page.evaluate(() => sessionStorage.getItem("shell-test-copy"))).toBe(firstWallet)
     await expect(menu).toBeHidden()
     await account.click()
     await menu.getByRole("menuitem", { name: "Add SOL" }).click()
     const deposit = page.getByRole("dialog", { name: "Add SOL" })
     await expect(deposit).toBeVisible()
-    await deposit.getByRole("button", { name: "Close" }).click()
+    await deposit.locator(".sheet-close").click()
     await expect(deposit).toBeHidden()
 
     await navigate(page, "/profile")
@@ -155,7 +159,7 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
       .poll(() => page.evaluate(() => sessionStorage.getItem("shell-test-connected")))
       .toBe("solana:mainnet")
     await expect(signIn).toBeVisible()
-    const signInFailure = page.locator(".operation-toast")
+    const signInFailure = page.locator(".operation-toast").filter({ hasText: "Couldn’t sign in." })
     await expect(signInFailure.getByRole("alert")).toHaveText("Couldn’t sign in.")
     await page.evaluate(() => sessionStorage.removeItem("shell-test-chain"))
     const secondOwner = page.waitForRequest(
@@ -163,7 +167,9 @@ test("menu reads on demand and old account replies cannot outlive sign-out", asy
     )
     await signInFailure.getByRole("button", { name: "Retry" }).click()
     await secondOwner
-    await expect(account).toContainText(clip(secondWallet, isMobile))
+    await account.click()
+    await expect(accountMenu(page)).toContainText(clip(secondWallet))
+    await page.keyboard.press("Escape")
     await expect(page.locator("#p-coins")).toContainText("No coins yet")
   } finally {
     pendingOwner.resolve()
@@ -201,17 +207,22 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
     page.evaluate(() => (window as unknown as { shownNames: string[] }).shownNames.splice(0))
   await page.goto("/profile?lang=en&signer=injected")
   const signIn = page.locator(".account .sign-in")
+  const avatar = page.locator(".account-trigger .account-avatar > div")
   await signIn.click()
   await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+  await expect(avatar).toBeVisible()
+  const firstAvatar = await avatar.innerHTML()
   await navigate(page, "/market")
   await navigate(page, "/profile")
   await expect(page.locator("#p-coins")).toContainText(coins[firstWallet])
+  await expect.poll(() => avatar.innerHTML()).toBe(firstAvatar)
 
   await navigate(page, "/market")
   await expect(page).toHaveURL(/\/market\?/)
   await page.locator(".account-trigger").click()
   await page.getByRole("menuitem", { name: "Sign out" }).click()
   await expect(signIn).toBeVisible()
+  await expect(avatar).toHaveCount(0)
   await shown()
   await navigate(page, "/profile")
   await expect(page.locator("#p-wallet")).toContainText("Not signed in")
@@ -220,7 +231,8 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
   await navigate(page, "/market")
   await page.evaluate((next) => sessionStorage.setItem("shell-test-wallet", next), secondWallet)
   await signIn.click()
-  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(avatar).toBeVisible()
+  expect(await avatar.innerHTML()).not.toBe(firstAvatar)
   await navigate(page, "/profile")
   await expect(page.locator("#p-wallet")).toContainText(secondWallet.slice(0, 4))
   second.resolve()
@@ -230,17 +242,15 @@ test("Profile never shows the last wallet's coins after sign-out or a wallet swi
 
 test("history restores the chosen locale, canonical URL and internal links", async ({ page }) => {
   await page.goto("/?lang=en")
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
+  const sameDocument = await markDocument(page)
   await navigate(page, "/market")
   // Back restores Market only after the router has committed its history entry.
   await expect(page).toHaveURL("/market?lang=en")
   await page.locator("#content:not([data-pending]) .market-catalog a.prize").first().click()
   await expect(page).toHaveURL(/\/coins\/\d+\?lang=en$/)
   const coinPath = new URL(page.url()).pathname
-  const mobile = page.locator("#menu-toggle")
-  if (await mobile.isVisible()) await mobile.click()
-  await page.locator(".pref-trigger").click()
-  await page.getByRole("menuitemradio", { name: "日本語" }).click()
+  await openLanguageMenu(page)
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "日本語" }).click()
 
   const check = async (path: string, lang: "en" | "ja") => {
     await expect(page).toHaveURL(path + "?lang=" + lang)
@@ -255,7 +265,7 @@ test("history restores the chosen locale, canonical URL and internal links", asy
       new URL("/profile?lang=" + lang, page.url()).href,
     )
     await expect(profile).toHaveText(lang === "en" ? "Profile" : "マイページ")
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+    expect(await sameDocument()).toBe(true)
   }
   await check(coinPath, "ja")
   await page.goBack()
@@ -266,10 +276,10 @@ test("history restores the chosen locale, canonical URL and internal links", asy
   await check("/profile", "ja")
   await navigate(page, "/")
   await check("/", "ja")
-  await expect(page.locator("#m-price s")).toHaveText("￥500")
+  await expect(page.locator("#m-price")).toHaveText(sol(drawPrice()!))
 })
 
-test("the mobile sheet shows an initial focus ring for keyboard users", async ({
+test("the menu on a phone shows an initial focus ring for keyboard users", async ({
   page,
   isMobile,
 }) => {
@@ -282,36 +292,20 @@ test("the mobile sheet shows an initial focus ring for keyboard users", async ({
   await page.goto("/market?lang=en&signer=injected")
   await page.locator(".account .sign-in").tap()
   const trigger = page.locator(".account-trigger")
-  const menuToggle = page.locator("#menu-toggle")
-  const nav = page.locator("#main-navigation")
-  const headerMenu = page.locator("#header-menu")
-  await menuToggle.tap()
-  await expect(nav.getByRole("link")).toHaveCount(3)
-  await expect(headerMenu.getByRole("link")).toHaveCount(0)
-  const logout = headerMenu.getByRole("button", { name: "Sign out" })
-  const textLeft = (node: Element) => {
-    const range = document.createRange()
-    range.selectNodeContents(node)
-    return range.getBoundingClientRect().left
-  }
-  expect(await headerMenu.locator(".hamburger-account > .data").evaluate(textLeft)).toBe(16)
-  expect(await logout.evaluate(textLeft)).toBe(16)
-  await menuToggle.tap()
-
-  const sheet = page.getByRole("dialog", { name: /Account menu/ })
-  const copy = sheet.getByRole("menuitem", { name: "Copy address" })
+  const menu = accountMenu(page)
+  const copy = menu.getByRole("menuitem", { name: "Copy address" })
   await trigger.tap()
   await expect(copy).toBeFocused()
   await expect(copy).toHaveCSS("outline-style", "none")
-  await sheet.getByRole("button", { name: "Close" }).tap()
-  await expect(sheet).toBeHidden()
+  await trigger.tap()
+  await expect(menu).toBeHidden()
   await expect(trigger).toBeFocused()
 
   await trigger.press("Enter")
   await expect(copy).toBeFocused()
   await expect(copy).toHaveCSS("outline-style", "solid")
   await page.keyboard.press("Escape")
-  await expect(sheet).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect(trigger).toBeFocused()
   await expect(trigger).toHaveCSS("outline-style", "solid")
 })
@@ -322,21 +316,27 @@ test.describe("Add SOL on a touch viewport", () => {
   for (const width of [390, 360]) {
     test(`Add SOL tracks input and restores focus at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 })
-      await useTestWallet(page)
-      await page.route("https://api.devnet.solana.com/**", (route) =>
-        route.fulfill({ json: { result: { value: 0 } } }),
-      )
+      const { control } = await serve(page)
+      control.balance = 0
       await page.goto("/?lang=en&signer=injected")
       await page.locator(".account .sign-in").tap()
-      const trigger = page.getByRole("button", { name: /Account menu/ })
-      const menu = page.getByRole("menu", { name: /Account menu/ })
+      const trigger = page.getByRole("button", { name: "Account" })
+      const menu = accountMenu(page)
       const add = menu.getByRole("menuitem", { name: "Add SOL" })
       const sheet = page.getByRole("dialog", { name: "Add SOL" })
       const close = sheet.getByRole("button", { name: "Close" })
+      const expectDeposit = async (back: "Back to page" | "Back to draw") => {
+        await expect(sheet.locator(".deposit-body")).toHaveText(
+          "You can’t add SOL from this screen with an external wallet.",
+        )
+        await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
+        await expect(sheet.getByRole("button")).toHaveText(["×", back])
+      }
 
       await trigger.tap()
-      await expect(menu.getByRole("menuitem", { name: /Balance/ })).toContainText("0.0000 SOL")
+      await expect(menu.locator("#account-balance")).toHaveText("0.0000 SOL")
       await add.tap()
+      await expectDeposit("Back to page")
       await expect(close).toBeFocused()
       await expect.soft(close).toHaveCSS("outline-style", "none", { timeout: 1_000 })
       await close.tap()
@@ -346,29 +346,30 @@ test.describe("Add SOL on a touch viewport", () => {
       await trigger.press("Enter")
       await expect(menu.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
       await page.keyboard.press("ArrowDown")
-      await page.keyboard.press("ArrowDown")
       await expect(add).toBeFocused()
       await page.keyboard.press("Enter")
       await expect(close).toBeFocused()
       await expect(close).toHaveCSS("outline-style", "solid")
       await expect(close).toHaveCSS("outline-width", "2px")
       await page.keyboard.press("Tab")
-      const copy = sheet.getByRole("button", { name: "Copy address" })
-      await expect(copy).toBeFocused()
-      await expect(copy).toHaveCSS("outline-style", "solid")
-      await page.keyboard.press("Escape")
+      const backToPage = sheet.getByRole("button", { name: "Back to page", exact: true })
+      await expect(backToPage).toBeFocused()
+      await expect(backToPage).toHaveCSS("outline-style", "solid")
+      await page.keyboard.press("Enter")
       await expect(sheet).toBeHidden()
       await expect(trigger).toBeFocused()
 
       const draw = page.locator("#draw-bar").getByRole("button", { name: "Draw now" })
       await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
       await draw.tap()
+      await expectDeposit("Back to draw")
       await expect(close).toBeFocused()
       await expect(close).toHaveCSS("outline-style", "none")
       await page.keyboard.press("Tab")
-      await expect(copy).toBeFocused()
-      await expect(copy).toHaveCSS("outline-style", "solid")
-      await page.keyboard.press("Escape")
+      const backToDraw = sheet.getByRole("button", { name: "Back to draw", exact: true })
+      await expect(backToDraw).toBeFocused()
+      await expect(backToDraw).toHaveCSS("outline-style", "solid")
+      await page.keyboard.press("Enter")
       await expect(sheet).toBeHidden()
       await expect(draw).toBeFocused()
     })

@@ -1,9 +1,9 @@
-import { type asset, coinDisplayName } from "../inventory/v3"
+import { type asset, coinDisplayName, imagePath } from "../inventory/v3"
 
 type Coin = Pick<ReturnType<typeof asset>, "design" | "image" | "mint" | "designName">
 
 export function coinPhotoProps(coin: Coin) {
-  const src = `/inventory/v3/images/${coin.image}`
+  const src = imagePath(coin.image)
   return {
     width: 600,
     height: 600,

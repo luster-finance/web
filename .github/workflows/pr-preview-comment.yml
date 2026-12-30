@@ -1,0 +1,43 @@
+name: Announce Web PR preview
+on:
+  workflow_run:
+    workflows: [Build Web PR preview]
+    types: [requested, completed]
+  schedule:
+    - cron: "3-58/5 * * * *"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: web-pr-preview-comment
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  comment:
+    if: >-
+      github.repository == 'luster-finance/web' &&
+      (github.event_name == 'schedule' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.path == '.github/workflows/pr-preview-build.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Both events use a trusted default-branch commit.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts/pr-preview/comment.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Update the comment for the current PR head
+        run: node scripts/pr-preview/comment.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -1,31 +1,32 @@
-import { env } from "cloudflare:workers"
-import { Fragment, type ReactNode } from "react"
+import type { ReactNode } from "react"
 
-import { ticketPriceJpy } from "../worker/quote"
 import { AnalyticsScreen } from "./analytics/screen"
+import { requestRentReturn } from "./gacha/rent-return.server"
 import { labels } from "./i18n/labels"
 import { requestDisplay } from "./i18n/server"
-import { Switcher } from "./i18n/switcher"
+import { SiteMenu } from "./i18n/switcher"
 import { LiveControls, ShellControls, SiteNavLink } from "./live-controls"
 import { DrawBar } from "./market-page"
 import { PageFrame } from "./page-frame"
-import { routeMotionCSS } from "./route-motion"
 import { pages, pageFor, type PagePath } from "./routes"
+import { guideLinks, publicSiteLinks, SiteLinks } from "./site-links"
 
 const navIcons = {
-  "/": "M12 22v-7m7-3v6.5a1 1 0 0 1-.5.9l-6 3a1 1 0 0 1-1 0l-6-3a1 1 0 0 1-.5-.9V12m7-9L4 7.5l8 4.5 8-4.5L12 3ZM4 7.5l-3 4 8 4.5 3-4 3 4 8-4.5-3-4",
-  "/market":
-    "M3 9l2-5h14l2 5v2a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2V9Zm1 5v6h16v-6m-11 6v-5h6v5M3 9h18",
-  "/profile": "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
-} satisfies Partial<Record<PagePath, string>>
-
-export function ticketPrice() {
-  try {
-    return ticketPriceJpy(env)
-  } catch {
-    return null // Pay config explains an invalid ticket.
-  }
-}
+  "/": (
+    <>
+      <path d="M5.5 8.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0ZM7.6 14.2 6 21.5h12l-1.6-7.3M10 21.5v-2a2 2 0 0 1 4 0v2" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="9.6" cy="10" r="1.15" />
+        <circle cx="13" cy="11" r="1.15" />
+        <circle cx="13.6" cy="7.4" r="1.15" />
+      </g>
+    </>
+  ),
+  "/market": <path d="M5 8h14l1 13H4ZM8.5 11V7a3.5 3.5 0 0 1 7 0v4" />,
+  "/profile": (
+    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />
+  ),
+} satisfies Partial<Record<PagePath, ReactNode>>
 
 // Header, footer and the client entry shared by Market, Profile and the 404 page. Every slot the browser fills
 // later (account button, prices, counts, lists) is rendered here or in the page at its final size, so nothing moves.
@@ -35,9 +36,6 @@ export async function Site({ children }: { children: ReactNode }) {
   const { copy, attrs } = labels(d)
   return (
     <div id="app">
-      <style href="luster-route-motion" precedence="default">
-        {routeMotionCSS}
-      </style>
       <header className="site-header">
         <div className="bar">
           <a
@@ -55,6 +53,7 @@ export async function Site({ children }: { children: ReactNode }) {
             />
             <img
               src="/brand/mark-ink.svg"
+              crossOrigin="anonymous"
               alt=""
               width="28"
               height="28"
@@ -68,46 +67,34 @@ export async function Site({ children }: { children: ReactNode }) {
                 <span className="tab-icon" aria-hidden="true">
                   <svg
                     viewBox="0 0 24 24"
-                    width="22"
-                    height="22"
+                    width="28"
+                    height="28"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="1.5"
+                    strokeWidth="1.286"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   >
-                    <path d={navIcons[href]} />
+                    {navIcons[href]}
                   </svg>
                 </span>
                 {copy(pages[href].name)}
               </SiteNavLink>
             ))}
           </nav>
-          <div className="header-controls">
-            <Switcher initial={d} />
-            <div className="account" aria-busy="true">
-              <span className="sk sk-pill" aria-hidden="true" />
-            </div>
-            <button
-              id="menu-toggle"
-              className="menu-toggle"
-              type="button"
-              aria-expanded="false"
-              aria-controls="header-menu"
-              {...attrs({ "aria-label": "Menu" })}
-            >
-              <i />
-              <i />
-              <i />
-            </button>
-            <div id="header-menu">
-              <div id="menu-pref-slot" />
-              <div id="menu-account-slot" />
-            </div>
-          </div>
+          <SiteMenu
+            initial={d}
+            account={
+              <div className="account" aria-busy="true">
+                <span className="sk sk-pill" aria-hidden="true" />
+              </div>
+            }
+          >
+            <SiteLinks display={d} links={[...guideLinks, ...publicSiteLinks]} placement="menu" />
+          </SiteMenu>
         </div>
       </header>
-      <PageFrame ticket={ticketPrice()} drawBar={<DrawBar display={d} />}>
+      <PageFrame drawBar={<DrawBar display={d} rentReturns={await requestRentReturn()} />}>
         {import.meta.env.MODE === "design-review" && (
           <a className="review-note" href="/design-review">
             Design review · Simulated · 状態一覧
@@ -125,22 +112,7 @@ export async function Site({ children }: { children: ReactNode }) {
         </div>
         <p>
           © Luster Finance
-          {[
-            ["Terms", "https://luster.finance/terms"],
-            ["Privacy", "https://luster.finance/privacy"],
-          ].map(([label, href]) => (
-            <Fragment key={href}>
-              {" "}
-              <span className="footer-policy">
-                <span aria-hidden="true">·</span>{" "}
-                <a target="_blank" rel="noopener noreferrer" {...attrs({ href })}>
-                  {copy(label)}
-                  <span className="sr-only"> {copy("(opens in a new tab)")}</span>
-                  <span aria-hidden="true"> ↗</span>
-                </a>
-              </span>
-            </Fragment>
-          ))}
+          <SiteLinks display={d} links={publicSiteLinks} placement="footer" />
         </p>
       </footer>
       <div id="privy-root" />

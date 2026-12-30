@@ -1,17 +1,83 @@
 import { createServer, request as requestHTTP } from "node:http"
 import { request as requestHTTPS } from "node:https"
 
-import { expect, test, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { Keypair } from "@solana/web3.js"
 
-import { poolAddress } from "../src/contracts/inventory-draw"
-import { recordedDraw } from "../src/gacha/recorded-draw"
+import { clusters } from "../src/clusters"
+import { assetAddress } from "../src/contracts/idl/sdk/gacha.mts"
+import { drawPrice } from "../src/gacha/draw-price"
+import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
+import { installRecorder, record, type Recorder } from "./motion-recorder"
+import { answer } from "./outside"
+import { answerRent } from "./rent"
+import { markDocument } from "./same-document"
+import { savedPurchase, savePurchases } from "./saved-purchase"
+import { openLanguageMenu } from "./site-menu"
+import { test } from "./test"
 import { injectWallet } from "./wallet"
 
 const ORIGIN = "https://testnet.luster.finance"
+
+test("signed-out Gacha keeps its pool available while the fee RPC asks it to wait", async ({
+  page,
+}) => {
+  const start = Date.now() + 60_000
+  await page.clock.install({ time: start - 60_000 })
+  await page.clock.pauseAt(start)
+  let rentReads = 0
+  let intake: "stopped" | "open" = "stopped"
+  await page.route("**/api/gacha/status", (route) => route.fulfill({ json: { state: intake } }))
+  await page.route(clusters.devnet.rpc + "**", (route) => {
+    const request = route.request()
+    const fixture = answer(request.method(), new URL(request.url()), request.postData() ?? "")
+    if (!fixture) return route.fallback()
+    rentReads++
+    return rentReads === 1 || rentReads === 3
+      ? route.fulfill({
+          status: 429,
+          headers: {
+            "access-control-allow-origin": "*",
+            "access-control-expose-headers": "retry-after",
+            ...(rentReads === 1 && { "retry-after": "45" }),
+          },
+        })
+      : route.fulfill({ contentType: fixture.type, body: fixture.body })
+  })
+
+  await page.goto("/?lang=en")
+  await expect(page.locator("html")).toHaveAttribute("data-session", "out")
+  await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
+  await expect(page.locator("#m-left")).toHaveText("90/100")
+  const action = page.locator("#m-action")
+  const fee = action.locator(".network-cost dd")
+  await expect(action.getByRole("button", { name: "Not open now" })).toBeVisible()
+  expect(rentReads).toBe(1)
+  expect(await page.evaluate(() => Date.now())).toBe(start)
+
+  // A new intake label confirms the same update has finished before moving the clock again.
+  async function watchAt(elapsed: number, shown: string, reads: number) {
+    intake = intake === "stopped" ? "open" : "stopped"
+    await page.clock.pauseAt(start + elapsed)
+    await expect(
+      action.getByRole("button", { name: intake === "open" ? "Draw now" : "Not open now" }),
+    ).toBeVisible()
+    expect(await page.evaluate(() => Date.now())).toBe(start + elapsed)
+    await expect(fee, `fee after ${elapsed} ms`).toHaveText(shown, { timeout: 5_000 })
+    expect(rentReads).toBe(reads)
+  }
+
+  await watchAt(44_999, "—", 1)
+  await expect(action.getByRole("button", { name: "Draw now" })).toBeEnabled()
+  await watchAt(50_000, "≈0.003 SOL", 2)
+  await watchAt(109_999, "≈0.003 SOL", 2)
+  await watchAt(115_000, "—", 3)
+  await watchAt(144_999, "—", 3)
+  await watchAt(150_000, "≈0.003 SOL", 4)
+})
 
 test("the site is Gacha, Market and Profile, and retired addresses redirect to them", async ({
   page,
@@ -24,7 +90,7 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
     "/shop": "/",
     "/shop/owl?series=v1": "/",
     "/demo": "/",
-    "/pay": "/?pay=1",
+    "/pay": "/market",
     "/portfolio": "/profile",
     "/coins/7": "/coins/07",
     "/draw?signer=injected": "/?signer=injected",
@@ -41,8 +107,6 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
     ),
   ])
   await page.goto("/")
-  const menu = page.getByRole("button", { name: "Menu", exact: true })
-  if (await menu.isVisible()) await menu.click()
   await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveText([
     "Gacha",
     "Market",
@@ -52,7 +116,28 @@ test("the site is Gacha, Market and Profile, and retired addresses redirect to t
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found")
 })
 
-test("public metadata, images and uncached payment responses share one origin", async ({
+test("route frames distinguish the reserved scrollbar gutter from horizontal movement", async ({
+  page,
+}) => {
+  await page.addInitScript(installRecorder)
+  await page.goto("/profile?lang=en")
+  await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible()
+  const sample = async (dx: number) => {
+    await page.locator("#app").evaluate((app, x) => {
+      app.style.translate = x + "px"
+    }, dx)
+    const { frames } = await record(
+      page,
+      () => page.waitForFunction(() => (window as unknown as Recorder).motion.frames.length >= 3),
+      0,
+    )
+    for (const frame of frames) expect(Math.abs(frame.mainOffsetX - dx)).toBeLessThanOrEqual(1)
+  }
+  await sample(0)
+  await sample(8)
+})
+
+test("public metadata, images and uncached draw responses share one origin", async ({
   request,
 }) => {
   const metadata = await request.get("/inventory/v3/01.json")
@@ -63,48 +148,56 @@ test("public metadata, images and uncached payment responses share one origin", 
   })
   const image = await request.get("/inventory/v3/images/owl.webp")
   expect(image.headers()["content-type"]).toContain("image/webp")
-  const config = await request.get("/api/pay/config")
-  expect(await config.json()).toMatchObject({
-    tokens: expect.arrayContaining([expect.objectContaining({ id: "sol" })]),
-  })
-  expect(config.headers()["cache-control"]).toBe("no-store")
-  const bad = await request.post("/api/pay/quote", { data: "{" })
+  const drawStatus = await request.get("/api/gacha/status")
+  expect(await drawStatus.json()).toEqual({ state: "unavailable" })
+  expect(drawStatus.headers()["cache-control"]).toBe("no-store")
+  const bad = await request.post("/api/gacha/quote", { data: "{" })
   expect(bad.status()).toBe(400)
   expect(await bad.json()).toMatchObject({ code: "bad_request" })
+  const drawQuote = await request.post("/api/gacha/quote", {
+    data: { buyer: "11111111111111111111111111111112", requestId: "0".repeat(16) },
+  })
+  expect(drawQuote.status()).toBe(503)
+  expect(await drawQuote.json()).toEqual({ state: "unavailable" })
   const postedPage = await request.post("/missing")
   expect(postedPage.status()).toBe(405)
   expect(await postedPage.text()).toBe("")
   const trailingPage = await request.get("/profile/", { maxRedirects: 0 })
   expect(trailingPage.status()).toBe(200)
-  for (const path of ["/api/", "/api/pay/config/"]) {
+  for (const path of ["/api/", "/api/gacha/status/", "/api/pay/config", "/api/pay/quote"]) {
     const missing = await request.get(path, { maxRedirects: 0 })
     expect(missing.status()).toBe(404)
     expect(await missing.json()).toEqual({ error: "Not found" })
   }
-  const wrongMethod = await request.get("/api/pay/quote")
+  const wrongMethod = await request.get("/api/gacha/quote")
   expect(wrongMethod.status()).toBe(404)
   expect(await wrongMethod.json()).toEqual({ error: "Not found" })
 })
 
-test("Market shows the prize pool, the odds, the struck price and one draw action", async ({
+test("Gacha shows the prize pool, the odds, the price with its network cost and one draw action", async ({
   page,
   request,
 }) => {
+  await answerRent(page)
   await page.goto("/?lang=en")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Luster Coin Pack")
   const draw = page.locator("#m-action").getByRole("button")
   await expect(draw).toHaveText("Draw now")
+  await expect(page.locator(".machine").getByRole("button")).toHaveText(["Draw now"])
   await expect(page.getByRole("heading", { name: "Prize pool" })).toBeVisible()
   await expect(page.locator(".odds summary")).toBeVisible()
   const ev = page.locator(".gacha-stats dt").nth(2)
   await expect(ev.locator("[aria-hidden]")).toHaveText("EV")
   await expect(ev.locator(".sr-only")).toHaveText("Expected value")
   await expect(page.locator("#m-ev")).toHaveText(/^[$¥][\d.,]+$|^—$/)
-  await expect(page.locator(".prize[data-design]")).toHaveCount(100)
+  await expect(page.locator(".prize[data-serial]")).toHaveCount(100)
   const price = page.locator("#m-price")
-  await expect(price.locator("s")).toHaveText(/^[$¥]\d/)
-  await expect(price.locator("b")).toHaveText(/^[$¥]0$/)
-  await expect(price).toContainText(/Regular price [$¥][\d.,]+, now [$¥]0/)
+  await expect(price).toHaveText(`${solAmount(drawPrice()!)} SOL`)
+  await expect(page.locator(".network-cost dt")).toHaveText(
+    "+ Network costs (account rent is returned later)",
+  )
+  // The limits of a draw belong to its proof. Nothing here explains them before a purchase.
+  await expect(page.locator("main")).not.toContainText(/stop a draw|refund the price/)
   await expect(page.getByRole("switch")).toHaveCount(0)
   const body = page.locator("body")
   for (const gone of [
@@ -113,8 +206,12 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
     "Free on Devnet",
     "Ticket",
     "Add SOL to draw",
+    "How Luster works",
+    "How a draw is decided",
   ])
     await expect(body).not.toContainText(gone)
+  for (const name of ["How Luster works", "How a draw is decided"])
+    await expect(page.getByRole("button", { name })).toHaveCount(0)
   await expect(draw).not.toContainText(/Free|\$|¥/)
 
   await page.locator('.prize[data-serial="10"]').click()
@@ -132,7 +229,7 @@ test("Market shows the prize pool, the odds, the struck price and one draw actio
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
   // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
   await coin.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/(\?lang=en)?(#m-action)?$/)
+  await expect(page).toHaveURL(/\/(\?lang=en)?$/)
   await expect(page.locator("#privy-modal-content")).toBeVisible()
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
 
@@ -145,14 +242,14 @@ const owls = [
   {
     serial: "01",
     name: "Theron Owl",
-    address: "Bc2btSP2LgwjdHvoUDnPSfcQNj4SAM2qBGQWvKr9v2iE",
-    metadataUri: ORIGIN + "/inventory/v3/01.json?proof=theron",
+    address: assetAddress(1).toBase58(),
+    metadataUri: ORIGIN + "/inventory/01.json?proof=theron",
   },
   {
     serial: "02",
     name: "Myrsa Owl",
-    address: "5G2MzLkbKvE6mPihv4YsMwhsdHB2ii9phsvHWBsw6Wxy",
-    metadataUri: ORIGIN + "/inventory/v3/02.json?proof=myrsa",
+    address: assetAddress(2).toBase58(),
+    metadataUri: ORIGIN + "/inventory/02.json?proof=myrsa",
   },
 ] as const
 const metadataLinkLabels = {
@@ -196,13 +293,10 @@ test("coin detail keeps its first painted geometry through script and image load
     await scripts.promise
     await route.continue()
   })
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.continue()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.continue()
+  })
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("heading", { name: "Theron Owl", exact: true })).toBeVisible()
@@ -237,13 +331,10 @@ test("standalone coin reveals its photo without requesting an external helper", 
       helperRequests.push(url.pathname)
     }
   })
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.continue()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.continue()
+  })
   try {
     await page.goto("/coins/01?lang=en", { waitUntil: "commit" })
     await expect(page.getByRole("tab", { name: "Details" })).toBeVisible()
@@ -265,26 +356,46 @@ test("standalone coin reveals its photo without requesting an external helper", 
   }
 })
 
+test("a pool that is still being filled is not sold out", async ({ page }) => {
+  await page.route("**/api/v3/inventory?*", (route) =>
+    route.fulfill({
+      json: {
+        index: { indexedAt: 1, pool: { seeded: 0, pending: 0, availableSerials: [] } },
+        items: [],
+      },
+    }),
+  )
+  await page.goto("/?lang=en")
+  await expect(page.locator("#m-action > button")).toHaveText("Not open now")
+  await expect(page.locator("#m-left")).toHaveText("—")
+  await page.goto("/market?lang=en")
+  await expect(page.locator("#market-left")).toHaveText("—")
+  await expect(page.locator(".market-catalog .prize[data-state=unknown]")).toHaveCount(100)
+})
+
 test("internal coin navigation keeps the photo placeholder until the image decodes", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await page.goto("/market?lang=en")
-  const documentStart = await page.evaluate(() => performance.timeOrigin)
-  const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
-  await expect(coin).toBeVisible()
+  // Market reads the coins on screen ahead, photos included, so the photo is held before the page opens.
   const photo = Promise.withResolvers<void>()
-  await page.route("**/inventory/v3/images/nymph.webp", async (route) => {
+  await page.route("**/inventory/images/nymph.webp", async (route) => {
     await photo.promise
     await route.continue()
   })
   try {
+    await page.goto("/market?lang=en", { waitUntil: "domcontentloaded" })
+    const sameDocument = await markDocument(page)
+    const coin = page.locator('.market-catalog a.prize[href^="/coins/51"]').first()
+    await expect(coin).toBeVisible()
+    // The page answers presses. Before that, the link loads a new document.
+    await expect(page.locator(".market-catalog .chip").first()).not.toHaveAttribute("aria-disabled")
     await coin.click()
     const frame = page.locator("#coin-page .coin-photo")
     await expect(frame).toHaveAttribute("data-photo", "pending", { timeout: 3_000 })
     photo.resolve()
     await expect(frame).toHaveAttribute("data-photo", "ready")
-    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart)
+    expect(await sameDocument()).toBe(true)
   } finally {
     photo.resolve()
   }
@@ -294,13 +405,10 @@ test("coin detail keeps the skeleton and accessible name when its photo fails", 
   page,
 }) => {
   const photo = Promise.withResolvers<void>()
-  await page.route(
-    /\/(?:images\/coins\/owl-320|inventory\/v3\/images\/owl)\.webp$/,
-    async (route) => {
-      await photo.promise
-      await route.abort()
-    },
-  )
+  await page.route(/\/(?:images\/coins\/owl-320|inventory\/images\/owl)\.webp$/, async (route) => {
+    await photo.promise
+    await route.abort()
+  })
   try {
     await page.goto("/coins/01?lang=ja", { waitUntil: "commit" })
     const detail = page.locator("#coin-page")
@@ -327,11 +435,16 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
   await page.route("**/api/v3/assets/1", async (route) => {
     await ownership.promise
     await route.fulfill({
-      json: { index: { indexedAt: Date.now() }, asset: { serial: 1, inEscrow: true }, history: [] },
+      json: {
+        pool: "pool",
+        index: { indexedAt: Date.now() },
+        asset: { serial: 1, id: "coin", minted: true, inEscrow: true },
+        history: [],
+      },
     })
   })
   // The pool uses the small thumbnail too. Let that request complete and fail only the large photo.
-  await page.route("**/inventory/v3/images/owl.webp", async (route) => {
+  await page.route("**/inventory/images/owl.webp", async (route) => {
     await photo.promise
     await route.abort()
   })
@@ -381,10 +494,10 @@ test("standalone coin tab and share titles use the individual name", async ({ pa
       "content",
       name + " · Luster",
     )
-    const metadata = await request.get(`/inventory/v3/${serial}.json`)
+    const metadata = await request.get(`/inventory/${serial}.json`)
     await expect(metadata).toBeOK()
     expect(await metadata.json()).toMatchObject({
-      name: `${name} #${serial}`,
+      name,
       external_url: ORIGIN + route,
     })
   }
@@ -456,7 +569,7 @@ test("each Owl keeps its name, language and Proof across Market and both detail 
 })
 
 test("Proof hides the metadata loading text from assistive technology", async ({ page }) => {
-  const metadataUri = ORIGIN + "/inventory/v3/52.json"
+  const metadataUri = ORIGIN + "/inventory/52.json"
   for (const [path, scope] of [
     ["/coins/52?lang=en", "#coin-page"],
     ["/?coin=52&lang=en", "dialog[open]"],
@@ -494,16 +607,98 @@ test("Proof hides the metadata loading text from assistive technology", async ({
   }
 })
 
+test("only a coin that a draw delivered says how it was selected", async ({ page }) => {
+  const [pool, holder] = [Keypair.generate(), Keypair.generate()].map((key) =>
+    key.publicKey.toBase58(),
+  )
+  const drawn = { kind: "transfer", from: pool, to: holder, signature: "sample", slot: 1 }
+  const cases = {
+    delivered: { inEscrow: false, history: [{ ...drawn, blockTime: 1 }] },
+    "still in the pool": { inEscrow: true, history: [] },
+    "without a draw in its history": { inEscrow: false, history: [] },
+    unreadable: null,
+  }
+  for (const [name, detail] of Object.entries(cases)) {
+    await page.route("**/api/v3/assets/12", (route) =>
+      route.fulfill(
+        detail
+          ? {
+              json: {
+                pool,
+                index: { indexedAt: Date.now() },
+                asset: {
+                  serial: 12,
+                  id: pool,
+                  indexed: true,
+                  minted: true,
+                  inEscrow: detail.inEscrow,
+                  owner: detail.inEscrow ? pool : holder,
+                },
+                history: detail.history,
+              },
+            }
+          : { status: 503, json: { error: "Unavailable" } },
+      ),
+    )
+    await page.goto("/coins/12?lang=en")
+    await page.getByRole("tab", { name: "Proof" }).click()
+    const proof = page.getByRole("tabpanel")
+    await expect(detail ? proof.getByText("Prize pool") : proof.getByRole("alert")).toBeVisible()
+    await expect(proof.locator(".sk")).toHaveCount(0)
+    await expect(proof.getByText("Luster VRF, verifiable"), name).toHaveCount(
+      name === "delivered" ? 1 : 0,
+    )
+    await page.unrouteAll({ behavior: "wait" })
+  }
+})
+
+test("a burned coin says so in its status and in Proof, and keeps how it was selected", async ({
+  page,
+}) => {
+  const [pool, holder] = [Keypair.generate(), Keypair.generate()].map((key) =>
+    key.publicKey.toBase58(),
+  )
+  const minted = { kind: "create", from: null, to: pool, signature: "mint", slot: 1, blockTime: 1 }
+  const drawn = { ...minted, kind: "transfer", from: pool, to: holder, signature: "draw", slot: 2 }
+  const burned = { ...drawn, kind: "burn", from: holder, to: null, signature: "burn", slot: 3 }
+  const cases = [
+    { history: [burned, drawn, minted], text: "Burned", tone: "", selection: 1 },
+    // One transaction can deliver a coin and burn it. The index keeps one row for it.
+    { history: [{ ...burned, from: pool }, minted], text: "Burned", tone: "", selection: 1 },
+    { history: [burned, minted], text: "Burned", tone: "", selection: 0 },
+    { history: [drawn, minted], text: "Not minted", tone: "warn", selection: 0 },
+    { history: [], text: "Not minted", tone: "warn", selection: 0 },
+  ]
+  for (const { history, text, tone, selection } of cases) {
+    const asset = { serial: 12, id: pool, minted: false, inEscrow: false, owner: null }
+    const json = { pool, index: { indexedAt: Date.now() }, asset, history }
+    await page.route("**/api/v3/assets/12", (route) => route.fulfill({ json }))
+    await page.goto("/coins/12?lang=en")
+    const name = history.map(({ kind }) => kind).join(", ") || "no history"
+    const status = page.locator(".chip-status")
+    await expect(status, name).toHaveText(text)
+    await expect(status, name).toHaveAttribute("class", `chip-status ${tone}`)
+    await page.getByRole("tab", { name: "Proof" }).click()
+    const proof = page.getByRole("tabpanel")
+    const owner = proof.locator(".tile").filter({ hasText: "Holder" })
+    await expect(owner.getByRole("definition"), name).toHaveText(text)
+    await expect(proof, name).not.toContainText(holder.slice(0, 4))
+    await expect(proof.getByText("Luster VRF, verifiable"), name).toHaveCount(selection)
+    await page.unrouteAll({ behavior: "wait" })
+  }
+})
+
 test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar", async ({
   page,
 }) => {
   await page.goto("/?lang=en")
   await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
   await expect(page.locator("#privy-modal-content")).toBeVisible()
+  await expect(page.locator('#privy-modal-content input[type="email"]')).toBeVisible()
   await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
   await page.reload()
   const bar = page.locator("#draw-bar")
-  if (!(await page.locator("#menu-toggle").isVisible())) return
+  if (!(await page.locator("#main-navigation .tab-icon").first().isVisible())) return
   await page.evaluate(() => scrollTo(0, 2000))
   await expect(bar).toBeVisible()
   await expect(bar.getByRole("button")).toHaveText("Draw now")
@@ -529,7 +724,7 @@ test("signed out, an inventory response during a press keeps Draw now opening Pr
             indexedAt: Date.now(),
             ageMs: 0,
             running: true,
-            pool: { pending: 0, availableSerials: [7, 29, 41] },
+            pool: { seeded: 100, pending: 0, availableSerials: [7, 29, 41] },
           },
         },
       })
@@ -545,16 +740,6 @@ test("signed out, an inventory response during a press keeps Draw now opening Pr
   await expect(page.locator("#m-left")).toHaveText("3/100")
   await page.mouse.up()
   await expect(page.locator("#privy-modal-content")).toBeVisible()
-})
-
-test("the gacha panel has no guide and no draw-rule entry, only Draw now", async ({ page }) => {
-  await page.goto("/?lang=en")
-  const machine = page.locator(".machine")
-  await expect(machine.getByRole("button")).toHaveText(["Draw now"])
-  for (const gone of ["How Luster works", "How a draw is decided"]) {
-    await expect(page.getByRole("button", { name: gone })).toHaveCount(0)
-    await expect(page.locator("body")).not.toContainText(gone)
-  }
 })
 
 async function mockPulls(page: Page, serials: number[], rates?: Rates) {
@@ -638,7 +823,7 @@ test("recent pulls run right to left as a ticker and pause under the pointer or 
   const second = await offset(page)
   expect(first - second).toBeGreaterThan(30)
   expect(first - second).toBeLessThan(90)
-  if (!(await page.locator("#menu-toggle").isVisible())) {
+  if (!(await page.locator("#main-navigation .tab-icon").first().isVisible())) {
     await ticker.hover()
     // pause() applies on the next frame.
     await page.waitForTimeout(150)
@@ -802,15 +987,15 @@ test("with reduced motion the recent pulls stay still and scroll by hand", async
   await expect(page.locator(".ticker")).toHaveCSS("overflow-x", "auto")
 })
 
-test("deep links open the coin sheet and the token ticket on Market", async ({ page }) => {
+test("deep links open the coin page, and the retired ticket opens Market", async ({ page }) => {
   await page.goto("/coins/12")
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
   await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
-  // No control opens the ticket any more; the retired address still does.
   await page.goto("/pay")
-  await expect(page.getByRole("dialog", { name: "Pay with a token" })).toBeVisible()
+  await expect(page).toHaveURL(/\/market$/)
+  await expect(page.getByRole("dialog")).toHaveCount(0)
 })
 
 test("the late pool odds leave the Market cards and Gacha summary in place", async ({ page }) => {
@@ -823,7 +1008,7 @@ test("the late pool odds leave the Market cards and Gacha summary in place", asy
           index: {
             indexedAt: Date.now(),
             ageMs: 0,
-            pool: { pending: 0, availableSerials: [7, 29, 41] },
+            pool: { seeded: 100, pending: 0, availableSerials: [7, 29, 41] },
           },
         },
       })
@@ -871,7 +1056,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
               indexedAt: Date.now() - ageMs,
               ageMs,
               running,
-              pool: { pending: 0, availableSerials },
+              pool: { seeded: 100, pending: 0, availableSerials },
             },
           },
         }),
@@ -911,6 +1096,7 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
 })
 
 test("changing Market to English keeps the draw in English", async ({ page }) => {
+  await answerRent(page)
   let allowScripts!: () => void
   const paused = new Promise<void>((resolve) => {
     allowScripts = resolve
@@ -919,118 +1105,27 @@ test("changing Market to English keeps the draw in English", async ({ page }) =>
     await paused
     await route.continue()
   })
-  const globe = page.locator(".pref-trigger")
+  const menu = page.locator(".menu-trigger")
   try {
     await page.goto("/market?lang=ja", { waitUntil: "commit" })
-    await expect(globe).toBeDisabled()
+    await expect(menu).toBeDisabled()
   } finally {
     allowScripts()
   }
-  await expect(globe).toBeEnabled()
+  await expect(menu).toBeEnabled()
   const gold = page
     .locator('[data-market-filter="metal"] label')
     .filter({ has: page.locator('input[value="Gold"]') })
   await expect(gold).toHaveText("金")
-  if (await page.locator("#menu-toggle").isVisible()) await page.locator("#menu-toggle").click()
-  await globe.click()
-  await page.getByRole("menuitemradio", { name: "English" }).click()
+  await openLanguageMenu(page)
+  await page.locator("#site-menu-panel").getByRole("menuitem", { name: "English" }).click()
   await expect(gold).toHaveText("Gold")
   await expect(page.locator('[data-market-filter="metal"] legend')).toHaveText("Metal")
-  if ((await page.locator("#menu-toggle").getAttribute("aria-expanded")) === "true")
-    await page.locator("#menu-toggle").click()
   await page.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/\?lang=en#m-action$/)
+  await expect(page).toHaveURL(/\/\?lang=en$/)
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
-
-for (const reason of ["sold out", "insufficient funds"]) {
-  test(`a failed reservation reports ${reason} without submitting again`, async ({ page }) => {
-    const wallet = Keypair.generate()
-    await injectWallet(page, wallet)
-    const key = ["luster-v3", poolAddress.toBase58(), wallet.publicKey.toBase58()].join(":")
-    await page.addInitScript(
-      ({ key, sig }) => {
-        if (!localStorage.getItem(key))
-          localStorage.setItem(
-            key,
-            JSON.stringify({
-              intent: {
-                requestId: "71".repeat(16),
-                at: Date.now(),
-                requestSig: sig,
-                requestExpiry: 1,
-              },
-              draws: [],
-            }),
-          )
-      },
-      { key, sig: recordedDraw.requestSig },
-    )
-    const err =
-      reason === "sold out"
-        ? { InstructionError: [0, { Custom: 6000 }] }
-        : "InsufficientFundsForFee"
-    const methods: string[] = []
-    await page.route("https://api.devnet.solana.com/**", async (route) => {
-      const { id, method } = route.request().postDataJSON()
-      methods.push(method)
-      const context = { slot: 8 }
-      const results: Record<string, unknown> = {
-        getGenesisHash: "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-        getBalance: { context, value: 1_000_000 },
-        getAccountInfo: { context, value: null },
-        getSignatureStatuses: {
-          context,
-          value: [{ slot: 8, confirmations: null, err, confirmationStatus: "finalized" }],
-        },
-        getTransaction: {
-          slot: 8,
-          transaction: {
-            signatures: [recordedDraw.requestSig],
-            message: {
-              header: {
-                numRequiredSignatures: 1,
-                numReadonlySignedAccounts: 0,
-                numReadonlyUnsignedAccounts: 0,
-              },
-              accountKeys: [wallet.publicKey.toBase58()],
-              recentBlockhash: poolAddress.toBase58(),
-              instructions: [],
-            },
-          },
-          meta: {
-            err,
-            fee: 5000,
-            preBalances: [1000000],
-            postBalances: [995000],
-            logMessages: reason === "sold out" ? ["Program log: Error Code: SoldOut."] : [],
-          },
-        },
-      }
-      await route.fulfill({ json: { jsonrpc: "2.0", id, result: results[method] } })
-    })
-    await page.goto("/?signer=injected&lang=en")
-    await page.locator(".account button").click()
-    const notice = page.locator("#m-action .notice")
-    await expect(notice).toContainText(
-      reason === "sold out"
-        ? "All 100 coins have been drawn."
-        : "Add about 0.01 Devnet SOL for fees.",
-    )
-    expect(methods).toContain("getTransaction")
-    expect(methods).not.toContain("sendTransaction")
-    const record = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key)
-    if (reason === "sold out") {
-      expect(record.intent).toBeUndefined()
-      await expectIdlePack(page)
-    } else {
-      expect(record.intent.requestSig).toBe(recordedDraw.requestSig)
-      await notice.getByRole("button", { name: "Add SOL" }).click()
-      await expect(page.getByRole("dialog", { name: "Add SOL" })).toBeVisible()
-    }
-  })
-}
 
 async function expectIdlePack(page: Page) {
   const stage = page.locator("#m-stage")
@@ -1057,17 +1152,10 @@ test("a restored draw records the recipient even after the coin changes hands", 
   const wallet = Keypair.generate()
   const recipient = wallet.publicKey.toBase58()
   const holder = Keypair.generate().publicKey.toBase58()
-  const pool = poolAddress.toBase58()
+  const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  const saved = savedPurchase(recipient)
   await injectWallet(page, wallet)
-  await page.addInitScript(
-    ({ key, history }) => {
-      localStorage.setItem(key, JSON.stringify({ draws: [history] }))
-    },
-    {
-      key: ["luster-v3", pool, recipient].join(":"),
-      history: { ...recordedDraw, owner: recipient, indexedSlot: recordedDraw.indexed.slot },
-    },
-  )
+  await savePurchases(page, recipient, [saved])
   await page.route("**/api/v3/assets/10", (route) =>
     route.fulfill({
       json: {
@@ -1075,7 +1163,7 @@ test("a restored draw records the recipient even after the coin changes hands", 
         index: { indexedAt: Date.now() },
         asset: {
           serial: 10,
-          id: recordedDraw.asset,
+          id: "29mfpyH4zepMQZPUDLTpHgguFDuYAVqPHvuHzYpM4hxP",
           indexed: true,
           minted: true,
           inEscrow: false,
@@ -1122,7 +1210,7 @@ test("a restored draw records the recipient even after the coin changes hands", 
   await coin.getByRole("button", { name: "Close" }).click()
   await page.getByText("Pulls", { exact: true }).click()
   await page.locator("#p-pulls").getByRole("button", { name: "Korvia Owl" }).click()
-  const result = page.getByRole("dialog", { name: "Draw result" })
+  const result = page.getByRole("dialog", { name: "Korvia Owl" })
   await expect(result.getByRole("heading", { level: 2 })).toHaveText("Korvia Owl")
   await result.locator(".proof summary").click()
   await expect(result.locator(".checks")).toContainText(
@@ -1133,7 +1221,7 @@ test("a restored draw records the recipient even after the coin changes hands", 
       .locator(".facts dt")
       .filter({ hasText: /^Receipt$/ })
       .locator("+ dd a"),
-  ).toHaveAttribute("href", new RegExp(recordedDraw.receipt))
+  ).toHaveAttribute("href", new RegExp(saved.ticket))
   await page.goto("/coins/10?lang=en")
   await page.getByRole("tab", { name: "Proof" }).click()
   await expect(page.getByRole("tabpanel").locator("a").first()).toHaveAttribute(
@@ -1153,16 +1241,11 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
       throw new Error("Read-only test")
     },
   })
-  await page.addInitScript(
-    ({ key, draws }) => localStorage.setItem(key, JSON.stringify({ draws })),
-    {
-      key: ["luster-v3", poolAddress.toBase58(), address].join(":"),
-      draws: [
-        { ...recordedDraw, owner: address, indexedSlot: recordedDraw.indexed.slot },
-        { serial: 62, at: Date.UTC(2026, 10, 20, 10, 30) },
-      ],
-    },
-  )
+  const saved = savedPurchase(address)
+  await savePurchases(page, address, [
+    saved,
+    savedPurchase(address, { serial: 62, ticket: address }),
+  ])
   await page.route("https://api.devnet.solana.com/**", (route) =>
     route.fulfill({
       json: {
@@ -1177,9 +1260,9 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   await page.getByText("Pulls", { exact: true }).click()
   const rows = page.locator("#p-pulls .rows li")
   await expect(rows).toHaveCount(2)
-  const [receipt, plain] = [rows.nth(0), rows.nth(1)]
+  const receipt = rows.nth(0)
   const sheet = page.locator("dialog[open]")
-  const result = page.getByRole("dialog", { name: "Draw result" })
+  const result = page.getByRole("dialog", { name: "Korvia Owl" })
   const openProof = async () => {
     await expect(result).toBeVisible({ timeout: 5000 })
     await expect(result.getByRole("heading", { name: "Korvia Owl", exact: true })).toBeVisible()
@@ -1191,7 +1274,7 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
     await expect(proofReceipt).toBeVisible()
     await expect(proofReceipt).toHaveAttribute(
       "href",
-      `https://explorer.solana.com/address/${recordedDraw.receipt}?cluster=devnet`,
+      `https://explorer.solana.com/address/${saved.ticket}?cluster=devnet`,
     )
   }
   // Tap on a phone, click on a desktop: the blank middle of the row, well clear of the title and the Tx link,
@@ -1219,18 +1302,9 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
     await page.keyboard.press("Escape")
     await expect(sheet).toHaveCount(0)
   }
-  // A pull without a recorded result keeps opening its coin.
-  await pressRow(plain, "blank")
-  await expect(page.getByRole("dialog", { name: "Wrenford Dragon Rider" })).toBeVisible({
-    timeout: 5000,
-  })
-  await page.keyboard.press("Escape")
-  await expect(sheet).toHaveCount(0)
-
   // One keyboard target per receipt; Enter and Space both open the result.
   const target = receipt.getByRole("button")
   await expect(target).toHaveCount(1)
-  await expect(plain.getByRole("button")).toHaveCount(1)
   for (const key of ["Enter", "Space"]) {
     await target.focus()
     await page.keyboard.press(key)
@@ -1255,7 +1329,7 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   expect(hits.height).toBeGreaterThanOrEqual(44)
   expect(hits).toMatchObject({ top: true, bottom: true, tx: true })
   const tx = receipt.getByRole("link", { name: "Tx" })
-  const txUrl = `https://explorer.solana.com/tx/${recordedDraw.settleSig}?cluster=devnet`
+  const txUrl = `https://explorer.solana.com/tx/${saved.signature}?cluster=devnet`
   await expect(tx).toHaveAttribute("href", txUrl)
   await page.context().route(txUrl, (route) => route.fulfill({ body: "Transaction fixture" }))
   const popup = page.waitForEvent("popup", { timeout: 10_000 })
@@ -1265,6 +1339,45 @@ test("a whole Profile pull row opens its result and Proof from one keyboard targ
   await expect(transaction).toHaveURL(txUrl)
   await expect(sheet).toHaveCount(0)
   await transaction.close()
+})
+
+test("a Profile refund links its transaction only when the record knows it", async ({ page }) => {
+  const wallet = Keypair.generate()
+  const address = wallet.publicKey.toBase58()
+  await injectWallet(page, wallet, {
+    beforeSign: () => {
+      throw new Error("Read-only test")
+    },
+  })
+  const { signature, at } = savedPurchase(address)
+  await savePurchases(
+    page,
+    address,
+    [],
+    [
+      { ticket: "linked", paid: 120_000, at, signature },
+      { ticket: "unlinked", paid: 120_000, at: at - 1_000 },
+    ],
+  )
+  await page.route("https://api.devnet.solana.com/**", (route) =>
+    route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id: route.request().postDataJSON().id,
+        result: { context: { slot: 1 }, value: 100000000 },
+      },
+    }),
+  )
+  await page.goto("/profile?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await page.getByText("Pulls", { exact: true }).click()
+  const rows = page.locator("#p-pulls .rows li")
+  await expect(rows).toContainText(["Refunded 0.00012 SOL", "Refunded 0.00012 SOL"])
+  await expect(rows.nth(0).getByRole("link", { name: "Tx" })).toHaveAttribute(
+    "href",
+    `https://explorer.solana.com/tx/${signature}?cluster=devnet`,
+  )
+  await expect(rows.nth(1).getByRole("link")).toHaveCount(0)
 })
 
 test("Profile asks a signed-out visitor to sign in", async ({ page }) => {
@@ -1293,7 +1406,7 @@ test("both pages expose their main heading and canonical URL before JavaScript r
     }
     // The prize pool is in the first HTML, with its images' dimensions.
     await page.goto("/")
-    await expect(page.locator(".prize[data-design] img[width][height]")).toHaveCount(100)
+    await expect(page.locator(".prize[data-serial] img[width][height]")).toHaveCount(100)
     await page.goto("/coins/01?lang=en")
     await expect(page.locator("#coin-page h1")).toHaveText("Theron Owl")
   } finally {
@@ -1414,6 +1527,49 @@ const gachaPrices = {
   ko: { rates: { JPY: 1, KRW: 14.2531 }, max: "₩28,506" },
 } satisfies Record<Locale, { rates: Rates; max: string }>
 
+async function holdNewsreader(page: Page) {
+  const response = Promise.withResolvers<void>()
+  let requested = false
+  await page.route(/\/fonts\/Newsreader(?:-latin)?\.woff2$/, async (route) => {
+    requested = true
+    await response.promise
+    await route.continue()
+  })
+  return {
+    async waitForFirstPaint() {
+      await expect
+        .poll(
+          () => page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length),
+          {
+            message: "first-contentful-paint before releasing Newsreader",
+            timeout: 10_000,
+          },
+        )
+        .toBeGreaterThan(0)
+      await expect
+        .poll(() => requested, {
+          message: "captured a Newsreader request before releasing it",
+          timeout: 5_000,
+        })
+        .toBe(true)
+    },
+    release: response.resolve,
+  }
+}
+
+async function waitForNewsreader(page: Page, selector: string) {
+  return page.locator(selector).evaluate(async (heading) => {
+    // Let the callers that inspect rendered fonts reach their assertions even on a load failure.
+    const [result] = await Promise.allSettled([
+      document.fonts.load(
+        getComputedStyle(heading).fontSize + " Newsreader",
+        heading.textContent ?? "",
+      ),
+    ])
+    return result.status === "fulfilled" ? result.value.length : 0
+  })
+}
+
 async function checkGachaLoading(
   page: Page,
   lang: Locale,
@@ -1425,6 +1581,7 @@ async function checkGachaLoading(
   const { rates, max } = gachaPrices[lang]
   await mockPulls(page, [51, 29, 41], rates)
   const fonts = Promise.withResolvers<void>()
+  const newsreader = await holdNewsreader(page)
   const inventory = Promise.withResolvers<void>()
   const errors: string[] = []
   page.on("console", (msg) => {
@@ -1438,7 +1595,13 @@ async function checkGachaLoading(
   await page.route("**/api/v3/inventory?**", async (route) => {
     await inventory.promise
     await route.fulfill({
-      json: { index: { indexedAt: Date.now(), ageMs: 0, pool: { availableSerials: [7, 29, 41] } } },
+      json: {
+        index: {
+          indexedAt: Date.now(),
+          ageMs: 0,
+          pool: { seeded: 100, availableSerials: [7, 29, 41] },
+        },
+      },
     })
   })
   await page.addInitScript(() => {
@@ -1496,7 +1659,7 @@ async function checkGachaLoading(
   const boxes = () =>
     page
       .locator(
-        ".site-header, #main-navigation, #content, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
+        ".site-header, #main-navigation, #content, #machine-title, #m-action .btn-draw, .gacha-stats, .coin-filters, " +
           ".odds [data-legend], .ticker, #m-recent > li, #m-recent .pull, .pull-text b, .pull-text small, .pull-value" +
           (lang === "ja" ? ", .coin-filters .chip" : ""),
       )
@@ -1517,9 +1680,32 @@ async function checkGachaLoading(
     await expect(prices.first()).toHaveText(max)
     await expect(page.locator("#m-left")).toHaveText("—")
     await expect(expectedValue).toHaveText("—")
+    await newsreader.waitForFirstPaint()
     const before = await boxes()
     const expectedValueBefore = await expectedValueGeometry()
     expect(await pricesFit(), "prices fit before either response").toBe(true)
+    newsreader.release()
+    await waitForNewsreader(page, "#machine-title")
+    const afterNewsreader = await boxes()
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send("DOM.enable")
+    await cdp.send("CSS.enable")
+    const { root } = await cdp.send("DOM.getDocument")
+    const { nodeId: titleNode } = await cdp.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector: "#machine-title",
+    })
+    const { fonts: titleFonts } = await cdp.send("CSS.getPlatformFontsForNode", {
+      nodeId: titleNode,
+    })
+    expect(titleFonts, "#machine-title should render in Newsreader").toContainEqual(
+      expect.objectContaining({
+        familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+        isCustomFont: true,
+      }),
+    )
+    expect(afterNewsreader, "rectangles after Newsreader").toEqual(before)
+    expect(await shifts(), "layout shifts after Newsreader").toEqual([])
     for (const release of [first, first === "fonts" ? "inventory" : "fonts"]) {
       if (release === "fonts") {
         fonts.resolve()
@@ -1546,29 +1732,34 @@ async function checkGachaLoading(
         }),
       ),
     ).toEqual(Array.from({ length: 4 }, () => [50, 20]))
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("DOM.enable")
-    await cdp.send("CSS.enable")
-    const { root } = await cdp.send("DOM.getDocument")
-    for (const selector of [".pull-text b", ".pull-text small", ".pull-value"]) {
+    // Names and times are set in Geist; the price is data, set in Geist Mono (lp DESIGN.md).
+    for (const [selector, familyName] of [
+      [".pull-text b", "Geist"],
+      [".pull-text small", "Geist"],
+      [".pull-value", "Geist Mono"],
+    ]) {
       const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: root.nodeId, selector })
       expect(nodeIds).toHaveLength(3)
       for (const nodeId of nodeIds) {
         const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
         expect(fonts, selector).toContainEqual(
-          expect.objectContaining({ familyName: "Geist", isCustomFont: true }),
+          expect.objectContaining({ familyName, isCustomFont: true }),
         )
       }
     }
     expect(errors).toEqual([])
   } finally {
+    newsreader.release()
     fonts.resolve()
     inventory.resolve()
   }
 }
 
 for (const lang of locales) {
-  for (const width of lang === "zh-CN" ? [360, 390, 1440] : [390, 1440]) {
+  // At 430px in English, 354px in Chinese and 384px in Korean, the cost label can take one line in a fallback font and two
+  // in Geist, or the reverse.
+  const phones = { en: [390, 430], ja: [390], "zh-CN": [354, 360, 390], ko: [384, 390] }[lang]
+  for (const width of [...phones, 1440]) {
     for (const first of ["fonts", "inventory"] as const) {
       test(`Gacha stays in place in ${lang} at ${width}px when ${first} arrive first`, async ({
         browserName,
@@ -1579,6 +1770,85 @@ for (const lang of locales) {
           "Requires Chromium layout-shift entries and font data",
         )
         await checkGachaLoading(page, lang, width, first)
+      })
+    }
+  }
+}
+
+const cjkHeadingLocales = { ja: "Japanese", "zh-CN": "Simplified Chinese", ko: "Korean" }
+for (const [locale, language] of Object.entries(cjkHeadingLocales)) {
+  for (const path of ["/market", "/profile", "/__font-test-not-found", "/coins/01"]) {
+    for (const width of [390, 1440]) {
+      test(`${language} heading at ${path} stays in place at ${width}px when Newsreader arrives`, async ({
+        page,
+        browserName,
+      }) => {
+        test.skip(browserName !== "chromium", "Requires Chromium's platform font data")
+        await page.setViewportSize({ width, height: 900 })
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const scripts = Promise.withResolvers<void>()
+        await page.route("**/_next/static/chunks/*.js", async (route) => {
+          await scripts.promise
+          await route.continue()
+        })
+        const newsreader = await holdNewsreader(page)
+        const selector = "#content h1"
+        const heading = page.locator(selector)
+        const textTops = () =>
+          heading.evaluate(async (element) => {
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            )
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            return Array.from(range.getClientRects(), ({ top }) => top)
+          })
+        try {
+          await page.goto(path + "?lang=" + locale, { waitUntil: "commit" })
+          await expect(heading).toBeVisible()
+          await newsreader.waitForFirstPaint()
+          const before = await textTops()
+          newsreader.release()
+          expect(
+            await waitForNewsreader(page, selector),
+            "Newsreader must load a face for the heading text",
+          ).toBeGreaterThan(0)
+          const after = await textTops()
+          // Newsreader has no CJK glyphs. Shape a Latin glyph using the same heading stack
+          // outside the measured heading to verify that Chromium actually renders with Newsreader.
+          const probeSelector = "#heading-font-probe"
+          await heading.evaluate((element) => {
+            const probe = document.createElement("span")
+            probe.id = "heading-font-probe"
+            probe.textContent = "A"
+            probe.style.font = getComputedStyle(element).font
+            probe.style.position = "fixed"
+            probe.style.left = "-10000px"
+            document.body.append(probe)
+          })
+          await waitForNewsreader(page, probeSelector)
+          const cdp = await page.context().newCDPSession(page)
+          await cdp.send("DOM.enable")
+          await cdp.send("CSS.enable")
+          const { root } = await cdp.send("DOM.getDocument")
+          const { nodeId } = await cdp.send("DOM.querySelector", {
+            nodeId: root.nodeId,
+            selector: probeSelector,
+          })
+          const { fonts } = await cdp.send("CSS.getPlatformFontsForNode", { nodeId })
+          expect(fonts, "the heading stack should render Latin in Newsreader").toContainEqual(
+            expect.objectContaining({
+              familyName: expect.stringMatching(/^Newsreader(?: \d+pt)?$/),
+              isCustomFont: true,
+              glyphCount: 1,
+            }),
+          )
+          expect(before.length).toBeGreaterThan(0)
+          expect(after, "heading text top after Newsreader").toEqual(before)
+        } finally {
+          newsreader.release()
+          scripts.resolve()
+        }
       })
     }
   }
@@ -1620,12 +1890,15 @@ test("the mobile Profile tabs stay in place when the Japanese guest session reso
   try {
     await page.goto("/profile?lang=ja", { waitUntil: "commit" })
     const tabs = page.locator(".profile .tabs")
-    await expect(page.locator("#p-wallet .sk")).toHaveCount(3)
+    await expect(page.locator("#p-wallet .wallet-summary .sk")).toHaveCount(2)
+    await expect(page.locator("#p-wallet .draw-cost-fee .sk")).toHaveCount(1)
     await expect(tabs).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const before = await tabs.boundingBox()
     scripts.resolve()
-    await expect(page.locator("#p-wallet button")).toBeVisible()
+    await expect(
+      page.locator("#p-wallet").getByRole("button", { name: message("Sign in", "ja") }),
+    ).toBeVisible()
     expect(await tabs.boundingBox()).toEqual(before)
   } finally {
     scripts.resolve()
@@ -1667,7 +1940,10 @@ async function loadShifts(page: Page, path: string, viewport: { width: number; h
   })
   await page.goto(path, { waitUntil: "networkidle" })
   // The session, the index and recent pulls have answered once these placeholders are gone.
-  await expect(page.locator("main .sk, dialog .sk")).toHaveCount(0)
+  // The hidden row that a result copies keeps its placeholder, because only the copy reads the fee.
+  await expect(page.locator("main .sk:not(#result-draw-cost-source .sk), dialog .sk")).toHaveCount(
+    0,
+  )
   await page.waitForTimeout(1500)
   const shifts = await page.evaluate(
     () => (window as unknown as { __shifts: { value: number; sources: string[] }[] }).__shifts,
@@ -1770,10 +2046,13 @@ if (designReview) {
       await expect(sheet.getByRole("heading", { name: "Add SOL" })).toBeVisible()
       await visit("arrival")
       const copy = sheet.getByRole("button", { name: "Copy address" })
-      const address = await copy.locator("code").innerText()
-      await copy.click()
-      await expect(sheet).toContainText("Waiting for SOL")
-      await expect(sheet).toContainText("✓")
+      const address = (await sheet.locator(".deposit-address code").textContent())!
+      // Keyboard copy keeps focus on the button (WebKit does not focus a clicked button).
+      await copy.focus()
+      await page.keyboard.press("Enter")
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("0 SOL")
+      await expect(copy).toHaveAttribute("data-copied", "")
+      await expect(copy).toBeFocused()
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")
       if (browserName === "chromium")
         expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address)
@@ -1784,33 +2063,40 @@ if (designReview) {
         })
       })
       await copy.click()
-      await expect(copy).toContainText("Select and copy the address")
+      await expect(sheet.locator(".deposit-copy-status").filter({ visible: true })).toHaveText(
+        "Copy failed",
+      )
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe(address)
       await sheet.getByRole("button", { name: "Simulate +0.42 SOL" }).click()
-      await expect(sheet).toContainText("0.42 SOL arrived", { timeout: 15000 })
+      await sheet.getByRole("button", { name: "Check balance" }).click()
+      await expect(sheet).toContainText("Balance increased by 0.42 SOL.")
       await visit("funded")
       const accountTrigger = page.locator(".account-trigger")
-      const balance = page.getByRole("menuitem", { name: /^Balance/ })
+      const balance = page.locator("#account-balance")
       await accountTrigger.click()
-      await expect(balance).toHaveText("Balance0.4200 SOL")
+      await expect(balance).toHaveText("0.4200 SOL")
       expect(await balance.evaluate((button) => button.scrollWidth <= button.clientWidth)).toBe(
         true,
       )
       await page.keyboard.press("Escape")
-      await expect(page.locator("#m-action")).not.toContainText("SOL")
+      await expect(sheet).toBeHidden()
+      const draw = page.locator("#m-action > button")
+      await expect(draw).toHaveText("Draw now")
+      await expect(page.locator("#m-action")).toHaveAttribute("data-signatures", "0")
+      await draw.scrollIntoViewIfNeeded()
       const pack = await page.locator("#m-stage").boundingBox()
-      await page.locator("#m-action").getByRole("button", { name: "Draw now" }).click()
-      // Pending states show only inside the button; the pack keeps its place and size.
-      await expect(page.locator("#m-action button")).toHaveText("Confirm in your wallet…")
-      await sheet.getByRole("button", { name: "Approve", exact: true }).click()
-      await expect(page.locator("#m-action button")).toHaveText("Sealing your draw in the queue…")
+      await draw.click()
+      await expect(page.locator("#m-action")).toHaveAttribute("data-purchase-step", "wallet")
+      await expect(draw).toHaveText("Draw now")
+      await sheet.getByRole("button", { name: "Approve once", exact: true }).click()
+      await expect(draw).toHaveText("Draw now")
       expect(await page.locator("#m-stage").boundingBox()).toEqual(pack)
       await expect(page.locator("#m-stage img")).toHaveAttribute("src", "/gacha/pack.webp")
       const opening = page.getByRole("dialog", { name: "Open your pack" })
-      await expect(opening).toHaveAttribute("data-opening-id", recordedDraw.receipt)
+      const ticket = (await opening.getAttribute("data-opening-id"))!
       await opening.getByRole("button", { name: "Skip" }).click()
       await expect(opening).toHaveCount(0)
-      await expect(sheet.getByRole("heading", { name: "Korvia Owl" })).toBeFocused()
+      await expect(sheet.getByRole("heading", { name: "Theron Owl" })).toBeFocused()
       const proof = sheet.locator(".proof summary")
       await proof.focus()
       await page.keyboard.press("Enter")
@@ -1822,36 +2108,22 @@ if (designReview) {
         .filter({ hasText: /^Receipt$/ })
         .locator("+ dd a")
       const receiptURL = await receipt.getAttribute("href")
-      expect(receiptURL).toContain(recordedDraw.receipt)
+      expect(receiptURL).toContain(ticket)
       await sheet.getByRole("button", { name: "Close" }).click()
       await expectIdlePack(page)
       await page.reload()
       await expectIdlePack(page)
-      const menu = page.locator("#menu-toggle")
-      if (await menu.isVisible()) await menu.click()
       await page.locator("#main-navigation").getByRole("link", { name: "Market" }).click()
       await expect(page).toHaveURL(/\/market(?:\?|$)/)
       await page.locator("header .brand").click()
       await expectIdlePack(page)
-      if (await menu.isVisible()) await menu.click()
-      await page.locator("#main-navigation").getByRole("link", { name: "Profile" }).click()
-      await page.getByText("Pulls", { exact: true }).click()
-      const pulls = page.locator("#p-pulls .rows li")
-      await expect(pulls).toHaveCount(1)
-      await pulls.getByRole("button", { name: "Korvia Owl" }).click()
-      await sheet.locator(".proof summary").click()
-      await expect(receipt).toBeVisible()
-      await expect(receipt).toHaveAttribute("href", receiptURL!)
       await visit("result")
-      await expect(sheet.locator(".proof")).not.toContainText(
-        /Waiting for the index|before →.*… now/,
-      )
       await sheet.getByRole("button", { name: "Draw again", exact: true }).click()
       await expect(page.getByRole("dialog", { name: "Simulated wallet approval" })).toBeVisible()
       await expect(sheet).toHaveCount(1)
       await visit("long")
       await accountTrigger.click()
-      await expect(balance).toHaveText("Balance0.0915 SOL")
+      await expect(balance).toHaveText("0.0915 SOL")
       await page.keyboard.press("Escape")
       expect(foreignRequests).toEqual([])
     })

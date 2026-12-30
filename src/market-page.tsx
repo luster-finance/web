@@ -1,5 +1,12 @@
+import type { CSSProperties } from "react"
+
+import { ByRentReturn } from "./by-rent-return"
 import { CoinGrid } from "./coin-grid"
+import { DrawCost } from "./draw-cost"
+import { marketDepartureScript } from "./edition/market-departure-entry"
+import { drawPrice } from "./gacha/draw-price"
 import { poolOdds } from "./gacha/prizes"
+import { solAmount } from "./gacha/purchase-view"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 import { assets, PACK_NAME } from "./inventory/v3"
@@ -10,23 +17,29 @@ import { assets, PACK_NAME } from "./inventory/v3"
 const odds = poolOdds(assets.map((a) => a.serial))
 export function MarketPage({
   display,
-  ticket,
   first,
+  rentReturns,
 }: {
   display: Display
-  ticket: number | null
   first?: number
+  rentReturns: boolean
 }) {
   const { copy, attrs, price } = labels(display)
+  const lamports = drawPrice()
+  const amount = lamports === null ? "—" : solAmount(lamports)
   return (
     <div className="market">
+      {/* The result sheet copies this row. React cannot hydrate the content of a <template>. */}
+      <div hidden>
+        <DrawCost id="result-draw-cost-source" display={display} rentReturns={rentReturns} />
+      </div>
       <div className="market-grid">
         <section className="machine" aria-labelledby="machine-title">
           <div id="m-stage" className="stage">
             <img src="/gacha/pack.webp" alt="" width="800" height="1067" fetchPriority="high" />
-            {/* The opening screen shows the still pack only; the page brings its loop. */}
+            {/* The opening screen shows the still pack only; the page brings its loop, and its module starts it. */}
             {first === undefined && (
-              <video muted autoPlay loop playsInline preload="none" aria-hidden="true">
+              <video muted loop playsInline preload="none" aria-hidden="true">
                 <source
                   media="(prefers-reduced-motion: no-preference)"
                   src="/gacha/idle-loop-4x5.mp4"
@@ -39,18 +52,12 @@ export function MarketPage({
           <dl className="gacha-stats">
             <div>
               <dt>{copy("Per draw")}</dt>
-              <dd id="m-price" className="price-cut">
-                {ticket === null ? (
-                  copy("Free")
-                ) : (
-                  <>
-                    <span className="sr-only">
-                      {copy("Regular price")} {price(ticket)}, {copy("now")} {price(0)}
-                    </span>
-                    <s aria-hidden="true">{price(ticket)}</s>
-                    <b aria-hidden="true">{price(0)}</b>
-                  </>
-                )}
+              <dd
+                id="m-price"
+                className="sol-price"
+                style={{ "--characters": amount.length } as CSSProperties}
+              >
+                <b>{amount}</b> {lamports !== null && <small>SOL</small>}
               </dd>
             </div>
             <div>
@@ -68,11 +75,37 @@ export function MarketPage({
             </div>
           </dl>
           <div id="m-action" className="action">
+            <dl className="network-cost">
+              <dt>
+                <ByRentReturn
+                  rentReturns={rentReturns}
+                  returned={
+                    <>
+                      {copy("purchase.networkCosts")}
+                      <span className="rent-return-detail">
+                        {copy("purchase.rentReturnedLater")}
+                      </span>
+                    </>
+                  }
+                  kept={copy("+ Network costs (non-refundable)")}
+                />
+              </dt>
+              <dd>
+                <span className="sk" aria-hidden="true">
+                  {copy("≈0.003 SOL")}
+                </span>
+              </dd>
+            </dl>
             {/* The settled button, which draws nothing until the page's module takes over. */}
-            <button type="button" className="btn btn-primary btn-draw" aria-disabled="true">
+            <button
+              type="button"
+              className="btn btn-primary btn-draw"
+              data-look="draw"
+              aria-disabled="true"
+            >
               {copy("Draw now")}
             </button>
-            <div className="status" />
+            <p className="sr-only" role="status" />
           </div>
           <details className="odds">
             <summary {...attrs({ "aria-label": "Drop rates" })}>
@@ -112,6 +145,9 @@ export function MarketPage({
           <p id="m-fresh" className="machine-foot" role="status" />
         </section>
         <section className="pool" aria-labelledby="pool-title">
+          {first === undefined && (
+            <script dangerouslySetInnerHTML={{ __html: marketDepartureScript }} />
+          )}
           <h2 className="sr-only" id="pool-title">
             {copy("Prize pool")}
           </h2>
@@ -130,13 +166,21 @@ export function MarketPage({
   )
 }
 
-export function DrawBar({ display }: { display: Display }) {
+export function DrawBar({ display, rentReturns }: { display: Display; rentReturns: boolean }) {
   const { copy } = labels(display)
   return (
     <div className="draw-bar" id="draw-bar" hidden>
-      <img src="/gacha/pack.webp" width="40" height="54" alt="" />
-      <b>{PACK_NAME}</b>
-      <button type="button" className="btn btn-primary" disabled>
+      <DrawCost id="bar-draw-cost" display={display} rentReturns={rentReturns} />
+      <img src="/gacha/pack.webp" width="36" height="48" alt="" />
+      {/* The button fills the bar, so its longest label keeps one line. */}
+      <b className="sr-only">{PACK_NAME}</b>
+      <button
+        type="button"
+        className="btn btn-primary"
+        data-look="draw"
+        aria-disabled="true"
+        aria-describedby="bar-draw-cost"
+      >
         {copy("Draw now")}
       </button>
     </div>

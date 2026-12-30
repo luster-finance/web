@@ -1,6 +1,6 @@
 import type { Wallet, WalletAccount, WalletWithFeatures } from "@wallet-standard/base"
 
-import type { Cluster } from "./catalog"
+import type { Cluster } from "./clusters"
 export type { WalletAccount }
 export type Chain = `solana:${Cluster}`
 export type SigningWallet = WalletWithFeatures<{
@@ -28,10 +28,3 @@ export function supported(wallet: Wallet, chain: Chain): wallet is SigningWallet
     typeof sign.signTransaction === "function"
   )
 }
-
-export interface Notice {
-  text: string
-  tone?: string
-  kind?: string | null
-}
-export type Sent = { sig: string; lastValidBlockHeight: number }

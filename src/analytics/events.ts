@@ -28,6 +28,18 @@ export function validId(id: unknown): id is string {
   return typeof id === "string" && /^G-[A-Z0-9]{10}$/.test(id) && id.length === 12
 }
 
+/** Only the production host measures. Local servers and previews share its settings. */
+export function measurement(
+  host: string | null,
+  env: { GA4_MEASUREMENT_ID?: unknown; GA4_FRAME_ORIGIN?: unknown },
+) {
+  return host === "testnet.luster.finance" &&
+    env.GA4_FRAME_ORIGIN === productionFrame &&
+    validId(env.GA4_MEASUREMENT_ID)
+    ? { id: env.GA4_MEASUREMENT_ID, frame: productionFrame }
+    : { id: "", frame: "" }
+}
+
 export function payload(name: string, raw: Record<string, unknown>): Record<string, string> | null {
   if (!Object.hasOwn(contract, name)) return null
   const clean: Record<string, string> = {}

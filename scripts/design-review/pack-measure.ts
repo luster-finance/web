@@ -37,14 +37,17 @@ function browserInfo() {
 }
 
 export function installPackMeasurement() {
-  const observer = new MutationObserver(() => {
+  const find = () => {
     const dialog = document.querySelector<HTMLDialogElement>("dialog.pack-opening")
     const hit = dialog?.querySelector<HTMLElement>(".hit")
     if (!dialog || !hit) return
     observer.disconnect()
     attach(dialog, hit)
-  })
+  }
+  const observer = new MutationObserver(find)
   observer.observe(document.body, { childList: true })
+  // The sample coin can arrive before this module has loaded.
+  find()
   window.addEventListener("pagehide", () => observer.disconnect(), { once: true })
 }
 

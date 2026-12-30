@@ -25,6 +25,7 @@ import type {
   ChainTransaction,
   IndexDb,
   IndexEnv,
+  IndexResult,
   Statement,
 } from "../worker/v3/types"
 import { testChain } from "./purchase-fixture"
@@ -1209,6 +1210,259 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
+  const malformedState: Record<string, (results: IndexResult[]) => unknown> = {
+    "absent batch": () => undefined,
+    "array-like batch": (results) => Object.assign({ length: results.length }, results),
+    "sparse state": (results) => {
+      Reflect.deleteProperty(results, 1)
+      return results
+    },
+    "sparse timestamp": (results) => {
+      Reflect.deleteProperty(results, results.length - 2)
+      return results
+    },
+    "missing acknowledgment": (results) => {
+      delete results[1].success
+      return results
+    },
+    "array-like rows": (results) => {
+      Object.assign(results[0], { results: { 0: { value: "999999" }, length: 1 } })
+      return results
+    },
+    "invalid old timestamp": (results) => {
+      Object.assign(results[0], { results: [{ value: "999998.5" }] })
+      return results
+    },
+    "coercible row value": (results) => {
+      Object.assign(results[0], { results: [{ value: { toString: () => "999999" } }] })
+      return results
+    },
+    "missing changes": (results) => {
+      delete results[results.length - 2].meta
+      return results
+    },
+    "invalid changes": (results) => {
+      Object.assign(results[results.length - 2], { meta: { changes: "1" } })
+      return results
+    },
+    "stale returned timestamp": (results) => {
+      Object.assign(results[results.length - 2], { results: [{ value: "999999" }] })
+      return results
+    },
+    "missing returned timestamp": (results) => {
+      delete results[results.length - 2].results
+      return results
+    },
+  }
+  test.each([
+    ...Object.keys(malformedState),
+    "history rollback",
+    "history retry",
+    "metadata failure",
+  ])("scheduled index write marker ignores %s", async (fault) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    if (fault === "history retry") {
+      chain.seed()
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = (calls) =>
+        calls[0][0] === "getTransaction" ? Promise.resolve([null]) : rpcBatch(calls)
+    }
+    const at = 1_000_000
+    sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(at - 1)])
+    const batch = db.batch.bind(db)
+    let wroteState = false
+    let failedHistory = false
+    db.batch = async (statements) => {
+      if (wroteState && fault === "history rollback" && !failedHistory) {
+        failedHistory = true
+        return batch([...statements, db.prepare("SELECT json('synthetic history failure')")])
+      }
+      const results = await batch(statements)
+      if (!wroteState && statements.length >= 100) {
+        wroteState = true
+        const corrupt = malformedState[fault]
+        if (corrupt) return corrupt(results) as IndexResult[]
+      }
+      return results
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const error = spyOn(console, "error").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const result = await indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          async fetchMetadata(uri) {
+            if (fault === "metadata failure") throw new Error("synthetic metadata failure")
+            return fetchMetadata(uri)
+          },
+          clock: () => at,
+          scheduled: { cron, publicTestnetCrons: [cron] },
+        },
+      )
+      expect(result).toMatchObject({ indexedSlot: chain.slot })
+      const status = await db
+        .prepare(
+          "SELECT key, value FROM v3_meta WHERE key IN ('indexed_at', 'last_error', 'history_error')",
+        )
+        .all()
+      expect(
+        Object.fromEntries<string | null>(status.results.map(({ key, value }) => [key, value])),
+      ).toEqual({
+        indexed_at: String(at),
+        last_error: null,
+        history_error: fault === "history rollback" ? "The index history could not update." : null,
+      })
+      if (fault === "history rollback") {
+        expect(result).toMatchObject({ historyError: expect.any(String) })
+        expect(
+          await db
+            .prepare(
+              "SELECT COUNT(*) AS n FROM v3_meta WHERE key = 'scan:pool' OR key = 'cursor:pool'",
+            )
+            .first(),
+        ).toMatchObject({ n: 0 })
+      }
+      if (fault === "metadata failure") {
+        expect(result).toMatchObject({ metadataLoaded: 0 })
+        expect(
+          await db
+            .prepare("SELECT metadata_error, metadata_retry_at FROM v3_assets WHERE serial = 1")
+            .first(),
+        ).toMatchObject({
+          metadata_error: "The asset metadata could not update.",
+          metadata_retry_at: at + 600_000,
+        })
+      }
+      if (fault === "history retry") {
+        expect(result).toMatchObject({ backlog: 1, historyError: null })
+        expect(await db.prepare("SELECT misses FROM v3_queue").first()).toMatchObject({ misses: 1 })
+      }
+      expect(info.mock.calls).toEqual([[{ rpcConfigCompatibility: "未評価" }]])
+    } finally {
+      info.mockRestore()
+      error.mockRestore()
+      sqlite.close()
+    }
+  })
+
+  test.each([
+    "advanced",
+    "unchanged",
+    "older",
+    "initial write",
+    "no-op",
+    "missing result",
+    "failed result",
+    "write exception",
+    "lease skip",
+    "lease loss",
+    "lease loss after write",
+    "lease loss at release",
+    "outside configured cron",
+  ] as const)("scheduled index write marker: %s", async (scenario) => {
+    const sqlite = indexed()
+    const db = d1FromSqlite(sqlite)
+    const chain = fakeChain()
+    const at = 1_000_000
+    const before = scenario === "unchanged" ? at : scenario === "older" ? at + 1 : at - 1
+    if (scenario !== "initial write")
+      sqlite.run("INSERT INTO v3_meta (key, value) VALUES ('indexed_at', ?)", [String(before)])
+    const stealLease = () =>
+      sqlite.run("INSERT OR REPLACE INTO v3_meta (key, value) VALUES ('lease', '999999999:other')")
+    if (scenario === "lease skip") stealLease()
+    if (scenario === "lease loss") {
+      const rpcBatch = chain.rpc.batch
+      chain.rpc.batch = async (calls) => {
+        stealLease()
+        return rpcBatch(calls)
+      }
+    }
+    if (scenario === "lease loss at release") {
+      const prepare = db.prepare.bind(db)
+      db.prepare = (sql) => {
+        const statement = prepare(sql)
+        if (!sql.startsWith("UPDATE v3_meta SET value = '0:'")) return statement
+        return {
+          ...statement,
+          bind: (...values) => {
+            const bound = statement.bind(...values)
+            return {
+              ...bound,
+              run: async () => {
+                stealLease()
+                return bound.run()
+              },
+            }
+          },
+        }
+      }
+    }
+    if (scenario === "no-op" || scenario === "write exception") {
+      const raise = scenario === "no-op" ? "IGNORE" : "ABORT, 'synthetic write failure'"
+      sqlite.exec(`CREATE TRIGGER fixture_write BEFORE UPDATE ON v3_meta WHEN OLD.key = 'indexed_at'
+        BEGIN SELECT RAISE(${raise}); END`)
+    }
+    if (["missing result", "failed result", "lease loss after write"].includes(scenario)) {
+      const batch = db.batch.bind(db)
+      db.batch = async (statements) => {
+        const results = await batch(statements)
+        // The main index batch writes 100 assets before the timestamp update.
+        if (results.length < 100) return results
+        if (scenario === "lease loss after write") stealLease()
+        if (scenario === "missing result") results.splice(-2, 1)
+        if (scenario === "failed result")
+          results[results.length - 2] = { ...results.at(-2), success: false }
+        return results
+      }
+    }
+    const info = spyOn(console, "info").mockImplementation(() => {})
+    const cron = "* * * * *"
+    try {
+      const run = indexRun(
+        { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
+        {
+          rpc: chain.rpc,
+          fetchMetadata,
+          clock: () => at,
+          scheduled: {
+            cron,
+            publicTestnetCrons: scenario === "outside configured cron" ? [] : [cron],
+          },
+        },
+      )
+      if (
+        scenario === "write exception" ||
+        scenario === "lease loss" ||
+        scenario === "lease loss after write"
+      ) {
+        expect(await run.catch((error: unknown) => error)).toBeInstanceOf(Error)
+      } else if (scenario === "lease skip") {
+        expect(await run).toMatchObject({ skipped: true })
+      } else {
+        expect(await run).toMatchObject({ indexedSlot: chain.slot })
+      }
+      const preserved = ["no-op", "write exception", "lease skip", "lease loss"].includes(scenario)
+      expect(
+        await db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'").first(),
+      ).toMatchObject({ value: String(preserved ? before : at) })
+      const vote = [{ rpcConfigCompatibility: "未評価" }]
+      expect(info.mock.calls).toEqual(
+        scenario === "advanced"
+          ? [vote, [{ indexWriteCommitted: true }]]
+          : scenario === "outside configured cron"
+            ? []
+            : [vote],
+      )
+    } finally {
+      info.mockRestore()
+      sqlite.close()
+    }
+  })
+
   test("only the configured public testnet cron reports compatibility and keeps the RPC attempts", async () => {
     const sqlite = indexed()
     const database = { INDEX_DB: d1FromSqlite(sqlite), V3_PROGRAM_ID: config.programId }

@@ -45,14 +45,15 @@ function metadataFetcher(env: IndexEnv) {
   }
 }
 
-type IndexRunOptions = Partial<Parameters<typeof runIndex>[0]> & {
+type IndexRunOptions = Omit<Partial<Parameters<typeof runIndex>[0]>, "onIndexWriteCommitted"> & {
   scheduled?: { cron: string; publicTestnetCrons: readonly string[] }
 }
 
 export function indexRun(env: IndexEnv, { scheduled, ...options }: IndexRunOptions = {}) {
   if (!env.INDEX_DB) throw new Error("INDEX_DB is not bound")
   const config = v3Config(env)
-  if (scheduled?.publicTestnetCrons.includes(scheduled.cron))
+  const publicTestnetCron = scheduled?.publicTestnetCrons.includes(scheduled.cron)
+  if (publicTestnetCron)
     console.info({ rpcConfigCompatibility: rpcConfigCompatibility(config.rpc) })
   return runIndex({
     db: env.INDEX_DB,
@@ -60,6 +61,9 @@ export function indexRun(env: IndexEnv, { scheduled, ...options }: IndexRunOptio
     config,
     fetchMetadata: metadataFetcher(env),
     ...options,
+    onIndexWriteCommitted: publicTestnetCron
+      ? () => console.info({ indexWriteCommitted: true })
+      : undefined,
   })
 }
 

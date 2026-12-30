@@ -30,15 +30,20 @@ export interface IndexRow {
   metadata_retry_at: number
 }
 export type Binding = string | number | null
+export type IndexResult = {
+  success?: boolean
+  meta?: { changes?: number }
+  results?: IndexRow[]
+}
 export interface Statement {
   bind(...values: Binding[]): Statement
   first(): Promise<IndexRow | null>
   all(): Promise<{ results: IndexRow[] }>
-  run(): Promise<unknown>
+  run(): Promise<IndexResult>
 }
 export interface IndexDb {
   prepare(sql: string): Statement
-  batch(statements: Statement[]): Promise<{ results?: IndexRow[] }[]>
+  batch(statements: Statement[]): Promise<IndexResult[]>
 }
 export interface IndexEnv {
   INDEX_DB?: IndexDb

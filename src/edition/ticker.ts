@@ -23,6 +23,7 @@ export function ticker<Draw extends RecentDraw>(
   const draws = new WeakMap<Element, Draw>()
   let pulls: Draw[] = []
   let next = 0
+  let leadingSpace = 0
   let animation: Animation | null = null
   let fillFrame: number | undefined
   let hovered = false,
@@ -49,7 +50,7 @@ export function ticker<Draw extends RecentDraw>(
     if (!shown()) return
     const spacing = gap()
     const limit = view.clientWidth * 2 + 400
-    let left = 0
+    let left = leadingSpace
     const place = (li: HTMLElement, width: number) => {
       li.style.translate = `${left}px`
       left += width + spacing
@@ -85,7 +86,7 @@ export function ticker<Draw extends RecentDraw>(
     if (!animation || !shown()) return
     const time = Number(animation.currentTime ?? 0)
     const spacing = gap()
-    let shift = 0
+    let shift = leadingSpace
     const gone: Element[] = []
     for (const li of track.children as HTMLCollectionOf<HTMLElement>) {
       const width = li.getBoundingClientRect().width + spacing
@@ -98,6 +99,7 @@ export function ticker<Draw extends RecentDraw>(
       resize.unobserve(li)
       li.remove()
     }
+    leadingSpace = 0
     animation.currentTime = time - (shift / speed) * 1000
     fill()
   }
@@ -114,6 +116,7 @@ export function ticker<Draw extends RecentDraw>(
   const start = () => {
     track.replaceChildren()
     next = 0
+    leadingSpace = 0
     view.dataset.mode = "run"
     fill()
     animation = track.animate(
@@ -186,6 +189,7 @@ export function ticker<Draw extends RecentDraw>(
     if (!pulls.length) return note(empty)
     if (still.matches) {
       if (same && view.dataset.mode === "still") return
+      if (canShow && view.dataset.mode === "still") return updateStill()
       stop()
       track.replaceChildren(...pulls.map(item))
       view.dataset.mode = "still"
@@ -199,6 +203,30 @@ export function ticker<Draw extends RecentDraw>(
     pulls = []
     stop()
     track.replaceChildren()
+  }
+  function updateStill() {
+    const existing = new Map(
+      Array.from(track.children as HTMLCollectionOf<HTMLElement>, (card) => [
+        card.dataset.signature,
+        card,
+      ]),
+    )
+    const cards = pulls.map((draw) => {
+      const card = existing.get(draw.signature)
+      existing.delete(draw.signature)
+      return card ?? item(draw)
+    })
+    for (const card of existing.values()) card.remove()
+    // Move the other cards around the focused one. Reinserting the focused card would blur it.
+    let before: HTMLElement | null = null
+    for (const card of cards.reverse()) {
+      if (
+        !card.contains(document.activeElement) &&
+        (card.parentNode !== track || card.nextSibling !== before)
+      )
+        track.insertBefore(card, before)
+      before = card
+    }
   }
   function restrict(canShow: (draw: Draw) => boolean) {
     const cards = Array.from(track.children as HTMLCollectionOf<HTMLElement>)
@@ -221,7 +249,13 @@ export function ticker<Draw extends RecentDraw>(
     fill()
     if (anchor) {
       const shift = parseFloat(anchor.style.translate) - before
-      animation.currentTime = Math.max(0, Number(animation.currentTime) + (shift / speed) * 1000)
+      const time = Number(animation.currentTime) + (shift / speed) * 1000
+      // If removing cards would move the anchor before time zero, leave that space until it scrolls away.
+      if (time < 0) {
+        leadingSpace -= (time / 1000) * speed
+        fill()
+      }
+      animation.currentTime = Math.max(0, time)
     }
   }
   /** A message in place of the row. A failed refresh keeps the pulls already shown. */

@@ -28,22 +28,22 @@ export function recentDraws(
   events: RecentEvent[],
   shown: RecentSettlement[],
   unseen: UnseenPurchase[],
-): RecentSettlement[] {
+) {
   const hidden = new Set(unseen.map(({ result }) => result))
   let before = Infinity
   for (const { request, result, slot } of unseen) {
     if (result) continue
     before = Math.min(before, slot ?? requestSlot(events, request) ?? -Infinity)
   }
-  const safe = ({ signature, slot }: { signature: string; slot: number }) =>
+  const canShow = ({ signature, slot }: { signature: string; slot: number }) =>
     !hidden.has(signature) && (before === Infinity || (Number.isSafeInteger(slot) && slot < before))
   const visible = events
-    .filter((event) => isSettlement(event) && safe(event))
+    .filter((event) => isSettlement(event) && canShow(event))
     .map((event) => ({ ...drawOf(event), slot: event.slot }))
   // Keep proven earlier pulls even when they have moved off the index page.
   if (before !== Infinity)
     for (const draw of shown)
-      if (safe(draw) && !visible.some(({ signature }) => signature === draw.signature))
+      if (canShow(draw) && !visible.some(({ signature }) => signature === draw.signature))
         visible.push(draw)
-  return visible.slice(0, 8)
+  return { visible: visible.slice(0, 8), canShow }
 }

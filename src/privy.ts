@@ -36,13 +36,14 @@ let closeLogoutFailure: (() => void) | undefined
 let loading: Promise<typeof import("./privy-provider")> | undefined
 let authRevision = 0
 let loginWallet: { user: string; address: string } | null = null
-let restorationTimedOut = false
+let restorationUnresolved = true
 const STARTUP_MS = 12_000
 // Coming back from Google, startup also finishes the sign-in. Stopping it there can keep a new buyer's session
 // without a wallet, because Privy creates the wallet only in the sign-in it was stopped in.
 const OAUTH_RETURN_MS = 60_000
 function provider() {
   if (!loading) {
+    restorationUnresolved = true
     publish({ ready: false })
     const startup = new AbortController()
     const startupLimit = new URLSearchParams(location.search).has("privy_oauth_code")
@@ -64,7 +65,6 @@ function provider() {
     loading = Promise.race([sdk, timeout])
       .catch((error) => {
         loading = undefined
-        if (startup.signal.aborted) restorationTimedOut = true
         publish({ ready: true })
         throw error
       })
@@ -74,8 +74,8 @@ function provider() {
 }
 
 export const session = () => state
-// A startup timeout restores the account controls before the provider has identified the session.
-export const sessionRestorationTimedOut = () => restorationTimedOut
+// Account controls also become ready after a startup failure, without a session decision.
+export const sessionRestorationUnresolved = () => restorationUnresolved
 export function onSession(listener: (s: Session) => void) {
   listeners.add(listener)
   listener(state)
@@ -217,6 +217,7 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
     if (next.authenticated && next.user && next.user.id !== state.user?.id && state.ready) {
       connecting?.abort()
       snapshot = undefined
+      restorationUnresolved = true
       publish({ ready: false, authenticated: false, user: null, wallet: noWallet })
     }
     return
@@ -225,7 +226,7 @@ export function publishProviderSession(next: ProviderSession, linked: LinkedWall
     connecting?.abort()
     if (!next.authenticated && state.user?.id) forgetWallet(state.user.id)
   }
-  restorationTimedOut = false
+  restorationUnresolved = false
   snapshot = { identity: next, linked }
   publishWallet()
 }
@@ -439,6 +440,7 @@ export const signOut = async () => {
           forgetWallet(user)
           if (loggedOutUser !== undefined && (state.user?.id ?? null) === loggedOutUser) {
             snapshot = undefined
+            restorationUnresolved = false
             publish({
               ready: true,
               authenticated: false,
@@ -564,5 +566,8 @@ export function mountPrivy(rpcUrl: string) {
       return
     }
   }
-  if (!loading) publish({ ready: true })
+  if (!loading) {
+    restorationUnresolved = false
+    publish({ ready: true })
+  }
 }

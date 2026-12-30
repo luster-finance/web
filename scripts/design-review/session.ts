@@ -23,6 +23,7 @@ let failLogout = false
 let lateLogin = false
 let reviewBalance = 0
 export const session = () => current
+export const sessionRestorationUnresolved = () => false
 function connected(active: boolean, account: typeof wallet | null = wallet) {
   current = {
     ...current,

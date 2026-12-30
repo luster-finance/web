@@ -57,7 +57,7 @@ let beforeSignature: (() => void) | undefined
 
 await mock.module("../../src/privy", () => ({
   session: () => session,
-  sessionRestorationTimedOut: () => false,
+  sessionRestorationUnresolved: () => false,
   onSession(fn: (session: Session) => void) {
     listeners.add(fn)
     fn(session)

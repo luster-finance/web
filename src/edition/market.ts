@@ -19,7 +19,7 @@ import {
   onSession,
   reconnectWallet,
   session,
-  sessionRestorationTimedOut,
+  sessionRestorationUnresolved,
   signIn,
   type LoginAccount,
 } from "../privy.ts"
@@ -198,7 +198,7 @@ export default function market(signal: AbortSignal) {
     })
   }
 
-  const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
+  const pulls = ticker<RecentSettlement>(recentBox, (draw) => pullItem(draw, showCoin), signal)
   const paintGrid = bindCoinGrid(false, signal, () => {
     // The loop is larger than the rest of the page. Downloading beside the details, it holds them back.
     const loop = machinePack.querySelector("video")
@@ -235,9 +235,9 @@ export default function market(signal: AbortSignal) {
   let recentRequest: { signature: string; slot: number } | undefined
   let recentDelivery: SavedPurchase | undefined
   let shownTicket: string | undefined
-  let stopHoldingForSession = false
+  let showRestorationNotice = false
   const recentSessionTimeout = setTimeout(() => {
-    stopHoldingForSession = true
+    showRestorationNotice = true
     paintRecent()
   }, 12_000)
   const offRecentSession = onSession(paintRecent)
@@ -332,7 +332,13 @@ export default function market(signal: AbortSignal) {
   }
 
   function unseenRecent(owner: ReturnType<typeof walletScope>, items: Events["items"]) {
-    const saved = owner ? savedPurchases(owner.address) : undefined
+    if (!owner) return
+    let saved: ReturnType<typeof savedPurchases>
+    try {
+      saved = savedPurchases(owner.address)
+    } catch {
+      return
+    }
     const open = saved?.open
     if (!open || (owner === recentWallet && open.ticket === shownTicket)) return
     const result = (
@@ -361,28 +367,23 @@ export default function market(signal: AbortSignal) {
       shownRecent = []
       pulls.clear()
     }
-    const startupTimedOut = sessionRestorationTimedOut()
-    if (!session().ready || startupTimedOut) {
-      if (!stopHoldingForSession && !startupTimedOut) return
-      if (hasUnopenedPurchases(localStorage, clusters.devnet.programId)) {
-        if (shownRecent.length) {
-          shownRecent = []
-          pulls.clear()
-        }
-        pulls.note(recentUnavailable)
-        return
+    if (sessionRestorationUnresolved() && hasUnopenedPurchases(clusters.devnet.programId)) {
+      if (shownRecent.length) {
+        shownRecent = []
+        pulls.clear()
       }
+      if (showRestorationNotice || session().ready) pulls.note(recentUnavailable)
+      return
     }
     if (!recentEvents) {
       if (recentFailed) pulls.note(recentUnavailable)
       return
     }
     const unseen = unseenRecent(owner, recentEvents)
-    const visible = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
-    if (unseen) pulls.restrict(visible)
+    const { visible, canShow } = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
     shownRecent = visible
     const withheld = unseen && (!unseen.result || recentEvents.some(isSettlement))
-    pulls.show(visible, withheld ? recentUnavailable : undefined)
+    pulls.show(visible, withheld ? recentUnavailable : undefined, unseen ? canShow : undefined)
   }
 
   // --- The purchase belongs to the current buyer and wallet.

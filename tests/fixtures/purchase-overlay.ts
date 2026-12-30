@@ -255,7 +255,7 @@ function opening(
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
   session,
-  sessionRestorationTimedOut: () => false,
+  sessionRestorationUnresolved: () => false,
   async signIn(afterLogin: (account: LoginAccount) => void) {
     await signingIn.promise
     afterLogin({ user: buyerId, address: wallet.account?.address ?? null })

@@ -87,6 +87,11 @@ const messages = {
   "Back to draw": ["抽選に戻る", "返回抽取", "뽑기로 돌아가기"],
   "Back to page": ["元の画面に戻る", "返回原页面", "이전 화면으로 돌아가기"],
   "Check balance": ["残高を確認", "查询余额", "잔액 확인"],
+  "Confirm your Solana Devnet wallet to see the recipient.": [
+    "受取先を表示するには、Solana Devnetのウォレットを確認してください。",
+    "请确认您的 Solana Devnet 钱包以查看接收地址。",
+    "받는 주소를 보려면 Solana Devnet 지갑을 확인하세요.",
+  ],
   "Checking balance…": ["残高を確認中…", "正在查询余额…", "잔액 확인 중…"],
   "You need {1} more to draw.": ["抽選まであと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
   "For your draw": ["抽選用SOL", "抽取所需的 SOL", "뽑기용 SOL"],
@@ -302,6 +307,7 @@ const messages = {
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
   "Not open now": ["準備中", "准备中", "준비 중"],
   "Check again": ["もう一度確認", "再次确认", "다시 확인"],
+  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
   "You weren’t charged for the draw": [
     "代金はかかっていません",
     "未扣除抽取费用",

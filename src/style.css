@@ -346,6 +346,7 @@ dialog.sheet .copy-button:not(.btn):hover { background: var(--surface) }
 .tile { display: grid; align-content: start; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--neutral); min-width: 0 }
 .tile dt { font-size: 12px; line-height: 16px }
 .tile dd { font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.holder-unavailable:lang(ja) { word-break: keep-all }
 .prize-value { font-size: 13px; color: var(--secondary) }
 /* A narrow screen breaks the line after the dot, never inside a phrase. */
 .prize-value > span { white-space: nowrap }
@@ -837,6 +838,9 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .pool .prize-left {line-height:16px}
 .machine-foot {height:auto;min-height:24px}
 .machine-foot:empty {display:none}
+/* Leave space below the odds so touch adjustment picks Retry at the top edge. */
+#m-fresh .link-button {position:relative}
+#m-fresh .link-button::after {content:"";position:absolute;inset:-4px 0 auto auto;width:max(100%,44px);height:44px}
 .machine .action {position:relative}
 /* The cost and button keep their sizes while the purchase state changes. */
 /* A long price shrinks to its column on one line. Geist Mono is 0.6em wide per character. */

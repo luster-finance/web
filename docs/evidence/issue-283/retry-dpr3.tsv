@@ -1,0 +1,145 @@
+version	engine	width	input	point	tap_x	tap_y	direct_hit	pointerdown	touchstart	trusted_click	pool_reads	odds_open	scroll_y
+Before	chromium	360	Tap	pm-top-left	286	566	BUTTON	Odds	Odds	Odds	0	True	0
+Before	chromium	360	Tap	pm-plus-2	286	568	BUTTON	Retry	Retry	Retry	1	False	0
+Before	chromium	360	Tap	tech-old-edge	286	566.000125	BUTTON	Odds	Odds	Odds	0	True	0
+Before	chromium	360	Tap	center	307	587	BUTTON	Retry	Retry	Retry	1	False	0
+Before	chromium	360	Adjacent tap	odds	180	540.257812		Odds	Odds	Odds	0	True	0
+Before	chromium	360	Adjacent tap	odds-close	180	540.257812		Odds	Odds	Odds,Odds	0	False	0
+Before	chromium	360	Adjacent tap	odds-near-retry	328	562.953125		Odds	Odds	Odds	0	True	0
+Before	chromium	360	Adjacent tap	odds-near-retry-close	328	562.953125		Odds	Odds	Odds,Odds	0	False	0
+Before	chromium	360	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+Before	chromium	360	Adjacent tap	filter	106.390625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+Before	chromium	360	Keyboard	Enter						Retry	1	False	0
+Before	chromium	360	Keyboard	Space						Retry	1	False	0
+Before	chromium	390	Tap	pm-top-left	316	566	BUTTON	Odds	Odds	Odds	0	True	0
+Before	chromium	390	Tap	pm-plus-2	316	568	BUTTON	Retry	Retry	Retry	1	False	0
+Before	chromium	390	Tap	tech-old-edge	316	566.000125	BUTTON	Odds	Odds	Odds	0	True	0
+Before	chromium	390	Tap	center	337	587	BUTTON	Retry	Retry	Retry	1	False	0
+Before	chromium	390	Adjacent tap	odds	195	540.257812		Odds	Odds	Odds	0	True	0
+Before	chromium	390	Adjacent tap	odds-close	195	540.257812		Odds	Odds	Odds,Odds	0	False	0
+Before	chromium	390	Adjacent tap	odds-near-retry	358	562.953125		Odds	Odds	Odds	0	True	0
+Before	chromium	390	Adjacent tap	odds-near-retry-close	358	562.953125		Odds	Odds	Odds,Odds	0	False	0
+Before	chromium	390	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+Before	chromium	390	Adjacent tap	filter	106.390625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+Before	chromium	390	Keyboard	Enter						Retry	1	False	0
+Before	chromium	390	Keyboard	Space						Retry	1	False	0
+Before	webkit	360	Tap	pm-top-left	286	566	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	360	Tap	pm-plus-2	286	568	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	360	Tap	tech-old-edge	286	566.000125	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	360	Tap	center	307	587	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	360	Adjacent tap	odds	180	540.257812		Odds	Odds	Odds	0	True	0
+Before	webkit	360	Adjacent tap	odds-close	180	540.257812		Odds	Odds	Odds,Odds	0	False	0
+Before	webkit	360	Adjacent tap	odds-near-retry	328	562.953125		Odds	Odds	Odds	0	True	0
+Before	webkit	360	Adjacent tap	odds-near-retry-close	328	562.953125		Odds	Odds	Odds,Odds	0	False	0
+Before	webkit	360	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+Before	webkit	360	Adjacent tap	filter	103.625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+Before	webkit	360	Keyboard	Enter						Retry	1	False	0
+Before	webkit	360	Keyboard	Space						Retry	1	False	0
+Before	webkit	390	Tap	pm-top-left	316	566	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	390	Tap	pm-plus-2	316	568	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	390	Tap	tech-old-edge	316	566.000125	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	390	Tap	center	337	587	BUTTON	Retry	Retry	Retry	1	False	0
+Before	webkit	390	Adjacent tap	odds	195	540.257812		Odds	Odds	Odds	0	True	0
+Before	webkit	390	Adjacent tap	odds-close	195	540.257812		Odds	Odds	Odds,Odds	0	False	0
+Before	webkit	390	Adjacent tap	odds-near-retry	358	562.953125		Odds	Odds	Odds	0	True	0
+Before	webkit	390	Adjacent tap	odds-near-retry-close	358	562.953125		Odds	Odds	Odds,Odds	0	False	0
+Before	webkit	390	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+Before	webkit	390	Adjacent tap	filter	103.625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+Before	webkit	390	Keyboard	Enter						Retry	1	False	0
+Before	webkit	390	Keyboard	Space						Retry	1	False	0
+After	chromium	360	Tap	pm-top-left	286	566		Odds	Odds	Odds	0	True	0
+After	chromium	360	Tap	pm-plus-2	286	568		Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	tech-old-edge	286	566.000125		Odds	Odds	Odds	0	True	0
+After	chromium	360	Tap	near-top-edge	286	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	near-top-right	328	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	near-bottom-right	328	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	near-bottom-left	286	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	top-left	286	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	top	307	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	top-right	328	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	left	286	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	center	307	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	right	328	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	bottom-left	286	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	bottom	307	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Tap	bottom-right	328	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	360	Adjacent tap	odds	180	540.257812		Odds	Odds	Odds	0	True	0
+After	chromium	360	Adjacent tap	odds-close	180	540.257812		Odds	Odds	Odds,Odds	0	False	0
+After	chromium	360	Adjacent tap	odds-near-retry	328	562.953125		Odds	Odds	Odds	0	True	0
+After	chromium	360	Adjacent tap	odds-near-retry-close	328	562.953125		Odds	Odds	Odds,Odds	0	False	0
+After	chromium	360	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+After	chromium	360	Adjacent tap	filter	106.390625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+After	chromium	360	Keyboard	Enter						Retry	1	False	0
+After	chromium	360	Keyboard	Space						Retry	1	False	0
+After	chromium	390	Tap	pm-top-left	316	566		Odds	Odds	Odds	0	True	0
+After	chromium	390	Tap	pm-plus-2	316	568		Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	tech-old-edge	316	566.000125		Odds	Odds	Odds	0	True	0
+After	chromium	390	Tap	near-top-edge	316	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	near-top-right	358	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	near-bottom-right	358	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	near-bottom-left	316	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	top-left	316	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	top	337	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	top-right	358	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	left	316	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	center	337	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	right	358	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	bottom-left	316	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	bottom	337	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Tap	bottom-right	358	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	chromium	390	Adjacent tap	odds	195	540.257812		Odds	Odds	Odds	0	True	0
+After	chromium	390	Adjacent tap	odds-close	195	540.257812		Odds	Odds	Odds,Odds	0	False	0
+After	chromium	390	Adjacent tap	odds-near-retry	358	562.953125		Odds	Odds	Odds	0	True	0
+After	chromium	390	Adjacent tap	odds-near-retry-close	358	562.953125		Odds	Odds	Odds,Odds	0	False	0
+After	chromium	390	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+After	chromium	390	Adjacent tap	filter	106.390625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+After	chromium	390	Keyboard	Enter						Retry	1	False	0
+After	chromium	390	Keyboard	Space						Retry	1	False	0
+After	webkit	360	Tap	pm-top-left	286	566		SECTION	SECTION	Odds	0	True	0
+After	webkit	360	Tap	pm-plus-2	286	568		SECTION	SECTION	Odds	0	True	0
+After	webkit	360	Tap	tech-old-edge	286	566.000125		SECTION	SECTION	Odds	0	True	0
+After	webkit	360	Tap	near-top-edge	286	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	near-top-right	328	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	near-bottom-right	328	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	near-bottom-left	286	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	top-left	286	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	top	307	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	top-right	328	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	left	286	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	center	307	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	right	328	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	bottom-left	286	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	bottom	307	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Tap	bottom-right	328	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	360	Adjacent tap	odds	180	540.257812		Odds	Odds	Odds	0	True	0
+After	webkit	360	Adjacent tap	odds-close	180	540.257812		Odds	Odds	Odds,Odds	0	False	0
+After	webkit	360	Adjacent tap	odds-near-retry	328	562.953125		Odds	Odds	Odds	0	True	0
+After	webkit	360	Adjacent tap	odds-near-retry-close	328	562.953125		Odds	Odds	Odds,Odds	0	False	0
+After	webkit	360	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+After	webkit	360	Adjacent tap	filter	103.625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+After	webkit	360	Keyboard	Enter						Retry	1	False	0
+After	webkit	360	Keyboard	Space						Retry	1	False	0
+After	webkit	390	Tap	pm-top-left	316	566		SECTION	SECTION	Odds	0	True	0
+After	webkit	390	Tap	pm-plus-2	316	568		SECTION	SECTION	Odds	0	True	0
+After	webkit	390	Tap	tech-old-edge	316	566.000125		SECTION	SECTION	Odds	0	True	0
+After	webkit	390	Tap	near-top-edge	316	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	near-top-right	358	570.000125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	near-bottom-right	358	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	near-bottom-left	316	613.903125	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	top-left	316	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	top	337	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	top-right	358	570	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	left	316	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	center	337	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	right	358	592	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	bottom-left	316	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	bottom	337	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Tap	bottom-right	358	613	BUTTON	Retry	Retry	Retry	1	False	0
+After	webkit	390	Adjacent tap	odds	195	540.257812		Odds	Odds	Odds	0	True	0
+After	webkit	390	Adjacent tap	odds-close	195	540.257812		Odds	Odds	Odds,Odds	0	False	0
+After	webkit	390	Adjacent tap	odds-near-retry	358	562.953125		Odds	Odds	Odds	0	True	0
+After	webkit	390	Adjacent tap	odds-near-retry-close	358	562.953125		Odds	Odds	Odds,Odds	0	False	0
+After	webkit	390	Adjacent tap	error	109	583.953125		SPAN	SPAN	SPAN	0	False	0
+After	webkit	390	Adjacent tap	filter	103.625	718.953125		BUTTON	BUTTON	BUTTON	0	False	0
+After	webkit	390	Keyboard	Enter						Retry	1	False	0
+After	webkit	390	Keyboard	Space						Retry	1	False	0

@@ -1122,6 +1122,77 @@ test("Market shows the actual pool odds on available coins", async ({ page }) =>
   await expect(page.locator(".prizes")).not.toContainText("1/3")
 })
 
+test.describe("Gacha retry on touch screens", () => {
+  test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 3 })
+
+  for (const width of [360, 390]) {
+    test(`tapping the Retry hit area re-reads the pool once at ${width}px`, async ({
+      page,
+      baseURL,
+    }) => {
+      await page.setViewportSize({ width, height: 844 })
+      const pool = new URL("/api/v3/inventory?page=1&limit=1&status=all", baseURL)
+      let reads = 0
+      await page.route(pool.href, (route) => {
+        if (route.request().method() !== "GET") return route.continue()
+        reads++
+        return route.fulfill({ status: 503, json: { error: "Unavailable" } })
+      })
+
+      try {
+        for (const edge of ["top-left", "bottom-right"]) {
+          await test.step(edge, async () => {
+            await page.goto("/?lang=ja")
+            const retry = page.getByRole("button", { name: "再試行", exact: true })
+            await expect(retry).toBeVisible()
+            const scrollY = await page.evaluate(async () => {
+              await document.fonts.ready
+              return window.scrollY
+            })
+            expect(scrollY).toBe(0)
+            const odds = page.locator(".odds")
+            await expect(odds).toHaveJSProperty("open", false)
+            const box = (await retry.boundingBox())!
+            const right = box.x + box.width
+            const point =
+              edge === "top-left"
+                ? { x: right - 43, y: Math.ceil(box.y - 4) }
+                : { x: right - 1, y: box.y + 39.5 }
+            const directHit = await retry.evaluate(
+              (button, { x, y }) => document.elementFromPoint(x, y) === button,
+              point,
+            )
+            await page.evaluate(() => {
+              document.addEventListener(
+                "click",
+                (event) => {
+                  const target =
+                    event.target instanceof Element ? event.target.closest("button,summary") : null
+                  if (event.isTrusted && target?.matches("#m-fresh button")) {
+                    document.documentElement.dataset.retryTap = "true"
+                  }
+                },
+                { capture: true, once: true },
+              )
+            })
+
+            const readsBeforeTap = reads
+            await page.touchscreen.tap(point.x, point.y)
+            expect(directHit).toBe(true)
+            await expect(page.locator("html")).toHaveAttribute("data-retry-tap", "true", {
+              timeout: 3000,
+            })
+            await expect.poll(() => reads - readsBeforeTap).toBe(1)
+            await expect(odds).toHaveJSProperty("open", false)
+          })
+        }
+      } finally {
+        await page.unroute(pool.href)
+      }
+    })
+  }
+})
+
 test("changing Market to English keeps the draw in English", async ({ page }) => {
   await answerRent(page)
   let allowScripts!: () => void

@@ -690,10 +690,13 @@ for (const [width, height] of [
 
     const measure = () =>
       button.evaluate((draw) => {
+        const root = document.documentElement
         const { x, y, width, height } = draw.getBoundingClientRect()
         return {
-          viewportWidth: document.documentElement.clientWidth,
-          documentWidth: document.documentElement.scrollWidth,
+          innerWidth,
+          clientWidth: root.clientWidth,
+          layoutWidth: root.offsetWidth,
+          scrollWidth: root.scrollWidth,
           scrollX,
           draw: { x, y, width, height },
         }
@@ -707,7 +710,9 @@ for (const [width, height] of [
     const record = async (phase: string) => {
       const geometry = await measure()
       samples.push({ phase, ...geometry })
-      expect.soft(geometry.documentWidth, phase).toEqual(geometry.viewportWidth)
+      // Compare against the root's laid-out width. Chromium's viewport clientWidth can
+      // include the gutter reserved by scrollbar-gutter: stable.
+      expect.soft(geometry.scrollWidth, phase).toEqual(geometry.layoutWidth)
       expect.soft(geometry.scrollX, phase).toBe(0)
       expect.soft(geometry.draw, phase).toEqual(before.draw)
     }

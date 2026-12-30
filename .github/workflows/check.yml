@@ -176,7 +176,7 @@ jobs:
             browsers: chromium webkit
             tests: |
               bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
-              bunx playwright test pack-recent.spec.ts --project=desktop-chromium --grep "wallet restoration"
+              bunx playwright test pack-recent.spec.ts --project=desktop-chromium --grep "wallet restoration|new public pulls preserve the ticker"
           - name: external wallet reload
             server: wallet-reload
             browsers: chromium webkit

@@ -367,12 +367,16 @@ export default function market(signal: AbortSignal) {
       shownRecent = []
       pulls.clear()
     }
-    if (sessionRestorationUnresolved() && hasUnopenedPurchases(clusters.devnet.programId)) {
+    const { ready, authenticated } = session()
+    if (
+      (sessionRestorationUnresolved() || (authenticated && !owner)) &&
+      hasUnopenedPurchases(clusters.devnet.programId)
+    ) {
       if (shownRecent.length) {
         shownRecent = []
         pulls.clear()
       }
-      if (showRestorationNotice || session().ready) pulls.note(recentUnavailable)
+      if (showRestorationNotice || ready) pulls.note(recentUnavailable)
       return
     }
     if (!recentEvents) {

@@ -346,6 +346,95 @@ for (const failure of ["startup timeout", "SDK chunk unavailable"] as const) {
   }
 }
 
+for (const timing of ["initial address wait", "same account loses its address"] as const) {
+  for (const unopened of [true, false]) {
+    test(`wallet restoration during ${timing} (${unopened ? "unopened" : "no unopened"} purchase)`, async ({
+      page,
+    }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+      const open = await chain.startLegacy(price)
+      const address = chain.wallet.publicKey.toBase58()
+      const won = await chain.settle()
+      const mine = pull(won.signature, chain.slot(), won.position)
+      const other = pull("other-before-request", chain.slot() - 2, 100)
+      await index(page, () => [mine, admitted(open.signature, chain.slot() - 1), other])
+      if (unopened) {
+        control.silent.add("getMultipleAccounts")
+        await savePurchases(page, address, [], [], open)
+      }
+      const buyer = { id: "pack-buyer", address }
+      const initial = timing === "initial address wait" ? { ...buyer, address: null } : buyer
+      await page.addInitScript((buyer) => {
+        localStorage.setItem("privy:draw-account-fixture", JSON.stringify(buyer))
+      }, initial)
+      const update = (next: { id: string; address: string | null } | null) =>
+        page.evaluate((next) => {
+          if (next) localStorage.setItem("privy:draw-account-fixture", JSON.stringify(next))
+          else localStorage.removeItem("privy:draw-account-fixture")
+          window.dispatchEvent(new Event("draw-account-test-changed"))
+        }, next)
+
+      await page.clock.install()
+      const read = page.waitForResponse("**/api/v3/events?**")
+      await page.goto("/?lang=en")
+      await read
+      const session = page.locator("html")
+      await expect(session).toHaveAttribute("data-session", "in")
+      if (timing === "same account loses its address") {
+        if (unopened) {
+          await waitOnPage(page)
+          control.silent.clear()
+          await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+          await page.clock.fastForward(46_000)
+          await page.clock.runFor(500)
+          await page.clock.fastForward(10_000)
+          await expect(see(page)).toBeVisible()
+          await expect(row(page, mine.signature)).toHaveCount(0)
+        } else {
+          await expect(row(page, mine.signature)).toHaveCount(1)
+        }
+        await update({ ...buyer, address: null })
+      }
+
+      const note = page.locator("#m-recent .pull-note")
+      await expect(session).toHaveAttribute("data-session", "in")
+      if (unopened) {
+        await expect(note).toHaveText("Recent pulls unavailable.", { timeout: 1500 })
+        await expect(row(page, mine.signature)).toHaveCount(0)
+        await expect(row(page, other.signature)).toHaveCount(0)
+      } else {
+        await expect(row(page, mine.signature)).toHaveCount(1)
+        await expect(row(page, other.signature)).toHaveCount(1)
+      }
+
+      await page.clock.fastForward(12_500)
+      await expect(row(page, mine.signature)).toHaveCount(unopened ? 0 : 1)
+      await update(buyer)
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await expect(row(page, other.signature)).toHaveCount(1)
+      await expect(row(page, mine.signature)).toHaveCount(unopened ? 0 : 1)
+
+      if (unopened && timing === "initial address wait") {
+        // A different signed-in visitor with no wallet cannot identify the record from the previous buyer.
+        await update({ id: "walletless-visitor", address: null })
+        await expect(session).toHaveAttribute("data-session", "in")
+        await expect(note).toHaveText("Recent pulls unavailable.")
+        await page.clock.fastForward(3_600_000)
+        await expect(note).toHaveText("Recent pulls unavailable.")
+        await update(null)
+        await expect(session).toHaveAttribute("data-session", "out")
+        await expect(row(page, mine.signature)).toHaveCount(1)
+        await expect(row(page, other.signature)).toHaveCount(1)
+      }
+
+      console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+      expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+    })
+  }
+}
+
 test("the public pulls show when storage is inaccessible and wallet restoration is slow", async ({
   page,
 }) => {

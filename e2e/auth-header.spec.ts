@@ -646,7 +646,8 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const avatar = trigger(page).locator(".account-avatar")
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
-  await expect(icon).toHaveCSS("width", "36px")
+  await expect(icon).toHaveCSS("width", "33px")
+  await expect(icon).toHaveCSS("height", "33px")
   const renderedGraphic = () =>
     avatar.evaluate((slot) => {
       const svg = slot.querySelector(":scope > div > svg")

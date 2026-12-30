@@ -706,6 +706,33 @@ test("signed out, Draw now opens Privy on the panel and on the phone's fixed bar
   await expect(page.locator("#privy-modal-content")).toBeVisible()
 })
 
+test("the sign-in modal uses the current language after closing and reopening", async ({
+  page,
+}) => {
+  await page.goto("/profile?lang=en")
+  const header = page.getByRole("banner")
+  const modal = page.locator("#privy-modal-content")
+  const openSignIn = async (label: string) => {
+    const entry = header.getByRole("button", { name: label, exact: true })
+    await expect(entry).toHaveJSProperty("innerText", label, { timeout: 5000 })
+    await entry.focus()
+    await expect(entry).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(modal.locator('input[type="email"]')).toBeVisible()
+  }
+  await openSignIn("Sign in")
+  await expect(modal.getByText("Sign in to Luster", { exact: true })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(modal).toBeHidden()
+
+  await openLanguageMenu(page)
+  await page.getByRole("menuitem", { name: "日本語", exact: true }).click()
+  await openSignIn("ログイン")
+  await expect(modal.getByText("Lusterにログイン", { exact: true })).toBeVisible()
+  await expect(modal.getByText("Devnetのデモです。テスト用のトークンのみ使えます。")).toBeVisible()
+  await expect(modal.getByRole("button", { name: "Google", exact: true })).toBeVisible()
+})
+
 // LUS-82: an inventory response that lands between pointer-down and pointer-up must not swallow the first press.
 test("signed out, an inventory response during a press keeps Draw now opening Privy", async ({
   page,

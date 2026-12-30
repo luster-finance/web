@@ -197,7 +197,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
           className: "btn btn-secondary sign-in",
           onclick: () => signIn().catch(() => {}),
         },
-        "SIGN IN",
+        "Sign in",
       )
       account.replaceChildren(button)
       if (restoreFocus) button.focus({ preventScroll: true })

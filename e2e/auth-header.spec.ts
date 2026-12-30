@@ -300,7 +300,7 @@ for (const lang of ["en", "ja"] as const) {
     for (const width of isMobile ? [390, 360] : [1440]) {
       const signedOut = await openState("auth-out", width)
       await expect(signedOut.locator(".account .sign-in")).toHaveText(
-        lang === "en" ? "SIGN IN" : "サインイン",
+        lang === "en" ? "Sign in" : "ログイン",
       )
       await expect(signedOut.locator(".account .sign-in")).toBeEnabled()
       const guest = await buttons(signedOut)
@@ -372,7 +372,12 @@ for (const lang of ["en", "ja"] as const) {
     await visit(page, "logout-error", lang)
     const member = page.locator(".account-trigger")
     await member.click()
-    await page.getByRole("menuitem", { name: message("Sign out", lang) }).click()
+    await page
+      .getByRole("menuitem", {
+        name: lang === "en" ? "Sign out" : "ログアウト",
+        exact: true,
+      })
+      .click()
     await failure("Couldn’t sign out.", "ログアウトできませんでした")
     await expect(member).toBeVisible()
     await retry().click()

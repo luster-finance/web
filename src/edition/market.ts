@@ -25,7 +25,14 @@ import {
 } from "../privy.ts"
 import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
-import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
+import {
+  events,
+  inventory,
+  indexPoll,
+  invalidateIndex,
+  latestPool,
+  latestPulls,
+} from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
 import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
@@ -66,6 +73,7 @@ import { clearPurchaseToast } from "./purchase-toast"
 import {
   collectRecentEvents,
   isSettlement,
+  recentDrawLimit,
   recentDraws,
   requestSlot,
   type RecentEvents,
@@ -179,7 +187,6 @@ export default function market(signal: AbortSignal) {
   // The chain says so before the index has counted the last draw.
   let soldOut = false
   const indexLoad = loads()
-  const recentLoad = loads()
   // The last answer fills the page until the new one arrives.
   let known = latestPool() ?? null
   const index = () => (snapshot ?? known)?.index
@@ -235,11 +242,24 @@ export default function market(signal: AbortSignal) {
 
   if (known) paint()
   const cachedRecent = latestPulls()
-  let recentEvents = cachedRecent && collectRecentEvents(cachedRecent.items)
+  let recentEvents: RecentEvents | undefined =
+    cachedRecent && collectRecentEvents(cachedRecent.items)
+  type RecentContinuation = {
+    page: number
+    last: number
+    attemptedFor?: NonNullable<ReturnType<typeof walletScope>>
+  }
+  let recentContinuation: RecentContinuation | undefined
+  type RecentRead = { pending?: ReturnType<typeof events> }
+  let recentRead: RecentRead | undefined
+  let recentRefreshPending = false
+  const supersededRecentReads = new WeakSet<ReturnType<typeof events>>()
   let recentFailed = false
   const recentUnavailable = "Recent pulls unavailable."
   let shownRecent: RecentSettlement[] = []
   let recentWallet = walletScope()
+  let recentUser = session().user?.id
+  let recentRestored = false
   let recentRequest: { signature: string; slot: number } | undefined
   let recentDelivery: SavedPurchase | undefined
   let shownTicket: string | undefined
@@ -312,30 +332,59 @@ export default function market(signal: AbortSignal) {
     paint()
   }
 
-  // Recent pulls load on their own: a slow history read never holds back the pool, sign-in or a draw. Events of
-  // every kind share the pages, so this reads on until it has eight settlements or three pages.
-  async function loadRecent() {
-    const current = recentLoad()
+  // Read independently of the pool. A session decision can continue an already completed read from its next page.
+  async function loadRecent(continuation?: RecentContinuation) {
+    if (signal.aborted) return
+    if (recentRead) {
+      if (!continuation) recentRefreshPending = true
+      return
+    }
+    const read: RecentRead = {}
+    const current = () => !signal.aborted && recentRead === read
+    recentRead = read
+    if (!continuation) recentRefreshPending = false
     try {
-      const answers = collectRecentEvents([])
-      for (let page = 1, pages = 1; page <= Math.min(pages, 3); page++) {
-        const batch = await events({ page, limit: 50 })
-        if (signal.aborted || !current()) return
-        pages = batch.pages
+      const answers = new Map(continuation ? recentEvents : undefined)
+      let page = continuation?.page ?? 1
+      let last = continuation?.last ?? 1
+      while (page <= last) {
+        const query = { page, limit: 50 }
+        let pending = events(query)
+        // The public API can share a promise with a load started before a wallet switch.
+        if (supersededRecentReads.has(pending)) {
+          invalidateIndex()
+          pending = events(query)
+        }
+        read.pending = pending
+        const batch = await pending
+        if (!current()) return
+        read.pending = undefined
+        last = Math.min(batch.pages, 3)
+        page++
         collectRecentEvents(batch.items, answers)
         const unseen = unseenRecent(walletScope(), answers)
-        const draws = Array.from(answers.values()).filter(isSettlement).length
-        if (draws >= 8 && (!unseen || unseen.result || unseen.slot !== undefined)) break
+        const { visible } = recentDraws(answers, shownRecent, unseen ? [unseen] : [])
+        if (visible.length === recentDrawLimit) break
       }
-      if (!current()) return
       recentEvents = answers
+      recentContinuation = page <= last ? { page, last } : undefined
       recentFailed = false
-      paintRecent()
     } catch {
-      if (signal.aborted || !current()) return
-      recentFailed = true
-      paintRecent()
+      if (current()) recentFailed = true
+    } finally {
+      if (current()) {
+        recentRead = undefined
+        readPendingRecentRefresh()
+        paintRecent()
+      }
     }
+  }
+
+  function readPendingRecentRefresh() {
+    if (!recentRefreshPending || recentRead) return
+    // An index update arrived during the read. Start from a fresh first page once.
+    invalidateIndex()
+    void loadRecent()
   }
 
   function unseenRecent(owner: ReturnType<typeof walletScope>, items: RecentEvents) {
@@ -366,20 +415,37 @@ export default function market(signal: AbortSignal) {
   function paintRecent() {
     if (signal.aborted) return
     const owner = walletScope()
-    if (owner !== recentWallet) {
-      recentWallet = owner
+    const { ready, authenticated, user } = session()
+    const restoring = sessionRestorationUnresolved()
+    // The first wallet decision can reuse the public history and its position.
+    if (recentRestored && (owner !== recentWallet || user?.id !== recentUser)) {
+      const pending = recentRead?.pending
+      if (pending) supersededRecentReads.add(pending)
+      recentRead = undefined
       recentRequest = undefined
       recentDelivery = undefined
       shownTicket = undefined
       shownRecent = []
+      pulls.clear()
+      if (pending && !recentEvents) {
+        // There is no completed history to show, so replace the shared in-flight read.
+        invalidateIndex()
+        void loadRecent()
+      }
     }
-    const { ready, authenticated } = session()
+    recentWallet = owner
+    recentUser = user?.id
+    if (!restoring && (!authenticated || owner)) {
+      recentRestored = true
+      // A wallet switch may have superseded the read before its completion callback.
+      readPendingRecentRefresh()
+    }
     if (
-      (sessionRestorationUnresolved() || (authenticated && !owner)) &&
+      (restoring || (authenticated && !owner)) &&
       hasUnopenedPurchases(clusters.devnet.programId)
     ) {
       shownRecent = []
-      pulls.clear()
+      pulls.clear(!recentRestored && !showRestorationNotice && !ready)
       if (showRestorationNotice || ready) pulls.note(recentUnavailable)
       return
     }
@@ -393,6 +459,20 @@ export default function market(signal: AbortSignal) {
     const withheld =
       unseen && (!unseen.result || Array.from(recentEvents.values()).some(isSettlement))
     pulls.show(recent, withheld ? recentUnavailable : undefined)
+    const continuation = recentContinuation
+    if (
+      !recentRead &&
+      !restoring &&
+      owner &&
+      unseen &&
+      recent.visible.length < recentDrawLimit &&
+      continuation &&
+      continuation.attemptedFor !== owner
+    ) {
+      // Keep the position until a read succeeds. Session notifications alone do not retry a failure.
+      continuation.attemptedFor = owner
+      void loadRecent(continuation)
+    }
   }
 
   // --- The purchase belongs to the current buyer and wallet.

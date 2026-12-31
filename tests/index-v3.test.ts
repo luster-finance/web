@@ -54,7 +54,8 @@ const indexed = () => {
   return sqlite
 }
 const setup = () => {
-  const db = d1FromSqlite(indexed())
+  const sqlite = indexed()
+  const db = d1FromSqlite(sqlite)
   const chain = fakeChain()
   let t = 1_000_000
   const run = () =>
@@ -66,7 +67,7 @@ const setup = () => {
       clock: () => (t += 1000),
       pause: async () => {},
     })
-  return { db, chain, run, env: { INDEX_DB: db, V3_PROGRAM_ID: config.programId } }
+  return { sqlite, db, chain, run, env: { INDEX_DB: db, V3_PROGRAM_ID: config.programId } }
 }
 const api = async <const P extends string>(env: IndexEnv, path: P, at = 2_000_000_000_000) => {
   const { status, body } = await handleV3(new Request("http://x/api/v3" + path), env, null, at)
@@ -241,7 +242,7 @@ describe("version 1 transactions", () => {
   })
 
   const start = async (urls?: string[]) => {
-    const { db, chain, env } = setup()
+    const { sqlite, db, chain, env } = setup()
     const { rpc, answers } = served(chain, urls)
     chain.rpc = rpc
     let at = 1_000_000
@@ -274,7 +275,7 @@ describe("version 1 transactions", () => {
       for (const sql of readFileSync("worker/v3/requeue-unread.sql", "utf8").split(/;\s*$/m))
         if (sql.trim()) await db.prepare(sql).run()
     }
-    return { chain, db, env, answers, run, rows, owners, requeue }
+    return { chain, sqlite, db, env, answers, run, rows, owners, requeue }
   }
 
   test("a version 1 settlement is read, and so is the transaction after it", async () => {
@@ -365,6 +366,356 @@ describe("version 1 transactions", () => {
     await requeue()
     await run()
     expect(await rows()).toEqual(filled)
+  })
+
+  const emptySummary = { count: 0, oldestAt: null }
+  const nullReply = () => Response.json({ jsonrpc: "2.0", id: 1, result: null })
+  const captureHistory = () => {
+    type Entry = {
+      message: string
+      startedAt: number
+      trigger: string
+      unread: Record<string, { count: number; oldestAt: number | null }>
+    }
+    let latest: (Entry & { level: "log" | "warn" }) | undefined
+    const capture = (level: "log" | "warn") => (entry: Entry) => {
+      if (entry.message === "Index history checked") latest = { ...entry, level }
+    }
+    const logs = spyOn(console, "log").mockImplementation(capture("log"))
+    const warnings = spyOn(console, "warn").mockImplementation(capture("warn"))
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+    return {
+      latest: () => latest,
+      restore: () => {
+        logs.mockRestore()
+        warnings.mockRestore()
+        errors.mockRestore()
+      },
+    }
+  }
+
+  test.each([
+    ["A", "unavailable", 5],
+    ["B", "unsupported-version", 1],
+  ] as const)("index history reconciliation with fixture %s", async (_, kind, attempts) => {
+    const { chain, env, run, answers, owners, requeue, rows } = await start()
+    const settled = chain.ecvrf.settle(10)
+    const onward = chain.transfer(10, stranger)
+    if (kind === "unavailable") answers.set(settled.signature, nullReply)
+    else settled.json.version = 2
+
+    const history = captureHistory()
+    try {
+      for (let i = 1; i < attempts; i++) {
+        expect(await run()).toMatchObject({ backlog: 2, historyError: null })
+        expect(history.latest()).toMatchObject({
+          level: "log",
+          unread: { unavailable: emptySummary, "unsupported-version": emptySummary },
+        })
+      }
+      expect(await run()).toMatchObject({ backlog: 0, historyError: expect.any(String) })
+      const first = await api(env, "/inventory")
+      const summary = {
+        unavailable: emptySummary,
+        "unsupported-version": emptySummary,
+        [kind]: { count: 1, oldestAt: first.index.indexedAt },
+      }
+
+      answers.delete(settled.signature)
+      settled.json.version = 1
+      expect(await run()).toMatchObject({ backlog: 0, historyError: null, events: 0 })
+      const next = await api(env, "/inventory")
+      expect(next.index.historyError).toBeNull()
+      expect(next.counts).toEqual(first.counts)
+      expect(history.latest()).toMatchObject({
+        level: "warn",
+        startedAt: next.index.indexedAt,
+        trigger: "local",
+        unread: summary,
+      })
+      expect(await owners(10)).toEqual([
+        [null, stranger],
+        [null, addr.pool],
+      ])
+
+      await requeue()
+      await requeue()
+      expect((await api(env, `/tx/${settled.signature}`)).event).toMatchObject({ kind })
+      expect(await run()).toMatchObject({ backlog: 0, historyError: null, events: 1 })
+      expect(history.latest()).toMatchObject({
+        level: "log",
+        unread: { unavailable: emptySummary, "unsupported-version": emptySummary },
+      })
+      expect((await api(env, `/tx/${settled.signature}`)).transfers).toHaveLength(1)
+      expect((await api(env, `/tx/${onward.signature}`)).transfers).toHaveLength(1)
+      expect(await owners(10)).toEqual([
+        [buyer, stranger],
+        [addr.pool, buyer],
+        [null, addr.pool],
+      ])
+      const repaired = await rows()
+      await requeue()
+      await run()
+      expect(await rows()).toEqual(repaired)
+    } finally {
+      history.restore()
+    }
+  })
+
+  test("index history reconciliation over several updates", async () => {
+    const { chain, env, run, answers, owners, requeue } = await start()
+    const first = chain.ecvrf.settle(10)
+    first.json.version = 2
+    const history = captureHistory()
+    try {
+      await run()
+      const firstAt = (await api(env, "/inventory")).index.indexedAt
+      const second = chain.ecvrf.settle(11)
+      second.json.version = 2
+      chain.transfer(11, stranger)
+      await run()
+      const secondAt = (await api(env, "/inventory")).index.indexedAt
+      expect(history.latest()?.unread).toEqual({
+        unavailable: emptySummary,
+        "unsupported-version": { count: 2, oldestAt: firstAt },
+      })
+
+      let latest: ReturnType<typeof chain.transfer> | undefined
+      await requeue()
+      answers.set(first.signature, () => {
+        latest = chain.transfer(10, stranger)
+        return Response.json({ jsonrpc: "2.0", id: 1, result: first.json })
+      })
+      answers.set(second.signature, nullReply)
+      expect(await run()).toMatchObject({ backlog: 1, events: 1, historyError: null })
+      expect(latest).toBeDefined()
+      expect(history.latest()?.unread).toEqual({
+        unavailable: emptySummary,
+        "unsupported-version": { count: 1, oldestAt: secondAt },
+      })
+      expect((await api(env, `/tx/${latest!.signature}`)).indexed).toBe(false)
+      expect((await api(env, `/tx/${second.signature}`)).event).toMatchObject({
+        kind: "unsupported-version",
+      })
+
+      for (let i = 0; i < 3; i++) {
+        await requeue()
+        expect(await run()).toMatchObject({ backlog: 2, historyError: null })
+        expect(history.latest()?.unread["unsupported-version"]).toEqual({
+          count: 1,
+          oldestAt: secondAt,
+        })
+      }
+      expect(await run()).toMatchObject({ backlog: 0, events: 1, historyError: expect.any(String) })
+      expect(history.latest()?.unread).toEqual({
+        unavailable: { count: 1, oldestAt: secondAt },
+        "unsupported-version": emptySummary,
+      })
+      expect(await owners(10)).toEqual([
+        [null, stranger],
+        [addr.pool, buyer],
+        [null, addr.pool],
+      ])
+      expect(await owners(11)).toEqual([
+        [null, stranger],
+        [null, addr.pool],
+      ])
+
+      second.json.version = 1
+      answers.delete(second.signature)
+      await requeue()
+      expect(await run()).toMatchObject({ backlog: 0, events: 1, historyError: null })
+      expect(history.latest()?.unread).toEqual({
+        unavailable: emptySummary,
+        "unsupported-version": emptySummary,
+      })
+      expect(await owners(10)).toEqual([
+        [buyer, stranger],
+        [addr.pool, buyer],
+        [null, addr.pool],
+      ])
+      expect(await owners(11)).toEqual([
+        [buyer, stranger],
+        [addr.pool, buyer],
+        [null, addr.pool],
+      ])
+    } finally {
+      history.restore()
+    }
+  })
+
+  test("index history reconciliation from a stored checkpoint", async () => {
+    const { db, run } = await start()
+    const earlier = 998_000
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO v3_events (signature, slot, ok, kind, indexed_at) VALUES (?, 800, 0, 'unavailable', ?)`,
+        )
+        .bind("fixture", earlier),
+      db.prepare("UPDATE v3_meta SET value = ? WHERE key = 'history_at'").bind("1001000"),
+    ])
+    const history = captureHistory()
+    try {
+      expect(await run()).toMatchObject({ backlog: 0, events: 0, historyError: null })
+      expect(history.latest()?.unread).toEqual({
+        unavailable: { count: 1, oldestAt: earlier },
+        "unsupported-version": emptySummary,
+      })
+    } finally {
+      history.restore()
+    }
+  })
+
+  test("index history reconciliation across an update", async () => {
+    const { chain, db, env, run, owners, requeue } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    chain.transfer(10, stranger)
+    const log = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      await run()
+      settled.json.version = 1
+      await requeue()
+      const pending = () => db.prepare("SELECT signature FROM v3_queue").all()
+      expect((await pending()).results.map(({ signature }) => signature)).toEqual([
+        settled.signature,
+      ])
+
+      expect(
+        (
+          await db
+            .prepare(
+              `SELECT signature, slot, address, misses FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`,
+            )
+            .bind(4)
+            .all()
+        ).results,
+      ).toEqual([])
+      await db
+        .prepare("DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)")
+        .run()
+      expect((await pending()).results).toEqual([])
+      expect(await run()).toMatchObject({ backlog: 0, events: 0 })
+      expect((await api(env, `/tx/${settled.signature}`)).transfers).toHaveLength(0)
+
+      await requeue()
+      expect(await run()).toMatchObject({ backlog: 0, events: 1 })
+      expect(await owners(10)).toEqual([
+        [buyer, stranger],
+        [addr.pool, buyer],
+        [null, addr.pool],
+      ])
+    } finally {
+      log.mockRestore()
+    }
+  })
+
+  test("index history reconciliation with an existing queue", async () => {
+    const { chain, sqlite, env, run, answers } = await start()
+    const settled = chain.ecvrf.settle(10)
+    settled.json.version = 2
+    const history = captureHistory()
+    try {
+      await run()
+      sqlite.exec(`INSERT OR IGNORE INTO v3_queue (signature, slot, address)
+        SELECT signature, slot, 'requeue' FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable');
+        DELETE FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable')
+          AND signature IN (SELECT signature FROM v3_queue);`)
+      settled.json.version = 1
+      answers.set(settled.signature, nullReply)
+      expect(await run()).toMatchObject({ backlog: 1, events: 0 })
+      expect(history.latest()).toMatchObject({ level: "warn", unread: null })
+      expect((await api(env, `/tx/${settled.signature}`)).transfers).toHaveLength(0)
+
+      answers.delete(settled.signature)
+      expect(await run()).toMatchObject({ backlog: 0, events: 1 })
+      expect(history.latest()).toMatchObject({
+        level: "log",
+        unread: {
+          unavailable: emptySummary,
+          "unsupported-version": emptySummary,
+        },
+      })
+      expect((await api(env, `/tx/${settled.signature}`)).transfers).toHaveLength(1)
+    } finally {
+      history.restore()
+    }
+  })
+
+  test.each(["read", "save"] as const)("history logging after a %s failure", async (fault) => {
+    const { chain, sqlite, db, env, run } = await start()
+    const settled = chain.ecvrf.settle(10)
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    const prepare = db.prepare.bind(db)
+    const failure = new Error("Synthetic read failure")
+    if (fault === "read") {
+      db.prepare = (sql) => {
+        const statement = prepare(sql)
+        return sql.includes("SELECT COUNT(*) FROM v3_queue") || sql.includes("AS history_at")
+          ? {
+              ...statement,
+              first: async () => {
+                throw failure
+              },
+            }
+          : statement
+      }
+    } else {
+      sqlite.exec(`CREATE TRIGGER fixture_fail BEFORE UPDATE ON v3_meta WHEN NEW.key = 'history_error'
+        BEGIN SELECT RAISE(ABORT, 'Synthetic save failure'); END`)
+    }
+    try {
+      const result = await run().catch((error: unknown) => error)
+      if (fault === "read") expect(result).toBe(failure)
+      else
+        expect(result).toMatchObject({ message: expect.stringContaining("Synthetic save failure") })
+      expect((await api(env, `/tx/${settled.signature}`)).transfers).toHaveLength(1)
+      expect([...log.mock.calls, ...warn.mock.calls]).toEqual([
+        [
+          expect.objectContaining({
+            message: "Index history checked",
+            startedAt: 1_002_000,
+            historyAt: 1_002_000,
+            historyCommitted: true,
+            unread:
+              fault === "read"
+                ? null
+                : { unavailable: emptySummary, "unsupported-version": emptySummary },
+          }),
+        ],
+      ])
+      expect(warn.mock.calls).toHaveLength(fault === "read" ? 1 : 0)
+    } finally {
+      log.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  test("history logging distinguishes the previous checkpoint", async () => {
+    const { chain, run } = await start()
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+    chain.rpc.call = async () => {
+      throw new Error("Fixture history failure")
+    }
+    try {
+      expect(await run()).toMatchObject({ historyError: "Fixture history failure" })
+      expect(log.mock.calls).toEqual([
+        [
+          expect.objectContaining({
+            message: "Index history checked",
+            startedAt: 1_002_000,
+            historyAt: 1_001_000,
+            historyCommitted: false,
+          }),
+        ],
+      ])
+    } finally {
+      log.mockRestore()
+      errors.mockRestore()
+    }
   })
 
   const rpcError = (code: number) => () =>
@@ -1226,13 +1577,12 @@ function withIndexApi(
         at,
       )
     const run = (at: number) =>
-      runIndex({
-        db: env().INDEX_DB,
+      indexRun(env(), {
         rpc: chain.rpc,
-        config,
         fetchMetadata,
         clock: () => at,
         pause: async () => {},
+        trigger: "scheduled",
       })
     try {
       chain.seed()
@@ -1245,6 +1595,24 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
+  test("history logging reports an unknown check result", async () => {
+    const { chain, run } = setup()
+    chain.rpc.call = async () => {
+      throw new Error("Fixture history failure")
+    }
+    const warnings = spyOn(console, "warn").mockImplementation(() => {})
+    const errors = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({ historyError: "Fixture history failure" })
+      expect(warnings.mock.calls).toEqual([
+        [expect.objectContaining({ message: "Index history checked", unread: null })],
+      ])
+    } finally {
+      warnings.mockRestore()
+      errors.mockRestore()
+    }
+  })
+
   const partialFailures = ["history rollback", "history retry", "metadata failure"] as const
   test.each(partialFailures)("current inventory stays available after %s", async (fault) => {
     const sqlite = indexed()
@@ -1528,6 +1896,37 @@ describe("index updates", () => {
         status: 200,
         body: { result: { indexedSlot: chain.slot } },
       })
+    }),
+  )
+
+  test(
+    "history logs identify completed index updates",
+    withIndexApi(async ({ post, run }) => {
+      const log = spyOn(console, "log").mockImplementation(() => {})
+      try {
+        const at = Date.now()
+        await run(at)
+        await post(at + 100)
+        expect(await post(at + 200)).toMatchObject({ body: { result: { skipped: "fresh" } } })
+        expect(log.mock.calls).toEqual([
+          [
+            expect.objectContaining({
+              message: "Index history checked",
+              startedAt: at,
+              trigger: "scheduled",
+            }),
+          ],
+          [
+            expect.objectContaining({
+              message: "Index history checked",
+              startedAt: at + 100,
+              trigger: "refresh",
+            }),
+          ],
+        ])
+      } finally {
+        log.mockRestore()
+      }
     }),
   )
 

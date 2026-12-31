@@ -316,6 +316,7 @@ export async function handleV3(
       const run = await indexRun(env, {
         clock: () => at,
         mode: delivery ? "delivery" : "regular",
+        trigger: "refresh",
       })
       const result = run.skipped
         ? { skipped: run.skipped, ...(delivery && { retryAfterMs: run.retryAfterMs }) }

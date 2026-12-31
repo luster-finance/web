@@ -1131,6 +1131,11 @@ test("wallet restoration keeps a public selection when another tab sees its resu
   await page.emulateMedia({ reducedMotion: "reduce" })
   await recentAccount(page, address)
   await index(page, () => [myPull, admitted(open.signature, chain.slot() - 1), ...publicPulls])
+  const buyerFlowReady = page.waitForRequest(
+    (request) =>
+      new URL(request.url()).pathname === "/api/gacha/status" &&
+      request.headers()["x-draw-buyer"] === address,
+  )
   await page.goto("/?lang=en")
   await expect(accountTrigger(page)).toBeVisible()
   const other = await context.newPage()
@@ -1145,6 +1150,8 @@ test("wallet restoration keeps a public selection when another tab sees its resu
       ([key, record]) => localStorage.setItem(key, record),
       [key, JSON.stringify({ results: [result], refunds: [], open: opened ? undefined : open })],
     )
+  // The wallet header can appear before the buyer flow reads its saved purchase.
+  await buyerFlowReady
   await save(false)
   await expect(row(page, myPull.signature)).toHaveCount(0)
   const selected = await tabToPull(page, 1)

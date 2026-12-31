@@ -394,16 +394,17 @@ for (const { title, owned, hidden, pages, readsBeforePaging, unopened } of [
   })
 }
 
-for (const { remaining, moveFocus } of [
-  { remaining: 20, moveFocus: false },
-  { remaining: 40, moveFocus: false },
-  { remaining: 20, moveFocus: true },
+for (const { remaining, moveFocus, unopened } of [
+  { remaining: 20, moveFocus: false, unopened: true },
+  { remaining: 40, moveFocus: false, unopened: true },
+  { remaining: 20, moveFocus: true, unopened: true },
+  { remaining: 40, moveFocus: false, unopened: false },
 ]) {
-  test(`Profile keeps keyboard focus when a transfer removes the requested page (${remaining}, moved=${moveFocus})`, async ({
+  test(`Profile keeps keyboard focus when a transfer removes the requested page (${remaining}, moved=${moveFocus}, unopened=${unopened})`, async ({
     page,
   }) => {
     const held = Array.from({ length: remaining }, (_, i) => i + 1)
-    await profileFixture(page, { serials: [...held, remaining + 1, serial] })
+    await profileFixture(page, { serials: [...held, remaining + 1, serial], unopened })
     await signIn(page)
     const next = coins(page).getByRole("button", { name: "Next" })
     const previous = coins(page).getByRole("button", { name: "Previous" })
@@ -428,9 +429,21 @@ for (const { remaining, moveFocus } of [
       })
     })
     try {
+      if (!unopened) await next.scrollIntoViewIfNeeded()
       await next.focus()
+      const before = await page.evaluate(() => window.scrollY)
       await next.press("Enter")
       await expect(tab).toBeFocused()
+      if (!unopened) {
+        const waiting = await page.evaluate(
+          () =>
+            new Promise<number>((resolve) => requestAnimationFrame(() => resolve(window.scrollY))),
+        )
+        expect(
+          Math.abs(waiting - before),
+          `Scroll while waiting: ${before} → ${waiting}px`,
+        ).toBeLessThan(2)
+      }
       if (moveFocus) await account.focus()
     } finally {
       gate.resolve()

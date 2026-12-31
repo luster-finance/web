@@ -178,7 +178,7 @@ export default function profile(signal: AbortSignal) {
     if (readsLeft !== undefined) invalidateOwnedInventory()
     if (coinsBox.querySelector(".pager button:focus")) {
       pageFocus = true
-      coinsTab?.focus()
+      coinsTab?.focus({ preventScroll: true })
     }
     page = to
     if (unopened) showCoins(page)
@@ -572,8 +572,15 @@ export default function profile(signal: AbortSignal) {
           coinsTab
         card?.focus({ preventScroll: true })
       }
-      if (pageFocus && document.activeElement === coinsTab)
-        coinsBox!.querySelector<HTMLButtonElement>(".pager button:enabled")?.focus()
+      if (pageFocus && document.activeElement === coinsTab) {
+        const control =
+          coinsBox!.querySelector<HTMLButtonElement>(".pager button:enabled") ?? coinsTab
+        if (control) {
+          control.focus({ preventScroll: true })
+          const { top, bottom } = control.getBoundingClientRect()
+          if (top < 0 || bottom > window.innerHeight) control.scrollIntoView({ block: "nearest" })
+        }
+      }
       pageFocus = false
     } catch {
       if (!active() || recheckUnopened()) return

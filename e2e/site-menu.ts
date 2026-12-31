@@ -8,10 +8,14 @@ export const headerMenu = (page: Page) => page.getByRole("menu", { name: /^(Acco
 /** The row that opens the languages in place. */
 export const languageRow = (page: Page) => page.locator('[aria-controls="site-menu-languages"]')
 
-/** Opens the menu and the languages in it. */
+/** Opens the menu and waits for the language list to finish expanding. */
 export async function openLanguageMenu(page: Page) {
   await openMenu(page)
   await languageRow(page).click()
+  // Scrolling a clipped row into view during expansion can move it between press and release.
+  await page
+    .locator("#site-menu-languages:not([inert])")
+    .evaluate((list) => Promise.all(list.getAnimations().map((motion) => motion.finished)))
 }
 
 export async function pressVisibleMenuControl(page: Page, selector: string, touch: boolean) {

@@ -1,0 +1,12 @@
+{
+  "src/edition/profile-pagination-label.json": {
+    "field": "separator",
+    "pattern": " (?:of|/) ",
+    "spec": "profile-pagination.spec.ts"
+  },
+  "src/edition/not-found-display.json": {
+    "field": "heading",
+    "pattern": "Page [Nn]ot [Ff]ound",
+    "spec": "not-found-recovery.spec.ts"
+  }
+}

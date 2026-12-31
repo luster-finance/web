@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test"
 
+import notFoundDisplay from "../src/edition/not-found-display.json" with { type: "json" }
 import { markDocument } from "./same-document"
 import { openLanguageMenu, openMenu } from "./site-menu"
 import { test } from "./test"
@@ -73,7 +74,8 @@ for (const [locale, text] of Object.entries(copy)) {
     expect(response?.status()).toBe(404)
     const title = text.missing + " · Luster Devnet"
     const heading = page.getByRole("heading", { level: 1 })
-    await expect(heading, `${locale} heading on direct load`).toHaveText(text.missing, {
+    const expectedHeading = locale === "en" ? notFoundDisplay.heading : text.missing
+    await expect(heading, `${locale} heading on direct load`).toHaveText(expectedHeading, {
       timeout: 5000,
     })
     await expect(page).toHaveTitle(title)
@@ -92,14 +94,14 @@ for (const [locale, text] of Object.entries(copy)) {
     await openLanguageMenu(page)
     await page.getByRole("menuitem", { name: text.language, exact: true }).click()
     await expect(page).toHaveURL(missingPath + "?lang=" + locale)
-    await expect(heading).toHaveText(text.missing)
+    await expect(heading).toHaveText(expectedHeading)
     await expect(page).toHaveTitle(title)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
     await page.getByRole("link", { name: text.market, exact: true }).click()
     await expect(page).toHaveURL("/market?lang=" + locale)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
     await page.goto(missingPath)
-    await expect(heading).toHaveText(text.missing)
+    await expect(heading).toHaveText(expectedHeading)
     await expect(page.locator("html")).toHaveAttribute("lang", locale)
   })
 

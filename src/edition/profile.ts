@@ -21,6 +21,7 @@ import { invalidateBalance, openDeposit, readBalance, walletBalance } from "./de
 import { balanceForDraw } from "./draw-balance"
 import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
+import paginationLabel from "./profile-pagination-label.json"
 import { purchaseResultCard } from "./purchase-result"
 import { savedPurchases, savedPurchasesReady } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
@@ -424,7 +425,7 @@ export default function profile(signal: AbortSignal) {
         },
         "Previous",
       ),
-      h("span", {}, `${page} of ${pages}`),
+      h("span", {}, `${page}${paginationLabel.separator}${pages}`),
       h(
         "button",
         {

@@ -855,7 +855,7 @@ for (const width of [1440, 390]) {
   }
 
   // New results can arrive while the reader is inside a detail. Each way out leads back to the same card.
-  test(`still pull returns from detail after new results at ${width}px`, async ({ page }) => {
+  test(`wallet restoration: still pull returns from detail at ${width}px`, async ({ page }) => {
     test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
     const { chain } = await serve(page, undefined, { injectSigner: false })
     let rows = publicPulls
@@ -913,7 +913,7 @@ for (const width of [1440, 390]) {
 }
 
 // After the last kept pull loses focus, the reader sees why the history is empty without another refresh.
-test("still pull shows the latest empty notice after the last selection leaves", async ({
+test("wallet restoration: still pull shows the latest empty notice on focus leave", async ({
   page,
 }) => {
   test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
@@ -938,7 +938,7 @@ test("still pull shows the latest empty notice after the last selection leaves",
 })
 
 // A detail opener must stop appearing in the history as soon as it could reveal the buyer's unseen result.
-test("still pull hides a newly withheld opener before its detail closes", async ({ page }) => {
+test("wallet restoration: still pull hides a withheld detail opener", async ({ page }) => {
   test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
   const { chain, control } = await serve(page, undefined, { injectSigner: false })
   const address = chain.wallet.publicKey.toBase58()

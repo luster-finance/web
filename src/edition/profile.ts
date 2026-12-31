@@ -14,15 +14,17 @@ import { h, loads, lock, timeElement } from "../ui.ts"
 import { indexPoll, invalidateOwnedInventory, inventory } from "../v3/api.ts"
 import type { Asset, Inventory } from "../v3/types"
 import { addressLink, errorBox, tierLabel, txLink } from "../v3/view.ts"
+import { isEmbeddedClient, type WalletAccess } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
 import { openCoin } from "./coin-sheet.ts"
-import { openDeposit, readBalance, solAmount, solBalance, walletBalance } from "./deposit"
+import { invalidateBalance, openDeposit, readBalance, walletBalance } from "./deposit"
 import { balanceForDraw } from "./draw-balance"
 import { mountDrawCost } from "./draw-cost"
 import { openResultSheet, pullRow, thumb } from "./machine.ts"
 import { purchaseResultCard } from "./purchase-result"
 import { savedPurchases, savedPurchasesReady } from "./purchase-source"
 import type { Sheet } from "./sheet.ts"
+import { solBalance } from "./wallet-balance-display"
 
 // Small type on purpose: the largest text of the first view stays the server-rendered heading.
 const empty = (title: string, action?: Node) =>
@@ -35,6 +37,13 @@ const signInButton = () =>
     { type: "button", className: "btn btn-primary", onclick: () => signIn().catch(() => {}) },
     "Sign in",
   )
+
+function canReconnect(wallet: WalletAccess) {
+  return (
+    wallet.kind === "unselected" ||
+    (wallet.kind === "disconnected" && !isEmbeddedClient(wallet.account.client))
+  )
+}
 
 const cardContent = (label: Node, image: Node, name: string, detail: Node) => [
   label,
@@ -149,10 +158,8 @@ export default function profile(signal: AbortSignal) {
     const loading = value === undefined
     const addFirst = value != null && needed !== undefined && value < needed
     const drawFirst = !addFirst && (failed || (!loading && needed !== undefined))
-    const rounded = solBalance(value ?? null)
-    const display = addFirst && rounded === solBalance(needed!) ? solAmount(value) : rounded
     balance.classList.toggle("sk", loading)
-    setText(balance, loading ? "0.0000 SOL" : display)
+    setText(balance, solBalance(value ?? null))
     add.classList.toggle("btn-primary", addFirst)
     add.classList.toggle("btn-secondary", !addFirst)
     draw.classList.toggle("btn-primary", drawFirst)
@@ -167,22 +174,35 @@ export default function profile(signal: AbortSignal) {
   }
 
   async function reconnect() {
-    if (signal.aborted || reconnectButton?.disabled || session().wallet.kind !== "unselected")
-      return
+    const before = session()
+    const previousScope = walletScope()
+    if (signal.aborted || reconnectButton?.disabled || !canReconnect(before.wallet)) return
     connectionNotice?.()
     const result = await reconnectWallet(signal)
-    if (signal.aborted) return
+    const after = session()
+    const current = walletScope()
+    if (
+      signal.aborted ||
+      before.user?.id !== after.user?.id ||
+      (previousScope && previousScope !== current)
+    )
+      return
     if (result === "connected") {
+      if (previousScope && current) {
+        invalidateBalance(current.address)
+        paintBalance()
+        void readBalance(current.address, false, { signal }).catch(() => {})
+      }
       walletCard?.add.focus({ preventScroll: true })
       return
     }
-    if (session().wallet.kind !== "unselected") return
+    if (!canReconnect(after.wallet)) return
+    reconnectButton?.focus({ preventScroll: true })
     if (result === "cancelled" && reconnectStatus) setText(reconnectStatus, "Wallet not connected")
     else connectionNotice = showWalletConnectionFailure(result, { retry: () => void reconnect() })
   }
 
-  function showReconnect(connecting: boolean) {
-    const description = "Reconnect to see your balance and coins."
+  function reconnectControls() {
     if (!reconnectButton) {
       reconnectButton = h("button", {
         type: "button",
@@ -191,23 +211,48 @@ export default function profile(signal: AbortSignal) {
         onclick: () => void reconnect(),
       })
       reconnectStatus = h("p", { className: "sr-only", role: "status" })
+    }
+    return { button: reconnectButton, status: reconnectStatus! }
+  }
+
+  function updateReconnectButton(button: HTMLButtonElement, connecting: boolean) {
+    button.disabled = connecting
+    setText(button, connecting ? "Reconnecting…" : "Reconnect wallet")
+    if (connecting) button.prepend(h("span", { className: "spinner", ariaHidden: "true" }))
+    reconnectStatus?.replaceChildren()
+  }
+
+  function showReconnect(connecting: boolean) {
+    const description = "Reconnect to see your balance and coins."
+    const { button, status } = reconnectControls()
+    if (!button.isConnected) {
       walletBox!.replaceChildren(
         h(
           "div",
           {},
           h("p", { className: "wallet-address" }, "Wallet not connected"),
           h("p", { className: "wallet-sub" }, description),
-          reconnectStatus,
+          status,
         ),
-        reconnectButton,
+        button,
       )
       coinsBox!.replaceChildren(empty(description))
       pullsBox!.replaceChildren(empty(description))
     }
-    reconnectButton.disabled = connecting
-    setText(reconnectButton, connecting ? "Reconnecting…" : "Reconnect wallet")
-    if (connecting) reconnectButton.prepend(h("span", { className: "spinner", ariaHidden: "true" }))
-    reconnectStatus?.replaceChildren()
+    updateReconnectButton(button, connecting)
+  }
+
+  function showAccountReconnect(wallet: WalletAccess) {
+    const connecting = wallet.kind === "connecting" && !!wallet.account
+    if (!connecting && !canReconnect(wallet)) {
+      reconnectButton?.remove()
+      reconnectStatus?.remove()
+      return
+    }
+    const { button, status } = reconnectControls()
+    button.classList.replace("btn-primary", "btn-secondary")
+    if (!button.isConnected) walletCard?.draw.closest(".wallet-purchase")?.append(button, status)
+    updateReconnectButton(button, connecting)
   }
 
   /** The server's card, for the first wallet and only as a whole. Another wallet gets a new card, so a press that
@@ -454,10 +499,14 @@ export default function profile(signal: AbortSignal) {
 
   const off = onSession((s) => {
     const current = walletScope()
-    if (current && current === scope) return
+    if (current && current === scope) {
+      showAccountReconnect(s.wallet)
+      return
+    }
     const next = s.ready ? current : null
     if (scope) {
       scope = null
+      reconnectButton = undefined
       historySheet?.dispose()
       historySheet = null
       polling?.abort()
@@ -516,6 +565,7 @@ export default function profile(signal: AbortSignal) {
     polling = new AbortController()
     schedule = indexPoll(load, polling.signal)
     showWallet(next, AbortSignal.any([signal, polling.signal]))
+    showAccountReconnect(s.wallet)
     const record = savedPurchases(next.address)
     setUnopened(record.open?.ticket)
     showCoins()

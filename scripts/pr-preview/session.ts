@@ -33,14 +33,19 @@ function publish(access: WalletAccess) {
 const current = (): Session => {
   if (fixture) return { ...anonymous, authenticated: true, user: buyer, wallet: fixture }
   const query = new URLSearchParams(location.search)
+  const selected = query.get("wallet")
+  const namedWallet =
+    selected === "phantom" || selected === "solflare"
+      ? { ...wallet, label: selected === "phantom" ? "Phantom" : "Solflare", client: selected }
+      : null
   return query.has("purchase") || query.has("check") || isDrawProof(query.get("draw-proof"))
     ? {
         ...anonymous,
         authenticated: true,
         user: buyer,
-        wallet:
-          ["email", "google"].includes(query.get("login") ?? "") &&
-          query.get("wallet") !== "external"
+        wallet: namedWallet
+          ? { kind: "connected", account: namedWallet, signer: namedWallet }
+          : ["email", "google"].includes(query.get("login") ?? "") && selected !== "external"
             ? { ...connected, account: { ...wallet, client: "privy" } }
             : connected,
       }

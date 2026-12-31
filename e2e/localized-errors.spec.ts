@@ -90,10 +90,6 @@ for (const [locale, text] of Object.entries(copy)) {
 
     await page.goto(missingPath + "?lang=" + (locale === "en" ? "ja" : "en"))
     await openLanguageMenu(page)
-    // Scrolling a clipped row into view during expansion can move it between press and release.
-    await page
-      .locator("#site-menu-languages:not([inert])")
-      .evaluate((list) => Promise.all(list.getAnimations().map((motion) => motion.finished)))
     await page.getByRole("menuitem", { name: text.language, exact: true }).click()
     await expect(page).toHaveURL(missingPath + "?lang=" + locale)
     await expect(heading).toHaveText(text.missing)

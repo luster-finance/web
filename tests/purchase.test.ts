@@ -600,6 +600,62 @@ describe("a read that never answers", () => {
     }
   })
 
+  test("refund checks restore the backoff when late failures are still pending", async () => {
+    page = new AbortController()
+    const paid = 120_000
+    let reads = 0
+    let pending = 0
+    let peak = 0
+    let closed = 0
+    const waits: number[] = []
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+    purchaseFlow({
+      price: paid,
+      start: { own: { stage: "refunding", paid, signature: "saved", ticket: "ticket" } },
+      signal: page.signal,
+      onChange() {},
+      onDelivered() {},
+      onShort() {},
+      sleep(ms) {
+        if (!closed) waits.push(ms)
+        return sleep(ms)
+      },
+      services: {
+        readPool: async () => "open",
+        readIntake: async () => "open",
+        readCost: async () => 1,
+        canPay: async () => true,
+        embeddedSession: () => false,
+        buy: async () => {
+          throw new Error("Unexpected purchase")
+        },
+        async readPurchase() {
+          reads++
+          if (reads <= 5) throw failure
+          if (reads === 6) return { stage: "drawing" }
+          if (reads <= 10) {
+            peak = Math.max(peak, ++pending)
+            await sleep(200_000)
+            pending--
+            throw failure
+          }
+          return { refunded: { paid }, close: async () => void closed++ }
+        },
+      },
+    })
+    try {
+      await settle()
+      for (let elapsed = 0; elapsed < 640_000; elapsed += 500) await pass(500)
+      expect([closed, pending]).toEqual([1, 0])
+      expect(peak).toBeLessThanOrEqual(3)
+      // The first expiry leaves one read pending. Each later expiry leaves at least two.
+      expect(waits.slice(6)).toEqual([2_500, 60_000, 60_000, 60_000])
+    } finally {
+      page.abort()
+      await pass(200_000)
+    }
+  })
+
   test("refund checks keep their backoff until enough timed-out reads settle", async () => {
     const p = setup({ own: { stage: "refunding", paid: 120_000 } })
     const late = [0, 1, 2].map(() => Promise.withResolvers<PurchaseEnd<string>>())
@@ -625,6 +681,7 @@ describe("a read that never answers", () => {
     late[1]!.reject(failure)
     await settle()
     expect(p.state()).toBe(returning)
+    p.reads(failure)
     await p.tick()
     expect(p.waited()).toBe(2_500)
 
@@ -698,6 +755,7 @@ describe("a read that never answers", () => {
 
       delivery.resolve({ delivered: "late coin" })
       await settle()
+      restored.reads(failure)
       await restored.tick()
       expect(restored.waited()).toBe(2_500)
 

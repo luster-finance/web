@@ -524,8 +524,7 @@ export function purchaseFlow<Result>({
       // A finalized pending ticket can only be drawing before its deadline. If we
       // have already seen it expire, that snapshot cannot take the purchase back.
       if (returning && stage === "drawing") {
-        // Keep the backoff if several reads whose deadlines passed are still running.
-        if (!unread && timedOutPurchaseReads <= 1) purchaseFailures = noPurchaseFailures
+        if (!unread) purchaseFailures = noPurchaseFailures
         return set({ checking: false })
       }
       const resultUnavailable = stage === "resultUnavailable"
@@ -592,7 +591,12 @@ export function purchaseFlow<Result>({
         }
         await watchConditions()
       }
-      const failed = own ? purchaseFailures.count : Math.max(...Object.values(failures))
+      // Keep the original backoff while this page has several timed-out reads still running.
+      const purchaseBackoff =
+        own?.stage === "refunding" && timedOutPurchaseReads >= 2
+          ? refundReadFailures
+          : purchaseFailures
+      const failed = own ? purchaseBackoff.count : Math.max(...Object.values(failures))
       const pace = (own ? PURCHASE_MS : POOL_MS) * 2 ** Math.max(0, failed - 1)
       await Promise.race([sleep(Math.min(pace, SLOWEST_MS)), woken])
     }

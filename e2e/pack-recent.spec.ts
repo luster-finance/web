@@ -1,0 +1,616 @@
+import { expect, type Page } from "@playwright/test"
+
+import type { Events } from "../src/v3/types"
+import { price, serve } from "./draw-chain"
+import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
+import { test } from "./test"
+
+type Row = Events["items"][number]
+const action = (page: Page) => page.locator("#m-action")
+const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" })
+const see = (page: Page) => page.getByRole("button", { name: "See it" })
+const coin = (page: Page) => page.getByRole("region", { name: "Draw result" })
+const row = (page: Page, signature: string) =>
+  page.locator(`#m-recent li[data-signature="${signature}"]`)
+const pull = (signature: string, slot: number, serial: number): Row => ({
+  signature,
+  slot,
+  serials: [serial],
+  kind: "settle",
+  ok: true,
+  blockTime: null,
+})
+const admitted = (signature: string, slot: number): Row => ({
+  ...pull(signature, slot, 1),
+  serials: [],
+  kind: "request",
+})
+
+async function index(page: Page, rows: () => Row[]) {
+  await page.route("**/api/v3/events?**", (route) =>
+    route.fulfill({ json: { items: rows(), pages: 1 } }),
+  )
+  await page.route("**/api/v3/inventory?**", (route) =>
+    route.fulfill({
+      json: {
+        index: {
+          running: true,
+          pool: {
+            seeded: 100,
+            pending: 0,
+            availableSerials: Array.from({ length: 100 }, (_, i) => i + 1),
+          },
+        },
+      },
+    }),
+  )
+  await page.route("**/api/v3/refresh?**", (route) =>
+    route.fulfill({ json: { result: { indexedSlot: 1 } } }),
+  )
+}
+
+async function connect(page: Page) {
+  await page.goto("/?lang=en&signer=injected")
+  await page.locator(".account button").click()
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+}
+
+async function waitOnPage(page: Page) {
+  await pack(page).getByRole("button", { name: "Skip" }).click()
+  await expect(pack(page)).toHaveAttribute("data-phase", "wait")
+  await page.clock.fastForward(10_100)
+  await pack(page).getByRole("button", { name: "Close", exact: true }).click()
+  await expect(pack(page)).toHaveCount(0)
+}
+
+for (const timing of ["index first", "result first", "refund"] as const) {
+  test(`recent pulls wait for the buyer's result and then let other draws through (${timing})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const { chain, control, signed } = await serve(page)
+    const original = pull("existing-draw", chain.slot() - 5, 100)
+    let rows = [original]
+    await index(page, () => rows)
+    await page.clock.install()
+    await connect(page)
+    await expect(row(page, original.signature)).toHaveCount(1)
+    await action(page).getByRole("button").click()
+    await expect.poll(() => chain.calls.sent).toBe(1)
+    const purchaseSlot = chain.slot()
+    const key = purchaseKey(chain.wallet.publicKey.toBase58())
+    const purchaseSignature = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).open.signature as string,
+      key,
+    )
+    await waitOnPage(page)
+    const earlier = pull("older-indexed-late", purchaseSlot - 1, 99)
+    const sameSlot = pull("same-slot", purchaseSlot, 98)
+    const later = pull("other-newer-draw", purchaseSlot + 1, 97)
+    const request = admitted(purchaseSignature, purchaseSlot)
+    if (timing !== "result first") control.silent.add("getMultipleAccounts")
+    const won = timing === "refund" ? undefined : await chain.settle()
+    const own = won ? pull(won.signature, chain.slot(), won.position) : undefined
+    if (timing === "result first") await expect(see(page)).toBeVisible()
+    rows = [...(own ? [own] : []), later, sameSlot, request, earlier, original]
+    const returned = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/v3/events" && response.ok(),
+    )
+    await page.clock.fastForward(10_100)
+    await returned
+    await expect(row(page, earlier.signature)).toHaveCount(1)
+    if (timing !== "result first") {
+      console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+      await expect(row(page, original.signature)).toHaveCount(1)
+      await expect(row(page, later.signature)).toHaveCount(0, { timeout: 500 })
+      await expect(row(page, sameSlot.signature)).toHaveCount(0, { timeout: 500 })
+      if (own) await expect(row(page, own.signature)).toHaveCount(0, { timeout: 500 })
+      control.silent.clear()
+      if (timing === "refund") {
+        await chain.refund()
+        await chain.claim()
+      }
+      await page.clock.fastForward(16_000)
+    }
+    await expect(row(page, later.signature)).toHaveCount(1)
+    await expect(row(page, sameSlot.signature)).toHaveCount(1)
+    if (own) {
+      await expect(see(page)).toBeVisible()
+      await expect(row(page, own.signature)).toHaveCount(0, { timeout: 500 })
+      await see(page).click()
+      await expect(coin(page)).toBeVisible()
+      await expect(row(page, own.signature)).toHaveCount(1)
+    } else {
+      await expect(page.locator(".operation-toast")).toContainText("SOL returned")
+    }
+    console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+    expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+  })
+}
+
+test("recent pulls stay covered during wallet restoration and release when another tab shows the coin", async ({
+  page,
+  context,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  const saved = savedPurchase(address, {
+    ...open,
+    serial: won.position,
+    signature: won.signature,
+    purchaseSignature: open.signature,
+  })
+  const another = pull("other-draw-after-reload", chain.slot() - 1, 100)
+  await index(page, () => [pull(won.signature, chain.slot(), won.position), another])
+  await savePurchases(page, address, [saved], [], open)
+  await page.addInitScript((address) => {
+    localStorage.setItem(
+      "privy:draw-account-fixture",
+      JSON.stringify({ id: "pack-buyer", address }),
+    )
+    sessionStorage.setItem("draw-account-delay-session", "1")
+  }, address)
+
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await page.reload()
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  await page.clock.runFor(500)
+  await expect(page.locator("#m-recent .sk")).toHaveCount(6, { timeout: 500 })
+  await expect(row(page, won.signature)).toHaveCount(0)
+  await page.clock.fastForward(12_100)
+  await expect(page.locator("#m-recent .pull-note")).toHaveText("Recent pulls unavailable.")
+  await expect(row(page, won.signature)).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-changed")))
+  await expect(page.locator(".account-trigger")).toBeVisible()
+  await expect(row(page, another.signature)).toHaveCount(1)
+  await expect(row(page, won.signature)).toHaveCount(0)
+
+  const other = await context.newPage()
+  const second = await serve(other, chain, { injectSigner: false })
+  await other.goto("/?lang=en")
+  await pack(other).getByRole("button", { name: "Skip" }).click()
+  await expect(coin(other)).toBeVisible()
+  await expect(row(page, won.signature)).toHaveCount(1)
+  console.info("mock operations", {
+    signatures: signed.length + second.signed.length,
+    purchases: chain.calls.sent,
+  })
+  expect([signed.length + second.signed.length, chain.calls.sent]).toEqual([0, 0])
+  await other.close()
+})
+
+test("wallet restoration timeout and a signed-out decision both release the public recent pulls", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+  const publicPull = pull("public-pull", 15, 1)
+  await index(page, () => [publicPull])
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.install()
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "privy:draw-account-fixture",
+      JSON.stringify({ id: "restoring", address: null }),
+    )
+    sessionStorage.setItem("draw-account-delay-session", "1")
+  })
+
+  for (const reason of ["signed out", "timeout"] as const) {
+    const history = page.waitForResponse("**/api/v3/events?**")
+    await page.goto("/?lang=en")
+    await history
+    await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+    await expect(row(page, publicPull.signature)).toHaveCount(1)
+    if (reason === "signed out") {
+      await page.evaluate(() => {
+        localStorage.removeItem("privy:draw-account-fixture")
+        window.dispatchEvent(new Event("draw-account-test-changed"))
+      })
+    } else {
+      await page.clock.fastForward(12_100)
+    }
+    await expect(row(page, publicPull.signature)).toHaveCount(1)
+    if (reason === "timeout") {
+      await page.evaluate((address) => {
+        localStorage.setItem(
+          "privy:draw-account-fixture",
+          JSON.stringify({ id: "restoring", address }),
+        )
+        window.dispatchEvent(new Event("draw-account-test-changed"))
+      }, chain.wallet.publicKey.toBase58())
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await expect(row(page, publicPull.signature)).toHaveCount(1)
+    }
+  }
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+test("wallet restoration remembers the purchase request slot across index reads", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const slot = chain.slot()
+  const other = Array.from({ length: 8 }, (_, i) => pull(`earlier-${i}`, slot - i - 1, i + 1))
+  const pages: number[] = []
+  let includeRequest = true
+  control.silent.add("getMultipleAccounts")
+  await index(page, () => other)
+  await page.route("**/api/v3/events?**", (route) => {
+    const pageNumber = Number(new URL(route.request().url()).searchParams.get("page"))
+    pages.push(pageNumber)
+    const items = pageNumber === 1 ? other : includeRequest ? [admitted(open.signature, slot)] : []
+    return route.fulfill({ json: { items, pages: 3 } })
+  })
+  await savePurchases(page, address, [], [], open)
+  await page.addInitScript((address) => {
+    localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+  }, address)
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await waitOnPage(page)
+  await expect.poll(() => pages).toContain(2)
+  await expect(page.locator("#m-recent li[data-signature]")).toHaveCount(8)
+  includeRequest = false
+  pages.length = 0
+  await page.clock.fastForward(10_500)
+  await expect.poll(() => pages).toContain(1)
+  await page.clock.runFor(500)
+  expect(pages).not.toContain(2)
+  await expect(page.locator("#m-recent li[data-signature]")).toHaveCount(8)
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+for (const failure of ["startup timeout", "SDK chunk unavailable"] as const) {
+  for (const unopened of [true, false]) {
+    test(`wallet restoration after ${failure} (${unopened ? "unopened" : "no unopened"} purchase)`, async ({
+      page,
+    }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+      const open = await chain.startLegacy(price)
+      const address = chain.wallet.publicKey.toBase58()
+      const won = await chain.settle()
+      const mine = pull(won.signature, chain.slot(), won.position)
+      const other = pull("public-after-sdk-failure", chain.slot() - 1, 100)
+      await index(page, () => [mine, other])
+      const saved = savedPurchase(address, {
+        ...open,
+        serial: won.position,
+        signature: won.signature,
+        purchaseSignature: open.signature,
+      })
+      await savePurchases(page, address, [saved], [], unopened ? open : undefined)
+      await page.addInitScript(
+        ({ address, failure }) => {
+          localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+          if (failure === "startup timeout") sessionStorage.setItem("draw-account-delay-sdk", "1")
+        },
+        { address, failure },
+      )
+      const scripts = "**/_next/static/chunks/*.js"
+      let rejectedChunk = false
+      if (failure === "SDK chunk unavailable") {
+        await page.route(scripts, async (route) => {
+          const response = await route.fetch()
+          if ((await response.text()).includes("draw-account-test-changed")) {
+            rejectedChunk = true
+            return route.fulfill({ status: 503, body: "Fixture temporarily unavailable" })
+          }
+          return route.fulfill({ response })
+        })
+      }
+      await page.clock.install()
+      await page.goto("/?lang=en")
+      if (failure === "startup timeout") {
+        await expect(page.locator("html")).toHaveAttribute("data-draw-account-sdk-waiting", "true")
+        if (unopened) await expect(page.locator("#m-recent .sk")).toHaveCount(6)
+        else await expect(row(page, other.signature)).toHaveCount(1)
+        await page.clock.fastForward(12_100)
+      }
+      const signIn = page.locator(".account .sign-in")
+      await expect(signIn).toBeVisible({ timeout: 3000 })
+      expect(rejectedChunk).toBe(failure === "SDK chunk unavailable")
+      if (unopened) {
+        await expect(page.locator("#m-recent .pull-note")).toHaveText("Recent pulls unavailable.")
+        await expect(row(page, mine.signature)).toHaveCount(0)
+        await expect(row(page, other.signature)).toHaveCount(0)
+      } else {
+        await expect(row(page, mine.signature)).toHaveCount(1)
+        await expect(row(page, other.signature)).toHaveCount(1)
+      }
+      if (failure === "startup timeout") {
+        await signIn.click()
+      } else {
+        await page.unroute(scripts)
+        await page.reload()
+      }
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await expect(row(page, other.signature)).toHaveCount(1)
+      await expect(row(page, mine.signature)).toHaveCount(unopened ? 0 : 1)
+      console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+      expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+    })
+  }
+}
+
+for (const timing of ["initial address wait", "same account loses its address"] as const) {
+  for (const unopened of [true, false]) {
+    test(`wallet restoration during ${timing} (${unopened ? "unopened" : "no unopened"} purchase)`, async ({
+      page,
+    }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+      const open = await chain.startLegacy(price)
+      const address = chain.wallet.publicKey.toBase58()
+      const won = await chain.settle()
+      const mine = pull(won.signature, chain.slot(), won.position)
+      const other = pull("other-before-request", chain.slot() - 2, 100)
+      await index(page, () => [mine, admitted(open.signature, chain.slot() - 1), other])
+      if (unopened) {
+        control.silent.add("getMultipleAccounts")
+        await savePurchases(page, address, [], [], open)
+      }
+      const buyer = { id: "pack-buyer", address }
+      const initial = timing === "initial address wait" ? { ...buyer, address: null } : buyer
+      await page.addInitScript((buyer) => {
+        localStorage.setItem("privy:draw-account-fixture", JSON.stringify(buyer))
+      }, initial)
+      const update = (next: { id: string; address: string | null } | null) =>
+        page.evaluate((next) => {
+          if (next) localStorage.setItem("privy:draw-account-fixture", JSON.stringify(next))
+          else localStorage.removeItem("privy:draw-account-fixture")
+          window.dispatchEvent(new Event("draw-account-test-changed"))
+        }, next)
+
+      await page.clock.install()
+      const read = page.waitForResponse("**/api/v3/events?**")
+      await page.goto("/?lang=en")
+      await read
+      const session = page.locator("html")
+      await expect(session).toHaveAttribute("data-session", "in")
+      if (timing === "same account loses its address") {
+        if (unopened) {
+          await waitOnPage(page)
+          control.silent.clear()
+          await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+          await page.clock.fastForward(46_000)
+          await page.clock.runFor(500)
+          await page.clock.fastForward(10_000)
+          await expect(see(page)).toBeVisible()
+          await expect(row(page, mine.signature)).toHaveCount(0)
+        } else {
+          await expect(row(page, mine.signature)).toHaveCount(1)
+        }
+        await update({ ...buyer, address: null })
+      }
+
+      const note = page.locator("#m-recent .pull-note")
+      await expect(session).toHaveAttribute("data-session", "in")
+      if (unopened) {
+        await expect(note).toHaveText("Recent pulls unavailable.", { timeout: 1500 })
+        await expect(row(page, mine.signature)).toHaveCount(0)
+        await expect(row(page, other.signature)).toHaveCount(0)
+      } else {
+        await expect(row(page, mine.signature)).toHaveCount(1)
+        await expect(row(page, other.signature)).toHaveCount(1)
+      }
+
+      await page.clock.fastForward(12_500)
+      await expect(row(page, mine.signature)).toHaveCount(unopened ? 0 : 1)
+      await update(buyer)
+      await expect(page.locator(".account-trigger")).toBeVisible()
+      await expect(row(page, other.signature)).toHaveCount(1)
+      await expect(row(page, mine.signature)).toHaveCount(unopened ? 0 : 1)
+
+      if (unopened && timing === "initial address wait") {
+        // A different signed-in visitor with no wallet cannot identify the record from the previous buyer.
+        await update({ id: "walletless-visitor", address: null })
+        await expect(session).toHaveAttribute("data-session", "in")
+        await expect(note).toHaveText("Recent pulls unavailable.")
+        await page.clock.fastForward(3_600_000)
+        await expect(note).toHaveText("Recent pulls unavailable.")
+        await update(null)
+        await expect(session).toHaveAttribute("data-session", "out")
+        await expect(row(page, mine.signature)).toHaveCount(1)
+        await expect(row(page, other.signature)).toHaveCount(1)
+      }
+
+      console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+      expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+    })
+  }
+}
+
+test("the public pulls show when storage is inaccessible and wallet restoration is slow", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, signed } = await serve(page, undefined, { injectSigner: false })
+  const rows = Array.from({ length: 8 }, (_, i) => pull(`public-${i}`, 100 - i, i + 1))
+  await index(page, () => rows)
+  await page.addInitScript(() => {
+    sessionStorage.setItem("draw-account-delay-session", "1")
+    Object.defineProperty(window, "localStorage", {
+      configurable: true,
+      get() {
+        throw new DOMException("Storage unavailable", "SecurityError")
+      },
+    })
+  })
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+  const recent = page.locator("#m-recent li[data-signature]")
+  await expect(recent).toHaveCount(8)
+  await page.clock.fastForward(12_500)
+  await expect(recent).toHaveCount(8)
+  await expect(page.locator("#m-recent .sk")).toHaveCount(0)
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+for (const focused of [false, true]) {
+  test(`new public pulls preserve the ticker while ${focused ? "a card has focus" : "it is moving"}`, async ({
+    page,
+  }) => {
+    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+    const open = await chain.startLegacy(price)
+    const address = chain.wallet.publicKey.toBase58()
+    const won = await chain.settle()
+    const mine = pull(won.signature, chain.slot(), won.position)
+    control.silent.add("getMultipleAccounts")
+    const older = Array.from({ length: 8 }, (_, i) =>
+      pull(`earlier-${i}`, chain.slot() - 25 - i, 80 + i),
+    )
+    let rows = [mine, admitted(open.signature, chain.slot() - 1), ...older]
+    await index(page, () => rows)
+    await savePurchases(page, address, [], [], open)
+    await page.addInitScript((address) => {
+      localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+    }, address)
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    await waitOnPage(page)
+    control.silent.clear()
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+    await page.clock.fastForward(46_000)
+    await page.clock.runFor(500)
+    await page.clock.fastForward(10_000)
+    await expect(see(page)).toBeVisible()
+    await expect(row(page, mine.signature)).toHaveCount(0)
+    await page.mouse.move(1, 1)
+    const button = row(page, older[1].signature).first().getByRole("button")
+    if (focused) await button.focus()
+    const track = page.locator("#m-recent")
+    const before = await track.evaluateHandle((track) => {
+      const [animation] = track.getAnimations()
+      animation.currentTime = 2000
+      return { animation, first: track.firstElementChild }
+    })
+    rows = [pull("newer-public", chain.slot() + 1, 95), ...rows]
+    const updated = page.waitForResponse("**/api/v3/events?**")
+    await page.clock.fastForward(10_500)
+    await updated
+    await page.clock.runFor(300)
+    const after = await track.evaluate((track, before) => {
+      const [animation] = track.getAnimations()
+      return {
+        sameAnimation: animation === before.animation,
+        sameFirst: track.firstElementChild === before.first,
+        paused: animation.playState === "paused",
+        time: Number(animation.currentTime),
+      }
+    }, before)
+    expect(after).toMatchObject({ sameAnimation: true, sameFirst: true, paused: focused })
+    if (focused) {
+      expect(after.time).toBe(2000)
+      await expect(button).toBeFocused()
+    } else {
+      expect(after.time).toBeGreaterThan(2000)
+    }
+    await expect(row(page, mine.signature)).toHaveCount(0)
+    await expect(see(page)).toBeVisible()
+    expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+  })
+}
+
+test("wallet restoration drops the old wallet's row before resolving an unopened coin", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  const earlier = pull("before-switch-request", chain.slot() - 10, 99)
+  await index(page, () => [
+    pull(won.signature, chain.slot(), won.position),
+    admitted(open.signature, chain.slot() - 5),
+    earlier,
+  ])
+  await savePurchases(page, address, [], [], open)
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "privy:draw-account-fixture",
+      JSON.stringify({ id: "B", address: "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4" }),
+    )
+  })
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(row(page, won.signature)).toHaveCount(1)
+  control.silent.add("getMultipleAccounts")
+  await page.evaluate((address) => {
+    localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+    window.dispatchEvent(new Event("draw-account-test-changed"))
+  }, address)
+  await expect(pack(page)).toBeVisible()
+  await expect(row(page, won.signature)).toHaveCount(0)
+  await waitOnPage(page)
+  await expect(row(page, earlier.signature)).toHaveCount(1)
+  await expect(row(page, won.signature)).toHaveCount(0)
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
+test("wallet restoration holds eight recent pulls while the request is outside the index", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const open = await chain.startLegacy(price)
+  const address = chain.wallet.publicKey.toBase58()
+  const won = await chain.settle()
+  control.silent.add("getMultipleAccounts")
+  const other = Array.from({ length: 8 }, (_, i) => pull(`other-${i}`, chain.slot() - i - 3, i + 1))
+  let first = other
+  const pages: number[] = []
+  await index(page, () => other)
+  await page.route("**/api/v3/events?**", (route) => {
+    const pageNumber = Number(new URL(route.request().url()).searchParams.get("page"))
+    pages.push(pageNumber)
+    return route.fulfill({ json: { items: pageNumber === 1 ? first : [], pages: 5 } })
+  })
+  await savePurchases(page, address, [], [], open)
+  await page.addInitScript((address) => {
+    localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+  }, address)
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await waitOnPage(page)
+  await expect(page.locator("#m-recent .pull-note")).toHaveText("Recent pulls unavailable.")
+  await expect(page.locator("#m-recent li[data-signature]")).toHaveCount(0)
+  control.silent.clear()
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+  await page.clock.fastForward(46_000)
+  await page.clock.runFor(500)
+  await page.clock.fastForward(10_000)
+  await expect(see(page)).toBeVisible()
+  for (const draw of other) await expect(row(page, draw.signature)).toHaveCount(1)
+  pages.length = 0
+  first = [pull(won.signature, chain.slot(), won.position), ...other]
+  await page.clock.fastForward(10_500)
+  await expect.poll(() => pages.slice()).toContain(1)
+  await page.clock.runFor(500)
+  expect(pages).not.toContain(2)
+  await expect(row(page, won.signature)).toHaveCount(0)
+  console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})

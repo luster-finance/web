@@ -1,3 +1,4 @@
+import { packConditions } from "./pack-conditions"
 import { balances, checks, drawProofs, endings, refusals, scenarios } from "./purchase-scenarios"
 
 const languages = { ja: "日本語", en: "English", "zh-CN": "简体中文", ko: "한국어" }
@@ -14,6 +15,11 @@ const list = (items: string[]) => `<ul>${items.join("")}</ul>`
 /** Every purchase screen of the preview, with one link per language. */
 export const purchaseList =
   () => `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Luster · 購入画面の確認</title><style>body{max-width:44rem;margin:auto;padding:24px;background:#f6f4ee;color:#16140f;font:16px/1.6 system-ui}a{display:inline-block;margin-right:12px;padding:6px 0;color:inherit}li{margin:10px 0}</style><h1>購入画面の確認</h1><p>模擬データの画面です。ウォレットの接続、署名、送金はありません。費用、在庫、取引は見本の値です。</p>
+<h2>全画面パックの確認</h2>${list(
+    Object.entries(packConditions).map(([review, { label }]) =>
+      item(label, "/", { purchase: "ready", review }),
+    ),
+  )}
 <h2>購入パネルの状態</h2>${list(
     Object.entries(scenarios).map(([name, { number, label }]) =>
       item(`${number} ${label}`, "/", { purchase: name }),

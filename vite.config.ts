@@ -58,6 +58,12 @@ export default defineConfig(({ command, mode }) => ({
               find: /^(?:\.{1,2}\/)+worker\/display-rates$/,
               replacement: fileURLToPath(new URL("./scripts/pr-preview/rates.ts", import.meta.url)),
             },
+            {
+              find: "./pack-opening/opening",
+              replacement: fileURLToPath(
+                new URL("./scripts/pr-preview/pack-opening.ts", import.meta.url),
+              ),
+            },
             samplePurchases,
           ]
         : mode === "design-review"

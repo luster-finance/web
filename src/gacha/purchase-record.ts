@@ -78,6 +78,26 @@ function isOpen(value: OpenPurchase | undefined) {
   )
 }
 
+/** A restoration guard before the session identifies which wallet's record to read. */
+export function hasUnopenedPurchases(program: string): boolean {
+  const prefix = `luster-draw:${program}:`
+  try {
+    const storage = localStorage
+    return Object.keys(storage).some((key) => {
+      if (!key.startsWith(prefix)) return false
+      const raw = storage.getItem(key)
+      try {
+        const saved: Partial<PurchaseRecord> | null = JSON.parse(raw ?? "null")
+        return isOpen(saved?.open)
+      } catch {
+        return false
+      }
+    })
+  } catch {
+    return false
+  }
+}
+
 /** Every tab holds the update lock for a moment. A browser can stop a hidden tab right there. */
 export const UPDATE_WAIT_MS = 5_000
 /**

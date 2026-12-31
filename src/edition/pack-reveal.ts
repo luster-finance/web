@@ -1,4 +1,6 @@
+import { NoAnswer, within } from "../gacha/deadline"
 import type { TierId } from "../gacha/prizes"
+import { h } from "../ui"
 import { openResultSheet, type ResultCard } from "./machine"
 import type { PackSpeaker } from "./pack-opening/audio-context"
 import type { BackGuard } from "./pack-opening/back-guard"
@@ -52,6 +54,7 @@ export function presentPackReveal(
   let ended = false
   let shown = false
   let sheet: Sheet | undefined
+  let waitingSheet: Sheet | undefined
   let waiting: PackWait | undefined
   let unread = false
   let updateUnread: ((value: boolean) => void) | undefined
@@ -62,8 +65,14 @@ export function presentPackReveal(
     back?.release()
     if (!shown) onExit(waiting)
   }
+  function closeWaiting() {
+    const previous = waitingSheet
+    waitingSheet = undefined
+    previous?.dispose()
+  }
   function finish(dispose: boolean) {
     scope.abort()
+    closeWaiting()
     if (!openingStarted) speaker.rest()
     if (dispose) sheet?.dispose()
     else sheet?.close()
@@ -114,11 +123,16 @@ export function presentPackReveal(
     return sheet
   }
 
-  const confirmed = draw.result.then(
-    (value) => (!signal.aborted && isCurrent() ? value : null),
-    () => null,
-  )
-  void import("./pack-opening/opening")
+  let settled = false
+  const confirmed = draw.result
+    .then(
+      (value) => (!signal.aborted && isCurrent() ? value : null),
+      () => null,
+    )
+    .finally(() => {
+      settled = true
+    })
+  void within(3_000, import("./pack-opening/opening"))
     .then(
       async ({ playOpening }) => {
         if (signal.aborted || !isCurrent()) return
@@ -138,11 +152,29 @@ export function presentPackReveal(
         updateUnread(unread)
         await opening.done
       },
-      async () => {
+      async (error: unknown) => {
         if (signal.aborted || !isCurrent()) return
         onFallback?.()
+        if (error instanceof NoAnswer && !settled) {
+          await waitUntilVisible()
+          if (signal.aborted || !isCurrent()) return
+          if (!settled)
+            waitingSheet = openSheet(
+              "Your pack",
+              h("p", { role: "status" }, "You can close this and come back later."),
+              {
+                title: "Your pack",
+                onClose() {
+                  if (waitingSheet) finish(true)
+                },
+              },
+            )
+        }
         const value = await confirmed
         if (value) await waitUntilVisible()
+        // Honor the close while its exit animation is still running.
+        if (waitingSheet && !waitingSheet.isOpen) return
+        closeWaiting()
         if (value && !signal.aborted && isCurrent()) {
           const card = value.renderCard()
           show(card)

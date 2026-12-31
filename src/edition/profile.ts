@@ -173,7 +173,8 @@ export default function profile(signal: AbortSignal) {
   const start = loads()
   const go = (to: number): void => {
     page = to
-    lock(coinsBox)
+    if (unopened) showCoins(page)
+    else lock(coinsBox)
     void load()
   }
 
@@ -411,8 +412,7 @@ export default function profile(signal: AbortSignal) {
     const redraw = changed || serial !== unopened?.serial
     if (redraw) {
       if (changed && previous) invalidateOwnedInventory()
-      if (unopened && unopened.serial === undefined) coins = { page, list: "loading" }
-      showCoins()
+      showCoins(page)
       void load()
     }
     if (changed || restored) showPulls(record)
@@ -451,7 +451,8 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function showCoins() {
+  function showCoins(loadingPage?: number) {
+    if (loadingPage !== undefined) coins = { page: loadingPage, list: "loading" }
     const { page, list } = coins
     let cards: Node[] = []
     let below: Node | string = ""
@@ -503,8 +504,7 @@ export default function profile(signal: AbortSignal) {
       if (data.total && page > data.pages) return go(data.pages)
       const pending = unopened
       if (pending && pending.serial === undefined) {
-        coins = { page, list: "loading" }
-        showCoins()
+        if (coins.list === "unreadable") showCoins(page)
         ticketRead = new AbortController()
         const lifetime = AbortSignal.any([ticketRead.signal, signal])
         const { unopenedCoin } = await import("./profile-ticket")
@@ -525,6 +525,9 @@ export default function profile(signal: AbortSignal) {
       }
       if (pending?.emptyLastAt === slot && data.pages > 1) data = { ...data, pages: data.pages - 1 }
       schedule?.(data.index)
+      const key = ({ items, pages }: Inventory) =>
+        [pages, items.map(({ serial }) => serial).filter((id) => id !== pending?.serial)].join()
+      if (pending && typeof coins.list !== "string" && key(coins.list) === key(data)) return
       coins = { page, list: data }
       showCoins()
     } catch {

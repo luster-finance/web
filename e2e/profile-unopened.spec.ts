@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
+import { machineTicket, poolAddress } from "../src/contracts/idl/sdk/gacha.mts"
 import { asset, coinDisplayName } from "../src/inventory/v3"
 import { price, serve } from "./draw-chain"
 import {
@@ -12,7 +13,7 @@ import {
   updatePurchase,
 } from "./profile-unopened-fixture"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
-import { savePurchases } from "./saved-purchase"
+import { purchaseKey, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
 const coins = (page: Page) => page.locator("#p-coins")
@@ -115,7 +116,6 @@ test("Profile waits for the confirmed ticket after receiving owned inventory", a
 for (const state of [
   "pending",
   "refunded",
-  "old",
   "limited",
   "failed",
   "closed",
@@ -160,6 +160,131 @@ for (const state of [
   })
 }
 
+for (const stale of ["old response", 1, 3, 4] as const) {
+  test(`Profile retries a ticket read below the minimum slot (${stale})`, async ({ page }) => {
+    const { open, replies, writes } = await profileFixture(page, {
+      saved: false,
+      serials: [1, serial],
+    })
+    const reads: { at: number; params: unknown[] }[] = []
+    const account = await ticketAccount("won")
+    await page.route(clusters.devnet.rpc, (route) => {
+      const { id, method, params } = route.request().postDataJSON()
+      if (method !== "getAccountInfo" || params[0] !== open.ticket) return route.fallback()
+      reads.push({ at: Date.now(), params })
+      const behind = stale === "old response" || reads.length <= stale
+      const reply =
+        behind && stale !== "old response" && reads.length % 2
+          ? { error: { code: -32016, message: "Minimum context slot has not been reached" } }
+          : { result: { context: { slot: behind ? indexSlot - 1 : indexSlot }, value: account } }
+      return route.fulfill({ json: { jsonrpc: "2.0", id, ...reply } })
+    })
+    await page.clock.install()
+    await signIn(page)
+    await expect.poll(() => reads.length).toBe(1)
+    await expect(coins(page).getByRole("status")).toBeAttached({ timeout: 2_500 })
+    await expect(pack(page)).toBeVisible()
+    await expect(cards(page)).toHaveCount(0)
+    if (stale === 4 || stale === "old response") {
+      await expect(coins(page).getByRole("alert")).toBeVisible({ timeout: 10_000 })
+      await expect(cards(page)).toHaveCount(0)
+    } else await expect(names(page)).toHaveText([coinDisplayName(asset(1))], { timeout: 10_000 })
+    await page.clock.fastForward(8_000)
+    expect(reads).toHaveLength(stale === "old response" ? 4 : Math.min(stale + 1, 4))
+    for (let i = 0; i < reads.length; i++) {
+      expect(reads[i].params).toEqual([
+        open.ticket,
+        { encoding: "base64", commitment: "confirmed", minContextSlot: indexSlot },
+      ])
+      if (i) expect(reads[i].at - reads[i - 1].at).toBeGreaterThanOrEqual(1_900)
+    }
+    expect(replies).toEqual(["inventory"])
+    expect(writes).toEqual([])
+  })
+}
+
+for (const leave of ["sign-out", "navigation"] as const) {
+  test(`Profile stops waiting for a newer slot on ${leave}`, async ({ page }) => {
+    const { open, writes } = await profileFixture(page, { saved: false })
+    let reads = 0
+    await page.route(clusters.devnet.rpc, (route) => {
+      const { id, method, params } = route.request().postDataJSON()
+      if (method !== "getAccountInfo" || params[0] !== open.ticket) return route.fallback()
+      reads++
+      return route.fulfill({
+        json: { jsonrpc: "2.0", id, error: { code: -32016, message: "Slot unavailable" } },
+      })
+    })
+    await page.clock.install()
+    await signIn(page)
+    await expect.poll(() => reads).toBe(1)
+    if (leave === "sign-out") {
+      await page.locator(".account-trigger").click()
+      await page.getByRole("menuitem", { name: "Sign out" }).click()
+      await expect(coins(page)).toContainText("Sign in to see your coins")
+      await page.evaluate(() =>
+        sessionStorage.setItem("shell-test-wallet", "22222222222222222222222222222222"),
+      )
+      await page.locator(".account .sign-in").click()
+      await expect(names(page)).toHaveText([target])
+    } else {
+      await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+      await expect(page).toHaveURL(/\/market\?/)
+    }
+    await page.clock.fastForward(8_000)
+    expect(reads).toBe(1)
+    expect(writes).toEqual([])
+  })
+}
+
+for (const change of ["page", "ticket"] as const) {
+  test(`Profile puts away checked cards while switching ${change}`, async ({ page, context }) => {
+    const serials = Array.from({ length: 21 }, (_, index) => index + 1)
+    const { open } = await profileFixture(page, { serials })
+    const gate = Promise.withResolvers<void>()
+    await signIn(page)
+    await expect(cards(page)).toHaveCount(20)
+    await page.route(
+      "**/api/v3/inventory?*owner=*",
+      async (route) => {
+        await gate.promise
+        await route.fallback()
+      },
+      { times: 1 },
+    )
+    try {
+      if (change === "page") await coins(page).getByRole("button", { name: "Next" }).click()
+      else {
+        const other = await context.newPage()
+        await other.goto("/gacha/pack.webp")
+        const requestId = "3".repeat(32)
+        const ticket = machineTicket(
+          poolAddress,
+          new PublicKey(firstWallet),
+          Buffer.from(requestId, "hex"),
+        )
+        await other.evaluate(
+          ([key, value]) => localStorage.setItem(key, value),
+          [
+            purchaseKey(firstWallet),
+            JSON.stringify({
+              open: { ...open, ticket: ticket.toBase58(), requestId },
+              results: [],
+              refunds: [],
+            }),
+          ],
+        )
+      }
+      await expect(coins(page).getByRole("status")).toBeAttached()
+      await expect(cards(page)).toHaveCount(0)
+    } finally {
+      gate.resolve()
+    }
+    if (change === "page") await expect(names(page)).toHaveText([coinDisplayName(asset(21))])
+    else await expect(coins(page).getByRole("alert")).toBeVisible()
+  })
+}
+
 test("Profile keeps the other coins in order and backs up from an empty last page", async ({
   page,
 }) => {
@@ -199,40 +324,73 @@ test("Profile uses a result saved by another tab while the ticket is still open"
   }
 })
 
-test("Profile checks an unfinished ticket again when owned inventory refreshes", async ({
+test("Profile keeps checked cards and focus while owned inventory refreshes", async ({
   page,
-}) => {
-  const { open, replies } = await profileFixture(page, { saved: false, serials: [1, serial] })
-  const value = await ticketAccount("pending")
-  let settled = false
-  await page.route(
-    "**/api/v3/inventory?*owner=*",
-    (route) =>
-      route.fulfill({
-        json: {
-          index: { indexedSlot: indexSlot - 1, running: true },
-          pages: 1,
-          total: 1,
-          items: [{ serial: 1 }],
-        },
-      }),
-    { times: 1 },
-  )
-  await page.route(clusters.devnet.rpc, (route) => {
-    const { id, method, params } = route.request().postDataJSON()
-    if (settled || method !== "getAccountInfo" || params[0] !== open.ticket) return route.fallback()
+}, info) => {
+  const { open, writes } = await profileFixture(page, { saved: false })
+  const pending = await ticketAccount("pending")
+  const won = await ticketAccount("won")
+  const waits = Array.from({ length: 3 }, () => Promise.withResolvers<void>())
+  const owned = [1, 2]
+  const labels = owned.map((serial) => coinDisplayName(asset(serial)))
+  let inventory = 0
+  let ticket = 0
+  await page.route("**/api/v3/inventory?*owner=*", (route) => {
+    const count = ++inventory
+    const serials = count === 3 ? [...owned, serial] : owned
     return route.fulfill({
-      json: { jsonrpc: "2.0", id, result: { context: { slot: indexSlot - 1 }, value } },
+      json: {
+        index: { indexedSlot: indexSlot + count, running: count < 3 },
+        pages: 1,
+        total: serials.length,
+        items: serials.map((serial) => ({ serial })),
+      },
+    })
+  })
+  await page.route(clusters.devnet.rpc, async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (method !== "getAccountInfo" || params[0] !== open.ticket) return route.fallback()
+    const count = ++ticket
+    await waits[count - 1].promise
+    return route.fulfill({
+      json: {
+        jsonrpc: "2.0",
+        id,
+        result: { context: { slot: indexSlot + count }, value: count === 3 ? won : pending },
+      },
     })
   })
   await page.clock.install()
-  await signIn(page)
-  await expect(names(page)).toHaveText([coinDisplayName(asset(1))])
-  settled = true
-  await page.clock.fastForward(10_100)
-  await expect.poll(() => replies).toEqual(["inventory", "ticket"])
-  await expect(pack(page)).toBeVisible()
-  await expect(names(page)).toHaveText([coinDisplayName(asset(1))])
+  try {
+    waits[0].resolve()
+    await signIn(page)
+    await expect(names(page)).toHaveText(labels)
+    await cards(page).first().focus()
+    const focused = await cards(page).first().elementHandle()
+    for (const count of [2, 3]) {
+      await page.clock.fastForward(10_100)
+      await expect.poll(() => ticket).toBe(count)
+      await expect(coins(page).getByRole("status")).toHaveCount(0, { timeout: 2_000 })
+      await expect(names(page)).toHaveText(labels)
+      await expect(cards(page).first()).toBeFocused()
+      if (count === 3) {
+        await info.attach("checked-coins-during-refresh", {
+          body: await coins(page).screenshot({ animations: "disabled" }),
+          contentType: "image/png",
+        })
+      }
+      const read = page.waitForResponse(clusters.devnet.rpc)
+      waits[count - 1].resolve()
+      await (await read).finished()
+      await page.clock.runFor(300)
+      await expect(names(page)).toHaveText(labels)
+      await expect(cards(page).first()).toBeFocused()
+      expect(await focused.evaluate((card) => card.isConnected)).toBe(true)
+    }
+    expect(writes).toEqual([])
+  } finally {
+    for (const wait of waits) wait.resolve()
+  }
 })
 
 test("Profile puts away a stale ticket response after wallet switch and sign-out", async ({

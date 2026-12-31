@@ -1,7 +1,7 @@
 import { Buffer } from "buffer"
 
 import { Program } from "@anchor-lang/core"
-import { Connection, PublicKey, SystemProgram } from "@solana/web3.js"
+import { Connection, PublicKey, SolanaJSONRPCError, SystemProgram } from "@solana/web3.js"
 
 import { clusters } from "../clusters"
 import * as draw from "../contracts/idl/sdk/gacha.mts"
@@ -10,6 +10,7 @@ import type { Gacha } from "../contracts/idl/sdk/types/gacha"
 import type { OpenPurchase } from "../gacha/purchase-record"
 import { fetchRpc, retryDelay, RpcRateLimit } from "../gacha/purchase-rpc"
 import { SIZE } from "../inventory/v3"
+import { wait } from "./pack-opening/effects"
 
 let retryAt = 0
 
@@ -40,11 +41,20 @@ export async function unopenedCoin(
       })
     }) as typeof fetch,
   })
-  const { context, value } = await connection.getAccountInfoAndContext(address, {
-    commitment: "confirmed",
-    minContextSlot,
-  })
-  if (context.slot < minContextSlot) throw unavailable()
+  const read = () =>
+    connection
+      .getAccountInfoAndContext(address, { commitment: "confirmed", minContextSlot })
+      .catch((error: unknown) => {
+        if (error instanceof SolanaJSONRPCError && error.code === -32016) return null
+        throw error
+      })
+  let snapshot = await read()
+  for (let retry = 0; (!snapshot || snapshot.context.slot < minContextSlot) && retry < 3; retry++) {
+    await wait(2_000, deadline)
+    snapshot = await read()
+  }
+  if (!snapshot || snapshot.context.slot < minContextSlot) throw unavailable()
+  const { value } = snapshot
   globalThis.Buffer ??= Buffer // Anchor's Borsh enum decoder uses the global.
   const closed = !value || (!value.data.length && value.owner.equals(SystemProgram.programId))
   if (!closed) {

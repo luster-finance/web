@@ -93,7 +93,9 @@ for (const timing of ["index first", "result first", "refund"] as const) {
       (key) => JSON.parse(localStorage.getItem(key)!).open.signature as string,
       key,
     )
+    const secondPool = paused ? poolResponse(page) : undefined
     await waitOnPage(page, paused)
+    if (secondPool) expect(await (await secondPool).finished()).toBeNull()
     const earlier = pull("older-indexed-late", purchaseSlot - 1, 99)
     const sameSlot = pull("same-slot", purchaseSlot, 98)
     const later = pull("other-newer-draw", purchaseSlot + 1, 97)
@@ -1713,10 +1715,15 @@ for (const width of [1440, 390]) {
     await operations()
   })
 
-  for (const scenario of ["restarts an interrupted refresh", "avoids a duplicate after a 503"]) {
+  for (const scenario of [
+    "restarts an interrupted refresh",
+    "recovers from a 503 on the final refresh",
+    "avoids a duplicate after a 503",
+  ]) {
     test(`wallet restoration ${scenario} at ${width}px`, async ({ page }) => {
       test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
-      const fails = scenario.endsWith("503")
+      const fails = !scenario.startsWith("restarts")
+      const nextRefresh = scenario === "avoids a duplicate after a 503"
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
       await page.emulateMedia({ reducedMotion: "reduce" })
       const operations = await monitorRecentOperations(page)
@@ -1724,7 +1731,9 @@ for (const width of [1440, 390]) {
       const request = admitted(unopenedRecent.signature, 200)
       const initialRows = [
         mine,
-        ...Array.from({ length: 7 }, (_, i) => pull(`pending-other-${i}`, 209 - i, 21 + i)),
+        ...Array.from({ length: fails && width === 390 ? 49 : 7 }, (_, i) =>
+          pull(`pending-other-${i}`, fails ? 259 - i : 209 - i, 21 + i),
+        ),
       ]
       const stale = pull("discarded-refresh-draw", 199, 29)
       const held = Promise.withResolvers<void>()
@@ -1736,7 +1745,7 @@ for (const width of [1440, 390]) {
       await index(
         page,
         () => [],
-        () => ++pools <= (fails ? 2 : 1),
+        () => ++pools <= (nextRefresh ? 2 : 1),
       )
       await page.route("**/api/v3/events?**", async (route) => {
         const number = Number(new URL(route.request().url()).searchParams.get("page"))
@@ -1755,8 +1764,7 @@ for (const width of [1440, 390]) {
             json: { items: [request, stale, ...publicPulls], pages: 1 },
           })
         }
-        if (fails && number === 2 && pages.filter((page) => page === 1).length === 2)
-          return route.fulfill({ status: 503, json: {} })
+        if (fails && read === 3 && number === 2) return route.fulfill({ status: 503, json: {} })
         return route.fulfill({
           headers: { "x-fixture-history": "fresh" },
           json: {
@@ -1792,6 +1800,11 @@ for (const width of [1440, 390]) {
         : page.waitForResponse(
             (response) => response.headers()["x-fixture-history"] === "interrupted",
           )
+      const resumed = fails
+        ? page
+            .waitForResponse((response) => response.headers()["x-fixture-history"] === "fresh")
+            .catch(() => undefined)
+        : undefined
       held.resolve()
       expect(await (await response).finished()).toBeNull()
       if (fails) {
@@ -1799,14 +1812,19 @@ for (const width of [1440, 390]) {
         expect(failed.status()).toBe(503)
         expect(await failed.finished()).toBeNull()
         await notifyRecentSession(page)
-        expect.soft(pages).toEqual([1, 1, 2])
-        const lastPool = poolResponse(page)
-        const firstPage = historyResponse(page, 1)
-        const lastPage = historyResponse(page, 2)
-        await page.clock.fastForward(10_600)
-        expect(await (await lastPool).finished()).toBeNull()
-        expect(await (await firstPage).finished()).toBeNull()
-        expect(await (await lastPage).finished()).toBeNull()
+        console.info("first 503 and restoration", { width, scenario, pages, pools })
+        await expect
+          .poll(() => recentSignatures(page), { timeout: 1800 })
+          .toEqual(publicPulls.map(({ signature }) => signature))
+        expect(await (await resumed)?.finished()).toBeNull()
+        expect(pages).toEqual([1, 1, 2, 2])
+        if (nextRefresh) {
+          const lastPool = poolResponse(page)
+          const firstPage = historyResponse(page, 1)
+          await page.clock.fastForward(10_600)
+          expect(await (await lastPool).finished()).toBeNull()
+          expect(await (await firstPage).finished()).toBeNull()
+        }
       } else {
         await expect.poll(() => pages).toEqual([1, 2, 1])
         const retried = page
@@ -1826,8 +1844,8 @@ for (const width of [1440, 390]) {
       await page.clock.fastForward(65_000)
       await notifyRecentSession(page)
       console.info("history page reads", { width, scenario, pages, pools })
-      expect(pages).toEqual(fails ? [1, 1, 2, 1, 2] : [1, 2, 1, 1])
-      expect(pools).toBe(fails ? 3 : 2)
+      expect(pages).toEqual(fails ? (nextRefresh ? [1, 1, 2, 2, 1] : [1, 1, 2, 2]) : [1, 2, 1, 1])
+      expect(pools).toBe(nextRefresh ? 3 : 2)
       expect(await privatePaints.jsonValue()).toEqual({ paints: 0 })
       expect(await stalePaints.jsonValue()).toEqual({ paints: 0 })
       await operations()

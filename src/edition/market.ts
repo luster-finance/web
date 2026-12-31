@@ -27,7 +27,6 @@ import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import {
   events,
-  IndexError,
   inventory,
   indexPoll,
   invalidateEvents,
@@ -371,21 +370,9 @@ export default function market(signal: AbortSignal) {
       recentEvents = answers
       recentContinuation = page <= last ? { page, last } : undefined
       recentFailed = false
-    } catch (error) {
+    } catch {
       if (!current()) return
       recentFailed = true
-      const owner = walletScope()
-      if (
-        !continuation &&
-        recentContinuation?.page === page &&
-        error instanceof IndexError &&
-        error.status === 503 &&
-        !sessionRestorationUnresolved() &&
-        (!session().authenticated || owner)
-      ) {
-        // This refresh already asked for the saved continuation in the resolved session.
-        recentContinuation.attemptedFor = owner
-      }
     } finally {
       if (current()) {
         recentRead = undefined

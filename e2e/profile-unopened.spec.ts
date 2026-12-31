@@ -239,7 +239,7 @@ for (const leave of ["sign-out", "navigation"] as const) {
 
 for (const change of ["page", "ticket"] as const) {
   test(`Profile puts away checked cards while switching ${change}`, async ({ page, context }) => {
-    const serials = Array.from({ length: 21 }, (_, index) => index + 1)
+    const serials = Array.from({ length: 22 }, (_, index) => index + 1)
     const { open } = await profileFixture(page, { serials })
     const gate = Promise.withResolvers<void>()
     await signIn(page)
@@ -280,24 +280,193 @@ for (const change of ["page", "ticket"] as const) {
     } finally {
       gate.resolve()
     }
-    if (change === "page") await expect(names(page)).toHaveText([coinDisplayName(asset(21))])
+    if (change === "page")
+      await expect(names(page)).toHaveText([21, 22].map((n) => coinDisplayName(asset(n))))
     else await expect(coins(page).getByRole("alert")).toBeVisible()
   })
 }
 
-test("Profile keeps the other coins in order and backs up from an empty last page", async ({
-  page,
-}) => {
-  const serials = Array.from({ length: 20 }, (_, index) => index + 1)
-  const { operations } = await profileFixture(page, { saved: false, serials: [...serials, serial] })
-  const next = coins(page).getByRole("button", { name: "Next" })
+const firstPage = Array.from({ length: 20 }, (_, index) => index + 1)
+
+function ownedPages(page: Page) {
+  const reads: number[] = []
+  page.on("request", (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === "/api/v3/inventory" && url.searchParams.has("owner"))
+      reads.push(Number(url.searchParams.get("page")))
+  })
+  return reads
+}
+
+for (const saved of [false, true]) {
+  test(`Profile does not offer a last page with only the unopened coin (saved=${saved})`, async ({
+    page,
+    context,
+  }) => {
+    const reads = ownedPages(page)
+    const { operations, writes } = await profileFixture(page, {
+      saved,
+      serials: [...firstPage, serial],
+    })
+    const pager = coins(page).getByRole("navigation", { name: "Coin pages" })
+    await signIn(page)
+    await expect(names(page)).toHaveText(firstPage.map((n) => coinDisplayName(asset(n))))
+    await expect(pack(page)).toBeVisible()
+    await expect(pager).toHaveCount(0)
+    expect(reads).toEqual([1, 2])
+    expect(operations.filter(({ method }) => method === "getAccountInfo")).toHaveLength(
+      saved ? 0 : 1,
+    )
+    const other = await context.newPage()
+    await other.goto("/gacha/pack.webp")
+    await updatePurchase(other, true)
+    await expect(pager).toContainText("1 / 2")
+    await pager.getByRole("button", { name: "Next" }).click()
+    await expect(names(page)).toHaveText([target])
+    expect(reads).toEqual([1, 2, 1, 2])
+    expect(writes).toEqual([])
+  })
+}
+
+for (const { title, owned, hidden, pages, readsBeforePaging, unopened } of [
+  {
+    title: "one ordinary coin remains on the second page",
+    owned: [...firstPage, 21, serial],
+    hidden: serial,
+    pages: 2,
+    readsBeforePaging: [1],
+    unopened: true,
+  },
+  {
+    title: "one hidden coin is the whole third page",
+    owned: [...firstPage, ...firstPage.map((n) => n + 20), serial],
+    hidden: serial,
+    pages: 2,
+    readsBeforePaging: [1, 3],
+    unopened: true,
+  },
+  {
+    title: "the hidden coin is on the first page",
+    owned: [...firstPage, 21],
+    hidden: 1,
+    pages: 2,
+    readsBeforePaging: [1, 2],
+    unopened: true,
+  },
+  {
+    title: "the hidden coin has not been indexed",
+    owned: [...firstPage, 21],
+    hidden: serial,
+    pages: 2,
+    readsBeforePaging: [1, 2],
+    unopened: true,
+  },
+  {
+    title: "there is no unopened pack",
+    owned: [...firstPage, 21],
+    hidden: serial,
+    pages: 2,
+    readsBeforePaging: [1],
+    unopened: false,
+  },
+]) {
+  test(`Profile reaches all visible coins when ${title}`, async ({ page }) => {
+    const reads = ownedPages(page)
+    await profileFixture(page, { unopened, serials: owned, savedSerial: hidden })
+    await signIn(page)
+    const pager = coins(page).getByRole("navigation", { name: "Coin pages" })
+    await expect(pager).toContainText(`1 / ${pages}`)
+    expect(reads).toEqual(readsBeforePaging)
+    await expect(names(page)).toHaveText(
+      owned
+        .slice(0, 20)
+        .filter((n) => n !== hidden)
+        .map((n) => coinDisplayName(asset(n))),
+    )
+    await pager.getByRole("button", { name: "Next" }).click()
+    await expect(pager).toContainText(`2 / ${pages}`)
+    await expect(names(page)).toHaveText(
+      owned
+        .slice(20, 40)
+        .filter((n) => n !== hidden)
+        .map((n) => coinDisplayName(asset(n))),
+    )
+  })
+}
+
+for (const { remaining, moveFocus } of [
+  { remaining: 20, moveFocus: false },
+  { remaining: 40, moveFocus: false },
+  { remaining: 20, moveFocus: true },
+]) {
+  test(`Profile keeps keyboard focus when a transfer removes the requested page (${remaining}, moved=${moveFocus})`, async ({
+    page,
+  }) => {
+    const held = Array.from({ length: remaining }, (_, i) => i + 1)
+    await profileFixture(page, { serials: [...held, remaining + 1, serial] })
+    await signIn(page)
+    const next = coins(page).getByRole("button", { name: "Next" })
+    const previous = coins(page).getByRole("button", { name: "Previous" })
+    const tab = page.locator("input[value=coins]")
+    const account = page.locator(".account-trigger")
+    if (remaining === 40) {
+      await next.click()
+      await expect(names(page)).toHaveText(held.slice(20).map((n) => coinDisplayName(asset(n))))
+    }
+    await expect(next).toBeEnabled()
+    const gate = Promise.withResolvers<void>()
+    await page.route("**/api/v3/inventory?*owner=*", async (route) => {
+      await gate.promise
+      const requested = Number(new URL(route.request().url()).searchParams.get("page"))
+      await route.fulfill({
+        json: {
+          index: { indexedSlot: indexSlot + 1 },
+          pages: remaining / 20,
+          total: remaining,
+          items: held.slice((requested - 1) * 20, requested * 20).map((serial) => ({ serial })),
+        },
+      })
+    })
+    try {
+      await next.focus()
+      await next.press("Enter")
+      await expect(tab).toBeFocused()
+      if (moveFocus) await account.focus()
+    } finally {
+      gate.resolve()
+    }
+    await expect(names(page)).toHaveText(held.slice(-20).map((n) => coinDisplayName(asset(n))))
+    if (remaining === 20) await expect(next).toHaveCount(0)
+    else await expect(next).toBeDisabled()
+    await expect(moveFocus ? account : remaining === 40 ? previous : tab).toBeFocused()
+  })
+}
+
+test("Profile lets a failed last-page check be retried", async ({ page }) => {
+  const reads = ownedPages(page)
+  const gate = Promise.withResolvers<void>()
+  await profileFixture(page, { serials: [...firstPage, 21] })
+  await page.route(
+    "**/api/v3/inventory?page=2&*owner=*",
+    async (route) => {
+      await gate.promise
+      await route.fulfill({ status: 503 })
+    },
+    { times: 1 },
+  )
   await signIn(page)
-  await expect(names(page)).toHaveText(serials.map((serial) => coinDisplayName(asset(serial))))
-  await next.click()
-  await expect(pack(page)).toBeVisible({ timeout: 3000 })
-  await expect(next).toHaveCount(0)
-  await expect(names(page)).toHaveText(serials.map((serial) => coinDisplayName(asset(serial))))
-  expect(operations.filter(({ method }) => method === "getAccountInfo")).toHaveLength(1)
+  try {
+    await expect.poll(() => reads).toEqual([1, 2])
+    await expect(coins(page).getByRole("status")).toBeAttached()
+    await expect(coins(page).getByRole("button", { name: "Next" })).toHaveCount(0)
+  } finally {
+    gate.resolve()
+  }
+  await expect(coins(page).getByRole("alert")).toBeVisible()
+  await coins(page).getByRole("button", { name: "Try again" }).click()
+  await coins(page).getByRole("button", { name: "Next" }).click()
+  await expect(names(page)).toHaveText([coinDisplayName(asset(21))])
+  expect(reads).toEqual([1, 2, 1, 2])
 })
 
 test("Profile uses a result saved by another tab while the ticket is still open", async ({

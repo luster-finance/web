@@ -64,26 +64,7 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 - 配信: バージョンをアップロードする前に `bun run db:prepare --remote` を成功させる（[段階配信](DEPLOYMENT.md)の最初の手順）。準備が失敗したら配信に進まない。公開中の Worker はそのまま動く。
 - 新しい DB: `wrangler d1 create <名前>` の ID を設定に書き、`bun run db:prepare --remote` を実行する。行は最初の cron か `POST /api/v3/refresh` が入れる。
 - 確認: 最後の手順（`worker/v3/schema-check.sql`）は全テーブルと列を、行を読まずに参照する。足りないと終了コード 1 を返す。
-- 戻すとき: `wrangler rollback <version-id>` だけでよい。マイグレーションは既存のテーブルと行を変えない。以前の Worker の `CREATE TABLE IF NOT EXISTS` も同じテーブルをそのまま使う。
-- 読めなかった取引: 読み取る版の上限は `MAX_TRANSACTION_VERSION`（`src/clusters.ts`）で決める。`V3_RPC_URLS` のどの RPC も版が新しいと答えた取引は、内容を空にして `v3_events` に種類 `unsupported-version` で残し、署名、slot、理由、見つけた所（`pool` か `collection` の署名の一覧、読み直しでは `requeue`）を Worker のエラーログ `Index transaction not read` に出す。RPC が返さなかった取引の種類は `unavailable`。読めなかった取引をまたぐ移転は、前の持ち主を不明（`null`）にする。抽選の精算（種類 `settle`）で移転したコインの前の持ち主は、いつもプールになる。
-- 読み直し: 上限を上げた Worker を配信した後や、RPC が取引を返すようになった後に行う。以後の cron が古い順に読み、前の持ち主も計算し直す。何度実行しても記録は重複しない。
-
-  1. 種類ごとの件数を数える。まだ読めない `unavailable` は1件につき約4分かかり、その間は新しい履歴の反映が遅れる。持ち主と在庫は遅れない。
-
-     ```sh
-     bunx wrangler d1 execute INDEX_DB --remote --command="SELECT kind, COUNT(*) FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable') GROUP BY kind"
-     ```
-
-  2. 読み直しを始める。`unavailable` が多い時は、先に `unsupported-version` だけを読み直す。
-
-     ```sh
-     # 両方
-     bunx wrangler d1 execute INDEX_DB --remote --command="$(cat worker/v3/requeue-unread.sql)"
-     # unsupported-version だけ
-     bunx wrangler d1 execute INDEX_DB --remote --command="$(sed "s/, 'unavailable'//" worker/v3/requeue-unread.sql)"
-     ```
-
-  3. すぐに1のコマンドで数え直す。索引の更新と重なると残ることがあるので、読み直す種類が0件でなければ、もう一度2を実行する。
+- 戻すとき: `wrangler rollback <version-id>`で版を戻す。前後で[未取得と再投入中の照合](#索引の履歴の点検と再投入)を行う。マイグレーションは既存のテーブルと行を変えない。以前のWorkerの`CREATE TABLE IF NOT EXISTS`も同じテーブルをそのまま使う。
 
 列やテーブルを変えるときは、番号付きの SQL を追加する。公開中の Worker がそのまま動く変更だけを先に適用する。
 
@@ -94,6 +75,41 @@ V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が�
 パックが出た時は、同じURLの履歴を1つ足して「戻る」を受け止める(`src/edition/pack-opening/back-guard.ts`)。WebKitは最後の操作から時間をおいて足した履歴をブラウザーの「戻る」で飛ばすことがある。最後の操作から9秒を超えて足した履歴は、パックをポインターやEnter、Spaceで押した時に作り直す。Tabでフォーカスを動かしても履歴は変えない。前後の履歴には同じ番号を付け、番号の合う移動だけでパックを残す。
 
 結果の表示や早期終了では補助の履歴を終了済みにし、元の履歴に戻る。すでに元の履歴にいる場合は、再読み込み直後の「進む」でも終了を識別できるよう、終了した履歴の番号を同じタブの`sessionStorage`にも記録する。「進む」で終了済みの履歴に着いても、同じページで余分な「戻る」が必要にならないよう元の履歴に戻す。画面の移動が始まっていれば、その移動を優先する。
+
+### 索引の履歴の点検と再投入
+
+読み取る取引の版の上限は`src/clusters.ts`の`MAX_TRANSACTION_VERSION`で決める。`V3_RPC_URLS`の照会先がいずれも版の上限を超えていると答えた取引は`unsupported-version`、RPCが取引を返さず索引の再試行を使い切ったものは`unavailable`として、内容を空にした行を`v3_events`に残す。Workerのエラーログ`Index transaction not read`には署名(`signature`)、スロット(`slot`)、理由(`reason`)、見つけた経路(`source`。`pool`、`collection`、再投入時は`requeue`)が出る。
+
+未取得の取引をまたぐ移転では、前の持ち主を不明(`null`)とする。抽選の精算(`settle`)で移転したコインの前の持ち主はプールとする。再投入後のcronは古い順に取引を読み、移転の前の持ち主を計算し直す。再投入は何度実行しても記録が重複せず、取引を取得できるまで未取得の集計に残る。
+
+1. 索引の配信後、履歴の警告を見つけた時、再投入後の定期実行で点検する。[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)で警告レベルを絞り、`Index history checked`を探す。未取得が1件以上の場合や、集計できず`unread`が`null`の場合は警告になる。0件の通常ログを調べる時は警告の絞り込みを外す。`startedAt`で試行の開始時刻、`historyAt`で確定した履歴の時刻、`historyCommitted`で今回の試行が履歴を確定したかを見分ける。種類ごとの件数、最初に記録した時刻、`trigger`も確認する。`$metadata.requestId`で同じ実行の呼び出しログを調べ、`$workers.scriptVersion.id`を照合する。個別の調査には`Index transaction not read`を使う。D1で種類ごとの件数を確かめるには、次のコマンドを使う。
+
+   ```sh
+   bunx wrangler d1 execute INDEX_DB --remote --command="SELECT kind, COUNT(*) FROM v3_events WHERE kind IN ('unsupported-version', 'unavailable') GROUP BY kind"
+   ```
+
+2. Luster Tech Leadは対象取引を読み取れること、対応したWorkerへの切替、旧版の実行が終わったことを確認する。承認済みの環境で、対応した版と同じリビジョンの[再投入SQL](../worker/v3/requeue-unread.sql)を実行する。まだ読めない`unavailable`は毎分のcronで1件につき約4分を要し、その間は新しい履歴の反映が遅れる。持ち主と在庫のスナップショットは先に更新する。`unavailable`が多い時は`unsupported-version`を先に再投入する。
+
+   ```sh
+   # 両方
+   bunx wrangler d1 execute INDEX_DB --remote --command="$(cat worker/v3/requeue-unread.sql)"
+   # unsupported-versionだけ
+   bunx wrangler d1 execute INDEX_DB --remote --command="$(sed "s/, 'unavailable'//" worker/v3/requeue-unread.sql)"
+   ```
+
+3. 次の定期実行以降に件数を数え直す。対象の未取得件数が0件になり、元の取引履歴と照合して移転の欠け・重複がなく、後続の所有者も一致した時に復旧と判断する。確認結果をLuster PMへ引き継ぐ。集計が確認できない場合や未解消の対象が残る場合は、次の点検時刻も記録する。
+
+版を切り替える前に、Luster Tech Leadは`v3_events`の未取得と`v3_queue`の再投入中の取引(`address = 'requeue'`)の署名を控える。切替後は、控えた署名を再投入の印の有無にかかわらず、キューの全経路で照合する。次のSQLの`VALUES`を控えた署名に置き換える。`slot`と`address`が`NULL`の行は、該当する署名がキューにないことを示す。
+
+```sql
+WITH noted(signature) AS (VALUES ('署名1'), ('署名2'))
+SELECT noted.signature, v3_queue.slot, v3_queue.address
+FROM noted
+LEFT JOIN v3_queue ON v3_queue.signature = noted.signature
+ORDER BY noted.signature;
+```
+
+再投入中の行に対応するイベントがない場合、イベントの件数だけで復旧と判断しない。切り戻し後に再投入中の行がなくなっても、未取得のイベントが残る取引は点検を続ける。対象を読み取れる版で、その版と同じリビジョンのSQLをもう一度実行し、上の手順で復旧まで確認する。切り戻し先で読み取れない場合は、対応版の再配信までLuster Tech Leadが対象を保持し、次の点検時刻をLuster PMへ引き継ぐ。
 
 ### 抽選の見積もり
 

@@ -95,7 +95,7 @@ export default {
   scheduled(_event: unknown, env: IndexEnv, ctx: Context) {
     if (import.meta.env.MODE === "design-review") return
     ctx.waitUntil(
-      indexRun(env).catch((error) => {
+      indexRun(env, { trigger: "scheduled" }).catch((error) => {
         logIndexFailure("scheduled update", error)
         throw new Error(INDEX_RUN_FAILED)
       }),

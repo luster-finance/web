@@ -5,6 +5,7 @@ type RecentEvent = Events["items"][number]
 export type RecentEvents = ReadonlyMap<string, RecentEvent>
 type UnseenPurchase = { request: string; result?: string; slot?: number }
 export type RecentSettlement = RecentDraw & { slot: number }
+export const recentDrawLimit = 8
 
 export function collectRecentEvents(
   items: RecentEvent[],
@@ -58,5 +59,5 @@ export function recentDraws(
     for (const draw of shown)
       if (canShow(draw) && !visible.some(({ signature }) => signature === draw.signature))
         visible.push(draw)
-  return { visible: visible.slice(0, 8), canShow }
+  return { visible: visible.slice(0, recentDrawLimit), canShow }
 }

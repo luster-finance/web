@@ -86,3 +86,17 @@ test("current history determines whether a queued pull can still be shown", () =
   expect(visible).toEqual([])
   expect(canShow(shown)).toBe(false)
 })
+
+test("older pages fill recent pulls without duplicates or still-withheld settlements", () => {
+  const own = settlement("own", 22)
+  const later = settlement("later", 21)
+  const older = Array.from({ length: 8 }, (_, i) => settlement(`older-${i}`, 19 - i))
+  const events = collectRecentEvents([own, later, older[0]])
+  expect(recentDraws(events, [], [{ request: "waiting" }]).visible).toHaveLength(0)
+
+  collectRecentEvents([older[0], request("waiting", 20), ...older.slice(1)], events)
+  const { visible, canShow } = recentDraws(events, [], [{ request: "waiting" }])
+  expect(visible.map(({ signature }) => signature)).toEqual(older.map(({ signature }) => signature))
+  expect(canShow(own)).toBe(false)
+  expect(canShow(later)).toBe(false)
+})

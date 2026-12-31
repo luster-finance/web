@@ -1556,6 +1556,8 @@ for (const width of [1440, 390]) {
     const selected = await tabToPull(page, 1)
     const previousCard = await selected.elementHandle()
     indexRunning = false
+    // Let the fixed response arrive without advancing the app's history deadline.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
     await page.clock.fastForward(10_600)
     await expect.poll(() => pages).toEqual([1, 1])
     const privatePaints = await expectNoPrivatePaint(page, mine.signature)
@@ -1566,10 +1568,10 @@ for (const width of [1440, 390]) {
     await expect(pack(page)).toBeVisible()
     expect.soft(await previousCard!.evaluate((card) => card.isConnected)).toBe(false)
     await expect(recentCards(page)).toHaveCount(8)
-    const lateResponse = page.waitForResponse("**/api/v3/events?**")
+    const lateResponse = page.waitForResponse("**/api/v3/events?**", { timeout: 15_000 })
     late.resolve()
-    await (await lateResponse).finished()
-    await recentFrames(page)
+    expect(await (await lateResponse).finished()).toBeNull()
+    await page.clock.runFor(50)
     console.info("history page reads", {
       width,
       scenario: "account change with delayed read",

@@ -19,7 +19,7 @@ export async function fetchRpc(...args: Parameters<typeof fetch>) {
   return response
 }
 
-function retryDelay(header: string | null) {
+export function retryDelay(header: string | null) {
   const value = header?.trim() ?? ""
   if (/^\d+$/.test(value)) return Number(value) * 1_000
   const date = /^[a-z]{3}/i.test(value) ? Date.parse(value) : NaN

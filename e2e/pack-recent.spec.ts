@@ -26,7 +26,7 @@ const admitted = (signature: string, slot: number): Row => ({
   kind: "request",
 })
 
-async function index(page: Page, rows: () => Row[], running = true) {
+async function index(page: Page, rows: () => Row[], running: boolean | (() => boolean) = true) {
   await page.route("**/api/v3/events?**", (route) =>
     route.fulfill({ json: { items: rows(), pages: 1 } }),
   )
@@ -34,7 +34,7 @@ async function index(page: Page, rows: () => Row[], running = true) {
     route.fulfill({
       json: {
         index: {
-          running,
+          running: typeof running === "function" ? running() : running,
           pool: {
             seeded: 100,
             pending: 0,
@@ -1506,24 +1506,34 @@ for (const width of [1440, 390]) {
     const initial = Promise.withResolvers<void>()
     const late = Promise.withResolvers<void>()
     const pages: number[] = []
+    let indexRunning = true
     control.silent.add("getMultipleAccounts")
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await page.emulateMedia({ reducedMotion: "reduce" })
     await recentAccount(page, previous, true)
-    await index(page, () => [])
+    await index(
+      page,
+      () => [],
+      () => indexRunning,
+    )
     await page.route("**/api/v3/events?**", async (route) => {
       pages.push(Number(new URL(route.request().url()).searchParams.get("page")))
-      const first = pages.length === 1
-      await (first ? initial.promise : late.promise)
+      const fromPreviousAccount = pages.length === 2
+      if (pages.length === 1) await initial.promise
+      if (fromPreviousAccount) await late.promise
       await route.fulfill({
         json: {
           pages: 1,
-          items: first ? [request, ...publicPulls] : [mine, request, stale, ...publicPulls],
+          items: fromPreviousAccount
+            ? [mine, request, stale, ...publicPulls]
+            : [request, ...publicPulls],
         },
       })
     })
     await page.clock.install()
+    const firstPool = page.waitForResponse("**/api/v3/inventory?**")
     await page.goto("/?lang=en")
+    expect(await (await firstPool).finished()).toBeNull()
     await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
     await expect(page.locator("#m-recent .sk")).toHaveCount(6)
     initial.resolve()
@@ -1545,6 +1555,7 @@ for (const width of [1440, 390]) {
     await expect(recentCards(page)).toHaveCount(8)
     const selected = await tabToPull(page, 1)
     const previousCard = await selected.elementHandle()
+    indexRunning = false
     await page.clock.fastForward(10_600)
     await expect.poll(() => pages).toEqual([1, 1])
     const privatePaints = await expectNoPrivatePaint(page, mine.signature)

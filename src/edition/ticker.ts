@@ -1,6 +1,7 @@
 import { h } from "../ui"
 import { showFocused } from "./focus-room"
 import type { RecentDraw } from "./machine"
+import { topSheet } from "./sheet"
 
 const speed = 40 // px per second
 const distance = 1_000_000 // px; the track is pulled back each time an item leaves, so this is never reached
@@ -33,6 +34,7 @@ export function ticker<Draw extends RecentDraw>(
   let leadingSpace = 0
   let animation: Animation | null = null
   let fillFrame: number | undefined
+  let detail: { card: HTMLElement; dialog: HTMLDialogElement } | undefined
   let hovered = false,
     focused = false
 
@@ -57,6 +59,8 @@ export function ticker<Draw extends RecentDraw>(
     track.contains(document.activeElement)
       ? document.activeElement?.closest<HTMLElement>("li[data-signature]")
       : undefined
+  const detailCard = () =>
+    detail?.dialog.open && track.contains(detail.card) ? detail.card : undefined
   const inView = (cards: HTMLElement[]) => {
     const edge = view.getBoundingClientRect()
     return cards.find((card) => {
@@ -67,6 +71,27 @@ export function ticker<Draw extends RecentDraw>(
   const makeCard = (draw: Draw) => {
     const card = item(draw)
     draws.set(card, draw)
+    const button = card.querySelector("button")!
+    const open = button.onclick
+    button.onclick = function (event) {
+      if (view.dataset.mode !== "still") return open?.call(this, event)
+      const previous = topSheet()
+      const result = open?.call(this, event)
+      const dialog = topSheet()
+      if (dialog && dialog !== previous) {
+        detail = { card, dialog }
+        dialog.addEventListener(
+          "close",
+          () => {
+            if (detail?.dialog !== dialog) return
+            detail = undefined
+            tidyStill()
+          },
+          { once: true, signal },
+        )
+      }
+      return result
+    }
     return card
   }
   // Keeps more than one view of cards queued past the right edge.
@@ -139,6 +164,7 @@ export function ticker<Draw extends RecentDraw>(
     }
     animation?.cancel()
     animation = null
+    detail = undefined
     leadingSpace = 0
     clearStillPadding()
     for (const li of track.children) resize.unobserve(li)
@@ -215,23 +241,8 @@ export function ticker<Draw extends RecentDraw>(
   view.addEventListener("focusout", (event) => {
     focused = view.contains(event.relatedTarget as Node | null)
     sync()
-    if (
-      !focused &&
-      view.dataset.mode === "still" &&
-      (track.style.paddingLeft ||
-        track.style.paddingRight ||
-        track.children.length > selection.visible.length)
-    ) {
-      // The active element changes after focusout, which can also fire while a card is removed.
-      queueMicrotask(() => {
-        if (
-          !signal.aborted &&
-          view.dataset.mode === "still" &&
-          !view.contains(document.activeElement)
-        )
-          updateStill()
-      })
-    }
+    // Focus and the coin detail's opener are settled after the event.
+    if (!focused && view.dataset.mode === "still") queueMicrotask(tidyStill)
   })
   still.addEventListener(
     "change",
@@ -260,7 +271,7 @@ export function ticker<Draw extends RecentDraw>(
 
   function updateStill() {
     const active = document.activeElement
-    const selected = focusedCard()
+    const selected = focusedCard() ?? detailCard()
     const stillAlready = view.dataset.mode === "still"
     const left = stillAlready ? selected?.getBoundingClientRect().left : undefined
     if (!stillAlready) stop()
@@ -293,9 +304,27 @@ export function ticker<Draw extends RecentDraw>(
     }
     mark()
     focused = track.contains(document.activeElement)
-    if (selected && focused) {
+    if (selected && track.contains(selected)) {
       if (left !== undefined) keepStillPosition(selected, left)
-      showFocused(view, active)
+      if (focused) showFocused(view, active)
+    }
+  }
+
+  function tidyStill() {
+    if (
+      signal.aborted ||
+      view.dataset.mode !== "still" ||
+      view.contains(document.activeElement) ||
+      detailCard()
+    )
+      return
+    if (
+      track.style.paddingLeft ||
+      track.style.paddingRight ||
+      track.children.length > selection.visible.length
+    ) {
+      updateStill()
+      note(emptyMessage)
     }
   }
 

@@ -679,6 +679,66 @@ const stillUpdates = [
   { label: "eight pulls, hide the buyer's pull on the left", count: 8, position: 1, hide: true },
 ] as const
 
+async function watchPull(selected: Locator) {
+  const button = (await selected.elementHandle())!
+  const removal = await button.evaluateHandle((button) => {
+    const state = { removed: false }
+    new MutationObserver((records) => {
+      state.removed ||= records.some((record) =>
+        Array.from(record.removedNodes).some((node) => node.contains(button)),
+      )
+    }).observe(button.closest("#m-recent")!, { childList: true, subtree: true })
+    return state
+  })
+  const position = () =>
+    button.evaluate((button) => {
+      const view = button.closest<HTMLElement>(".ticker")!
+      const { x, y, right } = button.getBoundingClientRect()
+      const edge = view.getBoundingClientRect()
+      const style = getComputedStyle(button)
+      const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+      return {
+        x,
+        y,
+        ringX: x - ring,
+        ringY: y - ring,
+        fullyVisible: x - ring >= edge.left - 1 && right + ring <= edge.right + 1,
+        keyboardFocus: button.matches(":focus-visible"),
+        scroll: view.scrollLeft,
+        limit: view.scrollWidth - view.clientWidth,
+      }
+    })
+  return { button, removal, position }
+}
+
+type PullWatch = Awaited<ReturnType<typeof watchPull>>
+type PullPosition = Awaited<ReturnType<PullWatch["position"]>>
+
+function expectSamePosition(before: PullPosition, after: PullPosition, ring = true) {
+  const axes = ring ? (["x", "y", "ringX", "ringY"] as const) : (["x", "y"] as const)
+  for (const axis of axes)
+    expect.soft(Math.abs(after[axis] - before[axis]), axis).toBeLessThanOrEqual(1)
+}
+
+async function expectPullRestored(
+  page: Page,
+  selected: Locator,
+  watch: PullWatch,
+  before: PullPosition,
+  label: string,
+  ring = true,
+) {
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  expect(await watch.removal.jsonValue(), "the original card never left the list").toEqual({
+    removed: false,
+  })
+  await expect(selected).toBeFocused({ timeout: 1200 })
+  expect(await watch.button.evaluate((button) => button === document.activeElement)).toBe(true)
+  const after = await watch.position()
+  console.info("still pull restored", JSON.stringify({ label, before, after }))
+  expectSamePosition(before, after, ring)
+}
+
 for (const width of [1440, 390]) {
   for (const scenario of stillUpdates) {
     test(`wallet restoration: still pull holds its position at ${width}px (${scenario.label})`, async ({
@@ -723,35 +783,8 @@ for (const width of [1440, 390]) {
         expect(distance).toBeGreaterThan(0)
       }
 
-      const button = (await selected.elementHandle())!
-      const removal = await button.evaluateHandle((button) => {
-        const state = { removed: false }
-        new MutationObserver((records) => {
-          state.removed ||= records.some((record) =>
-            Array.from(record.removedNodes).some((node) => node.contains(button)),
-          )
-        }).observe(button.closest("#m-recent")!, { childList: true, subtree: true })
-        return state
-      })
-      const position = () =>
-        button.evaluate((button) => {
-          const view = button.closest<HTMLElement>(".ticker")!
-          const { x, y, right } = button.getBoundingClientRect()
-          const edge = view.getBoundingClientRect()
-          const style = getComputedStyle(button)
-          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
-          return {
-            x,
-            y,
-            ringX: x - ring,
-            ringY: y - ring,
-            fullyVisible: x - ring >= edge.left - 1 && right + ring <= edge.right + 1,
-            keyboardFocus: button.matches(":focus-visible"),
-            scroll: view.scrollLeft,
-            limit: view.scrollWidth - view.clientWidth,
-          }
-        })
-      const before = await position()
+      const watch = await watchPull(selected)
+      const before = await watch.position()
       expect(before.fullyVisible && before.keyboardFocus).toBe(true)
       if (open) {
         control.silent.add("getMultipleAccounts")
@@ -774,19 +807,22 @@ for (const width of [1440, 390]) {
         await expect(row(page, fresh.signature)).toHaveCount(1)
       }
 
-      const after = await position()
+      const after = await watch.position()
       console.info(
         "still pull position",
         JSON.stringify({ width, scenario: scenario.label, before, after }),
       )
-      for (const axis of ["x", "y", "ringX", "ringY"] as const)
-        expect.soft(Math.abs(after[axis] - before[axis]), axis).toBeLessThanOrEqual(1)
-      expect(await removal.jsonValue()).toEqual({ removed: false })
+      expectSamePosition(before, after)
+      expect(await watch.removal.jsonValue()).toEqual({ removed: false })
       expect(after.fullyVisible && after.keyboardFocus).toBe(true)
       const name = await selected.locator("b").innerText()
       await opensFocusedPull(page, selected, name)
       await page.keyboard.press("Escape")
-      await expect(page.locator("dialog[open]")).toHaveCount(0)
+      const label = `${width}px ${scenario.label}`
+      await expectPullRestored(page, selected, watch, after, label)
+      await opensFocusedPull(page, selected, name)
+      await page.keyboard.press("Escape")
+      await expectPullRestored(page, selected, watch, after, label)
       await accountTrigger(page).focus()
 
       const shown = page.locator("#m-recent > li[data-signature]")
@@ -817,7 +853,126 @@ for (const width of [1440, 390]) {
       expect([signed.length, chain.calls.sent]).toEqual([0, 0])
     })
   }
+
+  // New results can arrive while the reader is inside a detail. Each way out leads back to the same card.
+  test(`still pull returns from detail after new results at ${width}px`, async ({ page }) => {
+    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+    const { chain } = await serve(page, undefined, { injectSigner: false })
+    let rows = publicPulls
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await index(page, () => rows)
+    await recentAccount(page, chain.wallet.publicKey.toBase58())
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    await expect(accountTrigger(page)).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    const selected = await tabToPull(page, 7)
+    const name = await selected.locator("b").innerText()
+    const watch = await watchPull(selected)
+    const before = await watch.position()
+    const dialog = page.getByRole("dialog", { name, exact: true })
+    const closes = [
+      { label: "Escape", close: () => page.keyboard.press("Escape"), ring: true },
+      { label: "Close button", close: () => dialog.getByRole("button", { name: "Close" }).click() },
+      { label: "backdrop", close: () => page.mouse.click(5, 5) },
+      {
+        label: "browser close request",
+        close: () => dialog.evaluate((element: HTMLDialogElement) => element.requestClose()),
+      },
+    ]
+    for (const [i, { label, close, ring }] of closes.entries()) {
+      await opensFocusedPull(page, selected, name)
+      const fresh = pull(`while-open-${i}`, 110 + i, 25 + i)
+      rows = [fresh, ...rows]
+      await refreshPulls(page)
+      await expect(row(page, fresh.signature)).toHaveCount(1)
+      expect(await watch.removal.jsonValue()).toEqual({ removed: false })
+      expectSamePosition(before, await watch.position(), false)
+      await close()
+      await expectPullRestored(page, selected, watch, before, `${width}px ${label}`, ring ?? false)
+    }
+
+    // Leaving the page with the detail still open discards the old layout and the extra ninth card.
+    await opensFocusedPull(page, selected, name)
+    await page.goto("/market?lang=en")
+    await page.goBack()
+    await expect(page.locator("dialog[open]")).toHaveCount(0)
+    const shown = page.locator("#m-recent > li[data-signature]")
+    await expect(shown).toHaveCount(8)
+    expect(
+      await shown.evaluateAll((cards) => cards.map((card) => card.getAttribute("data-signature"))),
+    ).toEqual(rows.slice(0, 8).map((draw) => draw.signature))
+    expect(
+      await page
+        .locator("#m-recent")
+        .evaluate((track) => [track.style.paddingLeft, track.style.paddingRight]),
+    ).toEqual(["", ""])
+  })
 }
+
+// After the last kept pull loses focus, the reader sees why the history is empty without another refresh.
+test("still pull shows the latest empty notice after the last selection leaves", async ({
+  page,
+}) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain } = await serve(page, undefined, { injectSigner: false })
+  let rows = publicPulls.slice(0, 2)
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await index(page, () => rows)
+  await recentAccount(page, chain.wallet.publicKey.toBase58())
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(accountTrigger(page)).toBeVisible()
+  const selected = await tabToPull(page, 1)
+  rows = []
+  await refreshPulls(page)
+  await expect(row(page, publicPulls[0].signature)).toHaveCount(0)
+  await expect(selected).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(selected).toHaveCount(0)
+  const note = page.locator("#m-recent .pull-note")
+  await expect(note).toHaveCount(1, { timeout: 1000 })
+  await expect(note).toHaveText("No pulls yet. Be the first.")
+})
+
+// A detail opener must stop appearing in the history as soon as it could reveal the buyer's unseen result.
+test("still pull hides a newly withheld opener before its detail closes", async ({ page }) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, control } = await serve(page, undefined, { injectSigner: false })
+  const address = chain.wallet.publicKey.toBase58()
+  const open = await chain.startLegacy(price)
+  const earlier = publicPulls[1]
+  const withheld = publicPulls[2]
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await index(page, () => [earlier, withheld, admitted(open.signature, withheld.slot)])
+  await recentAccount(page, address)
+  await page.clock.install()
+  await page.goto("/?lang=en")
+  await expect(accountTrigger(page)).toBeVisible()
+  const selected = await tabToPull(page, 2)
+  const name = await selected.locator("b").innerText()
+  await opensFocusedPull(page, selected, name)
+
+  control.silent.add("getMultipleAccounts")
+  await page.evaluate(
+    ({ key, value }) => {
+      localStorage.setItem(key, value)
+      window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }))
+    },
+    {
+      key: purchaseKey(address),
+      value: JSON.stringify({ open, results: [], refunds: [] }),
+    },
+  )
+  await expect(selected).toHaveCount(0)
+  await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
+  await expect(page.locator("#m-recent .pull-note")).toHaveText("Recent pulls unavailable.")
+  await page.keyboard.press("Escape")
+  await expect(page.locator("dialog[open]")).toHaveCount(0)
+  await expect(selected).toHaveCount(0)
+})
 
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   // After a delayed return to the wallet, Enter should still open the card the reader selected.

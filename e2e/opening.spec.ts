@@ -287,6 +287,7 @@ async function flickPack(page: Page, browserName: string, touch: boolean) {
         type: "mouseMoved",
         x: to,
         y,
+        button: "left",
         buttons: 1,
         timestamp: timestamp(1),
       })

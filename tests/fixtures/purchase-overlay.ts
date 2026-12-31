@@ -255,6 +255,7 @@ function opening(
 await mock.module("../../src/analytics/browser", () => ({ emit() {}, receipt() {} }))
 await mock.module("../../src/privy", () => ({
   session,
+  sessionRestorationUnresolved: () => false,
   async signIn(afterLogin: (account: LoginAccount) => void) {
     await signingIn.promise
     afterLogin({ user: buyerId, address: wallet.account?.address ?? null })
@@ -300,7 +301,7 @@ await mock.module("../../src/edition/pack-opening/audio-context", () => ({
   packSpeaker: () => ({ rest: () => rests++, activate() {} }),
 }))
 await mock.module("../../src/v3/api", () => ({
-  events: async () => ({ events: [], pages: 1 }),
+  events: async () => ({ items: [], pages: 1 }),
   indexPoll: () => () => {},
   inventory: () => new Promise(() => {}),
   latestPool: () => null,
@@ -313,8 +314,9 @@ await mock.module("../../src/edition/machine", () => ({
   pullItem() {},
   openResultSheet() {},
 }))
-await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
-await mock.module("../../src/edition/recent-draws", () => ({ settlements: () => [] }))
+await mock.module("../../src/edition/ticker", () => ({
+  ticker: () => ({ show() {}, note() {}, clear() {}, restrict() {} }),
+}))
 await mock.module("../../src/edition/purchase-result", () => ({
   purchaseResultCard(...[, , again, feeSignal]: Parameters<typeof purchaseResultCard>) {
     drawAgain.onclick = again
@@ -362,6 +364,7 @@ await mock.module("../../src/toast", () => ({
   },
 }))
 await mock.module("../../src/edition/purchase-source", () => ({
+  savedPurchases: () => ({ results: [] }),
   async purchaseSource({ wallet, signal }: { wallet: string | null; signal: AbortSignal }) {
     loads++
     if (sourceFailures-- > 0) throw new Error("Fixture source import failed")
@@ -517,6 +520,19 @@ afterEach(async () => {
   page.abort()
   await settle()
   jest.useRealTimers()
+})
+
+test("returning to the draw page replaces its session subscriptions", async () => {
+  await boot()
+  const initial = sessionListeners.size
+  for (let visit = 0; visit < 2; visit++) {
+    page.abort()
+    await settle()
+    expect(sessionListeners.size).toBe(0)
+    page = new AbortController()
+    await boot()
+    expect(sessionListeners.size).toBe(initial)
+  }
 })
 
 async function begin(beforeDraw?: () => void) {
@@ -1462,18 +1478,18 @@ test("the busy notice does not return with a background pool read", async () => 
   expect(headlines()).toEqual(["Someone is drawing"])
 })
 
-test("Check again can read an unreadable refund without another signature", async () => {
+test("the refund notice stays while the page retries without another signature", async () => {
   await begin()
   await afterRead(() => ({ stage: "refunding" }))
   await afterRead(() => {
     throw new Error("Fixture refund unreadable")
   })
   await time()
-  expect(headlines()).toEqual([returning, unknown])
+  expect(headlines()).toEqual([returning])
   const before = reads
-  toast!.action!.run()
-  await settle()
+  await time(5_000)
   expect(reads).toBe(before + 1)
+  expect(headlines()).toEqual([returning])
   expect(signatures).toBe(1)
 })
 

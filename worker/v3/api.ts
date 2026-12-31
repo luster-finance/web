@@ -11,7 +11,6 @@ import {
   runIndex,
   SIZE,
 } from "./indexer.ts"
-import { rpcConfigCompatibility } from "./rpc-config"
 import type { IndexDb, IndexEnv, IndexContext, Statement, IndexRow } from "./types"
 
 const STALE_MS = 15_000
@@ -45,25 +44,15 @@ function metadataFetcher(env: IndexEnv) {
   }
 }
 
-type IndexRunOptions = Omit<Partial<Parameters<typeof runIndex>[0]>, "onIndexWriteCommitted"> & {
-  scheduled?: { cron: string; publicTestnetCrons: readonly string[] }
-}
-
-export function indexRun(env: IndexEnv, { scheduled, ...options }: IndexRunOptions = {}) {
+export function indexRun(env: IndexEnv, options: Partial<Parameters<typeof runIndex>[0]> = {}) {
   if (!env.INDEX_DB) throw new Error("INDEX_DB is not bound")
   const config = v3Config(env)
-  const publicTestnetCron = scheduled?.publicTestnetCrons.includes(scheduled.cron)
-  if (publicTestnetCron)
-    console.info({ rpcConfigCompatibility: rpcConfigCompatibility(config.rpc) })
   return runIndex({
     db: env.INDEX_DB,
     rpc: rpcClient(config.rpc ?? ""),
     config,
     fetchMetadata: metadataFetcher(env),
     ...options,
-    onIndexWriteCommitted: publicTestnetCron
-      ? () => console.info({ indexWriteCommitted: true })
-      : undefined,
   })
 }
 

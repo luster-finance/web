@@ -100,6 +100,24 @@ never hears of it. `e2e/draw-account.spec.ts` covers those with saved records.
 The list also opens the result's expanded Proof with `?draw-proof=checking`,
 `?draw-proof=unavailable`, or `?draw-proof=mismatch`. All three use sample answers.
 
+## Full-screen pack samples
+
+Open**全画面パックの確認**on `/purchase-review` and choose a language. Each sample
+starts with a simulated purchase already recorded.
+
+| URL on the fixed preview                    | What to do                                                                                                                                                                                                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/?purchase=ready&review=pack-refund-reads` | Leave Gacha open. The refund notice stays while two unavailable readings alternate with two older pending readings. No pack opens.                                                                                                                      |
+| `/?purchase=ready&review=pack-load-pending` | Wait for **Your pack** and read the message. Close it to return to Gacha. This sample keeps the result pending.                                                                                                                                         |
+| `/?purchase=ready&review=pack-load-ready`   | Wait for the result card. Its result was ready before the opening code's deadline.                                                                                                                                                                      |
+| `/?purchase=ready&review=pack-load-arrives` | Leave **Your pack** open. It switches to the result about 12–15 seconds after the page starts reading the purchase. On a second visit, close it first and use **See it** in the notice.                                                                 |
+| `/?purchase=ready&review=pack-index-first`  | Close **Your pack** while the result is pending. Check **Recent pulls**, wait for **See it**, and check the row again. It shows the other pulls but holds the buyer's coin until the result has been shown. Close the result card to see it in the row. |
+
+For the counts, use the `pack condition preview` E2E in `e2e/purchase.preview.spec.ts`.
+The two-tab case uses the saved records in the normal browser fixture. From the repository root run
+`bunx playwright test e2e/pack-conditions.spec.ts --project=desktop-chromium -g 'pressing Draw now after another tab'`
+with a local fixed-data Worker. The two cases report signatures and sends per press.
+
 POST requests, including quote requests, return 405. The one exception is `/api/design-rpc`, a fixture that
 answers the sample wallet's balance.
 

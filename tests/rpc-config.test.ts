@@ -1,27 +1,43 @@
-import { expect, test } from "bun:test"
+import { expect, mock, test } from "bun:test"
 
-import { rpcConfigCompatibility } from "../worker/v3/rpc-config"
+import { rpcClient } from "../worker/v3/indexer"
 
 test.each([
-  ["a single HTTPS candidate", "https://primary.example", "はい"],
+  ["base address", "https://primary.example", "https://primary.example", null],
+  ["service path", "https://primary.example/public", "https://primary.example/public", null],
   [
-    "the same comma separation and trimming as the client",
-    [" , https://primary.example/rpc ", "https://fixture.quiknode.pro/fixture%2Dtoken/, "],
-    "はい",
+    "configured provider",
+    " , https://fixture.quiknode.pro/fixture%2Dtoken/, ",
+    "https://fixture.quiknode.pro/",
+    "fixture-token",
   ],
-  ["a missing input", undefined, "未評価"],
-  ["an empty input", "", "いいえ"],
-  ["an empty candidate list", [" , ", ""], "いいえ"],
-  ["a malformed candidate", "malformed-fixture", "いいえ"],
-  ["a non-HTTPS candidate", "http://secondary.example", "いいえ"],
-  [
-    "a later incompatible candidate",
-    "https://primary.example,https://secondary.example/rpc?fixture=value",
-    "いいえ",
-  ],
-  ["a path normalized by the URL parser", "https://primary.example/a/../rpc", "いいえ"],
-  ["a token that cannot be decoded", "https://fixture.quiknode.pro/fixture%ZZ", "いいえ"],
-  ["a token outside the header format", "https://fixture.quiknode.pro/fixture%20token", "いいえ"],
-] as const)("%s gives only the aggregate verdict", (_name, input, verdict) => {
-  expect(rpcConfigCompatibility(input)).toBe(verdict)
+] as const)("connects using the %s configuration", async (_name, input, url, token) => {
+  const request = mock(async (_url: string, _init: RequestInit) => Response.json({ result: 42 }))
+  expect(await rpcClient(input, request).call("getSlot", [])).toBe(42)
+  expect(request).toHaveBeenCalledTimes(1)
+  const [[target, init]] = request.mock.calls
+  expect(target).toBe(url)
+  expect(new Headers(init.headers).get("x-token")).toBe(token)
+  expect(init.redirect).toBe("error")
 })
+
+test.each([
+  ["a", ""],
+  ["b", [" , ", ""]],
+  ["c", "malformed-fixture"],
+  ["d", "http://secondary.example"],
+  ["e", "https://secondary.example/rpc?fixture=value"],
+  ["f", "https://primary.example/a/../rpc"],
+  ["g", "https://fixture.quiknode.pro/fixture%ZZ"],
+  ["h", "https://fixture.quiknode.pro/fixture%20token"],
+] satisfies [string, string | string[]][])(
+  "returns an unavailable service for configuration example %s",
+  async (_name, input) => {
+    const request = mock(async () => Response.json({ result: 42 }))
+    const result = await rpcClient(input, request)
+      .call("getSlot", [])
+      .catch((error: unknown) => error)
+    expect(result).toBeInstanceOf(Error)
+    expect(request).not.toHaveBeenCalled()
+  },
+)

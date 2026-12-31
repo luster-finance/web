@@ -5,6 +5,7 @@ import { clusters } from "../src/clusters"
 import type { PurchaseRecord } from "../src/gacha/purchase-record"
 import type { Events } from "../src/v3/types"
 import { price, serve } from "./draw-chain"
+import { installPausedClock } from "./paused-clock"
 import { purchaseKey, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -238,11 +239,20 @@ for (const width of [1440, 390]) {
         const { chain, control, signed } = await serve(page, undefined, { injectSigner: !restore })
         const address = chain.wallet.publicKey.toBase58()
         const saved = restore ? await chain.startLegacy(price) : undefined
+        await installPausedClock(page)
+        let restoredSignatures = 0
         if (saved) {
           await page.goto("/?lang=en")
           await savePurchases(page, address, [], [], saved)
+          await page.exposeFunction("recordRestoredPackSignature", () => {
+            restoredSignatures++
+          })
           await page.addInitScript((address) => {
             localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+            const browser = window as typeof window & { recordRestoredPackSignature(): void }
+            window.addEventListener("draw-account-test-sign", () =>
+              browser.recordRestoredPackSignature(),
+            )
           }, address)
         }
         const download = await stallOpening(page)
@@ -266,7 +276,7 @@ for (const width of [1440, 390]) {
           page.locator(`#m-recent li[data-signature="${signature}"]`)
         const operations = () => ({
           quotes: control.asked.quote ?? 0,
-          signatures: signed.length,
+          signatures: restore ? restoredSignatures : signed.length,
           sends: control.asked.sendTransaction ?? 0,
           chainSends: chain.calls.sent,
         })
@@ -300,7 +310,6 @@ for (const width of [1440, 390]) {
           route.fulfill({ json: { items: indexed, pages: 1 } }),
         )
         try {
-          await page.clock.install()
           if (saved) await page.reload({ waitUntil: "commit" })
           else {
             await connect(page)
@@ -308,7 +317,6 @@ for (const width of [1440, 390]) {
             await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
           }
           await download.opened
-          await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 50)))
           if (hidden) await showTab(false)
           const ticket = (await readPurchase()).open?.ticket
           expect(ticket).toBeTruthy()
@@ -407,11 +415,13 @@ for (const width of [1440, 390]) {
             await expect(notice(page)).toHaveCount(1)
             await expect(result(page).or(see)).toHaveCount(0)
           } else {
-            const ready = result(page).or(see)
+            const needsNotice = hidden && order.includes("Returning")
+            const ready = needsNotice ? see : result(page).or(see)
             await expect(ready).toHaveCount(1, { timeout: 2_000 })
             await expect(ready).toBeVisible()
             const own = recent(indexed[0]!.signature)
-            if (await see.isVisible()) {
+            if (needsNotice || (await see.isVisible())) {
+              await expect(result(page)).toHaveCount(0)
               await expect(notice(page)).toContainText("Your coin is here")
               expect((await readPurchase()).open?.ticket).toBe(ticket)
               await expect(own).toHaveCount(0)

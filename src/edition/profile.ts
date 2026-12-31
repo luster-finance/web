@@ -58,7 +58,7 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
     prize = prizeOf(item.serial)
   return h(
     "li",
-    {},
+    { dataset: { serial: String(item.serial) } },
     h(
       "button",
       {
@@ -401,6 +401,10 @@ export default function profile(signal: AbortSignal) {
     if (unopened && saved) unopened.serial = saved.serial
   }
 
+  function withhold(serial: number | undefined) {
+    if (typeof serial === "number") coinsBox!.querySelector(`li[data-serial="${serial}"]`)?.remove()
+  }
+
   /** Another tab can open the pack, or buy one, while this page is on screen or kept for Back. */
   function recheckUnopened(restored = false) {
     if (signal.aborted || !scope || scope !== walletScope()) return
@@ -411,8 +415,10 @@ export default function profile(signal: AbortSignal) {
     setUnopened(record)
     const redraw = changed || serial !== unopened?.serial
     if (redraw) {
-      if (changed && previous) invalidateOwnedInventory()
-      showCoins(page)
+      if (changed) {
+        if (previous) invalidateOwnedInventory()
+        showCoins(page)
+      } else withhold(unopened?.serial)
       void load()
     }
     if (changed || restored) showPulls(record)
@@ -504,7 +510,6 @@ export default function profile(signal: AbortSignal) {
       if (data.total && page > data.pages) return go(data.pages)
       const pending = unopened
       if (pending && pending.serial === undefined) {
-        if (coins.list === "unreadable") showCoins(page)
         ticketRead = new AbortController()
         const lifetime = AbortSignal.any([ticketRead.signal, signal])
         const { unopenedCoin } = await import("./profile-ticket")
@@ -516,6 +521,7 @@ export default function profile(signal: AbortSignal) {
         )
         if (!active() || recheckUnopened()) return
         pending.serial = serial ?? undefined
+        withhold(pending.serial)
       }
       const slot = data.index.indexedSlot ?? null
       const only = data.items.length === 1 && data.items[0].serial

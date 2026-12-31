@@ -424,6 +424,176 @@ test("Profile puts away a stale ticket response after wallet switch and sign-out
   }
 })
 
+for (const trigger of ["inventory read", "another tab", "restored page"] as const) {
+  for (const state of ["checked", "loading", "error"] as const) {
+    test(`Profile keeps ${state} coins until the same ticket is confirmed by ${trigger}`, async ({
+      page,
+      context,
+    }, info) => {
+      const { open, writes } = await profileFixture(page, { saved: false, state: "pending" })
+      const coinsHeld = [1, 2]
+      const labels = coinsHeld.map((item) => coinDisplayName(asset(item)))
+      const inventory = Promise.withResolvers<void>()
+      const ticket = Promise.withResolvers<void>()
+      const won = await ticketAccount("won")
+      const key = purchaseKey(firstWallet)
+      let inventories = 0
+      let reads = 0
+      await page.addInitScript(
+        ({ hidden, key }) => {
+          window.addEventListener("storage", (event) => {
+            if (event.key === key) document.documentElement.dataset.purchaseUpdated = "true"
+          })
+          new MutationObserver(() => {
+            if (document.querySelector("#p-coins")?.textContent?.includes(hidden))
+              document.documentElement.dataset.coinExposed = "true"
+          }).observe(document, { childList: true, subtree: true })
+        },
+        { hidden: target, key },
+      )
+      await page.route("**/api/v3/inventory?*owner=*", async (route) => {
+        const initial = ++inventories === 1 && state !== "loading"
+        if (!initial) await inventory.promise
+        const items = initial ? coinsHeld : [...coinsHeld, serial]
+        await route.fulfill({
+          json: {
+            index: { indexedSlot: initial ? indexSlot : indexSlot + 1, running: initial },
+            pages: 1,
+            total: items.length,
+            items: items.map((serial) => ({ serial })),
+          },
+        })
+      })
+      await page.route(clusters.devnet.rpc, async (route) => {
+        const { id, method, params } = route.request().postDataJSON()
+        if (method !== "getAccountInfo" || params[0] !== open.ticket) return route.fallback()
+        reads++
+        if (params[1].minContextSlot === indexSlot)
+          return state === "error" ? route.fulfill({ status: 503 }) : route.fallback()
+        await ticket.promise
+        return route.fulfill({
+          json: { jsonrpc: "2.0", id, result: { context: { slot: indexSlot + 1 }, value: won } },
+        })
+      })
+      await page.clock.install()
+      try {
+        await signIn(page)
+        if (state === "checked") {
+          await expect(names(page)).toHaveText(labels)
+        } else if (state === "loading") {
+          await expect(coins(page).getByRole("status")).toBeAttached()
+          await expect.poll(() => inventories).toBe(1)
+        } else await expect(coins(page).getByRole("alert")).toBeVisible()
+        const kept = state === "checked" ? await cards(page).elementHandles() : []
+        const message =
+          state === "checked"
+            ? null
+            : await coins(page)
+                .getByRole(state === "loading" ? "status" : "alert")
+                .elementHandle()
+        const other = trigger === "another tab" ? await context.newPage() : null
+        if (other) await other.goto("/gacha/pack.webp")
+        await page.bringToFront()
+        if (state === "checked") {
+          await cards(page).first().focus()
+          await page.clock.fastForward(10_100)
+          await expect.poll(() => inventories).toBe(2)
+        }
+        if (state === "error") {
+          await page.clock.fastForward(10_100)
+          expect(inventories).toBe(1)
+          if (trigger === "inventory read")
+            await coins(page).getByRole("button", { name: "Try again" }).click()
+        }
+        if (other) {
+          await updatePurchase(other, false)
+          await expect(page.locator("html")).toHaveAttribute("data-purchase-updated", "true")
+        } else if (trigger === "restored page") {
+          await updatePurchase(page, false)
+          await page.evaluate(() =>
+            window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+          )
+        } else {
+          inventory.resolve()
+          await expect.poll(() => reads).toBe(state === "loading" ? 1 : 2)
+        }
+        if (state === "checked") {
+          await expect(names(page)).toHaveText(labels, { timeout: 2_000 })
+          await expect(cards(page).first()).toBeFocused()
+          if (trigger === "another tab") {
+            await info.attach("same-ticket-result-during-refresh", {
+              body: await coins(page).screenshot({ animations: "disabled" }),
+              contentType: "image/png",
+            })
+          }
+        } else {
+          await expect(cards(page)).toHaveCount(0)
+          expect(await message?.evaluate((node) => node.isConnected)).toBe(true)
+        }
+        await expect(pack(page)).toBeVisible()
+        const response = page.waitForResponse((response) => {
+          const url = new URL(response.url())
+          return trigger === "inventory read"
+            ? url.href === new URL(clusters.devnet.rpc).href &&
+                response.request().postDataJSON().method === "getAccountInfo"
+            : url.pathname === "/api/v3/inventory" && url.searchParams.has("owner")
+        })
+        inventory.resolve()
+        ticket.resolve()
+        await (await response).finished()
+        await expect.poll(() => inventories).toBe(state === "loading" ? 1 : 2)
+        await page.clock.runFor(300)
+        await expect(names(page)).toHaveText(labels)
+        await expect(page.locator("html")).not.toHaveAttribute("data-coin-exposed", "true")
+        if (state === "checked") {
+          for (const card of kept)
+            expect(await card.evaluate((node) => node.isConnected)).toBe(true)
+          await expect(cards(page).first()).toBeFocused()
+        }
+        expect(reads).toBe(Number(state !== "loading") + Number(trigger === "inventory read"))
+        expect(writes).toEqual([])
+      } finally {
+        inventory.resolve()
+        ticket.resolve()
+      }
+    })
+  }
+}
+
+test("Profile takes away only the card identified by a result saved in another tab", async ({
+  page,
+  context,
+}) => {
+  const { writes } = await profileFixture(page, {
+    saved: false,
+    state: "pending",
+    serials: [1, 2, serial],
+  })
+  const gate = Promise.withResolvers<void>()
+  await page.clock.install()
+  await signIn(page)
+  await expect(cards(page)).toHaveCount(3)
+  const other = await context.newPage()
+  await other.goto("/gacha/pack.webp")
+  await page.bringToFront()
+  await cards(page).first().focus()
+  const held = await cards(page).first().elementHandle()
+  await page.clock.fastForward(10_100)
+  await page.route("**/api/v3/inventory?*owner=*", async (route) => {
+    await gate.promise
+    await route.fallback()
+  })
+  try {
+    await updatePurchase(other, false)
+    await expect(names(page)).toHaveText([coinDisplayName(asset(1)), coinDisplayName(asset(2))])
+    expect(await held.evaluate((card) => card.isConnected)).toBe(true)
+    await expect(cards(page).first()).toBeFocused()
+    expect(writes).toEqual([])
+  } finally {
+    gate.resolve()
+  }
+})
+
 test("Profile without an open ticket keeps historical coins and makes no ticket read", async ({
   page,
 }) => {

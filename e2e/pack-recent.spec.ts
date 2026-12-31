@@ -505,7 +505,7 @@ for (const focused of [false, true]) {
     rows = [pull("newer-public", chain.slot() + 1, 95), ...rows]
     const updated = page.waitForResponse("**/api/v3/events?**")
     await page.clock.fastForward(10_500)
-    await updated
+    expect(await (await updated).finished()).toBeNull()
     await page.clock.runFor(300)
     const after = await track.evaluate((track, before) => {
       const [animation] = track.getAnimations()
@@ -521,7 +521,10 @@ for (const focused of [false, true]) {
       expect(after.time).toBe(2000)
       await expect(button).toBeFocused()
     } else {
-      expect(after.time).toBeGreaterThan(2000)
+      // Playwright's clock drives the refresh timer, but the animation has its own timeline.
+      await expect
+        .poll(() => before.evaluate(({ animation }) => Number(animation.currentTime)))
+        .toBeGreaterThan(2000)
     }
     await expect(row(page, mine.signature)).toHaveCount(0)
     await expect(see(page)).toBeVisible()

@@ -329,6 +329,14 @@ describe("an issued quote", () => {
     expect(reservations).toHaveLength(1)
   }, 10_000)
 
+  test("can still be issued with a usable configured provider", async () => {
+    env.V3_RPC_URLS = `http://unused.example, ${env.V3_RPC_URLS}`
+    expect((await post({ buyer, requestId })).body.state).toBe("signed")
+    expect(rpcReads.length).toBeGreaterThan(0)
+    expect(rpcCalls).toBe(rpcReads.length)
+    expect(reservations).toHaveLength(1)
+  })
+
   test("goes to every buyer only when the setting says so", async () => {
     env = configured({ QUOTE_BUYERS: "*", ...limiters() })
     expect((await post({ buyer: other, requestId })).body.state).toBe("signed")
@@ -344,6 +352,16 @@ describe("no quote is signed", () => {
     expect(await post({ buyer, requestId })).toEqual({ status: 503, body: { state } })
     expect(await refusal(buy(120_000))).toContain("No draw quote")
   }
+
+  test("when the configured service cannot be used", async () => {
+    env.V3_RPC_URLS = "http://unused.example"
+    expect(await post({ buyer, requestId })).toEqual({
+      status: 503,
+      body: { state: "unavailable" },
+    })
+    expect(rpcCalls).toBe(0)
+    expect(reservations).toHaveLength(0)
+  })
 
   test("while the settlement Worker has stopped, and only the log says why", async () => {
     env.SETTLER = settler({ reserve: async () => stopped })

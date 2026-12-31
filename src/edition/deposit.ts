@@ -1,5 +1,3 @@
-import { isAddress } from "@solana/addresses"
-
 import { clusters } from "../clusters"
 import { copyButton } from "../copy-button"
 import type { DrawShortfall } from "../gacha/purchase"
@@ -8,10 +6,14 @@ import { setText } from "../i18n/browser"
 import { onSession, session } from "../privy"
 import { ReadCache, SHARED_READ_MS } from "../read-cache"
 import { ext, h, short } from "../ui"
-import { isEmbeddedClient } from "../wallet-access"
 import { walletScope } from "../wallet-scope"
+import { externalDepositGuide } from "./deposit-guide"
+import { depositRequirement } from "./deposit-requirement"
+import { depositTarget } from "./deposit-target"
+import { drawTab } from "./draw-intent"
 import { clearLinkedDrawIntent } from "./free-draw-intent"
 import { openSheet, type SheetHandoff } from "./sheet"
+import { solAmount, solBalance } from "./wallet-balance-display"
 
 type Scope = NonNullable<ReturnType<typeof walletScope>>
 type BalanceReading = { value: number }
@@ -111,32 +113,6 @@ export async function readBalance(
   return reading.value
 }
 
-export function solAmount(lamports: number | null) {
-  if (lamports === null) return "— SOL"
-  const whole = Math.floor(lamports / 1e9).toLocaleString("en-US")
-  const fraction = String(lamports % 1e9)
-    .padStart(9, "0")
-    .replace(/0+$/, "")
-  return (fraction ? whole + "." + fraction : whole) + " SOL"
-}
-/** Four decimals, as Profile shows a balance: 0.0915 SOL. */
-export const solBalance = (lamports: number | null) =>
-  lamports === null ? "— SOL" : (lamports / 1e9).toFixed(4) + " SOL"
-
-function depositWallet(scope: ReturnType<typeof walletScope>) {
-  const { ready, authenticated, wallet } = session()
-  if (!authenticated || !scope || wallet.account?.address !== scope.address) return null
-  if (!isEmbeddedClient(wallet.account.client)) return "external"
-  if (
-    !ready ||
-    !isAddress(scope.address) ||
-    wallet.kind === "connecting" ||
-    (wallet.signer && wallet.signer.address !== scope.address)
-  )
-    return null
-  return "embedded"
-}
-
 function fundingMethods(address: string, signal: AbortSignal, isCurrent: () => boolean) {
   const full = h("code", {}, address)
   const addressDetails = h(
@@ -177,7 +153,12 @@ function fundingMethods(address: string, signal: AbortSignal, isCurrent: () => b
     h(
       "p",
       { className: "fine" },
-      "Use a different wallet with Devnet enabled. Select SOL and verify the recipient before sending.",
+      "Open your sending wallet and choose a different account from the recipient. Confirm Solana Devnet, native SOL, and the full recipient address before sending.",
+    ),
+    h(
+      "p",
+      { className: "fine" },
+      "If the sending wallet cannot select Solana Devnet, see how to get test SOL.",
     ),
     copy("btn-primary", sendStatus),
     sendStatus,
@@ -240,39 +221,86 @@ function fundingMethods(address: string, signal: AbortSignal, isCurrent: () => b
   ]
 }
 
+function depositContext() {
+  const scope = walletScope()
+  const current = session()
+  const { ready, authenticated, user, wallet } = current
+  const { rpc, genesisHash } = clusters.devnet
+  const target = depositTarget(current, scope?.address)
+  return {
+    scope,
+    target,
+    connection: wallet.kind,
+    client: wallet.account?.client,
+    signer: wallet.signer?.label,
+    ready,
+    authenticated,
+    user: user?.id,
+    rpc,
+    genesisHash,
+  }
+}
+
+type DepositContext = ReturnType<typeof depositContext>
+
+function sameDepositContext(before: DepositContext, now: DepositContext) {
+  return (
+    before.scope === now.scope &&
+    before.target.kind === now.target.kind &&
+    before.connection === now.connection &&
+    before.client === now.client &&
+    before.signer === now.signer &&
+    before.ready === now.ready &&
+    before.authenticated === now.authenticated &&
+    before.user === now.user &&
+    before.rpc === now.rpc &&
+    before.genesisHash === now.genesisHash
+  )
+}
+
+function canConfirmDeposit(context: DepositContext) {
+  return context.ready && context.authenticated && context.target.kind !== "unresolved"
+}
+
 export function openDeposit(
   event?: MouseEvent,
   handoff?: SheetHandoff,
   draw?: { shortfall?: DrawShortfall },
 ) {
+  const tab = drawTab()
+  const navigation = !draw && tab.drawLinkNavigation
+  // A sheet opened while the same page is on the way can follow it even after the Draw has been cancelled.
+  const arrival =
+    navigation && navigation.source === location.href && new URL(navigation.target).pathname === "/"
+      ? navigation
+      : undefined
   if (!draw) {
     clearLinkedDrawIntent()
     document.dispatchEvent(new Event("luster-deposit-press"))
   }
-  const scope = walletScope()
-  const kind = depositWallet(scope)
-  const { authenticated, user } = session()
-  const page = location.pathname
-  const rpc = clusters.devnet.rpc
-  const genesis = clusters.devnet.genesisHash
+  let context: DepositContext | undefined = depositContext()
+  let page = location.pathname
+  let historyReturn: string | undefined
   const lifetime = new AbortController()
   const { signal } = lifetime
-  const sameContext = () =>
-    walletScope() === scope &&
-    session().authenticated === authenticated &&
-    session().user?.id === user?.id &&
-    clusters.devnet.rpc === rpc &&
-    clusters.devnet.genesisHash === genesis &&
-    location.pathname === page
-  const isOpenHere = () => !signal.aborted && sheet.isOpen && sameContext()
-  const isCurrent = () => isOpenHere() && depositWallet(scope) === "embedded"
+  const isCurrent = () =>
+    !signal.aborted &&
+    sheet.isOpen &&
+    location.pathname === page &&
+    context !== undefined &&
+    sameDepositContext(context, depositContext())
   const shortfall = draw?.shortfall
-  let initial = kind === "embedded" ? (shortfall?.balance ?? null) : null
+  let initial: number | null = null
   let pending: AbortController | undefined
+  let methods: AbortController | undefined
   let leftTab = false
   let lastReturn = -Infinity
   const amount = h("b")
-  const requirement = draw ? h("p", { className: "deposit-requirement" }) : null
+  const shortage = h("b")
+  const shortageDetail = h("p")
+  const requirement = draw
+    ? h("div", { className: "deposit-requirement" }, shortage, shortageDetail)
+    : null
   const status = h("p", { role: "status", className: "fine deposit-status" })
   const back = h(
     "button",
@@ -288,7 +316,23 @@ export function openDeposit(
     { type: "button", className: "btn btn-secondary", onclick: () => void confirm() },
     "Check balance",
   )
-  const profileLink = () =>
+  const checkAgain = h(
+    "button",
+    {
+      type: "button",
+      className: "btn btn-secondary",
+      onclick() {
+        const next = depositContext()
+        if (context || location.pathname !== page || !canConfirmDeposit(next)) return
+        context = next
+        showRecipient()
+        const nextControl = check.isConnected ? check : back
+        nextControl.focus({ preventScroll: true })
+      },
+    },
+    "Check again",
+  )
+  const profileLink = (label = "Go to Profile") =>
     h(
       "a",
       {
@@ -311,18 +355,17 @@ export function openDeposit(
           if (target instanceof HTMLElement) target.focus()
         },
       },
-      "Go to Profile",
+      label,
     )
   const content = h("div", { className: "deposit-body" })
-  if (kind === "external")
-    content.append(h("p", {}, "You can’t add SOL from this screen with an external wallet."))
-  else if (!kind)
-    content.append(
-      h("p", {}, "Confirm your trading wallet for Solana Devnet in Profile."),
-      profileLink(),
-    )
   const buttons = h("div", { className: "deposit-footer-buttons" }, back)
   const actions = h("div", { className: "deposit-footer" }, buttons)
+  const balance = h(
+    "p",
+    { className: "deposit-balance" },
+    h("span", { className: "fine" }, "Balance"),
+    amount,
+  )
 
   const sheet = openSheet("Add SOL", content, {
     title: "Add SOL",
@@ -331,36 +374,142 @@ export function openDeposit(
     opener:
       handoff?.trigger ??
       (event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined),
+    fallbackFocus: arrival
+      ? () => document.querySelector<HTMLElement>(".account > button, .menu-trigger")
+      : undefined,
     handoff,
   })
-  const update = () => {
-    if (!sameContext() || depositWallet(scope) !== kind) sheet.dispose()
+  if (arrival) sheet.dialog.dataset.depositHandoff = ""
+  const update = (arrived = false) => {
+    if (!sheet.isOpen) return
+    if (!arrival && location.pathname !== page) return sheet.dispose()
+    if (!context) return
+    const now = depositContext()
+    if (sameDepositContext(context, now) && (!arrived || canConfirmDeposit(now))) return
+    if (!arrival) return sheet.dispose()
+    const focused = document.activeElement
+    context = undefined
+    showRecipient()
+    if (focused && !focused.isConnected) checkAgain.focus({ preventScroll: true })
   }
-  const off = onSession(update)
+  const off = onSession(() => update())
   if (signal.aborted) off()
   else signal.addEventListener("abort", off, { once: true })
-  document.addEventListener("luster-route", update, { signal })
+  document.addEventListener(
+    "luster-route",
+    () => {
+      if (!sheet.isOpen) return
+      if (location.pathname === page) return update()
+      const destination = location.href
+      if (destination === arrival?.target && tab.drawLinkNavigation === arrival) {
+        page = location.pathname
+        return update(true)
+      }
+      if (!arrival) return sheet.dispose()
+      // A cached Back can commit before this sheet's popstate listener sees it.
+      requestAnimationFrame(() => {
+        if (location.href !== destination) return
+        if (historyReturn === destination) sheet.close(undefined, "opener")
+        else sheet.dispose()
+      })
+    },
+    { signal },
+  )
   document.addEventListener("luster-leave", () => sheet.dispose(), { signal })
-  window.addEventListener("popstate", update, { signal })
+  window.addEventListener(
+    "popstate",
+    () => {
+      if (location.pathname === page) {
+        historyReturn = undefined
+      } else if (arrival) {
+        historyReturn = location.href
+      } else {
+        update()
+      }
+    },
+    { capture: true, signal },
+  )
 
-  function showBalance(value: number | null) {
-    setText(amount, solAmount(value))
-    if (requirement)
-      setText(
-        requirement,
-        shortfall && value !== null && value < shortfall.required
-          ? `You need ${solAmount(shortfall.required - value)} more to draw.`
-          : "For your draw",
+  function showRecipient() {
+    pending?.abort()
+    pending = undefined
+    methods?.abort()
+    methods = undefined
+    balance.remove()
+    status.remove()
+    check.remove()
+    checkAgain.remove()
+    check.removeAttribute("aria-disabled")
+    setText(check, "Check balance")
+    setText(status, "")
+    initial = null
+    if (!context) {
+      content.replaceChildren(h("p", {}, "Confirm your Solana Devnet wallet to see the recipient."))
+      buttons.prepend(checkAgain)
+      return
+    }
+    const { target } = context
+    if (target.kind === "embedded") {
+      methods = new AbortController()
+      const visibleContext = context
+      content.replaceChildren(
+        ...fundingMethods(
+          target.address,
+          AbortSignal.any([signal, methods.signal]),
+          () => context === visibleContext && isCurrent(),
+        ),
       )
+    } else if (target.kind === "external-connected" || target.kind === "external-unconfirmed") {
+      content.replaceChildren(
+        ...externalDepositGuide(target, profileLink("Check connection in Profile")),
+      )
+    } else {
+      content.replaceChildren(
+        h("p", {}, "Confirm your trading wallet for Solana Devnet in Profile."),
+        profileLink(),
+      )
+    }
+    if (requirement) content.prepend(requirement)
+    if (target.kind === "embedded" || target.kind === "external-connected") {
+      actions.prepend(balance, status)
+      buttons.prepend(check)
+      initial = shortfall?.balance ?? null
+      showBalance(shortfall?.balance)
+      if (!shortfall) void confirm(true)
+    } else {
+      showBalance(null)
+    }
+  }
+
+  function showBalance(value: number | null | undefined) {
+    setText(amount, solBalance(value ?? null))
+    if (!requirement) return
+    const reading = depositRequirement(shortfall?.required, value)
+    setText(shortage, reading.kind === "short" ? "You do not have enough SOL to draw." : "")
+    setText(
+      shortageDetail,
+      reading.kind === "short"
+        ? `You need ${reading.amount} more to draw.`
+        : {
+            checking: "Checking balance…",
+            "balance-unavailable": "Balance unavailable",
+            "requirement-unavailable": "Draw requirement unavailable",
+            met: "",
+          }[reading.kind],
+    )
   }
   function showSharedBalance(value: number | null) {
     showBalance(value)
     initial ??= value
     setText(status, "")
+    setText(check, value === null ? "deposit.retry" : "Check balance")
   }
   async function confirm(opening = false, returning = false) {
     update()
+    if (!context) return
+    const { scope, rpc, target } = context
     if (!scope || (pending && !returning) || !isCurrent()) return
+    if (target.kind !== "embedded" && target.kind !== "external-connected") return
     pending?.abort()
     const request = (pending = new AbortController())
     check.setAttribute("aria-disabled", "true")
@@ -387,6 +536,7 @@ export function openDeposit(
       }
       storeSheetBalance(scope, rpc, { value })
       showBalance(value)
+      setText(check, "Check balance")
       const baseline = initial
       initial ??= value
       if (opening) {
@@ -428,6 +578,7 @@ export function openDeposit(
         }
       }
       showBalance(null)
+      setText(check, "deposit.retry")
       setText(
         status,
         request.signal.aborted
@@ -455,17 +606,8 @@ export function openDeposit(
     void confirm(false, returning)
   }
 
-  if (kind !== "embedded" || !scope) return
-  content.replaceChildren(...fundingMethods(scope.address, signal, isCurrent))
-  if (requirement) content.prepend(requirement)
-  actions.prepend(
-    h("p", { className: "deposit-balance" }, h("span", { className: "fine" }, "Balance"), amount),
-    status,
-  )
-  buttons.prepend(check)
   document.addEventListener("visibilitychange", onReturn, { signal })
   window.addEventListener("blur", () => (leftTab = true), { signal })
   window.addEventListener("focus", onReturn, { signal })
-  showBalance(initial)
-  if (!shortfall) void confirm(true)
+  showRecipient()
 }

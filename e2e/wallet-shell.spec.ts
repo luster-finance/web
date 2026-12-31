@@ -314,7 +314,8 @@ test.describe("Add SOL on a touch viewport", () => {
   test.use({ hasTouch: true })
 
   for (const width of [390, 360]) {
-    test(`Add SOL tracks input and restores focus at ${width}px`, async ({ page }) => {
+    test(`Add SOL tracks input and restores focus at ${width}px`, async ({ page, browserName }) => {
+      const linkTab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab"
       await page.setViewportSize({ width, height: 844 })
       const { control } = await serve(page)
       control.balance = 0
@@ -325,12 +326,16 @@ test.describe("Add SOL on a touch viewport", () => {
       const add = menu.getByRole("menuitem", { name: "Add SOL" })
       const sheet = page.getByRole("dialog", { name: "Add SOL" })
       const close = sheet.getByRole("button", { name: "Close" })
+      const connection = sheet.getByRole("link", { name: "Check connection in Profile" })
+      const checkBalance = sheet.getByRole("button", { name: "Check balance" })
       const expectDeposit = async (back: "Back to page" | "Back to draw") => {
-        await expect(sheet.locator(".deposit-body")).toHaveText(
-          "You can’t add SOL from this screen with an external wallet.",
+        await expect(sheet).toContainText("The network selected in your wallet is unconfirmed.")
+        await expect(connection).toBeVisible()
+        await expect(sheet.locator("code, details, canvas, input, a[href^='solana:']")).toHaveCount(
+          0,
         )
-        await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
-        await expect(sheet.getByRole("button")).toHaveText(["×", back])
+        await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+        await expect(sheet.getByRole("button", { name: back, exact: true })).toBeVisible()
       }
 
       await trigger.tap()
@@ -351,6 +356,10 @@ test.describe("Add SOL on a touch viewport", () => {
       await expect(close).toBeFocused()
       await expect(close).toHaveCSS("outline-style", "solid")
       await expect(close).toHaveCSS("outline-width", "2px")
+      await page.keyboard.press(linkTab)
+      await expect(connection).toBeFocused()
+      await page.keyboard.press("Tab")
+      await expect(checkBalance).toBeFocused()
       await page.keyboard.press("Tab")
       const backToPage = sheet.getByRole("button", { name: "Back to page", exact: true })
       await expect(backToPage).toBeFocused()
@@ -365,6 +374,10 @@ test.describe("Add SOL on a touch viewport", () => {
       await expectDeposit("Back to draw")
       await expect(close).toBeFocused()
       await expect(close).toHaveCSS("outline-style", "none")
+      await page.keyboard.press(linkTab)
+      await expect(connection).toBeFocused()
+      await page.keyboard.press("Tab")
+      await expect(checkBalance).toBeFocused()
       await page.keyboard.press("Tab")
       const backToDraw = sheet.getByRole("button", { name: "Back to draw", exact: true })
       await expect(backToDraw).toBeFocused()

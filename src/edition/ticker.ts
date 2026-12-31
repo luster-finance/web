@@ -13,14 +13,15 @@ const distance = 1_000_000 // px; the track is pulled back each time an item lea
  * focus finds past either edge is brought in whole. With reduced motion the pulls are a still row that scrolls by
  * hand.
  */
-export function ticker(
+export function ticker<Draw extends RecentDraw>(
   track: HTMLElement,
-  item: (draw: RecentDraw) => HTMLElement,
+  item: (draw: Draw) => HTMLElement,
   signal: AbortSignal,
 ) {
   const view = track.parentElement!
   const still = matchMedia("(prefers-reduced-motion: reduce)")
-  let pulls: RecentDraw[] = []
+  const draws = new WeakMap<Element, Draw>()
+  let pulls: Draw[] = []
   let next = 0
   let animation: Animation | null = null
   let fillFrame: number | undefined
@@ -57,7 +58,9 @@ export function ticker(
     const widths = cards.map((li) => li.getBoundingClientRect().width)
     cards.forEach((li, i) => place(li, widths[i]))
     while (left - spacing < limit && track.children.length < 64) {
-      const li = item(pulls[next++ % pulls.length])
+      const draw = pulls[next++ % pulls.length]
+      const li = item(draw)
+      draws.set(li, draw)
       track.append(li)
       place(li, li.getBoundingClientRect().width)
       resize.observe(li)
@@ -159,27 +162,78 @@ export function ticker(
     focused = view.contains(event.relatedTarget as Node | null)
     sync()
   })
-  still.addEventListener("change", () => show(pulls), { signal })
+  still.addEventListener(
+    "change",
+    () => {
+      if (pulls.length) show(pulls)
+    },
+    { signal },
+  )
   signal.addEventListener("abort", dispose, { once: true })
 
   /** Shows the latest pulls. While the row runs, new ones join it as the next to enter. */
-  function show(latest: RecentDraw[]) {
+  function show(
+    latest: Draw[],
+    empty = "No pulls yet. Be the first.",
+    canShow?: (draw: Draw) => boolean,
+  ) {
     const known = new Set(pulls.map((pull) => pull.signature))
     const joined = latest.some((pull) => !known.has(pull.signature))
+    const same =
+      pulls.length === latest.length &&
+      pulls.every((pull, i) => pull.signature === latest[i].signature)
     pulls = latest
-    if (!pulls.length) return note("No pulls yet. Be the first.")
+    if (!pulls.length) return note(empty)
     if (still.matches) {
+      if (same && view.dataset.mode === "still") return
       stop()
       track.replaceChildren(...pulls.map(item))
       view.dataset.mode = "still"
     } else if (!animation) start()
-    else if (joined) next = 0
+    else {
+      if (joined) next = 0
+      if (canShow) restrict(canShow)
+    }
+  }
+  function clear() {
+    pulls = []
+    stop()
+    track.replaceChildren()
+  }
+  function restrict(canShow: (draw: Draw) => boolean) {
+    const cards = Array.from(track.children as HTMLCollectionOf<HTMLElement>)
+    const hidden = new Set(cards.filter((card) => !canShow(draws.get(card)!)))
+    if (!hidden.size || !animation) return
+    const remaining = cards.filter((card) => !hidden.has(card))
+    const edge = view.getBoundingClientRect().left
+    const anchor =
+      remaining.find((card) => card.contains(document.activeElement)) ??
+      remaining.find((card) => card.getBoundingClientRect().right > edge)
+    const before = anchor ? parseFloat(anchor.style.translate) : 0
+    for (const card of hidden) {
+      resize.unobserve(card)
+      card.remove()
+    }
+    if (focused && !view.contains(document.activeElement)) {
+      focused = false
+      sync()
+    }
+    fill()
+    if (anchor) {
+      const shift = parseFloat(anchor.style.translate) - before
+      animation.currentTime = Math.max(0, Number(animation.currentTime) + (shift / speed) * 1000)
+    }
   }
   /** A message in place of the row. A failed refresh keeps the pulls already shown. */
   function note(text: string) {
     if (pulls.length) return
+    if (
+      track.firstElementChild?.classList.contains("pull-note") &&
+      track.firstElementChild.textContent === text
+    )
+      return
     stop()
     track.replaceChildren(h("li", { className: "pull-note" }, text))
   }
-  return { show, note }
+  return { show, note, clear }
 }

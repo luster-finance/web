@@ -57,6 +57,8 @@ export function ShellControls() {
     // press of the burst has reached the router.
     let from: number | null = null
     let started = false
+    const tab = drawTab()
+    const clearDrawNavigation = () => delete tab.drawLinkNavigation
     const committed = () => {
       from = null
       started = false
@@ -137,6 +139,7 @@ export function ShellControls() {
         stopRouteMotion()
         pressMenu(null)
         cancelDeferred()
+        clearDrawNavigation()
         if (drawsHere) {
           // First, because a press meant for another address ends when the router writes this one.
           const taken = { source: new URL(opening, to).href, target: new URL(page, to).href }
@@ -156,18 +159,34 @@ export function ShellControls() {
       }
       event.preventDefault()
       stopRouteMotion()
+      clearDrawNavigation()
       const target = to.pathname + to.search + to.hash
       const menu = menuPathOf(link)
       if (!menu) {
         cancelDeferred()
         committed()
-        if (link.hasAttribute("data-free-draw")) routeLinkedDraw(event, to.href)
+        if (link.hasAttribute("data-free-draw")) {
+          // From a 404 the Market opening screen can take a Draw press before Market commits.
+          const marketOpening =
+            event.isTrusted &&
+            !asPagePath(location.pathname) &&
+            opening === "/market" &&
+            link.closest('[data-route-skeleton="/market"]')
+          const drawNavigation = routeLinkedDraw(
+            event,
+            to.href,
+            marketOpening ? { opening } : undefined,
+          )
+          if (drawNavigation && to.pathname !== location.pathname)
+            tab.drawLinkNavigation = drawNavigation
+        }
         try {
           const leaving = to.pathname !== location.pathname
           router.push(target)
           // Nothing takes this press back, so the page on screen ends what it was about to start.
           if (leaving) document.dispatchEvent(new Event("luster-leave"))
         } catch (error) {
+          clearDrawNavigation()
           discardLinkedDraw()
           throw error
         }
@@ -219,6 +238,7 @@ export function ShellControls() {
     const marketOptions = { ...options, lusterPrefetchWanted: wantedFromMarket } as typeof options
     const release = (event: PopStateEvent) => {
       cancelDeferred()
+      clearDrawNavigation()
       if (event.isTrusted) cancelOpening()
       else openingNavigation(asPagePath(location.pathname))
       pressMenu(null)
@@ -240,9 +260,11 @@ export function ShellControls() {
     document.addEventListener("luster-history-restored", warmAfterHistory)
     document.addEventListener("visibilitychange", renew)
     window.addEventListener("popstate", release)
+    window.addEventListener("pagehide", clearDrawNavigation)
     window.addEventListener(prefetchResumedEvent, retryWarm)
     return () => {
       cancelDeferred()
+      clearDrawNavigation()
       gone = true
       rest()
       document.removeEventListener("click", navigate)
@@ -252,6 +274,7 @@ export function ShellControls() {
       document.removeEventListener("luster-history-restored", warmAfterHistory)
       document.removeEventListener("visibilitychange", renew)
       window.removeEventListener("popstate", release)
+      window.removeEventListener("pagehide", clearDrawNavigation)
       window.removeEventListener(prefetchResumedEvent, retryWarm)
     }
   }, [router])
@@ -290,6 +313,7 @@ export function LiveControls({
         }),
       )
       requestAnimationFrame(() => {
+        if (document.querySelector("dialog[data-deposit-handoff]:modal")) return
         const focused = document.activeElement
         if (focused === settled || focused === document.body)
           document.getElementById("content")?.focus({ preventScroll: true })
@@ -300,6 +324,9 @@ export function LiveControls({
     currentPath = path
     pressMenu(null)
     document.dispatchEvent(new Event("luster-route"))
+    const tab = drawTab()
+    if (tab.drawLinkNavigation && tab.drawLinkNavigation.source !== location.href)
+      delete tab.drawLinkNavigation
     const root = document.documentElement
     const rates = JSON.stringify(display.rates)
     // The new page was rendered for this display. When the document already shows it, relabelling every

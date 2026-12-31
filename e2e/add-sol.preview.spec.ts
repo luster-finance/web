@@ -9,7 +9,8 @@ test.skip(!origin, "Requires the isolated PR preview")
 const account = (page: Page) => page.getByRole("button", { name: "Account", exact: true })
 const draw = (page: Page) => page.locator("#m-action > button")
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Add SOL", exact: true })
-const check = (page: Page) => sheet(page).getByRole("button", { name: "Check balance" })
+const check = (page: Page) =>
+  sheet(page).getByRole("button", { name: /^(Check balance|Check again)$/ })
 
 async function visit(page: Page, params: Record<string, string> = {}) {
   await page.goto(
@@ -49,7 +50,7 @@ test("a Draw balance check can fail, time out, stay short, and return without ap
   try {
     await visit(page)
     await draw(page).click()
-    await expect(sheet(page)).toContainText("You need 0.000000001 SOL more to draw.")
+    await expect(sheet(page)).toContainText("You need <0.0001 SOL more to draw.")
     const status = sheet(page).locator(".deposit-status")
     answer = "error"
     let next = reads + 1
@@ -127,7 +128,7 @@ test("the first successful check after an unreadable opening balance sets the co
   failed = false
   await check(page).click()
   await expect(status).toHaveText("Balance updated.")
-  await expect(sheet(page)).toContainText("0.005 SOL")
+  await expect(sheet(page)).toContainText("0.0050 SOL")
   await expect(sheet(page)).not.toContainText(/increase|arrived|success/i)
   await check(page).click()
   await expect(status).toHaveText("No balance increase yet. Check your sending wallet.")
@@ -250,20 +251,25 @@ for (const [lang, labels] of Object.entries({
 }
 
 for (const [lang, title, notice, back] of [
-  ["en", "Add SOL", "You can’t add SOL from this screen with an external wallet.", "Back to page"],
-  ["ja", "SOL を入れる", "外部ウォレットでは、この画面からSOLを入れられません。", "元の画面に戻る"],
-  ["zh-CN", "存入 SOL", "外部钱包无法从此页面存入 SOL。", "返回原页面"],
-  ["ko", "SOL 입금", "외부 지갑은 이 화면에서 SOL을 입금할 수 없습니다.", "이전 화면으로 돌아가기"],
+  ["en", "Add SOL", "The network selected in your wallet is unconfirmed.", "Back to page"],
+  ["ja", "SOL を入れる", "ウォレットで選択中のネットワークは未確認です。", "元の画面に戻る"],
+  ["zh-CN", "存入 SOL", "尚未确认你的钱包中当前选择的网络。", "返回原页面"],
+  [
+    "ko",
+    "SOL 입금",
+    "지갑에서 선택한 네트워크는 아직 확인되지 않았습니다.",
+    "이전 화면으로 돌아가기",
+  ],
 ] as const)
-  test(`the localized ${lang} external SOL notice leaves only a way back`, async ({ page }) => {
+  test(`the localized ${lang} external guide omits a sending address`, async ({ page }) => {
     await visit(page, { lang, login: "wallet", wallet: "external" })
     const opener = page.locator(".account-trigger")
     await opener.click()
     await page.getByRole("menuitem", { name: title, exact: true }).click()
     const dialog = page.getByRole("dialog", { name: title, exact: true })
-    await expect(dialog.locator(".deposit-body")).toHaveText(notice)
-    await expect(dialog.getByRole("link")).toHaveCount(0)
-    await expect(dialog.getByRole("button")).toHaveText(["×", back])
+    await expect(dialog).toContainText(notice)
+    await expect(dialog.getByRole("link")).toHaveAttribute("href", /^\/profile/)
+    await expect(dialog.locator("code, details, input")).toHaveCount(0)
     await dialog.getByRole("button", { name: back, exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()

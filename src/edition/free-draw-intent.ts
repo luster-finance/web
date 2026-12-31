@@ -126,6 +126,13 @@ export function installFreeDrawIntent(
     cancelled?: boolean
   }
   const pressAt = (control: Element): Press => {
+    if (
+      control.hasAttribute("aria-disabled") &&
+      control.matches(
+        '#m-action > button[aria-disabled="true"], #draw-bar > button[aria-disabled="true"]',
+      )
+    )
+      return { control, mayDraw: false, cancelled: true }
     const live = doc.linkedDrawAccount?.()
     const local = live === undefined ? readTabAccount() : live
     const earlyLink = live === undefined && control.hasAttribute("data-free-draw")

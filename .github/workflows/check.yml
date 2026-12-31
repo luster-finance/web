@@ -122,7 +122,7 @@ jobs:
             tests: |
               bun run test:e2e
               bunx playwright test response-headers.spec.ts
-              bunx playwright test purchase.spec.ts purchase-audio.spec.ts phantom-reconnect.spec.ts --project=desktop-chromium
+              bunx playwright test purchase.spec.ts pack-conditions.spec.ts pack-recent.spec.ts purchase-audio.spec.ts phantom-reconnect.spec.ts --project=desktop-chromium
               bunx playwright test page-module.spec.ts purchase-audio.spec.ts phantom-reconnect.spec.ts --project=mobile-webkit
               bunx playwright test design-values.spec.ts --project=mobile-webkit --grep "Japanese headings|coin values|above the tab bar"
               bunx playwright test sort-filter.spec.ts
@@ -170,11 +170,13 @@ jobs:
             tests: |
               bunx playwright test purchase.preview.spec.ts result-draw-cost.preview.spec.ts --project=desktop-chromium
               bunx playwright test draw-cost.spec.ts --project="desktop-*"
-              bunx playwright test add-sol.preview.spec.ts --project=desktop-chromium --project=mobile-webkit
+              bunx playwright test add-sol.preview.spec.ts add-sol-phase2.preview.spec.ts --project=desktop-chromium --project=mobile-webkit
           - name: draw from another page
             server: draw-account
             browsers: chromium webkit
-            tests: bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
+            tests: |
+              bunx playwright test draw-account.spec.ts --project=desktop-chromium --project=mobile-webkit
+              bunx playwright test pack-recent.spec.ts --project=desktop-chromium --grep "wallet restoration|new public pulls preserve the ticker"
           - name: external wallet reload
             server: wallet-reload
             browsers: chromium webkit

@@ -1,7 +1,8 @@
 import { h } from "../ui.ts"
 
 type Child = Parameters<typeof h>[2]
-type CloseSheet = (event?: MouseEvent | KeyboardEvent) => void
+type SheetFocus = "opener" | "handoff"
+type CloseSheet = (event?: MouseEvent | KeyboardEvent, focus?: SheetFocus) => void
 
 export type SheetHandoff = {
   trigger: HTMLElement
@@ -149,6 +150,7 @@ export function bindSheet(
   onClose?: () => void,
   onReopen?: () => void,
   handoff?: SheetHandoff,
+  fallbackFocus?: () => HTMLElement | null,
 ) {
   const scope = new AbortController()
   const { signal } = scope
@@ -160,15 +162,16 @@ export function bindSheet(
   // The browser sends no click when what was pressed has left the page or moved in it, as a notice in this sheet does.
   // So a sheet that has finished closing stays, unseen, until the press that began on it is over.
   let press: Promise<void> | undefined
-  const finish = (restoreFocus: boolean, event?: MouseEvent | KeyboardEvent) => {
+  const finish = (restoreFocus?: SheetFocus, event?: MouseEvent | KeyboardEvent) => {
     if (!dialog.open) return
     const focus = document.activeElement
     const canRestore = !modal || topSheet() === dialog
-    const transfer = canRestore && restoreFocus ? handoffPress : undefined
+    const transfer = canRestore && restoreFocus === "handoff" ? handoffPress : undefined
     handoffPress = undefined
     const deferred = pendingFocus.get(dialog)
     pendingFocus.delete(dialog)
-    const returnTo = deferred?.opener ?? opener
+    const original = deferred?.opener ?? opener
+    const returnTo = original?.isConnected ? original : (fallbackFocus?.() ?? original)
     const stop = stopExit
     stopExit = undefined
     delete dialog.dataset.shade
@@ -189,7 +192,7 @@ export function bindSheet(
       // A quickly dismissed handoff may expose the old sheet while it is still exiting.
       if (returnTo && previous?.hasAttribute("data-closing") && !previous.contains(returnTo))
         pendingFocus.set(previous, { opener: returnTo, event: input })
-      else if (previous || !handoff?.restoreFocus?.(input)) {
+      else if (previous || restoreFocus === "opener" || !handoff?.restoreFocus?.(input)) {
         // WebKit can keep the page inert after closing a modal while a stylesheet is loading.
         if (modal && returnTo !== document.activeElement) void returnTo?.getClientRects()
         restoreSheetFocus(returnTo, input)
@@ -199,8 +202,8 @@ export function bindSheet(
     if (handoff && transfer && handoff.trigger.isConnected && !handoff.trigger.matches(":disabled"))
       handoff.open(transfer)
   }
-  const leave = () => finish(false)
-  const close: CloseSheet = (event) => {
+  const leave = () => finish()
+  const close: CloseSheet = (event, focus = "handoff") => {
     if (!dialog.open || stopExit) return
     if (dialog.hasAttribute("data-dragging")) {
       void getComputedStyle(dialog).transform
@@ -216,7 +219,7 @@ export function bindSheet(
     delete dialog.dataset.shade
     stopExit = waitForSheetExit(
       dialog,
-      () => finish(true, event),
+      () => finish(focus, event),
       () => press,
     )
   }
@@ -344,13 +347,23 @@ type SheetOptions = {
   actions?: HTMLElement
   onClose?: () => void
   opener?: HTMLElement | null
+  fallbackFocus?: () => HTMLElement | null
   handoff?: SheetHandoff
   entrance?: "sheet" | "media"
   fullHeight?: boolean
 }
 
 export function openSheet(label: string, content: Child, options: SheetOptions = {}): Sheet {
-  const { title, actions, onClose, opener, handoff, entrance = "sheet", fullHeight } = options
+  const {
+    title,
+    actions,
+    onClose,
+    opener,
+    fallbackFocus,
+    handoff,
+    entrance = "sheet",
+    fullHeight,
+  } = options
   const body = h("div", { className: "sheet-body" }, content)
   const close = h(
     "button",
@@ -397,6 +410,7 @@ export function openSheet(label: string, content: Child, options: SheetOptions =
       motion.open()
     },
     handoff,
+    fallbackFocus,
   )
   const resetDrag = header
     ? bindSheetDrag(

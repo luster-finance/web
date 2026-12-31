@@ -2,8 +2,10 @@ import { expect, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
-import { serve } from "./draw-chain"
-import { purchaseKey } from "./saved-purchase"
+import type { PurchaseRecord } from "../src/gacha/purchase-record"
+import type { Events } from "../src/v3/types"
+import { price, serve } from "./draw-chain"
+import { purchaseKey, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
 const action = (page: Page) => page.locator("#m-action")
@@ -25,12 +27,12 @@ async function reportTicketSlot(
   page: Page,
   chain: Awaited<ReturnType<typeof serve>>["chain"],
   slot: number,
+  restored?: { ticket: string; release: Promise<void> },
 ) {
   const key = purchaseKey(chain.wallet.publicKey.toBase58())
-  const ticket = await page.evaluate(
-    (key) => JSON.parse(localStorage.getItem(key)!).open.ticket,
-    key,
-  )
+  const ticket =
+    restored?.ticket ??
+    (await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).open.ticket, key))
   const replied = Promise.withResolvers<void>()
   let reported = false
   await page.route(clusters.devnet.rpc + "**", async (route) => {
@@ -53,6 +55,7 @@ async function reportTicketSlot(
         )
       }),
     )
+    await restored?.release
     await route.fulfill({ json: { jsonrpc: "2.0", id, result: { context: { slot }, value } } })
     replied.resolve()
   })
@@ -212,6 +215,230 @@ async function stallOpening(page: Page) {
     await route.fulfill({ response })
   })
   return { release: release.resolve, opened: opened.promise, answered: answered.promise }
+}
+
+const packOrders = [
+  "Returning → coin → deadline",
+  "Returning → deadline → coin",
+  "deadline → Returning → coin",
+  "deadline → coin",
+  "deadline → Returning → refund",
+] as const
+
+for (const width of [1440, 390]) {
+  for (const hidden of [true, false]) {
+    for (const order of packOrders) {
+      test(`pack outcome after ${order} (${hidden ? "hidden" : "visible"}, ${width}px)`, async ({
+        page,
+        browserName,
+      }, info) => {
+        await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+        await page.emulateMedia({ reducedMotion: "reduce" })
+        const restore = process.env.DRAW_ACCOUNT_E2E === "1"
+        const { chain, control, signed } = await serve(page, undefined, { injectSigner: !restore })
+        const address = chain.wallet.publicKey.toBase58()
+        const saved = restore ? await chain.startLegacy(price) : undefined
+        if (saved) {
+          await page.goto("/?lang=en")
+          await savePurchases(page, address, [], [], saved)
+          await page.addInitScript((address) => {
+            localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+          }, address)
+        }
+        const download = await stallOpening(page)
+        const key = purchaseKey(address)
+        const readPurchase = () =>
+          page.evaluate((key) => JSON.parse(localStorage.getItem(key)!) as PurchaseRecord, key)
+        const showTab = (visible: boolean) =>
+          page.evaluate((hidden) => {
+            Object.defineProperty(document, "hidden", { configurable: true, value: hidden })
+            document.dispatchEvent(new Event("visibilitychange"))
+          }, !visible)
+        const wakeHiddenRead = () =>
+          page.evaluate(() => {
+            // Wake the purchase reader without yielding a frame or a read with the tab visible.
+            Object.defineProperty(document, "hidden", { configurable: true, value: false })
+            document.dispatchEvent(new Event("visibilitychange"))
+            Object.defineProperty(document, "hidden", { configurable: true, value: true })
+          })
+        const see = notice(page).getByRole("button", { name: "See it" })
+        const recent = (signature: string) =>
+          page.locator(`#m-recent li[data-signature="${signature}"]`)
+        const operations = () => ({
+          quotes: control.asked.quote ?? 0,
+          signatures: signed.length,
+          sends: control.asked.sendTransaction ?? 0,
+          chainSends: chain.calls.sent,
+        })
+        const atStep = async (step: string, advanceMs: number) => {
+          await expect
+            .poll(
+              async () => {
+                const current = await action(page).getAttribute("data-purchase-step")
+                if (current !== step && advanceMs >= 100) {
+                  advanceMs -= 100
+                  await page.clock.runFor(100)
+                }
+                return current
+              },
+              { intervals: [20], timeout: 3_000 },
+            )
+            .toBe(step)
+        }
+        const restoredRead = Promise.withResolvers<void>()
+        const refundBeforeDeadline = order.startsWith("Returning")
+        const restoredSlot = chain.slot() + 100
+        const replied =
+          saved && refundBeforeDeadline
+            ? await reportTicketSlot(page, chain, restoredSlot, {
+                ticket: saved.ticket,
+                release: restoredRead.promise,
+              })
+            : undefined
+        let indexed: Events["items"] = []
+        await page.route("**/api/v3/events?**", (route) =>
+          route.fulfill({ json: { items: indexed, pages: 1 } }),
+        )
+        try {
+          await page.clock.install()
+          if (saved) await page.reload({ waitUntil: "commit" })
+          else {
+            await connect(page)
+            await draw(page).click()
+            await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+          }
+          await download.opened
+          await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 50)))
+          if (hidden) await showTab(false)
+          const ticket = (await readPurchase()).open?.ticket
+          expect(ticket).toBeTruthy()
+          const expiredSlot = replied ? restoredSlot : chain.slot() + 100
+          const returning = async () => {
+            const reported = replied ?? (await reportTicketSlot(page, chain, expiredSlot))
+            restoredRead.resolve()
+            if (!replied && refundBeforeDeadline) {
+              if (hidden) await wakeHiddenRead()
+              else await showTab(true)
+            }
+            await atStep("refunding", refundBeforeDeadline ? 0 : 5_000)
+            await reported.promise
+          }
+          if (refundBeforeDeadline) await returning()
+          const early = order === "Returning → coin → deadline"
+          if (!early) await page.clock.runFor(3_100)
+          if (!refundBeforeDeadline && !hidden) {
+            await expect(waitingPack(page)).toBeVisible()
+            await expect(result(page)).toHaveCount(0)
+          }
+          if (!refundBeforeDeadline && order.includes("Returning")) await returning()
+
+          if (order.endsWith("refund")) {
+            chain.pass({ slots: expiredSlot - chain.slot() + 50 })
+            await chain.refund()
+            await chain.claim()
+            await page.clock.runFor(2_510)
+            await atStep("ready", 5_000)
+            await expect(notice(page)).toContainText("SOL returned")
+            const record = await readPurchase()
+            expect(record.refunds.map(({ ticket }) => ticket)).toEqual([ticket])
+            expect(record.results).toHaveLength(0)
+          } else {
+            const won = await chain.settle()
+            if (order.includes("Returning")) chain.pass({ slots: expiredSlot - chain.slot() + 1 })
+            const entry = {
+              signature: won.signature,
+              serials: [won.position],
+              slot: chain.slot(),
+              kind: "settle" as const,
+              ok: true,
+              blockTime: null,
+            }
+            indexed = [
+              entry,
+              { ...entry, signature: "other-draw", serials: [100], slot: entry.slot - 1 },
+            ]
+            await page.clock.runFor(2_510)
+            await atStep("ready", early ? 200 : 5_000)
+            expect((await readPurchase()).results.map(({ ticket }) => ticket)).toEqual([ticket])
+            if (!hidden && order === "deadline → coin") {
+              await expect(result(page)).toBeVisible()
+              await expect(see).toHaveCount(0)
+            }
+            if (hidden || order.includes("Returning")) {
+              await expect(recent("other-draw")).toHaveCount(1)
+              await expect(recent(won.signature)).toHaveCount(0)
+              expect((await readPurchase()).open?.ticket).toBe(ticket)
+            }
+          }
+          if (hidden) {
+            await expect(result(page)).toHaveCount(0)
+            await expect(see).toHaveCount(0)
+          }
+          const beforeReturn = operations()
+          const expected = restore ? 0 : 1
+          console.info("mock operations before return", beforeReturn)
+          expect(beforeReturn).toEqual({
+            quotes: expected,
+            signatures: expected,
+            sends: expected,
+            chainSends: expected,
+          })
+
+          if (early) await page.clock.runFor(750)
+          // Give some cases the late module before returning, and the others just after returning.
+          if (order === "Returning → deadline → coin") {
+            download.release()
+            await download.answered
+          }
+          if (hidden) await showTab(true)
+          await page.clock.runFor(350)
+          download.release()
+          await download.answered
+          await page.clock.runFor(350)
+          if (early && hidden && !restore && browserName === "chromium")
+            await page.screenshot({
+              animations: "disabled",
+              path: info.outputPath("after-return.png"),
+            })
+          await expect(pack(page)).toHaveCount(0)
+          await expect(waitingPack(page)).toHaveCount(0)
+          if (order.endsWith("refund")) {
+            await expect(notice(page)).toContainText("SOL returned")
+            await expect(notice(page)).toHaveCount(1)
+            await expect(result(page).or(see)).toHaveCount(0)
+          } else {
+            const ready = result(page).or(see)
+            await expect(ready).toHaveCount(1, { timeout: 2_000 })
+            await expect(ready).toBeVisible()
+            const own = recent(indexed[0]!.signature)
+            if (await see.isVisible()) {
+              await expect(notice(page)).toContainText("Your coin is here")
+              expect((await readPurchase()).open?.ticket).toBe(ticket)
+              await expect(own).toHaveCount(0)
+              await see.dispatchEvent("click")
+              await expect
+                .poll(async () => {
+                  await page.clock.runFor(100)
+                  return result(page).count()
+                })
+                .toBe(1)
+            }
+            await expect(result(page)).toBeVisible()
+            await expect(see).toHaveCount(0)
+            await expect.poll(async () => (await readPurchase()).open).toBeUndefined()
+            await expect(own).toHaveCount(1)
+            if (early && hidden && !restore && browserName === "chromium")
+              await page.screenshot({ animations: "disabled", path: info.outputPath("result.png") })
+          }
+          console.info("mock operations after return", operations())
+          expect(operations()).toEqual(beforeReturn)
+        } finally {
+          restoredRead.resolve()
+          download.release()
+        }
+      })
+    }
+  }
 }
 
 test("a stalled opening download still lets the buyer see and close the result", async ({

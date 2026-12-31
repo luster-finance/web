@@ -92,6 +92,10 @@ export function ticker<Draw extends RecentDraw>(
     mark()
   }
   const sync = () => (hovered || focused ? animation?.pause() : animation?.play())
+  const clearStillPadding = () => {
+    track.style.removeProperty("padding-left")
+    track.style.removeProperty("padding-right")
+  }
   // The browser cannot scroll left of the row's start, and leaves no room for the focus ring on the right.
   const reveal = (target: HTMLElement) => {
     const card = target.closest("li")
@@ -136,12 +140,14 @@ export function ticker<Draw extends RecentDraw>(
     animation?.cancel()
     animation = null
     leadingSpace = 0
+    clearStillPadding()
     for (const li of track.children) resize.unobserve(li)
     delete view.dataset.mode
   }
   const start = () => {
     if (view.dataset.mode === "still") {
       updateStill()
+      clearStillPadding()
       view.scrollLeft = 0
     } else {
       track.replaceChildren()
@@ -209,6 +215,23 @@ export function ticker<Draw extends RecentDraw>(
   view.addEventListener("focusout", (event) => {
     focused = view.contains(event.relatedTarget as Node | null)
     sync()
+    if (
+      !focused &&
+      view.dataset.mode === "still" &&
+      (track.style.paddingLeft ||
+        track.style.paddingRight ||
+        track.children.length > selection.visible.length)
+    ) {
+      // The active element changes after focusout, which can also fire while a card is removed.
+      queueMicrotask(() => {
+        if (
+          !signal.aborted &&
+          view.dataset.mode === "still" &&
+          !view.contains(document.activeElement)
+        )
+          updateStill()
+      })
+    }
   })
   still.addEventListener(
     "change",
@@ -241,6 +264,7 @@ export function ticker<Draw extends RecentDraw>(
     const stillAlready = view.dataset.mode === "still"
     const left = stillAlready ? selected?.getBoundingClientRect().left : undefined
     if (!stillAlready) stop()
+    else clearStillPadding()
     view.dataset.mode = "still"
 
     const previous = cards()
@@ -270,9 +294,22 @@ export function ticker<Draw extends RecentDraw>(
     mark()
     focused = track.contains(document.activeElement)
     if (selected && focused) {
-      if (left !== undefined) view.scrollLeft += selected.getBoundingClientRect().left - left
+      if (left !== undefined) keepStillPosition(selected, left)
       showFocused(view, active)
     }
+  }
+
+  function keepStillPosition(card: HTMLElement, left: number) {
+    const scroll = view.scrollLeft
+    const wanted = scroll + card.getBoundingClientRect().left - left
+    // Extend just the edge the scroll offset cannot reach. The cards stay in reading order.
+    if (wanted < 0) track.style.paddingLeft = `${-wanted}px`
+    else if (wanted > view.scrollWidth - view.clientWidth) {
+      const end = track.getBoundingClientRect().right + scroll
+      const padding = wanted + view.getBoundingClientRect().right - end
+      track.style.paddingRight = `${Math.ceil(padding)}px`
+    }
+    view.scrollLeft = Math.max(0, wanted)
   }
 
   function clear() {

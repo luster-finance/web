@@ -669,6 +669,156 @@ async function opensFocusedPull(page: Page, selected: ReturnType<Page["locator"]
   await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible()
 }
 
+const stillUpdates = [
+  { label: "one pull, first", count: 1, position: 0 },
+  { label: "two pulls, first", count: 2, position: 0 },
+  { label: "two pulls, last", count: 2, position: 1 },
+  { label: "eight pulls, first", count: 8, position: 0 },
+  { label: "eight pulls, middle after scrolling", count: 8, position: 3, scroll: true },
+  { label: "eight pulls, last becomes ninth", count: 8, position: 7 },
+  { label: "eight pulls, hide the buyer's pull on the left", count: 8, position: 1, hide: true },
+] as const
+
+for (const width of [1440, 390]) {
+  for (const scenario of stillUpdates) {
+    test(`wallet restoration: still pull holds its position at ${width}px (${scenario.label})`, async ({
+      page,
+    }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+      const address = chain.wallet.publicKey.toBase58()
+      const open = "hide" in scenario ? await chain.startLegacy(price) : undefined
+      let rows = publicPulls.slice(0, scenario.count)
+      const buyerPull = rows[0]
+      const fresh = pull("new-public", 101, 25)
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await index(page, () => rows)
+      await recentAccount(page, address)
+      await page.clock.install()
+      await page.goto("/?lang=en")
+      await expect(accountTrigger(page)).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+
+      const selected =
+        scenario.position > 0
+          ? await tabToPull(page, scenario.position)
+          : row(page, buyerPull.signature).locator("button")
+      if (!scenario.position) {
+        await selected.focus()
+        await page.keyboard.press("Shift+Tab")
+        await page.keyboard.press("Tab")
+      }
+      await expect(selected).toBeFocused()
+      if ("scroll" in scenario) {
+        const distance = await selected.evaluate((button) => {
+          const view = button.closest<HTMLElement>(".ticker")!
+          const before = view.scrollLeft
+          const { left, right } = button.getBoundingClientRect()
+          const edge = view.getBoundingClientRect()
+          const room = parseFloat(getComputedStyle(view).paddingLeft)
+          view.scrollLeft += left - edge.left - room > edge.right - room - right ? 32 : -32
+          return Math.abs(view.scrollLeft - before)
+        })
+        expect(distance).toBeGreaterThan(0)
+      }
+
+      const button = (await selected.elementHandle())!
+      const removal = await button.evaluateHandle((button) => {
+        const state = { removed: false }
+        new MutationObserver((records) => {
+          state.removed ||= records.some((record) =>
+            Array.from(record.removedNodes).some((node) => node.contains(button)),
+          )
+        }).observe(button.closest("#m-recent")!, { childList: true, subtree: true })
+        return state
+      })
+      const position = () =>
+        button.evaluate((button) => {
+          const view = button.closest<HTMLElement>(".ticker")!
+          const { x, y, right } = button.getBoundingClientRect()
+          const edge = view.getBoundingClientRect()
+          const style = getComputedStyle(button)
+          const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset)
+          return {
+            x,
+            y,
+            ringX: x - ring,
+            ringY: y - ring,
+            fullyVisible: x - ring >= edge.left - 1 && right + ring <= edge.right + 1,
+            keyboardFocus: button.matches(":focus-visible"),
+            scroll: view.scrollLeft,
+            limit: view.scrollWidth - view.clientWidth,
+          }
+        })
+      const before = await position()
+      expect(before.fullyVisible && before.keyboardFocus).toBe(true)
+      if (open) {
+        control.silent.add("getMultipleAccounts")
+        rows = [...rows, admitted(open.signature, buyerPull.slot)]
+        await refreshPulls(page)
+        await page.evaluate(
+          ({ key, value }) => {
+            localStorage.setItem(key, value)
+            window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }))
+          },
+          {
+            key: purchaseKey(address),
+            value: JSON.stringify({ open, results: [], refunds: [] }),
+          },
+        )
+        await expect(row(page, buyerPull.signature)).toHaveCount(0)
+      } else {
+        rows = [fresh, ...rows]
+        await refreshPulls(page)
+        await expect(row(page, fresh.signature)).toHaveCount(1)
+      }
+
+      const after = await position()
+      console.info(
+        "still pull position",
+        JSON.stringify({ width, scenario: scenario.label, before, after }),
+      )
+      for (const axis of ["x", "y", "ringX", "ringY"] as const)
+        expect.soft(Math.abs(after[axis] - before[axis]), axis).toBeLessThanOrEqual(1)
+      expect(await removal.jsonValue()).toEqual({ removed: false })
+      expect(after.fullyVisible && after.keyboardFocus).toBe(true)
+      const name = await selected.locator("b").innerText()
+      await opensFocusedPull(page, selected, name)
+      await page.keyboard.press("Escape")
+      await expect(page.locator("dialog[open]")).toHaveCount(0)
+      await accountTrigger(page).focus()
+
+      const shown = page.locator("#m-recent > li[data-signature]")
+      const expected = (open ? rows.slice(1, -1) : rows.slice(0, 8)).map((draw) => draw.signature)
+      await expect(shown).toHaveCount(expected.length)
+      expect(
+        await shown.evaluateAll((cards) =>
+          cards.map((card) => card.getAttribute("data-signature")),
+        ),
+      ).toEqual(expected)
+      const order = await shown.first().evaluate((first) => {
+        const view = first.closest<HTMLElement>(".ticker")!
+        view.scrollLeft = 0
+        const padding = parseFloat(getComputedStyle(view).paddingLeft)
+        const cards = Array.from(first.parentElement!.children)
+        return {
+          leftGap: first.getBoundingClientRect().left - view.getBoundingClientRect().left - padding,
+          tabOrder: cards.map((card) => card.querySelector("button")?.tabIndex),
+          leftToRight: cards.every(
+            (card, i) =>
+              !i || cards[i - 1].getBoundingClientRect().right <= card.getBoundingClientRect().left,
+          ),
+        }
+      })
+      expect.soft(Math.abs(order.leftGap)).toBeLessThanOrEqual(1)
+      expect(order.tabOrder).toEqual(expected.map(() => 0))
+      expect(order.leftToRight).toBe(true)
+      expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+    })
+  }
+}
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   // After a delayed return to the wallet, Enter should still open the card the reader selected.
   test(`wallet restoration keeps the selected public pull (${reducedMotion})`, async ({ page }) => {

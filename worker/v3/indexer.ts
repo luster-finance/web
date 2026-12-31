@@ -13,6 +13,7 @@ type RpcRequest = { jsonrpc: string; id: number; method: string; params: unknown
 type Signatures = { signature: string; slot: number }[]
 type ContextValue<T> = { context: { slot: number }; value: T }
 type UpdateMode = "background" | "regular" | "delivery"
+type IndexTrigger = "scheduled" | "refresh" | "local"
 type IndexOptions = {
   db: IndexDb
   rpc: Rpc
@@ -22,6 +23,7 @@ type IndexOptions = {
   owner?: string
   pause?: (ms: number) => Promise<void>
   mode?: UpdateMode
+  trigger?: IndexTrigger
 }
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 class RpcFailure extends Error {
@@ -49,6 +51,8 @@ export function logIndexFailure(stage: string, error: unknown) {
 
 // Kinds of the events that stand for a transaction whose contents were not read.
 type Unread = "unavailable" | "unsupported-version"
+type UnreadSummary = Record<Unread, { count: number; oldestAt: number | null }>
+const UNREAD_KINDS = "('unavailable', 'unsupported-version')"
 // JSON-RPC: the transaction's version is above the one the request allows.
 const UNSUPPORTED_VERSION = -32015
 
@@ -293,6 +297,28 @@ const fence = (db: IndexDb, lease: string) =>
 const fenced = (db: IndexDb, lease: string, statements: Statement[]) =>
   db.batch([fence(db, lease), ...statements])
 
+const currentUnreadSummary = `SELECT json_extract(summary.value, '$.counts')
+  FROM v3_meta summary JOIN v3_meta history ON history.key = 'history_at'
+  WHERE summary.key = 'unread_history' AND json_extract(summary.value, '$.checkpoint') = history.value`
+
+const summarizeUnread = (db: IndexDb, checkpoint: string, changed: boolean) =>
+  db
+    .prepare(`INSERT INTO v3_meta (key, value)
+    SELECT 'unread_history', json_object('checkpoint', ?, 'counts', json(COALESCE(
+      (${currentUnreadSummary} AND NOT ?),
+      (SELECT json_object(
+        'unavailable', json_object(
+          'count', COUNT(*) FILTER (WHERE kind = 'unavailable'),
+          'oldestAt', MIN(indexed_at) FILTER (WHERE kind = 'unavailable')
+        ),
+        'unsupported-version', json_object(
+          'count', COUNT(*) FILTER (WHERE kind = 'unsupported-version'),
+          'oldestAt', MIN(indexed_at) FILTER (WHERE kind = 'unsupported-version')
+        )
+      ) FROM v3_events WHERE kind IN ${UNREAD_KINDS})
+    ))) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+    .bind(checkpoint, Number(changed))
+
 type Admission = { lease: string } | { skipped: true | "fresh"; retryAfterMs: number }
 
 // One run at a time across isolates: a lease row in D1, taken with a conditional upsert.
@@ -392,7 +418,7 @@ const linkOwners = (db: IndexDb, pool: string, slot: number) =>
   db
     .prepare(
       `WITH unread AS MATERIALIZED (
-         SELECT slot FROM v3_events WHERE kind IN ('unavailable', 'unsupported-version') UNION SELECT slot FROM v3_queue
+         SELECT slot FROM v3_events WHERE kind IN ${UNREAD_KINDS} UNION SELECT slot FROM v3_queue
        )
        UPDATE v3_transfers AS t SET from_owner = CASE WHEN kind = 'create' THEN NULL WHEN from_owner = ? AND EXISTS (
          SELECT 1 FROM v3_events e WHERE e.signature = t.signature AND e.kind = 'settle'
@@ -414,12 +440,18 @@ export async function runIndex({
   owner = crypto.randomUUID(),
   pause = (ms) => new Promise<void>((r) => setTimeout(r, ms)),
   mode = "background",
+  trigger = "local",
 }: IndexOptions) {
   const at = clock()
   const admission = await takeLease(db, owner, at, mode)
   if ("skipped" in admission)
     return { skipped: admission.skipped, retryAfterMs: admission.retryAfterMs }
   const { lease } = admission
+  // Keep the checkpoint numeric for status readers and preserve the writer's format for cache matching.
+  const checkpoint = at.toExponential()
+  let historyCommitted = false
+  let historyAt: number | null = null
+  let unread: UnreadSummary | null = null
   const release = () =>
     db
       .prepare(`UPDATE v3_meta SET value = '0:' WHERE key = 'lease' AND value = ?`)
@@ -506,13 +538,17 @@ export async function runIndex({
         : ((
             await db
               .prepare(
-                `SELECT signature, slot, address, misses FROM v3_queue WHERE signature NOT IN (SELECT signature FROM v3_events) ORDER BY slot, signature LIMIT ?`,
+                `SELECT q.signature, q.slot, q.address, q.misses, e.kind FROM v3_queue q
+                 LEFT JOIN v3_events e ON e.signature = q.signature
+                 WHERE e.signature IS NULL OR (q.address = 'requeue' AND e.kind IN ${UNREAD_KINDS})
+                 ORDER BY q.slot, q.signature LIMIT ?`,
               )
               .bind(TX_PER_RUN)
               .all()
           ).results ?? [])
       const writes: Statement[] = []
       const skipped: string[] = []
+      let unreadChanged = false
       // Records a transaction without its contents. The pool's list holds every purchase, settlement and refund,
       // so each one is logged with what is needed to look it up.
       const skip = (s: IndexRow, kind: Unread) => {
@@ -525,12 +561,15 @@ export async function runIndex({
             source: s.address,
           }),
         )
+        unreadChanged ||= s.kind !== kind
         writes.push(
           db
             .prepare(
-              `INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, NULL, 0, ?, '[]', ?)`,
+              `INSERT INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, NULL, 0, ?, '[]', ?)
+               ON CONFLICT(signature) DO UPDATE SET kind = excluded.kind WHERE v3_events.kind IN ${UNREAD_KINDS}`,
             )
             .bind(s.signature, s.slot, kind, at),
+          db.prepare("DELETE FROM v3_queue WHERE signature = ?").bind(s.signature),
         )
         skipped.push(`${s.signature.slice(0, 8)}… recorded as ${kind}`)
       }
@@ -572,11 +611,15 @@ export async function runIndex({
           }
           const read = readTransaction(tx, config.programId)
           processed++
+          unreadChanged ||= s.address === "requeue"
           const touched = [...new Set(read.keys.filter((k) => addr.serialOf.has(k)))]
           writes.push(
             db
               .prepare(
-                `INSERT OR IGNORE INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO v3_events (signature, slot, block_time, ok, kind, assets, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT(signature) DO UPDATE SET slot = excluded.slot, block_time = excluded.block_time,
+                   ok = excluded.ok, kind = excluded.kind, assets = excluded.assets, indexed_at = excluded.indexed_at
+                 WHERE v3_events.kind IN ${UNREAD_KINDS}`,
               )
               .bind(
                 s.signature,
@@ -620,24 +663,39 @@ export async function runIndex({
         historyError = `Transactions skipped: ${skipped.join(", ")}`
       await fenced(db, lease, [
         ...writes,
-        db.prepare("DELETE FROM v3_queue WHERE signature IN (SELECT signature FROM v3_events)"),
+        db.prepare(`DELETE FROM v3_queue AS q WHERE EXISTS (
+          SELECT 1 FROM v3_events e WHERE e.signature = q.signature
+            AND (q.address != 'requeue' OR e.kind NOT IN ${UNREAD_KINDS})
+        )`),
         ...(queue.length ? [linkOwners(db, addr.pool, queue[0].slot)] : []),
         db.prepare(
           `UPDATE v3_assets SET last_signature = (SELECT signature FROM v3_transfers t WHERE t.asset = v3_assets.id ORDER BY slot DESC LIMIT 1)`,
         ),
-        setMeta(db, "history_at", at),
+        summarizeUnread(db, checkpoint, unreadChanged),
+        setMeta(db, "history_at", checkpoint),
       ])
+      historyCommitted = true
+      historyAt = at
     } catch (error) {
       logIndexFailure("history", error)
       historyError = errorMessage(error)
     }
-    const backlog = (await db.prepare("SELECT COUNT(*) AS n FROM v3_queue").first())?.n ?? 0
+    const history = await db
+      .prepare(`SELECT COUNT(*) AS n,
+        (SELECT value FROM v3_meta WHERE key = 'history_at') AS history_at,
+        CASE WHEN MAX(q.address = 'requeue' AND e.signature IS NULL) IS NOT 1
+          THEN (${currentUnreadSummary}) END AS value
+        FROM v3_queue q LEFT JOIN v3_events e ON q.address = 'requeue' AND e.signature = q.signature`)
+      .first()
+    if (!historyCommitted && history?.history_at) historyAt = Number(history.history_at)
+    if (history?.value && (!historyCommitted || history.history_at === checkpoint))
+      unread = JSON.parse(history.value) as UnreadSummary
+    const backlog = history?.n ?? 0
     await fenced(db, lease, [
       setMeta(db, "history_error", historyError ? INDEX_HISTORY_FAILED : null),
       setMeta(db, "backlog", backlog),
       setMeta(db, "scanning", scanning ? 1 : null),
     ])
-
     // 4. Off-chain metadata: assets whose URI has not been read, skipping recent failures until their retry time.
     const missing =
       (
@@ -692,5 +750,16 @@ export async function runIndex({
     ]).catch(() => {})
     await release()
     throw error
+  } finally {
+    const entry = {
+      message: "Index history checked",
+      trigger,
+      startedAt: at,
+      historyCommitted,
+      historyAt,
+      unread,
+    }
+    if (!unread || Object.values(unread).some(({ count }) => count > 0)) console.warn(entry)
+    else console.log(entry)
   }
 }

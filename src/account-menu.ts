@@ -1,6 +1,7 @@
 import { copyButton } from "./copy-button"
-import { openDeposit, readBalance, solBalance, walletBalance } from "./edition/deposit"
+import { openDeposit, readBalance, walletBalance } from "./edition/deposit"
 import { clearLinkedDrawIntent } from "./edition/free-draw-intent"
+import { solBalance } from "./edition/wallet-balance-display"
 import { setText } from "./i18n/browser"
 import { onSession, signIn, signOut } from "./privy"
 import {

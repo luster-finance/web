@@ -687,8 +687,8 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .stage > img {width:calc(var(--pack-width) / .545);translate:-50% -49.3%}
 .stage > video {width:calc(var(--pack-width) / .447);translate:-50% -50.4%}
 @media(prefers-reduced-motion:no-preference) {
-  /* Room for the raised pack, short of the card's top border: the video has its own background. */
-  #m-stage {overflow:visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
+  /* Clip the enlarged loop horizontally while leaving room above the stage for the raised pack. */
+  #m-stage {overflow:clip visible;clip-path:inset(calc(var(--pack-width) * -.04) 0 0 round var(--r-md))}
   #m-stage > :is(img, video) {transform-origin:50% 82.1%;transition:scale 200ms var(--ease-out)}
   #m-stage > video {transform-origin:50% 79.2%;transition:scale 200ms var(--ease-out),opacity 200ms var(--ease-out)}
   #m-stage[data-purchase-lift] > :is(img, video) {scale:1.03}
@@ -764,7 +764,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 
 .deposit-body {display:grid;gap:12px}
 .deposit-body p,.deposit-footer p {margin:0}
-.deposit-requirement {min-block-size:1.5em;padding-inline-start:10px;border-inline-start:2px solid var(--outline)}
+.deposit-requirement {min-block-size:3em;padding-inline-start:10px;border-inline-start:2px solid var(--outline)}
 .deposit-recipient,.deposit-method {min-width:0;padding:12px;border:1px solid var(--outline);border-radius:var(--r-lg);background:var(--surface)}
 .deposit-chain {float:inline-end;padding:4px 8px;border:1px solid var(--outline);border-radius:var(--r-md);background:var(--neutral);font-size:12px;text-align:end}
 .deposit-short {display:block;margin-block:3px}

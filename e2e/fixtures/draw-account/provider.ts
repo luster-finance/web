@@ -6,7 +6,9 @@ import {
 } from "../../../src/privy"
 import { connectedWallet } from "../../../src/wallet-access"
 
-export type FixtureAccount = { id: string; address: string | null; external?: boolean }
+export type FixtureAccount =
+  | { id: string; address: string | null; external?: boolean }
+  | { id: null; address: string; external: true }
 const accountKey = "privy:draw-account-fixture"
 const nextKey = "draw-account-next"
 
@@ -17,7 +19,9 @@ function update() {
     {
       ready: !sessionStorage.getItem("draw-account-loading"),
       authenticated: !!account,
-      user: account ? { id: account.id, email: `${account.id}@example.test` } : null,
+      user: account
+        ? { id: account.id, email: account.id ? `${account.id}@example.test` : null }
+        : null,
       onlyEmbeddedWallets: !!account && !account.external,
       wallets: wallet ? [wallet] : [],
     },
@@ -55,7 +59,7 @@ function completeLogin() {
   const authenticatedAddress = sessionStorage.getItem("draw-account-authenticated-address")
   finishLogin(
     "success",
-    next.id,
+    next.id ?? undefined,
     authenticatedAddress === null ? next.address : null,
     authenticatedAddress === "" ? null : (authenticatedAddress ?? undefined),
     "email",

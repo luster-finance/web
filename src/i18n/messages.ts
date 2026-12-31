@@ -52,6 +52,55 @@ const messages = {
     "외부 지갑은 이 화면에서 SOL을 입금할 수 없습니다.",
   ],
   "Native SOL": ["テスト用SOL (ネイティブ)", "原生测试 SOL", "테스트용 네이티브 SOL"],
+  "Trading wallet": ["取引ウォレット", "交易钱包", "거래 지갑"],
+  "Connected wallet ({1})": [
+    "接続中のウォレット ({1})",
+    "已连接的钱包（{1}）",
+    "연결된 지갑 ({1})",
+  ],
+  "Target network": ["対象ネットワーク", "目标网络", "대상 네트워크"],
+  "The network selected in your wallet is unconfirmed.": [
+    "ウォレットで選択中のネットワークは未確認です。",
+    "尚未确认你的钱包中当前选择的网络。",
+    "지갑에서 선택한 네트워크는 아직 확인되지 않았습니다.",
+  ],
+  "Could not verify the recipient.": [
+    "受取先を確認できません。",
+    "无法确认接收地址。",
+    "받는 주소를 확인할 수 없습니다.",
+  ],
+  "Check your wallet network": [
+    "ウォレットのネットワークを確認",
+    "确认钱包网络",
+    "지갑 네트워크 확인",
+  ],
+  "In Phantom, open Settings → Developer Settings, turn on Testnet Mode, then choose Solana Devnet.":
+    [
+      "Phantomの設定から開発者設定を開き、Testnet ModeをオンにしてSolana Devnetを選びます。",
+      "在 Phantom 中打开设置 → 开发者设置，开启 Testnet Mode，然后选择 Solana Devnet。",
+      "Phantom에서 설정 → 개발자 설정을 열고 Testnet Mode를 켠 다음 Solana Devnet을 선택하세요.",
+    ],
+  "In Solflare, open Settings → Network and choose Devnet.": [
+    "Solflareの設定でNetworkを開き、Devnetを選びます。",
+    "在 Solflare 中打开设置 → Network，然后选择 Devnet。",
+    "Solflare에서 설정 → Network를 열고 Devnet을 선택하세요.",
+  ],
+  "Look for Solana Devnet in your wallet settings.": [
+    "ウォレットの設定でSolana Devnetを探します。",
+    "请在钱包设置中查找 Solana Devnet。",
+    "지갑 설정에서 Solana Devnet을 찾아보세요.",
+  ],
+  "If your wallet does not offer Solana Devnet, stop here.": [
+    "Solana Devnetを選べない場合は、ここで操作を止めてください。",
+    "如果钱包不支持 Solana Devnet，请停止操作。",
+    "지갑에서 Solana Devnet을 선택할 수 없다면 여기서 중단하세요.",
+  ],
+  "Wallet setup guide": ["ウォレットの設定手順", "钱包设置指南", "지갑 설정 안내"],
+  "Check connection in Profile": [
+    "マイページで接続を再確認",
+    "在个人资料中重新确认连接",
+    "프로필에서 연결 다시 확인",
+  ],
   "Show full address": ["全文を表示", "查看完整地址", "전체 주소 보기"],
   "Copy and send manually": ["コピーして手動で送る", "复制地址后手动发送", "복사하여 직접 보내기"],
   "Get test SOL": ["テスト用SOLの入手方法", "获取测试 SOL", "테스트용 SOL 받기"],
@@ -66,6 +115,17 @@ const messages = {
       "在另一个钱包中选择 Devnet 和 SOL，并在发送前核对接收地址。",
       "다른 지갑에서 Devnet과 SOL을 선택하고 보내기 전에 받는 주소를 확인하세요.",
     ],
+  "Open your sending wallet and choose a different account from the recipient. Confirm Solana Devnet, native SOL, and the full recipient address before sending.":
+    [
+      "送信元のウォレットを開き、受取先とは別の口座を選びます。送る前にSolana Devnet、テスト用SOL (ネイティブ)、受取先アドレスの全文を確認します。",
+      "打开付款钱包，选用与接收地址不同的账户。发送前确认 Solana Devnet、原生 SOL 和完整的接收地址。",
+      "보낼 지갑을 열고 받는 주소와 다른 계정을 선택하세요. 보내기 전에 Solana Devnet, 네이티브 SOL, 받는 주소 전체를 확인하세요.",
+    ],
+  "If the sending wallet cannot select Solana Devnet, see how to get test SOL.": [
+    "送信元でSolana Devnetを選べない場合は、テスト用SOLの入手方法を確認してください。",
+    "如果付款钱包无法选择 Solana Devnet，请查看获取测试 SOL 的方法。",
+    "보낼 지갑에서 Solana Devnet을 선택할 수 없다면 테스트용 SOL 받는 방법을 확인하세요.",
+  ],
   "Solana Foundation Faucet": [
     "Solana FoundationのFaucet",
     "Solana Foundation 水龙头",
@@ -87,8 +147,25 @@ const messages = {
   "Back to draw": ["抽選に戻る", "返回抽取", "뽑기로 돌아가기"],
   "Back to page": ["元の画面に戻る", "返回原页面", "이전 화면으로 돌아가기"],
   "Check balance": ["残高を確認", "查询余额", "잔액 확인"],
+  "Confirm your Solana Devnet wallet to see the recipient.": [
+    "受取先を表示するには、Solana Devnetのウォレットを確認してください。",
+    "请确认您的 Solana Devnet 钱包以查看接收地址。",
+    "받는 주소를 보려면 Solana Devnet 지갑을 확인하세요.",
+  ],
   "Checking balance…": ["残高を確認中…", "正在查询余额…", "잔액 확인 중…"],
-  "You need {1} more to draw.": ["抽選まであと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
+  "You do not have enough SOL to draw.": [
+    "抽選に必要なSOLが足りません",
+    "SOL 余额不足以抽取",
+    "뽑기에 필요한 SOL이 부족합니다",
+  ],
+  "Balance unavailable": ["残高を確認できません", "无法确认余额", "잔액을 확인할 수 없습니다"],
+  "Draw requirement unavailable": [
+    "抽選に必要な額を確認できません",
+    "无法确认抽取所需金额",
+    "뽑기에 필요한 금액을 확인할 수 없습니다",
+  ],
+  "<0.0001 SOL": ["0.0001 SOL未満", "不到 0.0001 SOL", "0.0001 SOL 미만"],
+  "You need {1} more to draw.": ["あと{1}", "抽取还差 {1}", "뽑기에 {1} 더 필요합니다"],
   "For your draw": ["抽選用SOL", "抽取所需的 SOL", "뽑기용 SOL"],
   "Balance increased. You still need more SOL to draw.": [
     "残高が増えました。抽選に必要な額にはまだ達していません。",
@@ -302,6 +379,7 @@ const messages = {
   "Someone is drawing": ["ほかの人が抽選中", "其他人正在抽取", "다른 사람이 뽑는 중"],
   "Not open now": ["準備中", "准备中", "준비 중"],
   "Check again": ["もう一度確認", "再次确认", "다시 확인"],
+  "Checking…": ["確認中…", "正在确认…", "확인 중…"],
   "You weren’t charged for the draw": [
     "代金はかかっていません",
     "未扣除抽取费用",
@@ -675,6 +753,7 @@ const keyedMessages = {
     "(계정 보관료는 나중에 반환)",
   ],
   "operation.retry": ["Retry", "もう一度", "重试", "다시 시도"],
+  "deposit.retry": ["Check again", "再確認", "重新查询", "다시 확인"],
   "activity.event": ["Event", "種別", "事件", "이벤트"],
   "activity.price": ["Price", "価格", "价格", "가격"],
   "activity.from": ["From", "送り元", "转出方", "보낸 이"],

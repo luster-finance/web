@@ -1,4 +1,5 @@
 import { DrawCost } from "./draw-cost"
+import { solBalance } from "./edition/wallet-balance-display"
 import { labels } from "./i18n/labels"
 import type { Display } from "./i18n/server"
 
@@ -34,7 +35,7 @@ export function ProfilePage({ display, rentReturns }: { display: Display; rentRe
           <div className="wallet-summary">
             <p className="wallet-label">{copy("Balance")}</p>
             <p className="wallet-balance">
-              <span className="sk">0.0000 SOL</span>
+              <span className="sk">{solBalance(null)}</span>
             </p>
             <p className="wallet-id">
               <span className="sk">0000…0000 · Devnet</span>

@@ -205,7 +205,7 @@ test("Profile, Market and Gacha restore without a wallet prompt, then one press 
   await expect(balance(page)).toHaveText("1.0000 SOL")
   await expect(page.locator("#p-coins button.prize")).toHaveCount(1)
   await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
-  await expect(profile(page).getByRole("button", { name: "Reconnect wallet" })).toHaveCount(0)
+  await expect(reconnect(page)).toBeEnabled()
 
   await page.goto("/?lang=en")
   await page.reload()
@@ -252,14 +252,19 @@ const drawPosition = (page: Page) =>
     }
   })
 
-const externalNotice = "You can’t add SOL from this screen with an external wallet."
-
-async function expectExternalDeposit(sheet: Locator, back: "Back to draw" | "Back to page") {
-  await expect(sheet.locator(".deposit-body")).toHaveText(externalNotice)
-  await expect(
-    sheet.locator("code, details, a, input, .deposit-status, .deposit-balance"),
-  ).toHaveCount(0)
-  await expect(sheet.getByRole("button")).toHaveText(["×", back])
+async function expectExternalDeposit(
+  sheet: Locator,
+  back: "Back to draw" | "Back to page",
+  connected = true,
+) {
+  await expect(sheet.locator(".deposit-chain")).toContainText("Target network")
+  await expect(sheet.locator(".deposit-chain")).toContainText("Solana Devnet")
+  await expect(sheet).toContainText("The network selected in your wallet is unconfirmed.")
+  await expect(sheet.getByRole("link", { name: "Check connection in Profile" })).toBeVisible()
+  await expect(sheet.locator("code, details, canvas, input, a[href^='solana:']")).toHaveCount(0)
+  await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+  await expect(sheet.locator(".deposit-balance")).toHaveCount(connected ? 1 : 0)
+  await expect(sheet.getByRole("button", { name: back, exact: true })).toBeVisible()
 }
 
 const connectedAccounts = (page: Page) =>
@@ -282,9 +287,12 @@ for (const scenario of [
   "connected on Devnet",
   "disconnected after reload",
 ] as const)
-  test(`external SIWS Add SOL shows only the notice and restores the desktop Add SOL row or mobile avatar (${scenario})`, async ({
+  test(`external SIWS Add SOL protects the address and restores focus and list position (${scenario})`, async ({
     page,
   }, info) => {
+    const disconnected = scenario === "disconnected after reload"
+    // Fix Date before any balance cache captures Date.now, including on the reloaded page.
+    if (disconnected) await page.clock.setFixedTime(Date.now())
     const mainnet = scenario === "connected on Mainnet"
     const { control, requests } = await setup(
       page,
@@ -297,7 +305,6 @@ for (const scenario of [
     await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
     const connected = [{ address, chains: [mainnet ? "solana:mainnet" : "solana:devnet"] }]
     await expect.poll(() => connectedAccounts(page)).toEqual(connected)
-    const disconnected = scenario === "disconnected after reload"
     if (disconnected) {
       await page.reload()
       await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
@@ -323,14 +330,15 @@ for (const scenario of [
     const add = page.getByRole("menuitem", { name: "Add SOL", exact: true })
     await account(page).press("Enter")
     await add.press("Enter")
-    await expectExternalDeposit(sheet, "Back to page")
+    await expectExternalDeposit(sheet, "Back to page", !disconnected)
     const menuAccounts = await connectedAccounts(page)
     expect(menuAccounts).toEqual(accountsAtEntry)
-    const menuReads = control.asked.getBalance
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
-    await expect(sheet).toBeVisible()
-    // A reopened desktop Account menu can refresh an expired balance after the notice closes.
-    expect(control.asked.getBalance).toBe(menuReads)
+    const menuReads = control.asked.getBalance ?? 0
+    if (!disconnected) {
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("0.0000 SOL")
+      await sheet.getByRole("button", { name: "Check balance" }).click()
+      await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(menuReads)
+    } else await page.evaluate(() => window.dispatchEvent(new Event("focus")))
     await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
     await expect(sheet).toHaveCount(0)
     if (!narrow) {
@@ -340,23 +348,27 @@ for (const scenario of [
     }
     await expect(account(page)).toBeFocused()
     expect(await drawPosition(page)).toEqual(before)
+    if (disconnected) expect(control.asked.getBalance ?? 0).toBe(menuReads)
 
     await opener.press("Enter")
-    await expectExternalDeposit(sheet, "Back to draw")
+    await expectExternalDeposit(sheet, "Back to draw", !disconnected)
     const drawAccounts = await connectedAccounts(page)
     expect(drawAccounts).toEqual(accountsAtEntry)
-    const drawReads = control.asked.getBalance
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")))
+    const drawReads = control.asked.getBalance ?? 0
+    if (!disconnected) {
+      await sheet.getByRole("button", { name: "Check balance" }).click()
+      await expect.poll(() => control.asked.getBalance ?? 0).toBeGreaterThan(drawReads)
+    } else await page.evaluate(() => window.dispatchEvent(new Event("focus")))
     await sheet.getByRole("button", { name: "Back to draw" }).press("Enter")
     await expect(sheet).toHaveCount(0)
     await expect(opener).toBeFocused()
     const returned = await drawPosition(page)
     expect(returned).toEqual(before)
+    if (disconnected) expect(control.asked.getBalance ?? 0).toBe(drawReads)
     await info.attach("external-add-sol", {
       body: JSON.stringify({ menuAccounts, drawAccounts, before, returned }),
       contentType: "application/json",
     })
-    expect(control.asked.getBalance).toBe(drawReads)
     expect(written).toEqual([])
     expect(requests).toEqual({ connects: 1, signatures: 0 })
     expect(control.asked.quote).toBeUndefined()
@@ -1526,6 +1538,105 @@ test("a tie requires a linked choice and then restores that account on reload", 
   expect(requests.connects).toBe(3)
 })
 
+for (const failure of ["wrong", "locked"] as const)
+  test(`Profile can recheck the same trading wallet from Add SOL after reload (${failure})`, async ({
+    page,
+  }) => {
+    const { control, requests } = await setup(page, [linked(other, 10, "privy"), linked(buyer)])
+    await signIn(page)
+    await page.reload()
+    const add = profile(page).getByRole("button", { name: "Add SOL" })
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    const checkConnection = sheet.getByRole("link", { name: "Check connection in Profile" })
+    await expect(profile(page).getByRole("link", { name: short(address) })).toBeVisible()
+    await add.press("Enter")
+    await expect(sheet).toContainText("Could not verify the recipient.")
+    await expect(sheet.locator("code, details, canvas, input")).toHaveCount(0)
+    await expect(sheet.locator(".deposit-balance")).toHaveCount(0)
+    await checkConnection.press("Enter")
+    await expect(sheet).toHaveCount(0)
+    await expect(reconnect(page)).toBeFocused()
+
+    await page.evaluate((mode) => sessionStorage.setItem("wallet-connect-mode", mode), failure)
+    await reconnect(page).press("Enter")
+    await expect(toast(page)).toContainText(
+      failure === "wrong" ? "A different wallet is connected." : "Couldn’t connect your wallet.",
+    )
+    await expect(reconnect(page)).toBeFocused()
+    await add.press("Enter")
+    await expect(sheet).toContainText("Could not verify the recipient.")
+    await expect(sheet.locator(".deposit-balance, code, details, canvas, input")).toHaveCount(0)
+    await sheet.getByRole("button", { name: "Back to page" }).press("Enter")
+    await expect(add).toBeFocused()
+
+    control.balance = 91_502_295
+    await page.evaluate(() => sessionStorage.removeItem("wallet-connect-mode"))
+    await reconnect(page).press("Enter")
+    await expect(add).toBeFocused()
+    await expect(reconnect(page)).toHaveCount(0)
+    await add.press("Enter")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.0915 SOL")
+    await expect(sheet.locator("code, details, canvas, input")).toHaveCount(0)
+    await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+    expect(requests).toEqual({ connects: 3, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    expect(control.asked.sendTransaction).toBeUndefined()
+  })
+
+test("same-wallet reconnect refreshes Profile before the old balance arrives", async ({ page }) => {
+  const { control, requests } = await setup(page)
+  await signIn(page)
+  await expect(balance(page)).toHaveText("1.0000 SOL")
+  const held = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  let first = true
+  await page.route(clusters.devnet.rpc + "**", async (route) => {
+    const { id, method, params } = route.request().postDataJSON()
+    if (!first || method !== "getBalance") return route.fallback()
+    first = false
+    expect(params).toEqual([address, { commitment: "confirmed" }])
+    held.resolve()
+    await release.promise
+    await route.fulfill({
+      headers: { "x-test-balance": "before-reconnect" },
+      json: { jsonrpc: "2.0", id, result: { value: 0 } },
+    })
+  })
+  try {
+    await page.reload()
+    await held.promise
+    await expect(balance(page)).toHaveText("— SOL")
+    control.balance = 91_502_295
+    const add = profile(page).getByRole("button", { name: "Add SOL" })
+    const drawNow = profile(page).getByRole("link", { name: "Draw now", exact: true })
+    await reconnect(page).press("Enter")
+    await expect(add).toBeFocused()
+    await expect(balance(page)).toHaveText("0.0915 SOL", { timeout: 2_000 })
+    await expect(drawNow).toHaveClass(/btn-primary/)
+    await expect(add).toHaveClass(/btn-secondary/)
+
+    const oldAnswer = page.waitForResponse(
+      (response) => response.headers()["x-test-balance"] === "before-reconnect",
+    )
+    release.resolve()
+    expect(await (await oldAnswer).finished()).toBeNull()
+    await page.evaluate(
+      () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+    )
+    await expect(balance(page)).toHaveText("0.0915 SOL")
+    await expect(drawNow).toHaveClass(/btn-primary/)
+    await add.press("Enter")
+    const sheet = page.getByRole("dialog", { name: "Add SOL" })
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.0915 SOL")
+    await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
+    expect(requests).toEqual({ connects: 2, signatures: 0 })
+    expect(control.asked.quote).toBeUndefined()
+    expect(control.asked.sendTransaction).toBeUndefined()
+  } finally {
+    release.resolve()
+  }
+})
+
 test("Add SOL offers the embedded address only after the buyer changes from external SIWS", async ({
   page,
 }) => {
@@ -1556,7 +1667,7 @@ test("Add SOL offers the embedded address only after the buyer changes from exte
   await expect(profile(page).getByRole("link", { name: short(embedded) })).toBeVisible()
   await add.click()
   await expect(dialog).toContainText("Luster wallet")
-  await expect(dialog.locator(".deposit-balance")).toContainText("1 SOL")
+  await expect(dialog.locator(".deposit-balance")).toContainText("1.0000 SOL")
   await expect(dialog).not.toContainText(short(address))
   await dialog.getByRole("button", { name: "Copy address" }).click()
   await expect.poll(() => written).toEqual([embedded])
@@ -1601,7 +1712,7 @@ test("an embedded wallet with an external account waits for Privy to load the si
   await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-wallet-test-sdk", "pending")
   await expect(account(page)).toHaveCount(0)
-  await expect(balance(page).locator(".sk")).toHaveText("0.0000 SOL")
+  await expect(balance(page).locator(".sk")).toHaveText("— SOL")
   await expect(profile(page).getByRole("link", { name: short(other.toBase58()) })).toHaveCount(0)
   await expect(profile(page).getByRole("button", { name: "Add SOL" })).toBeDisabled()
   expect(requests.connects).toBe(0)

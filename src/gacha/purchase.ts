@@ -30,8 +30,9 @@ export type PurchaseEnd<Result> =
 /** One answer about the buyer's purchase. */
 export type PurchaseRead<Result> =
   /** `paid` is what the purchase itself records. It replaces the page's price, which can differ by then. */
-  | { stage: string; paid?: number; signature?: string; unread?: boolean }
-  | (PurchaseEnd<Result> & {
+  | { stage: string; paid?: number; signature?: string; ticket?: string; unread?: boolean }
+  | { notReceived: true; close: (here: () => boolean) => Promise<void | false> }
+  | (Exclude<PurchaseEnd<Result>, { notReceived: true }> & {
       /**
        * Saves this end when the page is ready to tell the buyer. A delivered purchase stays open until
        * the result is actually shown and seen is called. It resolves even when the end could not be saved.
@@ -102,7 +103,7 @@ export interface PurchaseServices<Result> {
   /**
    * Reads the purchase that `buy` started. It may remember finality even if a result arrives too late to show.
    */
-  readPurchase(): Promise<PurchaseRead<Result>>
+  readPurchase(timeout?: AbortSignal): Promise<PurchaseRead<Result>>
 }
 
 type Conditions = Pick<PurchaseState, "pool" | "intake" | "cost">
@@ -493,8 +494,9 @@ export function purchaseFlow<Result>({
     let read: PurchaseRead<Result>
     let pending = false
     let timedOut = false
+    const timeout = new AbortController()
     try {
-      const reading = services.readPurchase()
+      const reading = services.readPurchase(timeout.signal)
       pending = true
       const finished = () => {
         pending = false
@@ -507,10 +509,11 @@ export function purchaseFlow<Result>({
           : PURCHASE_READ_MS,
         reading,
       )
-    } catch {
+    } catch (error) {
       if (pending) {
         timedOut = true
         timedOutPurchaseReads++
+        timeout.abort(error)
       }
       purchaseFailures = countPurchaseRead(purchaseFailures, true, false)
       refundReadFailures = countPurchaseRead(refundReadFailures, true, false)
@@ -520,7 +523,17 @@ export function purchaseFlow<Result>({
     }
     if (signal.aborted) return
     if ("stage" in read) {
-      const { stage, paid = own.paid, signature = own.signature, unread } = read
+      const {
+        stage,
+        paid = own.paid,
+        signature = own.signature,
+        ticket = own.ticket,
+        unread,
+      } = read
+      if (read.ticket && (ticket !== own.ticket || signature !== own.signature)) {
+        purchaseFailures = refundReadFailures = noPurchaseFailures
+        return set({ own: { stage, paid, signature, ticket, unread }, checking: false })
+      }
       // A finalized pending ticket can only be drawing before its deadline. If we
       // have already seen it expire, that snapshot cannot take the purchase back.
       if (returning && stage === "drawing") {
@@ -534,19 +547,25 @@ export function purchaseFlow<Result>({
       if (resultUnavailable && purchaseFailures.count === 1) return set({ checking: false })
       if (stage === "sent" && !unread && ["drawing", "resultUnavailable"].includes(own.stage))
         return set({ own: { ...own, unread: own.stage === "resultUnavailable" }, checking: false })
-      return set({ own: { stage, paid, signature, ticket: own.ticket, unread }, checking: false })
+      return set({ own: { stage, paid, signature, ticket, unread }, checking: false })
     }
     if (returning && !("delivered" in read || "refunded" in read)) return set({ checking: false })
-    purchaseFailures = refundReadFailures = noPurchaseFailures
     turn++
-    if ("refused" in read) return refused("chain", read.close)
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
     if ("notReceived" in read) {
       const next = await readConditions()
       if (signal.aborted) return
-      await read.close(here)
+      const closed = await read.close(here)
+      if (signal.aborted) return
+      if (closed === false) {
+        purchaseFailures = countPurchaseRead(purchaseFailures, true, false)
+        return set({ own: { ...own, unread: true }, checking: false })
+      }
+      purchaseFailures = refundReadFailures = noPurchaseFailures
       return answer(next, { after: { kind: "refused", reason: "expired" } })
     }
+    purchaseFailures = refundReadFailures = noPurchaseFailures
+    if ("refused" in read) return refused("chain", read.close)
     refusals = 0
     const after =
       "refunded" in read

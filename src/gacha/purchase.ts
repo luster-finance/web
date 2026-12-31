@@ -173,6 +173,7 @@ export function purchaseFlow<Result>({
   let failures = { pool: 0, intake: 0, cost: 0 }
   let purchaseFailures = 0
   let lastResultUnavailable = false
+  let timedOutPurchaseReads = 0
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let firstWatch = true
@@ -477,14 +478,27 @@ export function purchaseFlow<Result>({
   async function watchPurchase(own: OwnPurchase) {
     const returning = own.stage === "refunding"
     let read: PurchaseRead<Result>
+    let pending = false
+    let timedOut = false
     try {
+      const reading = services.readPurchase()
+      pending = true
+      const finished = () => {
+        pending = false
+        if (timedOut) timedOutPurchaseReads--
+      }
+      void reading.then(finished, finished)
       read = await within(
         own.unread || (returning && purchaseFailures > 1)
           ? SLOW_PURCHASE_READ_MS
           : PURCHASE_READ_MS,
-        services.readPurchase(),
+        reading,
       )
     } catch {
+      if (pending) {
+        timedOut = true
+        timedOutPurchaseReads++
+      }
       if (lastResultUnavailable) purchaseFailures = 0
       lastResultUnavailable = false
       purchaseFailures++
@@ -497,7 +511,14 @@ export function purchaseFlow<Result>({
       const { stage, paid = own.paid, signature = own.signature, unread } = read
       // A finalized pending ticket can only be drawing before its deadline. If we
       // have already seen it expire, that snapshot cannot take the purchase back.
-      if (returning && stage === "drawing") return set({ checking: false })
+      if (returning && stage === "drawing") {
+        // Keep the backoff if several reads whose deadlines passed are still running.
+        if (!unread && timedOutPurchaseReads <= 1) {
+          purchaseFailures = 0
+          lastResultUnavailable = false
+        }
+        return set({ checking: false })
+      }
       const resultUnavailable = stage === "resultUnavailable"
       if (resultUnavailable !== lastResultUnavailable) purchaseFailures = 0
       lastResultUnavailable = resultUnavailable

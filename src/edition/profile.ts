@@ -174,8 +174,8 @@ export default function profile(signal: AbortSignal) {
   }
   document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
-  const go = (to: number, refresh = false): void => {
-    if (refresh) invalidateOwnedInventory()
+  const go = (to: number, readsLeft?: number): void => {
+    if (readsLeft !== undefined) invalidateOwnedInventory()
     if (coinsBox.querySelector(".pager button:focus")) {
       pageFocus = true
       coinsTab?.focus()
@@ -183,7 +183,7 @@ export default function profile(signal: AbortSignal) {
     page = to
     if (unopened) showCoins(page)
     else lock(coinsBox)
-    void load()
+    void load(readsLeft)
   }
 
   async function reconnect() {
@@ -477,7 +477,7 @@ export default function profile(signal: AbortSignal) {
         return copy
       })
       below = h("p", { className: "sr-only", role: "status" }, "Loading…")
-    } else if (list === "unreadable") below = errorBox(load)
+    } else if (list === "unreadable") below = errorBox(() => void load())
     else {
       for (const item of list.items)
         if (item.serial !== unopened?.serial) cards.push(coinCard(item, openDetail))
@@ -503,7 +503,7 @@ export default function profile(signal: AbortSignal) {
     if (packFocused) coinsTab?.focus()
   }
 
-  async function load(): Promise<void> {
+  async function load(readsLeft = 4, retried = false): Promise<void> {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const requestScope = scope
@@ -511,12 +511,12 @@ export default function profile(signal: AbortSignal) {
     ticketRead?.abort()
     const active = () => !signal.aborted && current() && requestScope === walletScope()
     let data: Inventory | undefined
+    let checkingLast = retried
     try {
       data = await inventory({ owner: requestScope.address, page, limit: 20 })
+      readsLeft--
       if (!active() || recheckUnopened()) return
-      // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
-      if (page > data.pages) return go(data.pages, true)
-      const pending = unopened
+      const pending = page <= data.pages ? unopened : undefined
       if (pending && pending.serial === undefined) {
         ticketRead = new AbortController()
         const lifetime = AbortSignal.any([ticketRead.signal, signal])
@@ -534,26 +534,44 @@ export default function profile(signal: AbortSignal) {
       const slot = data.index.indexedSlot ?? null
       const singleLast = data.total > 20 && data.total % 20 === 1
       if (singleLast && pending?.serial !== undefined && pending.emptyLastAt !== slot) {
+        checkingLast = true
         const key = `${requestScope.address}/${pending.open.ticket}/${slot}/${data.total}`
-        if (page < data.pages && lastPage?.key !== key)
+        if (page < data.pages && lastPage?.key !== key) {
+          if (!readsLeft) throw new Error("Ownership changed while checking the last page")
+          readsLeft--
           lastPage = { key, answer: inventory({ owner: requestScope.address, page: data.pages }) }
+        }
         const last = page === data.pages ? data : await lastPage!.answer
         if (!active() || recheckUnopened()) return
-        if (last.index.indexedSlot !== slot || last.total !== data.total)
-          throw new Error("Ownership changed while checking the last page")
+        if (last.index.indexedSlot !== slot || last.total !== data.total) {
+          if (retried || !readsLeft)
+            throw new Error("Ownership changed while checking the last page")
+          lastPage = undefined
+          invalidateOwnedInventory()
+          return load(readsLeft, true)
+        }
         if (last.items.length === 1 && last.items[0].serial === pending.serial)
           pending.emptyLastAt = slot
       }
-      if (pending?.emptyLastAt === slot && singleLast) {
-        if (page === data.pages) return go(page - 1, true)
-        data = { ...data, pages: data.pages - 1 }
+      if (pending?.emptyLastAt === slot && singleLast) data = { ...data, pages: data.pages - 1 }
+      if (page > data.pages) {
+        if (retried || !readsLeft) throw new Error("Ownership changed while checking the last page")
+        return go(data.pages, readsLeft)
       }
       schedule?.(data.index)
       const key = ({ items, pages }: Inventory) =>
         [pages, items.map(({ serial }) => serial).filter((id) => id !== pending?.serial)].join()
       if (pending && typeof coins.list !== "string" && key(coins.list) === key(data)) return
+      const focused = document.activeElement?.closest<HTMLElement>("#p-coins li[data-serial]")
+        ?.dataset.serial
       coins = { page, list: data }
       showCoins()
+      if (focused) {
+        const card =
+          coinsBox!.querySelector<HTMLButtonElement>(`li[data-serial="${focused}"] .prize`) ??
+          coinsTab
+        card?.focus({ preventScroll: true })
+      }
       if (pageFocus && document.activeElement === coinsTab)
         coinsBox!.querySelector<HTMLButtonElement>(".pager button:enabled")?.focus()
       pageFocus = false
@@ -562,6 +580,8 @@ export default function profile(signal: AbortSignal) {
       pageFocus = false
       if (lastPage) invalidateOwnedInventory()
       lastPage = undefined
+      if (checkingLast && typeof coins.list !== "string")
+        return schedule?.({ ...coins.list.index, refreshing: true })
       if (data) schedule?.({ ...data.index, running: false, refreshing: false })
       coins = { page, list: "unreadable" }
       showCoins()

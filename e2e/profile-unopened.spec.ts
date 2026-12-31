@@ -469,6 +469,144 @@ test("Profile lets a failed last-page check be retried", async ({ page }) => {
   expect(reads).toEqual([1, 2, 1, 2])
 })
 
+for (const change of ["slot", "added", "removed", "persistent", "unavailable"] as const) {
+  test(`Profile keeps checked coins and focus when a last-page check changes (${change})`, async ({
+    page,
+  }) => {
+    const reads = ownedPages(page)
+    const { writes } = await profileFixture(page)
+    const labels = firstPage.map((id) => coinDisplayName(asset(id)))
+    const settled = [...firstPage, ...(change === "added" ? [21] : []), serial]
+    if (change === "removed") settled.pop()
+    let checks = 0
+    await page.route("**/api/v3/inventory?*owner=*", (route) => {
+      const requested = Number(new URL(route.request().url()).searchParams.get("page"))
+      const attempt = ++checks
+      const racing = attempt === 3 || (change === "persistent" && attempt === 5)
+      if (racing && change === "unavailable") return route.fulfill({ status: 503 })
+      const owned = attempt === 1 ? firstPage : attempt === 2 ? [...firstPage, serial] : settled
+      const slot = indexSlot + (racing && (change === "slot" || change === "persistent") ? 2 : 1)
+      return route.fulfill({
+        json: {
+          index: { indexedSlot: slot, running: attempt === 1 },
+          pages: Math.ceil(owned.length / 20),
+          total: owned.length,
+          items: owned.slice((requested - 1) * 20, requested * 20).map((serial) => ({ serial })),
+        },
+      })
+    })
+    await page.clock.install()
+    await signIn(page)
+    await expect(names(page)).toHaveText(labels)
+    await cards(page).first().focus()
+    await coins(page).evaluate((panel) => {
+      const alerts: string[] = []
+      Object.assign(window, { coinAlerts: alerts })
+      new MutationObserver(() => {
+        const alert = panel.querySelector("[role=alert]")
+        if (alert) alerts.push(alert.textContent ?? "")
+      }).observe(panel, { childList: true, subtree: true })
+    })
+    const retried = change !== "unavailable"
+    const firstReads = [
+      1,
+      1,
+      2,
+      ...(retried ? [1] : []),
+      ...(change === "slot" || change === "persistent" ? [2] : []),
+    ]
+    await page.clock.fastForward(10_100)
+    await expect.poll(() => reads, { timeout: 3500 }).toEqual(firstReads)
+    const next = coins(page).getByRole("button", { name: "Next" })
+    if (change === "added") await expect(next).toBeEnabled()
+    else await expect(next).toHaveCount(0)
+    await expect(names(page)).toHaveText(labels)
+    await expect(cards(page).first()).toBeFocused()
+    await expect(coins(page).getByRole("alert")).toHaveCount(0)
+    await page.clock.runFor(500)
+    expect(reads).toEqual(firstReads)
+    if (change === "persistent" || change === "unavailable") {
+      await page.clock.fastForward(10_100)
+      await expect.poll(() => reads).toEqual([...firstReads, 1, 2])
+      await page.clock.runFor(500)
+      await expect(cards(page).first()).toBeFocused()
+      await expect(next).toHaveCount(0)
+    }
+    expect(
+      await page.evaluate(() => (window as Window & { coinAlerts?: string[] }).coinAlerts),
+    ).toEqual([])
+    expect(writes).toEqual([])
+  })
+}
+
+test("Profile stops a repeatedly changing first last-page check at four reads", async ({
+  page,
+}) => {
+  const reads = ownedPages(page)
+  await profileFixture(page)
+  await page.route("**/api/v3/inventory?*owner=*", (route) => {
+    const requested = Number(new URL(route.request().url()).searchParams.get("page"))
+    return route.fulfill({
+      json: {
+        index: { indexedSlot: indexSlot + requested, running: true },
+        pages: 2,
+        total: 21,
+        items: (requested === 1 ? firstPage : [serial]).map((serial) => ({ serial })),
+      },
+    })
+  })
+  await page.clock.install()
+  await signIn(page)
+  await expect(coins(page).getByRole("alert")).toBeVisible()
+  await expect(pack(page)).toBeVisible()
+  await expect(coins(page).getByRole("button", { name: "Next" })).toHaveCount(0)
+  await expect(cards(page)).toHaveCount(0)
+  await page.clock.fastForward(10_100)
+  expect(reads).toEqual([1, 2, 1, 2])
+})
+
+test("Profile counts a page lost during refresh toward the four ownership reads", async ({
+  page,
+}) => {
+  const reads = ownedPages(page)
+  await profileFixture(page)
+  let responses = 0
+  await page.route("**/api/v3/inventory?*owner=*", (route) => {
+    const requested = Number(new URL(route.request().url()).searchParams.get("page"))
+    const count = ++responses
+    const owned =
+      count < 3 ? [...firstPage, 21, serial] : count === 3 ? firstPage : [...firstPage, serial]
+    return route.fulfill({
+      json: {
+        index: { indexedSlot: indexSlot + (count >= 5 ? 2 : 1), running: count === 2 },
+        pages: Math.ceil(owned.length / 20),
+        total: owned.length,
+        items: owned.slice((requested - 1) * 20, requested * 20).map((serial) => ({ serial })),
+      },
+    })
+  })
+  await page.clock.install()
+  await signIn(page)
+  await coins(page).getByRole("button", { name: "Next" }).click()
+  await expect(names(page)).toHaveText([coinDisplayName(asset(21))])
+  await page.clock.fastForward(10_100)
+  await expect(coins(page).getByRole("alert")).toBeVisible({ timeout: 3500 })
+  await expect(coins(page).getByRole("button", { name: "Next" })).toHaveCount(0)
+  expect(reads).toEqual([1, 2, 2, 1, 2, 1])
+})
+
+test("Profile reads the empty portfolio only on page one", async ({ page }) => {
+  const reads = ownedPages(page)
+  const { operations } = await profileFixture(page, { unopened: false, serials: [] })
+  await page.clock.install()
+  await signIn(page)
+  await expect(coins(page).getByText("No coins yet")).toBeVisible()
+  await expect(coins(page).getByRole("navigation", { name: "Coin pages" })).toHaveCount(0)
+  await page.clock.fastForward(10_100)
+  expect(reads).toEqual([1])
+  expect(operations.filter(({ method }) => method === "getAccountInfo")).toEqual([])
+})
+
 test("Profile uses a result saved by another tab while the ticket is still open", async ({
   page,
   context,

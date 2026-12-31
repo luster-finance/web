@@ -792,6 +792,12 @@ describe("index runs", () => {
     await run()
     const sig = chain.settle(10)
     expect((await api(env, `/tx/${sig}`)).indexed).toBe(false)
+    expect(await api(env, `/inventory?owner=${buyer}`)).toMatchObject({
+      total: 0,
+      page: 1,
+      pages: 1,
+      items: [],
+    })
     await run()
     const tx = await api(env, `/tx/${sig}`)
     expect(tx.indexed).toBe(true)

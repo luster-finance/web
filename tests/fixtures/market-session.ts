@@ -97,6 +97,7 @@ await mock.module("../../src/v3/api", () => ({
   events: async () => ({ items: [], pages: 1 }),
   inventory: () => new Promise(() => {}),
   indexPoll: () => () => {},
+  invalidateEvents() {},
   invalidateIndex() {},
   latestPool: () => null,
   latestPulls: () => null,

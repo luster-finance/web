@@ -300,9 +300,12 @@ await mock.module("../../src/edition/free-draw-intent", () => ({ takeLinkedDrawA
 await mock.module("../../src/edition/pack-opening/audio-context", () => ({
   packSpeaker: () => ({ rest: () => rests++, activate() {} }),
 }))
+const { IndexError } = await import("../../src/v3/api")
 await mock.module("../../src/v3/api", () => ({
+  IndexError,
   events: async () => ({ items: [], pages: 1 }),
   indexPoll: () => () => {},
+  invalidateEvents() {},
   invalidateIndex() {},
   inventory: () => new Promise(() => {}),
   latestPool: () => null,

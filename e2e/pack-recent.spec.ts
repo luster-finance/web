@@ -736,6 +736,76 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   })
 }
 
+// A card removed for privacy should not keep later public pulls paused.
+test("wallet restoration restarts the ticker after a focused pull is hidden", async ({ page }) => {
+  test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+  const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+  const address = chain.wallet.publicKey.toBase58()
+  const open = await chain.startLegacy(price)
+  control.silent.add("getMultipleAccounts")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await index(page, () => publicPulls)
+  await recentAccount(page, address)
+  await page.goto("/?lang=en")
+  await expect(accountTrigger(page)).toBeVisible()
+
+  const track = page.locator("#m-recent")
+  const playState = () => track.evaluate((track) => track.getAnimations()[0]?.playState)
+  const note = track.locator(".pull-note")
+  const changeAccount = (loading: boolean) =>
+    page.evaluate(
+      ({ address, loading }) => {
+        if (loading) sessionStorage.setItem("draw-account-loading", "1")
+        else sessionStorage.removeItem("draw-account-loading")
+        localStorage.setItem(
+          "privy:draw-account-fixture",
+          JSON.stringify({
+            id: loading ? "next-reader" : "reader",
+            address: loading ? null : address,
+          }),
+        )
+        window.dispatchEvent(new Event("draw-account-test-changed"))
+      },
+      { address, loading },
+    )
+  const setUnopened = (unopened: boolean) =>
+    page.evaluate(
+      ({ key, value }) => {
+        if (value) localStorage.setItem(key, value)
+        else localStorage.removeItem(key)
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }))
+      },
+      {
+        key: purchaseKey(address),
+        value: unopened ? JSON.stringify({ open, results: [], refunds: [] }) : null,
+      },
+    )
+
+  await test.step("hide all cards while deciding which wallet owns the purchase", async () => {
+    await tabToPull(page, 1)
+    await expect.poll(playState).toBe("paused")
+    await changeAccount(true)
+    await setUnopened(true)
+    await expect(track.locator("li")).toHaveCount(0)
+    await setUnopened(false)
+    await changeAccount(false)
+    await expect(row(page, publicPulls[1].signature).first()).toBeInViewport()
+    await expect.poll(playState).toBe("running")
+  })
+
+  await test.step("show a notice when no card can be classified as public", async () => {
+    await tabToPull(page, 1)
+    await expect.poll(playState).toBe("paused")
+    await setUnopened(true)
+    await expect(note).toHaveText("Recent pulls unavailable.")
+    await expect(track.locator("li[data-signature]")).toHaveCount(0)
+    await setUnopened(false)
+    await expect(row(page, publicPulls[1].signature).first()).toBeInViewport()
+    await expect.poll(playState).toBe("running")
+  })
+  expect([signed.length, chain.calls.sent]).toEqual([0, 0])
+})
+
 // When a result becomes public in another tab, Enter should still open the other person's selected card.
 test("wallet restoration keeps a public selection when another tab sees its result", async ({
   page,

@@ -238,11 +238,19 @@ for (const width of [1440, 390]) {
         const { chain, control, signed } = await serve(page, undefined, { injectSigner: !restore })
         const address = chain.wallet.publicKey.toBase58()
         const saved = restore ? await chain.startLegacy(price) : undefined
+        let restoredSignatures = 0
         if (saved) {
           await page.goto("/?lang=en")
           await savePurchases(page, address, [], [], saved)
+          await page.exposeFunction("recordRestoredPackSignature", () => {
+            restoredSignatures++
+          })
           await page.addInitScript((address) => {
             localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "A", address }))
+            const browser = window as typeof window & { recordRestoredPackSignature(): void }
+            window.addEventListener("draw-account-test-sign", () =>
+              browser.recordRestoredPackSignature(),
+            )
           }, address)
         }
         const download = await stallOpening(page)
@@ -266,7 +274,7 @@ for (const width of [1440, 390]) {
           page.locator(`#m-recent li[data-signature="${signature}"]`)
         const operations = () => ({
           quotes: control.asked.quote ?? 0,
-          signatures: signed.length,
+          signatures: restore ? restoredSignatures : signed.length,
           sends: control.asked.sendTransaction ?? 0,
           chainSends: chain.calls.sent,
         })
@@ -407,11 +415,13 @@ for (const width of [1440, 390]) {
             await expect(notice(page)).toHaveCount(1)
             await expect(result(page).or(see)).toHaveCount(0)
           } else {
-            const ready = result(page).or(see)
+            const needsNotice = hidden && order.includes("Returning")
+            const ready = needsNotice ? see : result(page).or(see)
             await expect(ready).toHaveCount(1, { timeout: 2_000 })
             await expect(ready).toBeVisible()
             const own = recent(indexed[0]!.signature)
-            if (await see.isVisible()) {
+            if (needsNotice || (await see.isVisible())) {
+              await expect(result(page)).toHaveCount(0)
               await expect(notice(page)).toContainText("Your coin is here")
               expect((await readPurchase()).open?.ticket).toBe(ticket)
               await expect(own).toHaveCount(0)

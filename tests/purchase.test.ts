@@ -282,8 +282,21 @@ for (const phase of ["conditions", "preparation"]) {
 }
 
 describe("a read that never answers", () => {
+  const pausedPurchaseReads: ReturnType<typeof Promise.withResolvers<{ stage: string }>>[] = []
+
+  function pausePurchaseRead() {
+    const paused = Promise.withResolvers<{ stage: string }>()
+    pausedPurchaseReads.push(paused)
+    return paused.promise
+  }
+
   beforeEach(() => void jest.useFakeTimers())
-  afterEach(() => void jest.useRealTimers())
+  afterEach(async () => {
+    page.abort()
+    for (const paused of pausedPurchaseReads.splice(0)) paused.resolve({ stage: "drawing" })
+    await settle()
+    jest.useRealTimers()
+  })
 
   test("an expiring press keeps the previous signature timeout notice", async () => {
     const p = setup()
@@ -455,7 +468,7 @@ describe("a read that never answers", () => {
   test("of a sent purchase offers to check again with its link, and the next answer goes on", async () => {
     const p = setup({ own: { stage: "sent", paid: 120_000, signature: "saved" } })
     await settle()
-    p.reads(new Promise<never>(() => {}))
+    p.reads(pausePurchaseRead())
     await p.tick()
     await pass(PURCHASE_READ_MS)
     // One failed read says nothing yet, as with any other failure.
@@ -512,6 +525,255 @@ describe("a read that never answers", () => {
     await p.tick()
     expect(p.delivered).toEqual(["coin"])
     expect(p.calls.closed).toBe(1)
+  })
+
+  test("one outstanding timed-out read does not slow alternating refund checks", async () => {
+    const p = setup({ own: { stage: "refunding", paid: 120_000 } })
+    await settle()
+    p.reads(pausePurchaseRead())
+    await p.tick()
+    await pass(PURCHASE_READ_MS)
+    const intervals = []
+    for (let pair = 0; pair < 7; pair++) {
+      for (const reply of [{ stage: "drawing" }, failure]) {
+        p.reads(reply)
+        await p.tick()
+        intervals.push(p.waited())
+      }
+    }
+    expect(intervals).toEqual(Array(14).fill(2_500))
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0, closed: 0 })
+  })
+
+  test.each([
+    { pattern: "alternating with drawing", latest: 65_000 },
+    { pattern: "following two failures and drawing", latest: 32_500 },
+  ])("receives a slow refund $pattern by $latest ms", async ({ pattern, latest }) => {
+    page = new AbortController()
+    const paid = 120_000
+    let reads = 0
+    let closed = 0
+    let state: PurchaseState | undefined
+    purchaseFlow({
+      price: paid,
+      start: { own: { stage: "refunding", paid, signature: "saved", ticket: "ticket" } },
+      signal: page.signal,
+      onChange: (next) => (state = next),
+      onDelivered: () => {
+        throw new Error("Unexpected delivery")
+      },
+      onShort: () => {
+        throw new Error("Unexpected payment check")
+      },
+      services: {
+        readPool: async () => "open",
+        readIntake: async () => "open",
+        readCost: async () => 1,
+        canPay: async () => {
+          throw new Error("Unexpected balance check")
+        },
+        embeddedSession: () => false,
+        buy: async () => {
+          throw new Error("Unexpected purchase")
+        },
+        async readPurchase() {
+          reads++
+          if (pattern === "alternating with drawing") {
+            if (reads % 2 === 0) return { stage: "drawing" }
+          } else {
+            if (reads <= 2) throw failure
+            if (reads === 3) return { stage: "drawing" }
+          }
+          await new Promise<void>((resolve) => setTimeout(resolve, 20_000))
+          return { refunded: { paid }, close: async () => void closed++ }
+        },
+      },
+    })
+    try {
+      await settle()
+      for (let elapsed = 0; elapsed < latest; elapsed += 500) await pass(500)
+      expect(state?.after).toMatchObject({ kind: "refunded", paid })
+      expect(closed).toBe(1)
+    } finally {
+      page.abort()
+      await pass(60_000)
+    }
+  })
+
+  test("refund checks restore the backoff when late failures are still pending", async () => {
+    page = new AbortController()
+    const paid = 120_000
+    let reads = 0
+    let pending = 0
+    let peak = 0
+    let closed = 0
+    const waits: number[] = []
+    const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+    purchaseFlow({
+      price: paid,
+      start: { own: { stage: "refunding", paid, signature: "saved", ticket: "ticket" } },
+      signal: page.signal,
+      onChange() {},
+      onDelivered() {},
+      onShort() {},
+      sleep(ms) {
+        if (!closed) waits.push(ms)
+        return sleep(ms)
+      },
+      services: {
+        readPool: async () => "open",
+        readIntake: async () => "open",
+        readCost: async () => 1,
+        canPay: async () => true,
+        embeddedSession: () => false,
+        buy: async () => {
+          throw new Error("Unexpected purchase")
+        },
+        async readPurchase() {
+          reads++
+          if (reads <= 5) throw failure
+          if (reads === 6) return { stage: "drawing" }
+          if (reads <= 10) {
+            peak = Math.max(peak, ++pending)
+            await sleep(200_000)
+            pending--
+            throw failure
+          }
+          return { refunded: { paid }, close: async () => void closed++ }
+        },
+      },
+    })
+    try {
+      await settle()
+      for (let elapsed = 0; elapsed < 640_000; elapsed += 500) await pass(500)
+      expect([closed, pending]).toEqual([1, 0])
+      expect(peak).toBeLessThanOrEqual(3)
+      // The first expiry leaves one read pending. Each later expiry leaves at least two.
+      expect(waits.slice(6)).toEqual([2_500, 60_000, 60_000, 60_000])
+    } finally {
+      page.abort()
+      await pass(200_000)
+    }
+  })
+
+  test("refund checks keep their backoff until enough timed-out reads settle", async () => {
+    const p = setup({ own: { stage: "refunding", paid: 120_000 } })
+    const late = [0, 1, 2].map(() => Promise.withResolvers<PurchaseEnd<string>>())
+    await settle()
+    for (const read of late.slice(0, 2)) {
+      p.reads(read.promise)
+      await p.tick()
+      await pass(PURCHASE_READ_MS)
+    }
+    expect(p.waited()).toBe(5_000)
+    p.reads(late[2]!.promise)
+    await p.tick()
+    await pass(SLOW_PURCHASE_READ_MS - 1)
+    expect(p.waited()).toBe(5_000)
+    await pass(1)
+    expect(p.waited()).toBe(10_000)
+    p.reads({ stage: "drawing" })
+    await p.tick()
+    expect(p.waited()).toBe(10_000)
+
+    const returning = p.state()
+    late[0]!.resolve({ refunded: { paid: 999 } })
+    late[1]!.reject(failure)
+    await settle()
+    expect(p.state()).toBe(returning)
+    p.reads(failure)
+    await p.tick()
+    expect(p.waited()).toBe(2_500)
+
+    const slowRead = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(slowRead.promise)
+    await p.tick()
+    const beforeTimeout = p.state()
+    await pass(SLOW_PURCHASE_READ_MS - 1)
+    expect(p.state()).toBe(beforeTimeout)
+    await pass(1)
+    expect(p.state()).not.toBe(beforeTimeout)
+
+    p.reads({ stage: "refunding" })
+    await p.tick()
+    expect(p.waited()).toBe(2_500)
+    const shortRead = Promise.withResolvers<PurchaseEnd<string>>()
+    p.reads(shortRead.promise)
+    await p.tick()
+    const beforeResetTimeout = p.state()
+    await pass(PURCHASE_READ_MS - 1)
+    expect(p.state()).toBe(beforeResetTimeout)
+    await pass(1)
+    expect(p.state()).not.toBe(beforeResetTimeout)
+
+    const beforeLeaving = p.state()
+    const reads = p.calls.purchase
+    page.abort()
+    late[2]!.resolve({ delivered: "late coin" })
+    slowRead.resolve({ refunded: { paid: 999 } })
+    shortRead.reject(failure)
+    p.flow.resume()
+    await p.tick()
+    expect(p.state()).toBe(beforeLeaving)
+    expect(p.delivered).toEqual([])
+    expect(p.calls).toMatchObject({ buy: 0, wallet: 0, purchase: reads, closed: 0 })
+  })
+
+  test("a restored purchase keeps its backoff while two reads from the old watch remain", async () => {
+    const saved = { stage: "sent", paid: 120_000, ticket: "ticket", signature: "saved" }
+    const refunding = { stage: "refunding" }
+    const drawing = { stage: "drawing", paid: 999 }
+    const delivery = Promise.withResolvers<PurchaseEnd<string>>()
+    const rejected = Promise.withResolvers<PurchaseEnd<string>>()
+    try {
+      const previous = setup({ own: saved })
+      await settle()
+      previous.reads(refunding)
+      await previous.tick()
+      for (const read of [delivery, rejected]) {
+        previous.reads(read.promise)
+        await previous.tick()
+        await pass(PURCHASE_READ_MS)
+      }
+      expect(previous.waited()).toBe(5_000)
+      const previousState = previous.state()
+      page.abort()
+
+      const restored = setup({ own: saved })
+      await settle()
+      restored.reads(refunding)
+      await restored.tick()
+      restored.reads(failure)
+      await restored.tick()
+      expect(restored.waited()).toBe(2_500)
+      await restored.tick()
+      expect(restored.waited()).toBe(5_000)
+      restored.reads(drawing)
+      await restored.tick()
+      expect(restored.waited()).toBe(5_000)
+      expect(restored.state().own).toMatchObject({ ...saved, stage: "refunding" })
+
+      delivery.resolve({ delivered: "late coin" })
+      await settle()
+      restored.reads(failure)
+      await restored.tick()
+      expect(restored.waited()).toBe(2_500)
+
+      const restoredState = restored.state()
+      rejected.reject(failure)
+      await settle()
+      expect(previous.state()).toBe(previousState)
+      expect(restored.state()).toBe(restoredState)
+      for (const watch of [previous, restored]) {
+        expect(watch.delivered).toEqual([])
+        expect(watch.calls).toMatchObject({ buy: 0, wallet: 0, closed: 0 })
+      }
+    } finally {
+      page.abort()
+      delivery.resolve({ delivered: "late coin" })
+      rejected.resolve({ delivered: "late coin" })
+      await settle()
+    }
   })
 
   test("the buyer can take any time to approve in the wallet", async () => {
@@ -1061,6 +1323,78 @@ describe("reads in the background", () => {
 })
 
 describe("after the purchase", () => {
+  for (const [label, unread] of [
+    ["failed", failure],
+    ["result-unavailable", { stage: "resultUnavailable", unread: true }],
+  ] as const) {
+    test(`refund checks keep their pace when ${label} reads alternate with old snapshots`, async () => {
+      const p = setup({ own: { stage: "refunding", paid: 120_000 } })
+      const intervals: number[] = []
+      await settle()
+      for (let pair = 0; pair < 7; pair++) {
+        for (const reply of [unread, { stage: "drawing", paid: 999 }]) {
+          p.reads(reply)
+          await p.tick()
+          intervals.push(p.waited())
+          expect(p.view()).toMatchObject({
+            step: "refunding",
+            notice: { title: "Returning 0.00012 SOL" },
+          })
+        }
+      }
+      expect(p.calls).toMatchObject({ buy: 0, wallet: 0, purchase: 15, closed: 0 })
+      expect(intervals).toEqual(Array(14).fill(2_500))
+    })
+  }
+
+  test("refund checks keep their ordinary pace on valid reads and back off on consecutive failures", async () => {
+    const p = setup({ own: { stage: "refunding", paid: 120_000 } })
+    await settle()
+    const intervals = []
+    for (const reply of [{ stage: "refunding" }, { stage: "drawing" }, { stage: "refunding" }]) {
+      p.reads(reply)
+      await p.tick()
+      intervals.push(p.waited())
+    }
+    expect(intervals).toEqual([2_500, 2_500, 2_500])
+    intervals.length = 0
+    p.reads(failure)
+    for (let i = 0; i < 7; i++) {
+      await p.tick()
+      intervals.push(p.waited())
+    }
+    expect(intervals).toEqual([2_500, 5_000, 10_000, 20_000, 40_000, 60_000, 60_000])
+  })
+
+  const endings: [string, PurchaseEnd<string>][] = [
+    ["a refund", { refunded: { paid: 120_000 } }],
+    ["a delivery", { delivered: "coin" }],
+    ["a refusal", { refused: true }],
+  ]
+  for (const [label, ending] of endings) {
+    test(`purchase checks stop after ${label}`, async () => {
+      const p = setup({ own: { stage: "refused" in ending ? "sent" : "refunding", paid: 120_000 } })
+      const pending = Promise.withResolvers<PurchaseEnd<string>>()
+      await settle()
+      p.reads(pending.promise)
+      await p.tick()
+      // Waking the watcher while it still waits for a read cannot start a second one.
+      p.flow.resume()
+      p.flow.resume()
+      await settle()
+      expect(p.calls.purchase).toBe(2)
+      pending.resolve(ending)
+      await settle()
+      for (let i = 0; i < 3; i++) await p.tick()
+      expect(p.state().own).toBeNull()
+      expect(p.delivered).toEqual("delivered" in ending ? [ending.delivered] : [])
+      if ("refunded" in ending)
+        expect(p.state().after).toEqual({ kind: "refunded", paid: 120_000, signature: undefined })
+      if ("refused" in ending) expect(p.state().after).toEqual({ kind: "refused", reason: "chain" })
+      expect(p.calls).toMatchObject({ buy: 0, wallet: 0, purchase: 2, closed: 1 })
+    })
+  }
+
   test("follows the stages to the coin", async () => {
     const p = setup()
     await p.press()

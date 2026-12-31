@@ -4,6 +4,7 @@ import { fixtureWallet } from "../scripts/design-review/data"
 import { clusters } from "../src/clusters"
 import type { Events } from "../src/v3/types"
 import { price, serve } from "./draw-chain"
+import { installPausedClock } from "./paused-clock"
 import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -1494,11 +1495,10 @@ for (const width of [1440, 390]) {
       if (number === 2) items = [pull("before-last-refresh-2", 2, 2)]
       await route.fulfill({ json: { items, pages: 3 } })
     })
-    await page.clock.install()
+    await installPausedClock(page)
     await page.goto("/?lang=en")
     await expect.poll(() => pages).toEqual([1, 2])
     await expect.poll(() => pools).toBe(1)
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
     await page.clock.fastForward(6_000)
     second.resolve()
     await expect.poll(() => pages).toEqual([1, 2, 3])
@@ -1726,7 +1726,7 @@ for (const width of [1440, 390]) {
         },
       })
     })
-    await page.clock.install()
+    await installPausedClock(page)
     const firstPool = page.waitForResponse("**/api/v3/inventory?**")
     await page.goto("/?lang=en")
     expect(await (await firstPool).finished()).toBeNull()
@@ -1752,8 +1752,6 @@ for (const width of [1440, 390]) {
     const selected = await tabToPull(page, 1)
     const previousCard = await selected.elementHandle()
     indexRunning = false
-    // Let the fixed response arrive without advancing the app's history deadline.
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1_000))
     await page.clock.fastForward(10_600)
     await expect.poll(() => pages).toEqual([1, 1])
     const privatePaints = await expectNoPrivatePaint(page, mine.signature)

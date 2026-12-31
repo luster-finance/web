@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test"
 import { PublicKey } from "@solana/web3.js"
 
 import { clusters } from "../src/clusters"
+import type { Events } from "../src/v3/types"
 import { serve } from "./draw-chain"
 import { purchaseKey } from "./saved-purchase"
 import { test } from "./test"
@@ -212,6 +213,127 @@ async function stallOpening(page: Page) {
     await route.fulfill({ response })
   })
   return { release: release.resolve, opened: opened.promise, answered: answered.promise }
+}
+
+for (const width of [1440, 390]) {
+  for (const ending of ["coin after Returning", "refund", "coin without Returning"] as const) {
+    test(`returning to a hidden tab after the opening times out shows ${ending} (${width}px)`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const { chain, control, signed } = await serve(page)
+      const download = await stallOpening(page)
+      const key = purchaseKey(chain.wallet.publicKey.toBase58())
+      const openTicket = () =>
+        page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).open?.ticket, key)
+      const showTab = (visible: boolean) =>
+        page.evaluate((hidden) => {
+          Object.defineProperty(document, "hidden", { configurable: true, value: hidden })
+          document.dispatchEvent(new Event("visibilitychange"))
+        }, !visible)
+      const see = notice(page).getByRole("button", { name: "See it" })
+      const stage = page.locator("#m-stage")
+      const recent = (signature: string) =>
+        page.locator(`#m-recent li[data-signature="${signature}"]`)
+      const operations = () => ({
+        quotes: control.asked.quote,
+        signatures: signed.length,
+        sends: control.asked.sendTransaction,
+        purchases: chain.calls.sent,
+      })
+      let indexed: Events["items"] = []
+      await page.route("**/api/v3/events?**", (route) =>
+        route.fulfill({ json: { items: indexed, pages: 1 } }),
+      )
+      try {
+        await page.clock.install()
+        await connect(page)
+        await draw(page).click()
+        await download.opened
+        await expect(action(page)).toHaveAttribute("data-purchase-step", "drawing")
+        const ticket = await openTicket()
+        expect(ticket).toBeTruthy()
+        await expect(stage).toHaveAttribute("data-purchase-lift")
+        await showTab(false)
+        await page.clock.runFor(3_100)
+        await expect(stage).not.toHaveAttribute("data-purchase-lift")
+        await expect(waitingPack(page)).toHaveCount(0)
+
+        const expiredSlot = chain.slot() + 100
+        if (ending !== "coin without Returning") {
+          await reportTicketSlot(page, chain, expiredSlot)
+          await expect(notice(page)).toContainText("Returning")
+        }
+        if (ending === "refund") {
+          chain.pass({ slots: expiredSlot - chain.slot() + 50 })
+          await chain.refund()
+          await chain.claim()
+          await expect(notice(page)).toContainText("SOL returned")
+        } else {
+          const won = await chain.settle()
+          if (ending === "coin after Returning")
+            chain.pass({ slots: expiredSlot - chain.slot() + 1 })
+          const entry = {
+            signature: won.signature,
+            serials: [won.position],
+            slot: chain.slot(),
+            kind: "settle" as const,
+            ok: true,
+            blockTime: null,
+          }
+          indexed = [
+            entry,
+            { ...entry, signature: "other-draw", serials: [100], slot: entry.slot - 1 },
+          ]
+          await expect(action(page)).toHaveAttribute("data-purchase-step", "ready")
+          await expect(recent("other-draw")).toHaveCount(1)
+          await expect(recent(won.signature)).toHaveCount(0)
+          expect(await openTicket()).toBe(ticket)
+        }
+        await expect(result(page)).toHaveCount(0)
+        await expect(see).toHaveCount(0)
+        const beforeReturn = operations()
+        console.info("mock operations before return", beforeReturn)
+        expect(beforeReturn).toEqual({ quotes: 1, signatures: 1, sends: 1, purchases: 1 })
+
+        await showTab(true)
+        await page.clock.runFor(500)
+        if (ending === "coin after Returning")
+          await page.screenshot({ path: info.outputPath("after-return.png") })
+        if (ending === "refund") {
+          await expect(notice(page)).toContainText("SOL returned")
+          await expect(notice(page)).toHaveCount(1)
+          await expect(result(page)).toHaveCount(0)
+          await expect(see).toHaveCount(0)
+        } else {
+          const ready = result(page).or(see)
+          await expect(ready).toHaveCount(1, { timeout: 2_000 })
+          await expect(ready).toBeVisible()
+          const own = recent(indexed[0]!.signature)
+          if (await see.isVisible()) {
+            await expect(notice(page)).toContainText("Your coin is here")
+            expect(await openTicket()).toBe(ticket)
+            await expect(own).toHaveCount(0)
+            await see.click()
+            await page.clock.runFor(3_100)
+          }
+          await expect(result(page)).toBeVisible()
+          await expect(see).toHaveCount(0)
+          await expect.poll(openTicket).toBeUndefined()
+          await expect(own).toHaveCount(1)
+          if (ending === "coin after Returning")
+            await page.screenshot({ path: info.outputPath("result.png") })
+        }
+        await expect(pack(page)).toHaveCount(0)
+        await expect(waitingPack(page)).toHaveCount(0)
+        console.info("mock operations after return", operations())
+        expect(operations()).toEqual(beforeReturn)
+      } finally {
+        download.release()
+      }
+    })
+  }
 }
 
 test("a stalled opening download still lets the buyer see and close the result", async ({

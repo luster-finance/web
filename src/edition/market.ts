@@ -928,7 +928,7 @@ export default function market(signal: AbortSignal) {
       if (!onPage()) {
         const wasClosed = entry.closed
         entry.closed = true
-        if (!wasClosed && entry.ready && canReopen(entry)) notifyDelivery(entry)
+        if (!wasClosed && entry.ready) notifyDelivery(entry)
         return
       }
       if (fromLight && !canReopen(entry)) return
@@ -980,7 +980,7 @@ export default function market(signal: AbortSignal) {
             if (state) show(state)
             focusPurchase()
           } else if (entry.ready) {
-            if (canReopen(entry)) notifyDelivery(entry)
+            notifyDelivery(entry)
           } else if (state?.own?.unread) {
             show(state)
             focusPurchase()
@@ -1001,6 +1001,13 @@ export default function market(signal: AbortSignal) {
     }
 
     function notifyDelivery(entry: NonNullable<typeof pending>) {
+      if (!active() || pending !== entry) return
+      if (document.hidden) {
+        onVisible = () => notifyDelivery(entry)
+        return
+      }
+      onVisible = undefined
+      if (!canReopen(entry)) return
       clearReady?.()
       clearReady = showToast({
         kind: "success",
@@ -1069,7 +1076,13 @@ export default function market(signal: AbortSignal) {
       paintRecent()
       forgetDraw()
       if (result.ticket === openedElsewhere) return
-      const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))
+      if (pending?.id !== result.ticket) pending = pendingPack(result.ticket)
+      else if (pending.fallback && pending.failed) {
+        // The fallback already received null during the refund read. Offer the coin through See it.
+        pending = pendingPack(result.ticket)
+        pending.closed = true
+      }
+      const entry = pending
       if (entry.ready) return
       if (purchased) receipt("confirm", "draw", purchased)
       let check: BlockCheck = result.check ?? { kind: "checking" }
@@ -1093,9 +1106,8 @@ export default function market(signal: AbortSignal) {
         tier: prizeOf(result.serial).tier,
         renderCard: () => (card = purchaseResultCard(result, check, again, flowSignal)),
       })
-      if (entry.closed) {
-        if (canReopen(entry)) notifyDelivery(entry)
-      } else if (!entry.live && showTimer === undefined) displayPending(entry)
+      if (entry.closed) notifyDelivery(entry)
+      else if (!entry.live && showTimer === undefined) displayPending(entry)
       void source.checkBlock(result).then((answer) => {
         if (!answer) return
         check = answer

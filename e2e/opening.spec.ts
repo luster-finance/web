@@ -218,6 +218,93 @@ async function tapPack(page: Page, isMobile: boolean) {
   else await pack.click({ position })
 }
 
+async function tearPath(page: Page, ratio: number, startAt = 0.1) {
+  const rect = (await opening(page).locator(".scene").boundingBox())!
+  const x = rect.x + 8
+  const y = rect.y + rect.height * startAt
+  return { x, y, to: x + rect.width * ratio }
+}
+
+async function flickPack(page: Page, browserName: string, touch: boolean) {
+  const { x, y, to } = await tearPath(page, 0.72)
+  const stepMs = 16
+  if (!touch) await page.mouse.move(x, y)
+
+  if (browserName !== "chromium") {
+    // WebKit has no CDP timestamps. Set them on the three trusted pointer events at the pack.
+    await opening(page)
+      .locator(".hit")
+      .evaluate((hit, stepMs) => {
+        const start = performance.now()
+        for (const [type, step] of [
+          ["pointerdown", 0],
+          ["pointermove", 1],
+          ["pointerup", 2],
+        ] as const)
+          hit.addEventListener(
+            type,
+            (event) => Object.defineProperty(event, "timeStamp", { value: start + step * stepMs }),
+            { capture: true, once: true },
+          )
+      }, stepMs)
+    await page.mouse.down()
+    await page.mouse.move(to, y)
+    await page.mouse.up()
+    return
+  }
+
+  const client = await page.context().newCDPSession(page)
+  try {
+    const startMs = Date.now() - 2 * stepMs
+    const timestamp = (step: number) => (startMs + step * stepMs) / 1000
+    if (touch) {
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x, y }],
+        timestamp: timestamp(0),
+      })
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: to, y }],
+        timestamp: timestamp(1),
+      })
+      await client.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+        timestamp: timestamp(2),
+      })
+    } else {
+      await client.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x,
+        y,
+        button: "left",
+        buttons: 1,
+        clickCount: 1,
+        timestamp: timestamp(0),
+      })
+      await client.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        x: to,
+        y,
+        buttons: 1,
+        timestamp: timestamp(1),
+      })
+      await client.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: to,
+        y,
+        button: "left",
+        buttons: 0,
+        clickCount: 1,
+        timestamp: timestamp(2),
+      })
+    }
+  } finally {
+    await client.detach()
+  }
+}
+
 async function swipe(
   page: Page,
   ratio: number,
@@ -225,23 +312,19 @@ async function swipe(
   onHold?: (x: number) => Promise<void>,
   startAt = 0.1,
   touchEnd: "touchEnd" | "touchCancel" = "touchEnd",
-  fast = false,
 ) {
-  const rect = (await opening(page).locator(".scene").boundingBox())!
-  const x = rect.x + 8
-  const y = rect.y + rect.height * startAt
-  const to = x + rect.width * ratio
+  const { x, y, to } = await tearPath(page, ratio, startAt)
   if (touch) {
     const client = await page.context().newCDPSession(page)
     try {
       await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-      const steps = fast ? 1 : 14
+      const steps = 14
       for (let i = 1; i <= steps; i++) {
         await client.send("Input.dispatchTouchEvent", {
           type: "touchMove",
           touchPoints: [{ x: x + ((to - x) * i) / steps, y }],
         })
-        if (!fast) await page.waitForTimeout(24)
+        await page.waitForTimeout(24)
       }
       await onHold?.(to)
       await client.send("Input.dispatchTouchEvent", { type: touchEnd, touchPoints: [] })
@@ -251,8 +334,8 @@ async function swipe(
   } else {
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(to, y, { steps: fast ? 1 : 14 })
-    if (!fast) await page.waitForTimeout(100)
+    await page.mouse.move(to, y, { steps: 14 })
+    await page.waitForTimeout(100)
     await onHold?.(to)
     await page.mouse.up()
   }
@@ -276,8 +359,8 @@ test.describe("submitted pack opening", () => {
       else if (via === "keyboard") await packButton(page).press("Enter")
       else {
         const touch = isMobile && browserName === "chromium"
-        const fraction = via === "flick" ? 0.72 : via === "full drag" ? 1 : 0.92
-        await swipe(page, fraction, touch, undefined, 0.1, "touchEnd", via === "flick")
+        if (via === "flick") await flickPack(page, browserName, touch)
+        else await swipe(page, via === "full drag" ? 1 : 0.92, touch)
       }
       await proof(page, id, "common")
       const { sources, contexts } = await audio.read()

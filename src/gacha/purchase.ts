@@ -134,6 +134,9 @@ export const PURCHASE_READ_MS = 15_000
  */
 export const SLOW_PURCHASE_READ_MS = 45_000
 
+// A replacement watch on this page shares the load from reads its predecessor stopped waiting for.
+let timedOutPurchaseReads = 0
+
 /**
  * Runs one purchase at a time. The wallet opens only from `draw`, after a read that says the buyer can draw and what
  * it costs. Every other path only reads.
@@ -173,7 +176,6 @@ export function purchaseFlow<Result>({
   let failures = { pool: 0, intake: 0, cost: 0 }
   let purchaseFailures = 0
   let lastResultUnavailable = false
-  let timedOutPurchaseReads = 0
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let firstWatch = true

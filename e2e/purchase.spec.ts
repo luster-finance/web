@@ -1627,7 +1627,7 @@ async function confirmByEmail(page: Page, baseURL: string | undefined) {
   })
   const modal = page.locator("#privy-modal-content")
   await page.goto("/?lang=en")
-  await page.getByRole("button", { name: "SIGN IN", exact: true }).click()
+  await page.getByRole("button", { name: "Sign in", exact: true }).click()
   await modal.locator("input[type=email]").fill("buyer@example.com")
   await page.keyboard.press("Enter")
   await modal.locator("input[name=code-0]").click()
@@ -1945,11 +1945,10 @@ test("signing in reads the pool again before anything else", async ({ page }) =>
 
 async function externalDrawDeposit(page: Page) {
   const sheet = page.getByRole("dialog", { name: "Add SOL" })
-  await expect(sheet.locator(".deposit-body")).toHaveText(
-    "You can’t add SOL from this screen with an external wallet.",
-  )
-  await expect(sheet.locator("a, code, details, .deposit-balance")).toHaveCount(0)
-  await expect(sheet.getByRole("button")).toHaveText(["×", "Back to draw"])
+  await expect(sheet).toContainText("The network selected in your wallet is unconfirmed.")
+  await expect(sheet.getByRole("link", { name: "Check connection in Profile" })).toBeVisible()
+  await expect(sheet.locator("code, details, canvas, input, a[href^='solana:']")).toHaveCount(0)
+  await expect(sheet.getByRole("button", { name: "Copy address" })).toHaveCount(0)
   return sheet
 }
 
@@ -1967,6 +1966,10 @@ test("one lamport short stops an external wallet until the buyer presses Draw ag
   // The balance changes while the sheet is open. Only a new draw can use it.
   control.balance = needed
   await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(sheet.getByRole("link", { name: "Check connection in Profile" })).toBeFocused()
+  await page.keyboard.press("Tab")
+  await expect(sheet.getByRole("button", { name: "Check balance" })).toBeFocused()
   await page.keyboard.press("Tab")
   await expect(sheet.getByRole("button", { name: "Back to draw", exact: true })).toBeFocused()
   await page.keyboard.press("Enter")

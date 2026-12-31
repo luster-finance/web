@@ -22,6 +22,10 @@ const needed = balanceForDraw(price, { cost: sampleCost(), reserve: 128 * rentPe
 export const balances = {
   enough: { label: "足りる", lamports: 420_000_000 },
   short: { label: "境のすぐ下", lamports: needed - 1 },
+  "short-threshold": { label: "0.0001 SOL不足", lamports: needed - 100_000 },
+  exact: { label: "必要額と同額", lamports: needed },
+  hundredth: { label: "0.0100 SOL", lamports: 10_000_000 },
+  rounded: { label: "0.091502295 SOL", lamports: 91_502_295 },
   empty: { label: "0", lamports: 0 },
   unreadable: { label: "読めない", lamports: null },
 } as const

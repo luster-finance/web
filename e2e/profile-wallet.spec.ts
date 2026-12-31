@@ -356,8 +356,8 @@ const balanceSamples: {
   ...(["en", "ja"] as const).flatMap(
     (lang) =>
       [
-        // One lamport short never reads as the amount that is enough.
-        { lamports: needed - 1, display: "0.003499999 SOL", primary: "Add SOL", narrow: 360, lang },
+        // Rounded display is the same, while the primary action still follows the exact balance.
+        { lamports: needed - 1, display: "0.0035 SOL", primary: "Add SOL", narrow: 360, lang },
         { lamports: needed, display: "0.0035 SOL", primary: "Draw now", lang },
       ] as const,
   ),
@@ -457,7 +457,7 @@ for (const [arrives, costReads] of [
       if (arrives === "before the balance" || arrives === "from an earlier visit")
         await costRead(page)
       else await expect(fee.locator(".sk")).toBeVisible()
-      await expect(balance.locator(".sk")).toHaveText("0.0000 SOL")
+      await expect(balance.locator(".sk")).toHaveText("— SOL")
 
       balanceReply.resolve()
       await missing()
@@ -541,7 +541,7 @@ for (const failure of ["RPC failure", "timeout"] as const)
       const status = sheet.locator(".deposit-status")
       await expect(balance).toHaveText("0.4200 SOL")
       await add.click()
-      await expect(amount).toHaveText("0.42 SOL")
+      await expect(amount).toHaveText("0.4200 SOL")
       failing = true
       await check.click()
       await started.promise
@@ -564,7 +564,7 @@ for (const failure of ["RPC failure", "timeout"] as const)
       await expect(menuBalance.locator(".sk")).toHaveCount(0)
       failing = false
       await page.getByRole("menuitem", { name: "Add SOL", exact: true }).click()
-      await expect(amount).toHaveText("0.42 SOL")
+      await expect(amount).toHaveText("0.4200 SOL")
       await expect(balance).toHaveText("0.4200 SOL")
       await sheet.getByRole("button", { name: "Back to page" }).click()
       await avatar.click()
@@ -663,14 +663,14 @@ for (const next of ["checking again", "reopening the Account menu"] as const)
       await expect(balance).toHaveText("0.4200 SOL")
       sheetReply.resolve()
       await expect(check).not.toHaveAttribute("aria-disabled", "true")
-      await expect(amount).toHaveText("0.42 SOL")
+      await expect(amount).toHaveText("0.4200 SOL")
       await expect(status).toBeEmpty()
       await expect(balance).toHaveText("0.4200 SOL")
 
       if (next === "checking again") {
         await check.click()
         await expect(status).toHaveText("Balance increased by 0.08 SOL.")
-        await expect(amount).toHaveText("0.5 SOL")
+        await expect(amount).toHaveText("0.5000 SOL")
         await expect(balance).toHaveText("0.5000 SOL")
       } else {
         await back.click()
@@ -685,8 +685,8 @@ for (const next of ["checking again", "reopening the Account menu"] as const)
   })
 
 for (const [failure, value, sheetAmount, profileAmount] of [
-  ["RPC failure", 0, "0 SOL", "0.0000 SOL"],
-  ["timeout", 123_000_000, "0.123 SOL", "0.1230 SOL"],
+  ["RPC failure", 0, "0.0000 SOL", "0.0000 SOL"],
+  ["timeout", 123_000_000, "0.1230 SOL", "0.1230 SOL"],
 ] as const)
   test(`a late Add SOL ${failure} shows the balance just verified on Profile`, async ({ page }) => {
     if (failure === "timeout") await page.clock.install()
@@ -760,7 +760,7 @@ test("Add SOL verifies a balance after an earlier Profile read fails", async ({ 
     await expect(balance).toHaveText("— SOL")
     sheetReply.resolve()
     await expect(check).not.toHaveAttribute("aria-disabled", "true")
-    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.999 SOL")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.9990 SOL")
     await expect(sheet.locator(".deposit-status")).toBeEmpty()
     await expect(balance).toHaveText("0.9990 SOL")
 
@@ -793,7 +793,7 @@ test("a late Profile failure keeps the balance just verified in Add SOL", async 
     await wallet(page).getByRole("button", { name: "Add SOL" }).click()
     const sheet = page.getByRole("dialog", { name: "Add SOL" })
     const balance = wallet(page).locator(".wallet-balance")
-    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.123 SOL")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.1230 SOL")
     await expect(balance).toHaveText("0.1230 SOL")
     const failure = page.waitForResponse(
       (response) => response.url().includes("/api/design-rpc?") && response.status() === 503,
@@ -812,6 +812,7 @@ for (const [exit, fails] of [
   ["closing the sheet", false],
   ["leaving the page", false],
   ["leaving the page", true],
+  ["changing wallets", false],
   ["changing wallets", true],
 ] as const)
   test(`an Add SOL ${fails ? "failure" : "response"} after ${exit} cannot replace the visible balance`, async ({
@@ -822,7 +823,11 @@ for (const [exit, fails] of [
     const reply = Promise.withResolvers<void>()
     const delivered = Promise.withResolvers<void>()
     await page.route("**/api/design-rpc?**", async (route) => {
-      if (route.request().postDataJSON().method !== "getBalance" || !hold) return route.fallback()
+      const { method, params } = route.request().postDataJSON()
+      if (method !== "getBalance") return route.fallback()
+      if (exit === "changing wallets" && params[0] !== fixtureWallet)
+        return route.fulfill({ json: { result: { value: 91_502_295 } } })
+      if (!hold) return route.fallback()
       hold = false
       started.resolve()
       await reply.promise
@@ -859,7 +864,7 @@ for (const [exit, fails] of [
         await menu.getByRole("link", { name: "Profile", exact: true }).click()
         await expect(page).toHaveURL(/\/profile/)
       }
-      await expect(balance).toHaveText("0.4200 SOL")
+      await expect(balance).toHaveText(exit === "changing wallets" ? "0.0915 SOL" : "0.4200 SOL")
     } finally {
       reply.resolve()
     }
@@ -905,7 +910,7 @@ for (const failure of ["already shown", "still on its way"] as const)
       oldReply.resolve()
       await (await oldResponse).finished()
       await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-      await expect(balance.locator(".sk")).toHaveText("0.0000 SOL")
+      await expect(balance.locator(".sk")).toHaveText("— SOL")
       newReply.resolve()
       await expect(balance).toHaveText("0.4200 SOL")
       await expect(wallet(page).getByRole("link", { name: "Draw now" })).toHaveClass(/btn-primary/)
@@ -1005,7 +1010,7 @@ test("clears visible Add SOL and Account copy feedback when the wallet changes",
     await expect(sheet.locator(".deposit-address code")).toHaveText(
       "cGfHiC6Kgg3FpFZvgwGcswsCRtp4aBP2fzuXRQPizuN",
     )
-    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.42 SOL")
+    await expect(sheet.locator(".deposit-balance b")).toHaveText("0.4200 SOL")
   } finally {
     reply.resolve()
   }

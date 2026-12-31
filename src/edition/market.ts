@@ -403,6 +403,7 @@ export default function market(signal: AbortSignal) {
   let state: PurchaseState | undefined
   let current: ReturnType<typeof walletScope> | undefined
   let running: AbortController | undefined
+  let cancelledPreparation = false
   /** The press the purchase flow is answering. */
   let drawing: DrawRequest | undefined
   let connectionNotice: (() => void) | undefined
@@ -414,7 +415,16 @@ export default function market(signal: AbortSignal) {
   }
   window.addEventListener("pagehide", leave, { signal })
   document.addEventListener("luster-leave", leave, { signal })
-  document.addEventListener("luster-deposit-press", leave, { signal })
+  document.addEventListener(
+    "luster-deposit-press",
+    () => {
+      leave()
+      if (state?.own?.stage !== "preparing") return
+      cancelledPreparation = true
+      show(state, { tell: false })
+    },
+    { signal },
+  )
   document.addEventListener(
     "luster-draw-cancel",
     () => {
@@ -443,6 +453,7 @@ export default function market(signal: AbortSignal) {
   const show = purchasePanel({
     action: machine,
     bar: drawBar,
+    waitingForCancelledDraw: () => cancelledPreparation,
     onDraw: draw,
     onCheck() {
       if (resumePurchase(true, true)) return
@@ -676,6 +687,7 @@ export default function market(signal: AbortSignal) {
       machinePack.dataset.purchaseLift = ""
       void import("./pack-opening/opening").catch(reportError)
     } else if (!next.own && !drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
+    if (next.own?.stage !== "preparing") cancelledPreparation = false
     state = next
     show(next, panel)
     if (timedOut) focusPurchase()

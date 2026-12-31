@@ -57,6 +57,7 @@ let beforeSignature: (() => void) | undefined
 
 await mock.module("../../src/privy", () => ({
   session: () => session,
+  sessionRestorationUnresolved: () => false,
   onSession(fn: (session: Session) => void) {
     listeners.add(fn)
     fn(session)
@@ -93,7 +94,7 @@ await mock.module("../../src/operation-notice", () => ({
 const { IndexError } = await import("../../src/v3/api")
 await mock.module("../../src/v3/api", () => ({
   IndexError,
-  events: async () => ({ events: [], pages: 1 }),
+  events: async () => ({ items: [], pages: 1 }),
   inventory: () => new Promise(() => {}),
   indexPoll: () => () => {},
   latestPool: () => null,
@@ -110,7 +111,9 @@ await mock.module("../../src/edition/sheet", () => ({
   openSheet() {},
   restoreSheetFocus() {},
 }))
-await mock.module("../../src/edition/ticker", () => ({ ticker: () => ({ show() {}, note() {} }) }))
+await mock.module("../../src/edition/ticker", () => ({
+  ticker: () => ({ show() {}, note() {}, clear() {}, restrict() {} }),
+}))
 await mock.module("../../src/edition/deposit", () => ({
   invalidateBalance() {},
   openDeposit() {},
@@ -122,6 +125,7 @@ await mock.module("../../src/edition/pack-opening/audio-context", () => ({
 }))
 await mock.module("../../src/edition/pack-opening/opening", () => ({ playOpening() {} }))
 await mock.module("../../src/edition/purchase-source", () => ({
+  savedPurchases: () => ({ results: [] }),
   async purchaseSource({ signal }: { signal: AbortSignal }) {
     loads.push(session.user?.id)
     if (sourceFails) throw new Error("Fixture source failed")

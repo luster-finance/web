@@ -2,6 +2,7 @@ import application from "../../worker/entry"
 import { json } from "../../worker/index"
 import { setPageHeaders } from "../../worker/response-headers"
 import { designRequest } from "../design-review/worker"
+import { packIndex } from "./pack-conditions"
 import { purchaseList } from "./purchase-list"
 
 export * from "../../worker/entry"
@@ -53,6 +54,13 @@ export default {
       return response
     }
     if (/^\/api\/v3\/(?:inventory|events|assets\/\d{1,3})$/.test(pathname)) {
+      const source = URL.parse(request.headers.get("Referer") ?? "")
+      if (
+        pathname === "/api/v3/events" &&
+        source?.origin === new URL(request.url).origin &&
+        source.searchParams.get("review") === "pack-index-first"
+      )
+        return json(packIndex())
       const fixture = await designRequest(request, { includeActivityScenarios: false })
       if (fixture) return fixture
     }

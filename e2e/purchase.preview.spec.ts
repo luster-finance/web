@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { expect, type Browser, type Page } from "@playwright/test"
 
 import { fixtureWallet } from "../scripts/design-review/data"
+import { indexedPack } from "../scripts/pr-preview/pack-conditions"
 import {
   checks,
   refusals,
@@ -114,6 +115,81 @@ const panel = (page: Page) => {
     signatures: () => action.getAttribute("data-signatures"),
   }
 }
+
+test("pack condition preview keeps returning through four alternating reads", async ({ page }) => {
+  await page.clock.install()
+  await open(page, { purchase: "ready", review: "pack-refund-reads" })
+  const { action, toast, signatures } = panel(page)
+  for (let read = 1; read <= 4; read++) {
+    await expect
+      .poll(async () => {
+        if (Number(await action.getAttribute("data-review-refund-reads")) < read)
+          await page.clock.runFor(1_000)
+        return Number(await action.getAttribute("data-review-refund-reads"))
+      })
+      .toBeGreaterThanOrEqual(read)
+    await expect(toast).toContainText("Returning")
+    await expect(page.locator("dialog[data-opening-id]")).toHaveCount(0)
+  }
+  expect(await signatures()).toBe("0")
+  expect(await action.getAttribute("data-purchase")).toBeNull()
+})
+
+test("pack condition preview exercises all three stalled opening states", async ({ page }) => {
+  await page.clock.install()
+  for (const state of ["pending", "ready", "arrives"]) {
+    await open(page, { purchase: "ready", review: `pack-load-${state}` })
+    const waiting = page.getByRole("dialog", { name: "Your pack", exact: true })
+    const result = page.getByRole("region", { name: "Draw result" })
+    await page.clock.runFor(4_000)
+    if (state === "ready") await expect(result).toBeVisible()
+    else {
+      await expect(waiting.getByRole("status")).toHaveText(
+        "You can close this and come back later.",
+      )
+      if (state === "pending") {
+        await waiting.getByRole("button", { name: "Close", exact: true }).click()
+        await expect(result).toHaveCount(0)
+      } else {
+        await page.clock.runFor(11_000)
+        await expect(result).toBeVisible()
+      }
+    }
+    await expect(waiting).toHaveCount(0)
+    expect(await panel(page).signatures()).toBe("0")
+    expect(await panel(page).action.getAttribute("data-purchase")).toBeNull()
+  }
+})
+
+test("pack condition preview withholds an indexed coin until See it", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await page.clock.install()
+  await open(page, { purchase: "ready", review: "pack-index-first" })
+  const row = (signature: string) => page.locator(`#m-recent li[data-signature="${signature}"]`)
+  await page.clock.runFor(4_000)
+  const waiting = page.getByRole("dialog", { name: "Your pack", exact: true })
+  await waiting.getByRole("button", { name: "Close", exact: true }).click()
+  await expect(row("preview-earlier-pull")).toHaveCount(1)
+  const indexed = await page.evaluate(async (signature) => {
+    const response = await fetch("/api/v3/events?page=1&limit=50")
+    const { items } = (await response.json()) as { items: { signature: string }[] }
+    return items.some((item) => item.signature === signature)
+  }, indexedPack.signature)
+  expect(indexed).toBe(true)
+  await expect(row("preview-later-pull")).toHaveCount(0)
+  await expect(row(indexedPack.signature)).toHaveCount(0)
+  await page.clock.runFor(11_000)
+  const see = page.getByRole("button", { name: "See it", exact: true })
+  await expect(see).toBeVisible()
+  await expect(row("preview-later-pull")).toHaveCount(1)
+  await expect(row(indexedPack.signature)).toHaveCount(0)
+  await see.click()
+  await page.clock.runFor(4_000)
+  await expect(page.getByRole("region", { name: "Draw result" })).toBeVisible()
+  await expect(row(indexedPack.signature)).toHaveCount(1)
+  expect(await panel(page).signatures()).toBe("0")
+  expect(await panel(page).action.getAttribute("data-purchase")).toBeNull()
+})
 
 const feeGeometry = (page: Page, serverHtml?: string) =>
   page.locator("#m-action").evaluate((action, serverHtml) => {
@@ -1286,7 +1362,7 @@ for (const [balance, opens] of [
     expect(await signatures()).toBe(opens ? "0" : "1")
     if (!opens) return
     await expect(sheet).toContainText(
-      `You need ${balance === "short" ? "0.000000001 SOL" : "0.0035 SOL"} more to draw.`,
+      `You need ${balance === "short" ? "<0.0001 SOL" : "0.0035 SOL"} more to draw.`,
     )
     await expect(button).toHaveText("Draw now")
     for (const width of [360, 390, 1440]) {

@@ -2149,7 +2149,7 @@ if (designReview) {
       // Keyboard copy keeps focus on the button (WebKit does not focus a clicked button).
       await copy.focus()
       await page.keyboard.press("Enter")
-      await expect(sheet.locator(".deposit-balance b")).toHaveText("0 SOL")
+      await expect(sheet.locator(".deposit-balance b")).toHaveText("0.0000 SOL")
       await expect(copy).toHaveAttribute("data-copied", "")
       await expect(copy).toBeFocused()
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("")

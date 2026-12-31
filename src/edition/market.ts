@@ -4,22 +4,30 @@
 //   src/gacha/purchase-chain.ts  the quote, the one signature and the finalized result, through the contracts SDK
 //   src/edition/purchase-panel.ts  the button, its text and the network cost
 import { emit, receipt } from "../analytics/browser"
+import { clusters } from "../clusters"
 import type { BlockCheck } from "../gacha/block-check"
 import { drawPrice } from "../gacha/draw-price"
 import type { ShownDrawAmounts } from "../gacha/draw-wallet-ui"
 import { percent, poolOdds, prizeOf } from "../gacha/prizes.ts"
 import { purchaseFlow, type DrawShortfall } from "../gacha/purchase"
-import type { SavedPurchase } from "../gacha/purchase-record"
+import { hasUnopenedPurchases, type SavedPurchase } from "../gacha/purchase-record"
 import { initialPurchase, type PurchaseState } from "../gacha/purchase-view"
 import { displayYen as yen, setText } from "../i18n/browser"
 import { noPress, pressedMenu } from "../menu-press"
 import { showWalletConnectionFailure } from "../operation-notice"
-import { onSession, reconnectWallet, session, signIn, type LoginAccount } from "../privy.ts"
+import {
+  onSession,
+  reconnectWallet,
+  session,
+  sessionRestorationUnresolved,
+  signIn,
+  type LoginAccount,
+} from "../privy.ts"
 import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
-import type { Inventory } from "../v3/types"
+import type { Events, Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
@@ -41,7 +49,7 @@ import {
   type LinkedDraw,
 } from "./draw-intent"
 import { takeLinkedDrawAudio } from "./free-draw-intent"
-import { pullItem, type RecentDraw } from "./machine.ts"
+import { pullItem } from "./machine.ts"
 import { packSpeaker } from "./pack-opening/audio-context"
 import { backGuard } from "./pack-opening/back-guard"
 import {
@@ -53,9 +61,9 @@ import {
 } from "./pack-reveal"
 import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
-import { purchaseSource } from "./purchase-source"
+import { purchaseSource, savedPurchases } from "./purchase-source"
 import { clearPurchaseToast } from "./purchase-toast"
-import { settlements } from "./recent-draws"
+import { isSettlement, recentDraws, requestSlot, type RecentSettlement } from "./recent-draws"
 import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -190,7 +198,7 @@ export default function market(signal: AbortSignal) {
     })
   }
 
-  const pulls = ticker(recentBox, (draw) => pullItem(draw, showCoin), signal)
+  const pulls = ticker<RecentSettlement>(recentBox, (draw) => pullItem(draw, showCoin), signal)
   const paintGrid = bindCoinGrid(false, signal, () => {
     // The loop is larger than the rest of the page. Downloading beside the details, it holds them back.
     const loop = machinePack.querySelector("video")
@@ -219,8 +227,29 @@ export default function market(signal: AbortSignal) {
   if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
   if (known) paint()
-  const recent = latestPulls()
-  if (recent) pulls.show(settlements(recent).slice(0, 8))
+  let recentEvents = latestPulls()?.items
+  let recentFailed = false
+  const recentUnavailable = "Recent pulls unavailable."
+  let shownRecent: RecentSettlement[] = []
+  let recentWallet = walletScope()
+  let recentRequest: { signature: string; slot: number } | undefined
+  let recentDelivery: SavedPurchase | undefined
+  let shownTicket: string | undefined
+  let showRestorationNotice = false
+  const recentSessionTimeout = setTimeout(() => {
+    showRestorationNotice = true
+    paintRecent()
+  }, 12_000)
+  const offRecentSession = onSession(paintRecent)
+  window.addEventListener("storage", paintRecent, { signal })
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(recentSessionTimeout)
+      offRecentSession()
+    },
+    { once: true },
+  )
   const schedule = indexPoll(loadIndex, signal)
   void loadIndex()
 
@@ -280,17 +309,85 @@ export default function market(signal: AbortSignal) {
   async function loadRecent() {
     const current = recentLoad()
     try {
-      const draws: RecentDraw[] = []
-      for (let page = 1, pages = 1; page <= Math.min(pages, 3) && draws.length < 8; page++) {
+      const answers: Events["items"] = []
+      let draws = 0
+      for (let page = 1, pages = 1; page <= Math.min(pages, 3); page++) {
         const batch = await events({ page, limit: 50 })
         if (signal.aborted || !current()) return
         pages = batch.pages
-        draws.push(...settlements(batch))
+        answers.push(...batch.items)
+        draws += batch.items.filter(isSettlement).length
+        const unseen = unseenRecent(walletScope(), answers)
+        if (draws >= 8 && (!unseen || unseen.result || unseen.slot !== undefined)) break
       }
-      if (current()) pulls.show(draws.slice(0, 8))
+      if (!current()) return
+      recentEvents = answers
+      recentFailed = false
+      paintRecent()
     } catch {
-      if (!signal.aborted && current()) pulls.note("Recent pulls unavailable.")
+      if (signal.aborted || !current()) return
+      recentFailed = true
+      paintRecent()
     }
+  }
+
+  function unseenRecent(owner: ReturnType<typeof walletScope>, items: Events["items"]) {
+    if (!owner) return
+    let saved: ReturnType<typeof savedPurchases>
+    try {
+      saved = savedPurchases(owner.address)
+    } catch {
+      return
+    }
+    const open = saved?.open
+    if (!open || (owner === recentWallet && open.ticket === shownTicket)) return
+    const result = (
+      saved?.results.find(({ ticket }) => ticket === open.ticket) ??
+      (owner === recentWallet && recentDelivery?.ticket === open.ticket
+        ? recentDelivery
+        : undefined)
+    )?.signature
+    const request = open.signature
+    if (result) return { request, result }
+    const remembered = owner === recentWallet && recentRequest?.signature === request
+    const slot = remembered ? recentRequest?.slot : requestSlot(items, request)
+    if (!remembered && slot !== undefined && owner === recentWallet)
+      recentRequest = { signature: request, slot }
+    return { request, slot }
+  }
+
+  function paintRecent() {
+    if (signal.aborted) return
+    const owner = walletScope()
+    if (owner !== recentWallet) {
+      recentWallet = owner
+      recentRequest = undefined
+      recentDelivery = undefined
+      shownTicket = undefined
+      shownRecent = []
+      pulls.clear()
+    }
+    const { ready, authenticated } = session()
+    if (
+      (sessionRestorationUnresolved() || (authenticated && !owner)) &&
+      hasUnopenedPurchases(clusters.devnet.programId)
+    ) {
+      if (shownRecent.length) {
+        shownRecent = []
+        pulls.clear()
+      }
+      if (showRestorationNotice || ready) pulls.note(recentUnavailable)
+      return
+    }
+    if (!recentEvents) {
+      if (recentFailed) pulls.note(recentUnavailable)
+      return
+    }
+    const unseen = unseenRecent(owner, recentEvents)
+    const { visible, canShow } = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
+    shownRecent = visible
+    const withheld = unseen && (!unseen.result || recentEvents.some(isSettlement))
+    pulls.show(visible, withheld ? recentUnavailable : undefined, unseen ? canShow : undefined)
   }
 
   // --- The purchase belongs to the current buyer and wallet.
@@ -301,6 +398,7 @@ export default function market(signal: AbortSignal) {
   let state: PurchaseState | undefined
   let current: ReturnType<typeof walletScope> | undefined
   let running: AbortController | undefined
+  let cancelledPreparation = false
   /** The press the purchase flow is answering. */
   let drawing: DrawRequest | undefined
   let connectionNotice: (() => void) | undefined
@@ -312,7 +410,16 @@ export default function market(signal: AbortSignal) {
   }
   window.addEventListener("pagehide", leave, { signal })
   document.addEventListener("luster-leave", leave, { signal })
-  document.addEventListener("luster-deposit-press", leave, { signal })
+  document.addEventListener(
+    "luster-deposit-press",
+    () => {
+      leave()
+      if (state?.own?.stage !== "preparing") return
+      cancelledPreparation = true
+      show(state, { tell: false })
+    },
+    { signal },
+  )
   document.addEventListener(
     "luster-draw-cancel",
     () => {
@@ -341,6 +448,7 @@ export default function market(signal: AbortSignal) {
   const show = purchasePanel({
     action: machine,
     bar: drawBar,
+    waitingForCancelledDraw: () => cancelledPreparation,
     onDraw: draw,
     onCheck() {
       if (resumePurchase(true, true)) return
@@ -574,6 +682,7 @@ export default function market(signal: AbortSignal) {
       machinePack.dataset.purchaseLift = ""
       void import("./pack-opening/opening").catch(reportError)
     } else if (!next.own && !drawWhenReady?.handoff) delete machinePack.dataset.purchaseLift
+    if (next.own?.stage !== "preparing") cancelledPreparation = false
     state = next
     show(next, panel)
     if (timedOut) focusPurchase()
@@ -694,6 +803,7 @@ export default function market(signal: AbortSignal) {
       hidden: () => document.hidden,
       onChange(next) {
         if (!active()) return
+        queueMicrotask(paintRecent)
         // Two refusals in a row can also mean that the site builds its quotes wrong.
         if (next.held && !state?.held && next.after?.kind === "refused")
           reportError(new Error("Two purchases in a row were refused"))
@@ -848,7 +958,9 @@ export default function market(signal: AbortSignal) {
           if (state) show(state, { unseen: entry.ready })
         },
         () => {
+          shownTicket = entry.id
           entry.seen?.()
+          paintRecent()
           if (pending === entry) {
             pending = undefined
             paintPending()
@@ -953,6 +1065,8 @@ export default function market(signal: AbortSignal) {
 
     function deliver(result: SavedPurchase, seen: () => void) {
       if (!active()) return
+      recentDelivery = result
+      paintRecent()
       forgetDraw()
       if (result.ticket === openedElsewhere) return
       const entry = pending?.id === result.ticket ? pending : (pending = pendingPack(result.ticket))

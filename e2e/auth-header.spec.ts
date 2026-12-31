@@ -429,14 +429,16 @@ for (const held of [undefined, "mouse", "finger"] as const) {
     await page.addInitScript(() =>
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined }),
     )
-    await page.setViewportSize({ width: 390, height: 844 })
+    // Keep the phone's bottom sheet, with room for a global notice above the embedded-wallet guide.
+    await page.setViewportSize({ width: 390, height: 1000 })
     await visit(page, "signed-in", "en")
-    // The account menu announces copy failures globally. Add SOL reports them inside the sheet.
+    // The embedded fixture permits copying. Copy from the account menu to create a global notice.
     await trigger(page).click()
     await page.getByRole("menuitem", { name: "Copy address" }).click()
     await expect(page.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
     await page.getByRole("menuitem", { name: "Add SOL" }).click()
     const opened = depositSheet(page, "en")
+    await expect(opened.locator(".deposit-recipient")).toContainText("Luster wallet")
     await expect(opened.locator(".operation-toast").getByRole("alert")).toContainText("Copy failed")
     await opened.evaluate((sheet) =>
       Promise.allSettled(sheet.getAnimations().map((motion) => motion.finished)),
@@ -646,7 +648,8 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const avatar = trigger(page).locator(".account-avatar")
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
-  await expect(icon).toHaveCSS("width", "36px")
+  await expect(icon).toHaveCSS("width", "33px")
+  await expect(icon).toHaveCSS("height", "33px")
   const renderedGraphic = () =>
     avatar.evaluate((slot) => {
       const svg = slot.querySelector(":scope > div > svg")

@@ -16,6 +16,7 @@ import { sol, type Intake, type Pool, type PurchaseState } from "../../src/gacha
 import { h } from "../../src/ui"
 import { onlyEmbeddedWallets } from "../../src/wallet-access"
 import { firstTimeWallet, fixtureWallet } from "../design-review/data"
+import { indexedPack, packCondition } from "./pack-conditions"
 import {
   isDrawProof,
   isScenario,
@@ -74,12 +75,15 @@ type Options = ReturnType<typeof params> & { price: number }
 
 function params() {
   const query = new URLSearchParams(location.search)
-  const review = reviews[query.get("review") ?? ""] ?? {}
+  const reviewName = query.get("review")
+  const review = reviews[reviewName ?? ""] ?? {}
+  const condition = import.meta.env.MODE === "pr-preview" ? packCondition(reviewName) : undefined
   const proofParam = import.meta.env.MODE === "pr-preview" ? query.get("draw-proof") : null
   const drawProof = isDrawProof(proofParam) ? proofParam : undefined
   const external = query.get("wallet") === "external"
   return {
     scenario: query.get("purchase"),
+    condition,
     check: (query.get("check") as Check | null) ?? review.check ?? (drawProof ? "matched" : null),
     drawProof,
     refused: query.get("refused") as Refusal | null,
@@ -99,7 +103,7 @@ function params() {
     wait: Number(query.get("wait")) || 5,
     /** Seconds from there until the money of an `ending=refunded` is back. */
     refund: Number(query.get("refund")) || 4,
-    delivers: review.delivers,
+    delivers: condition && "stall" in condition ? indexedPack.serial : review.delivers,
     /** Starts at the result of the coin it delivers, with the pack already skipped. */
     opened: review.opened,
     /** Presses the button once the page is ready, to open what only a press shows. */
@@ -179,7 +183,19 @@ type Chain = { pool: Pool; intake: Intake; cost: number | null }
 function sampleServices(
   start: Partial<PurchaseState>,
   chain: Chain,
-  { refused, ending, external, signIn, fee, price, paid = price, delivers, wait, refund }: Options,
+  {
+    refused,
+    ending,
+    external,
+    signIn,
+    fee,
+    price,
+    paid = price,
+    delivers,
+    wait,
+    refund,
+    condition,
+  }: Options,
   {
     action,
     buyer,
@@ -193,6 +209,8 @@ function sampleServices(
       ? performance.now() + wait * 1_000
       : 0
   let approvedAt: number | undefined
+  let returningReads = 0
+  const resultAt = performance.now() + (condition && "wait" in condition ? condition.wait : 0)
   // The first press reads the late fee. From then on every read answers, as after a slow start.
   let feeRead = fee !== "late"
   let signatures = 0
@@ -274,7 +292,16 @@ function sampleServices(
     },
     async readPurchase() {
       if (approvedAt === undefined) {
-        if (delivers && !resultHeld)
+        if (condition && !("stall" in condition)) {
+          const read = returningReads++
+          action.dataset.reviewRefundReads = String(read + 1)
+          if (read < 4)
+            return read % 2
+              ? { stage: "drawing", paid }
+              : { stage: "resultUnavailable", unread: true }
+          return { stage: "refunding", paid }
+        }
+        if (delivers && !resultHeld && performance.now() >= resultAt)
           return {
             delivered: pack ?? { ...sample, serial: delivers, buyer },
             close,
@@ -392,8 +419,11 @@ function showResult(check: Check, buyer: string, signal: AbortSignal, drawProof?
  * a sample saves nothing, so another tab never hears of it.
  */
 const initialQuery = new URLSearchParams(location.search)
-let unopened =
-  initialQuery.get("pack") === "unopened"
+const indexFirst =
+  import.meta.env.MODE === "pr-preview" && initialQuery.get("review") === "pack-index-first"
+let unopened = indexFirst
+  ? { ...sample, ...indexedPack, buyer: fixtureWallet }
+  : initialQuery.get("pack") === "unopened"
     ? {
         ...sample,
         buyer: initialQuery.get("coins") === "none" ? firstTimeWallet : fixtureWallet,
@@ -418,6 +448,8 @@ export async function purchaseSource({
     scenario ?? (isScenario(options.scenario) ? options.scenario : "ready"),
     options,
   )
+  if (options.condition && !("stall" in options.condition))
+    state.own = { stage: "refunding", paid: price, ticket: sample.ticket }
   chain = {
     pool: state.pool ?? "open",
     intake: state.intake ?? "open",
@@ -464,7 +496,9 @@ export async function purchaseSource({
             stage: "drawing",
             paid: price,
             signature: pack?.signature ?? "2".repeat(88),
-            ...((pack || resultHeld) && { ticket: pack?.ticket ?? sample.ticket }),
+            ...((pack || resultHeld || options.condition) && {
+              ticket: pack?.ticket ?? sample.ticket,
+            }),
           },
         }
       : state,
@@ -495,7 +529,7 @@ export function savedPurchases(wallet: string): PurchaseRecord {
           requestId: "0".repeat(32),
           ticket: unopened.ticket,
           paid,
-          signature: unopened.signature,
+          signature: indexFirst ? indexedPack.request : unopened.signature,
           lastValidBlockHeight: 1,
         }
       : undefined

@@ -27,7 +27,7 @@ import { showToast } from "../toast"
 import { h, loads } from "../ui.ts"
 import { events, inventory, indexPoll, latestPool, latestPulls } from "../v3/api.ts"
 import { availableIn, indexedPool } from "../v3/pool"
-import type { Events, Inventory } from "../v3/types"
+import type { Inventory } from "../v3/types"
 import { walletScope } from "../wallet-scope"
 import { bindCoinGrid } from "./coin-grid"
 import { openCoin } from "./coin-sheet.ts"
@@ -63,7 +63,14 @@ import { purchasePanel } from "./purchase-panel"
 import { purchaseResultCard } from "./purchase-result"
 import { purchaseSource, savedPurchases } from "./purchase-source"
 import { clearPurchaseToast } from "./purchase-toast"
-import { isSettlement, recentDraws, requestSlot, type RecentSettlement } from "./recent-draws"
+import {
+  collectRecentEvents,
+  isSettlement,
+  recentDraws,
+  requestSlot,
+  type RecentEvents,
+  type RecentSettlement,
+} from "./recent-draws"
 import { topSheet, type Sheet } from "./sheet.ts"
 import { ticker } from "./ticker"
 
@@ -227,7 +234,8 @@ export default function market(signal: AbortSignal) {
   if (!drawsAtStart && Number.isInteger(linked) && linked >= 1 && linked <= 100) showCoin(linked)
 
   if (known) paint()
-  let recentEvents = latestPulls()?.items
+  const cachedRecent = latestPulls()
+  let recentEvents = cachedRecent && collectRecentEvents(cachedRecent.items)
   let recentFailed = false
   const recentUnavailable = "Recent pulls unavailable."
   let shownRecent: RecentSettlement[] = []
@@ -309,15 +317,14 @@ export default function market(signal: AbortSignal) {
   async function loadRecent() {
     const current = recentLoad()
     try {
-      const answers: Events["items"] = []
-      let draws = 0
+      const answers = collectRecentEvents([])
       for (let page = 1, pages = 1; page <= Math.min(pages, 3); page++) {
         const batch = await events({ page, limit: 50 })
         if (signal.aborted || !current()) return
         pages = batch.pages
-        answers.push(...batch.items)
-        draws += batch.items.filter(isSettlement).length
+        collectRecentEvents(batch.items, answers)
         const unseen = unseenRecent(walletScope(), answers)
+        const draws = Array.from(answers.values()).filter(isSettlement).length
         if (draws >= 8 && (!unseen || unseen.result || unseen.slot !== undefined)) break
       }
       if (!current()) return
@@ -331,7 +338,7 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function unseenRecent(owner: ReturnType<typeof walletScope>, items: Events["items"]) {
+  function unseenRecent(owner: ReturnType<typeof walletScope>, items: RecentEvents) {
     if (!owner) return
     let saved: ReturnType<typeof savedPurchases>
     try {
@@ -365,17 +372,14 @@ export default function market(signal: AbortSignal) {
       recentDelivery = undefined
       shownTicket = undefined
       shownRecent = []
-      pulls.clear()
     }
     const { ready, authenticated } = session()
     if (
       (sessionRestorationUnresolved() || (authenticated && !owner)) &&
       hasUnopenedPurchases(clusters.devnet.programId)
     ) {
-      if (shownRecent.length) {
-        shownRecent = []
-        pulls.clear()
-      }
+      shownRecent = []
+      pulls.clear()
       if (showRestorationNotice || ready) pulls.note(recentUnavailable)
       return
     }
@@ -384,10 +388,11 @@ export default function market(signal: AbortSignal) {
       return
     }
     const unseen = unseenRecent(owner, recentEvents)
-    const { visible, canShow } = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
-    shownRecent = visible
-    const withheld = unseen && (!unseen.result || recentEvents.some(isSettlement))
-    pulls.show(visible, withheld ? recentUnavailable : undefined, unseen ? canShow : undefined)
+    const recent = recentDraws(recentEvents, shownRecent, unseen ? [unseen] : [])
+    shownRecent = recent.visible
+    const withheld =
+      unseen && (!unseen.result || Array.from(recentEvents.values()).some(isSettlement))
+    pulls.show(recent, withheld ? recentUnavailable : undefined)
   }
 
   // --- The purchase belongs to the current buyer and wallet.

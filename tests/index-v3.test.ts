@@ -25,7 +25,6 @@ import type {
   ChainTransaction,
   IndexDb,
   IndexEnv,
-  IndexResult,
   Statement,
 } from "../worker/v3/types"
 import { testChain } from "./purchase-fixture"
@@ -370,6 +369,35 @@ describe("version 1 transactions", () => {
 
   const rpcError = (code: number) => () =>
     Response.json({ jsonrpc: "2.0", id: 1, error: { code, message: "Refused" } })
+  const extra = `${second}?fixture=value`
+
+  test.each([
+    ["standard", [endpoint, second]],
+    ["alternate", [extra, endpoint, second]],
+  ] as const)("later transfers appear once with the %s service configuration", async (_, urls) => {
+    const { chain, env, run, rows } = await start([...urls])
+    const earlier = chain.ecvrf.settle(10)
+    earlier.json.version = 2
+    const next = chain.transfer(10, stranger)
+    const logged = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      expect(await run()).toMatchObject({
+        events: 1,
+        backlog: 0,
+        historyError: expect.stringContaining("recorded as unsupported-version"),
+      })
+      expect((await api(env, `/tx/${earlier.signature}`)).event).toMatchObject({
+        kind: "unsupported-version",
+      })
+      expect((await api(env, `/tx/${next.signature}`)).event).toMatchObject({ kind: "transfer" })
+      const saved = await rows()
+      expect(await run()).toMatchObject({ events: 0, backlog: 0, historyError: null })
+      expect(await rows()).toEqual(saved)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
   for (const code of [-32015, -32602])
     test(`an RPC that answers ${code} leaves the transaction to the next one`, async () => {
       const { chain, answers, env, run } = await start([endpoint, second])
@@ -383,9 +411,10 @@ describe("version 1 transactions", () => {
     ["is offline", () => Promise.reject(new TypeError("offline")) as never],
     ["is rate-limited", () => new Response("", { status: 429 })],
     ["refuses the request", rpcError(-32602)],
+    ["answers without transaction data", () => Response.json({})],
   ] as [string, () => Response][])
     test(`a version is unread only when every RPC says so, not while one ${reply}`, async () => {
-      const { chain, answers, env, run } = await start([endpoint, second])
+      const { chain, answers, env, run } = await start([extra, endpoint, second])
       const settled = chain.ecvrf.settle(10)
       settled.json.version = 2
       answers.set(settled.signature, answer)
@@ -1210,56 +1239,8 @@ function withIndexApi(
 }
 
 describe("index updates", () => {
-  const malformedState: Record<string, (results: IndexResult[]) => unknown> = {
-    "absent batch": () => undefined,
-    "array-like batch": (results) => Object.assign({ length: results.length }, results),
-    "sparse state": (results) => {
-      Reflect.deleteProperty(results, 1)
-      return results
-    },
-    "sparse timestamp": (results) => {
-      Reflect.deleteProperty(results, results.length - 2)
-      return results
-    },
-    "missing acknowledgment": (results) => {
-      delete results[1].success
-      return results
-    },
-    "array-like rows": (results) => {
-      Object.assign(results[0], { results: { 0: { value: "999999" }, length: 1 } })
-      return results
-    },
-    "invalid old timestamp": (results) => {
-      Object.assign(results[0], { results: [{ value: "999998.5" }] })
-      return results
-    },
-    "coercible row value": (results) => {
-      Object.assign(results[0], { results: [{ value: { toString: () => "999999" } }] })
-      return results
-    },
-    "missing changes": (results) => {
-      delete results[results.length - 2].meta
-      return results
-    },
-    "invalid changes": (results) => {
-      Object.assign(results[results.length - 2], { meta: { changes: "1" } })
-      return results
-    },
-    "stale returned timestamp": (results) => {
-      Object.assign(results[results.length - 2], { results: [{ value: "999999" }] })
-      return results
-    },
-    "missing returned timestamp": (results) => {
-      delete results[results.length - 2].results
-      return results
-    },
-  }
-  test.each([
-    ...Object.keys(malformedState),
-    "history rollback",
-    "history retry",
-    "metadata failure",
-  ])("scheduled index write marker ignores %s", async (fault) => {
+  const partialFailures = ["history rollback", "history retry", "metadata failure"] as const
+  test.each(partialFailures)("current inventory stays available after %s", async (fault) => {
     const sqlite = indexed()
     const db = d1FromSqlite(sqlite)
     const chain = fakeChain()
@@ -1280,16 +1261,11 @@ describe("index updates", () => {
         return batch([...statements, db.prepare("SELECT json('synthetic history failure')")])
       }
       const results = await batch(statements)
-      if (!wroteState && statements.length >= 100) {
-        wroteState = true
-        const corrupt = malformedState[fault]
-        if (corrupt) return corrupt(results) as IndexResult[]
-      }
+      if (statements.length >= 100) wroteState = true
       return results
     }
     const info = spyOn(console, "info").mockImplementation(() => {})
     const error = spyOn(console, "error").mockImplementation(() => {})
-    const cron = "* * * * *"
     try {
       const result = await indexRun(
         { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
@@ -1300,7 +1276,6 @@ describe("index updates", () => {
             return fetchMetadata(uri)
           },
           clock: () => at,
-          scheduled: { cron, publicTestnetCrons: [cron] },
         },
       )
       expect(result).toMatchObject({ indexedSlot: chain.slot })
@@ -1341,7 +1316,7 @@ describe("index updates", () => {
         expect(result).toMatchObject({ backlog: 1, historyError: null })
         expect(await db.prepare("SELECT misses FROM v3_queue").first()).toMatchObject({ misses: 1 })
       }
-      expect(info.mock.calls).toEqual([[{ rpcConfigCompatibility: "未評価" }]])
+      expect(info).not.toHaveBeenCalled()
     } finally {
       info.mockRestore()
       error.mockRestore()
@@ -1355,15 +1330,12 @@ describe("index updates", () => {
     "older",
     "initial write",
     "no-op",
-    "missing result",
-    "failed result",
     "write exception",
     "lease skip",
     "lease loss",
     "lease loss after write",
     "lease loss at release",
-    "outside configured cron",
-  ] as const)("scheduled index write marker: %s", async (scenario) => {
+  ] as const)("index state after an update: %s", async (scenario) => {
     const sqlite = indexed()
     const db = d1FromSqlite(sqlite)
     const chain = fakeChain()
@@ -1406,21 +1378,15 @@ describe("index updates", () => {
       sqlite.exec(`CREATE TRIGGER fixture_write BEFORE UPDATE ON v3_meta WHEN OLD.key = 'indexed_at'
         BEGIN SELECT RAISE(${raise}); END`)
     }
-    if (["missing result", "failed result", "lease loss after write"].includes(scenario)) {
+    if (scenario === "lease loss after write") {
       const batch = db.batch.bind(db)
       db.batch = async (statements) => {
         const results = await batch(statements)
-        // The main index batch writes 100 assets before the timestamp update.
-        if (results.length < 100) return results
-        if (scenario === "lease loss after write") stealLease()
-        if (scenario === "missing result") results.splice(-2, 1)
-        if (scenario === "failed result")
-          results[results.length - 2] = { ...results.at(-2), success: false }
+        if (results.length >= 100) stealLease()
         return results
       }
     }
     const info = spyOn(console, "info").mockImplementation(() => {})
-    const cron = "* * * * *"
     try {
       const run = indexRun(
         { INDEX_DB: db, V3_PROGRAM_ID: config.programId },
@@ -1428,10 +1394,6 @@ describe("index updates", () => {
           rpc: chain.rpc,
           fetchMetadata,
           clock: () => at,
-          scheduled: {
-            cron,
-            publicTestnetCrons: scenario === "outside configured cron" ? [] : [cron],
-          },
         },
       )
       if (
@@ -1449,75 +1411,49 @@ describe("index updates", () => {
       expect(
         await db.prepare("SELECT value FROM v3_meta WHERE key = 'indexed_at'").first(),
       ).toMatchObject({ value: String(preserved ? before : at) })
-      const vote = [{ rpcConfigCompatibility: "未評価" }]
-      expect(info.mock.calls).toEqual(
-        scenario === "advanced"
-          ? [vote, [{ indexWriteCommitted: true }]]
-          : scenario === "outside configured cron"
-            ? []
-            : [vote],
-      )
+      expect(info).not.toHaveBeenCalled()
     } finally {
       info.mockRestore()
       sqlite.close()
     }
   })
 
-  test("only the configured public testnet cron reports compatibility and keeps the RPC attempts", async () => {
-    const sqlite = indexed()
-    const database = { INDEX_DB: d1FromSqlite(sqlite), V3_PROGRAM_ID: config.programId }
-    const cron = "* * * * *"
-    const scheduled = { cron, publicTestnetCrons: [cron] }
-    const legacy = "https://primary.example/rpc?fixture=legacy"
-    const fallback = "https://fixture.quiknode.pro"
-    const token = "fixture-token"
-    const urls = `${legacy},${fallback}/${token}`
-    const info = spyOn(console, "info").mockImplementation(() => {})
-    const request = spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(null, { status: 503 }),
-    )
-    const attempt = (env: IndexEnv, trigger?: typeof scheduled) =>
-      indexRun(env, { scheduled: trigger }).catch((error: Error) => error.message)
-    const requests = () =>
-      request.mock.calls.map(([url, init]) => [
-        url,
-        new Headers(init?.headers).get("x-token"),
-        init?.redirect,
-      ])
-    try {
-      await attempt({ ...database, V3_RPC_URLS: urls })
-      await attempt({ ...database, V3_RPC_URLS: urls }, { cron, publicTestnetCrons: [] })
-      await attempt({ ...database, V3_RPC_URLS: urls }, { ...scheduled, cron: "unconfigured" })
-      expect(info.mock.calls).toEqual([])
-
+  test(
+    "an unusable service keeps the last inventory and a later refresh can recover",
+    withIndexApi(async ({ env, post }) => {
+      const at = Date.now()
+      expect((await post(at)).status).toBe(200)
+      const before = await api(env(), "/inventory", at)
+      const unavailable = { ...env(), V3_RPC_URLS: "http://unused.example" }
+      const log = spyOn(console, "error").mockImplementation(() => {})
+      const request = spyOn(globalThis, "fetch")
       request.mockClear()
-      const baseline = await attempt({ ...database, V3_RPC_URLS: urls })
-      expect(baseline).toBe("Endpoint 1: RPC HTTP 503; Endpoint 2: RPC HTTP 503")
-      const original = requests()
-      expect(original).toEqual([
-        [legacy, null, "error"],
-        [`${fallback}/`, token, "error"],
-      ])
+      try {
+        const refresh = new Request("https://site.example/api/v3/refresh", { method: "POST" })
+        const failedAt = at + 60_000
+        expect(await handleV3(refresh, unavailable, null, failedAt)).toMatchObject({
+          status: 502,
+          body: { code: "upstream" },
+        })
+        expect(request).not.toHaveBeenCalled()
+        const after = await api(env(), "/inventory", failedAt)
+        expect(after.items).toEqual(before.items)
+        expect(after.index).toMatchObject({
+          indexedAt: before.index.indexedAt,
+          lastErrorAt: failedAt,
+        })
 
-      request.mockClear()
-      expect(await attempt({ ...database, V3_RPC_URLS: urls }, scheduled)).toBe(baseline)
-      expect(requests()).toEqual(original)
-
-      await attempt({ ...database, V3_RPC_URLS: fallback }, scheduled)
-      request.mockClear()
-      await attempt(database, scheduled)
-      expect(request.mock.calls).toEqual([])
-      expect(info.mock.calls).toEqual([
-        [{ rpcConfigCompatibility: "いいえ" }],
-        [{ rpcConfigCompatibility: "はい" }],
-        [{ rpcConfigCompatibility: "未評価" }],
-      ])
-    } finally {
-      info.mockRestore()
-      request.mockRestore()
-      sqlite.close()
-    }
-  })
+        const recoveredAt = failedAt + 60_000
+        expect((await post(recoveredAt)).status).toBe(200)
+        expect((await api(env(), "/inventory", recoveredAt)).index).toMatchObject({
+          indexedAt: recoveredAt,
+          lastError: null,
+        })
+      } finally {
+        log.mockRestore()
+      }
+    }),
+  )
 
   test(
     "adjacent requests share a snapshot and the next update runs when due",

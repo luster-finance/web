@@ -59,8 +59,6 @@ Gacha と Market は、画面に入るカードと、その下150pxまでのカ�
 
 V3のインデックスは`INDEX_DB`(D1)に保存する。`worker/entry.ts`が毎分のcronと`/api/v3/*`を受け、ページと見積もりのAPIはvinextに渡す。`V3_RPC_URLS`はWorker側に設定し、ローカルではWranglerのD1を使う。WorkerのRPCリクエストは`redirect: "error"`を指定する。互換日`2026-12-01`では、`worker/entry.ts`を使う各Wrangler設定で`fetch_redirect_error`を有効にする。
 
-RPC設定の互換性は[共通のHTTPS検査](../worker/v3/rpc-config.ts)で判定する。見積もりと索引のRPCクライアントと同じ候補の切り出しを使い、候補が1件以上あり、全候補が適合したときだけ「はい」を返す。設定が空または不適合なら「いいえ」、入力が未設定なら「未評価」とする。
-
 テーブルは [migrations](../migrations) の SQL で作る。Worker は要求の処理中にスキーマを確認しないので、配信の前に適用を済ませる。準備は `bun run db:prepare`（`scripts/prepare-index.ts`）で、マイグレーションの適用、LUS-111 より前の DB に足りない2列の追加、Worker が使う全テーブルと列の確認を順に行う。どの手順も繰り返し実行でき、既存の行は変えない。`bun run dev` と `bun run start` は起動前に同じ準備をローカルの D1 に行い（`scripts/local-index.ts`）、失敗すると起動しない。
 
 - 配信: バージョンをアップロードする前に `bun run db:prepare --remote` を成功させる（[段階配信](DEPLOYMENT.md)の最初の手順）。準備が失敗したら配信に進まない。公開中の Worker はそのまま動く。

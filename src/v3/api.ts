@@ -168,10 +168,13 @@ export const events = (query: { page?: number; limit?: number } = {}) => {
   const path = eventsPath(query)
   return eventReads.read(path, () => get(path))
 }
+export function invalidateEvents() {
+  eventReads.clear()
+}
 export function invalidateIndex() {
   poolReads.clear()
   detailReads.clear()
-  eventReads.clear()
+  invalidateEvents()
   invalidateOwnedInventory()
 }
 export function invalidateOwnedInventory() {

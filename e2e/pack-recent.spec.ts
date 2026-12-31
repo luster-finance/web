@@ -5,6 +5,7 @@ import { clusters } from "../src/clusters"
 import type { Events } from "../src/v3/types"
 import { price, serve } from "./draw-chain"
 import { installPausedClock } from "./paused-clock"
+import { markDocument } from "./same-document"
 import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
@@ -59,8 +60,9 @@ async function connect(page: Page) {
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
 }
 
-async function waitOnPage(page: Page) {
+async function waitOnPage(page: Page, paused = false) {
   await pack(page).getByRole("button", { name: "Skip" }).click()
+  if (paused) await page.clock.runFor(50)
   await expect(pack(page)).toHaveAttribute("data-phase", "wait")
   await page.clock.fastForward(10_100)
   await pack(page).getByRole("button", { name: "Close", exact: true }).click()
@@ -76,8 +78,12 @@ for (const timing of ["index first", "result first", "refund"] as const) {
     const original = pull("existing-draw", chain.slot() - 5, 100)
     let rows = [original]
     await index(page, () => rows)
-    await page.clock.install()
+    const paused = timing !== "result first"
+    if (paused) await installPausedClock(page)
+    else await page.clock.install()
+    const firstPool = poolResponse(page)
     await connect(page)
+    expect(await (await firstPool).finished()).toBeNull()
     await expect(row(page, original.signature)).toHaveCount(1)
     await action(page).getByRole("button").click()
     await expect.poll(() => chain.calls.sent).toBe(1)
@@ -87,7 +93,9 @@ for (const timing of ["index first", "result first", "refund"] as const) {
       (key) => JSON.parse(localStorage.getItem(key)!).open.signature as string,
       key,
     )
-    await waitOnPage(page)
+    const secondPool = paused ? poolResponse(page) : undefined
+    await waitOnPage(page, paused)
+    if (secondPool) expect(await (await secondPool).finished()).toBeNull()
     const earlier = pull("older-indexed-late", purchaseSlot - 1, 99)
     const sameSlot = pull("same-slot", purchaseSlot, 98)
     const later = pull("other-newer-draw", purchaseSlot + 1, 97)
@@ -101,7 +109,7 @@ for (const timing of ["index first", "result first", "refund"] as const) {
       (response) => new URL(response.url()).pathname === "/api/v3/events" && response.ok(),
     )
     await page.clock.fastForward(10_100)
-    await returned
+    expect(await (await returned).finished()).toBeNull()
     await expect(row(page, earlier.signature)).toHaveCount(1)
     if (timing !== "result first") {
       console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
@@ -114,7 +122,15 @@ for (const timing of ["index first", "result first", "refund"] as const) {
         await chain.refund()
         await chain.claim()
       }
-      await page.clock.fastForward(16_000)
+      const ticketRead = page.waitForResponse(
+        (response) =>
+          response.url().startsWith(clusters.devnet.rpc) &&
+          response.request().method() === "POST" &&
+          response.request().postDataJSON()?.method === "getMultipleAccounts",
+      )
+      // Let the deliberately silent read expire and the next scheduled read reach the fixture.
+      await page.clock.runFor(19_000)
+      expect(await (await ticketRead).finished()).toBeNull()
     }
     await expect(row(page, later.signature)).toHaveCount(1)
     await expect(row(page, sameSlot.signature)).toHaveCount(1)
@@ -664,6 +680,30 @@ async function seekTickerTo(target: Locator) {
 async function restoreRecentAccount(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("draw-account-test-changed")))
   await expect(accountTrigger(page)).toBeVisible()
+}
+
+async function chooseRecentAccount(
+  page: Page,
+  account: { id: string; address: string | null } | null,
+) {
+  await page.evaluate((account) => {
+    if (account) localStorage.setItem("privy:draw-account-fixture", JSON.stringify(account))
+    else localStorage.removeItem("privy:draw-account-fixture")
+    window.dispatchEvent(new Event("draw-account-test-changed"))
+  }, account)
+  await expect(page.locator('#menu-account [aria-describedby="account-balance"]')).toHaveCount(
+    account?.address ? 1 : 0,
+  )
+}
+
+async function notifyRecentSession(page: Page) {
+  await page.evaluate(() => {
+    for (let i = 0; i < 3; i++) {
+      window.dispatchEvent(new Event("draw-account-test-changed"))
+      window.dispatchEvent(new StorageEvent("storage"))
+    }
+  })
+  await page.clock.runFor(50)
 }
 
 async function opensFocusedPull(page: Page, selected: ReturnType<Page["locator"]>, name: string) {
@@ -1371,8 +1411,10 @@ for (const width of [1440, 390]) {
         ? route.fulfill({ json: { items: publicPulls, pages: 1 } })
         : route.fulfill({ status: 503, json: {} })
     })
-    await page.clock.install()
+    await installPausedClock(page)
+    const firstPool = poolResponse(page)
     await page.goto("/?lang=en")
+    expect(await (await firstPool).finished()).toBeNull()
     const view = page.locator(".ticker")
     await expect(row(page, publicPulls[0].signature)).toHaveCount(1)
     const outside =
@@ -1386,7 +1428,7 @@ for (const width of [1440, 390]) {
     const before = await view.evaluate((view) => ((view.scrollLeft = 120), view.scrollLeft))
     expect(before).toBe(120)
     await page.setViewportSize({ width: width === 390 ? 310 : 1200, height })
-    await recentFrames(page)
+    await page.clock.runFor(50)
     const after = await view.evaluate((view) => view.scrollLeft)
     console.info("outside focus resize", { width, before, after })
     expect.soft(after).toBe(before)
@@ -1397,10 +1439,15 @@ for (const width of [1440, 390]) {
     const watch = await watchPull(selected)
     expect((await watch.position()).fullyVisible).toBe(true)
     await page.setViewportSize({ width: width === 390 ? 310 : 1200, height })
-    await expect.poll(async () => (await watch.position()).fullyVisible).toBe(true)
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(50)
+        return (await watch.position()).fullyVisible
+      })
+      .toBe(true)
     await expect(selected).toBeFocused()
     await refreshPulls(page)
-    await recentFrames(page)
+    await page.clock.runFor(50)
     await expect(recentCards(page)).toHaveCount(8)
     await expect(selected).toBeFocused()
     console.info("history page reads", { width, scenario: "failed refresh", pages: reads })
@@ -1431,6 +1478,20 @@ function recordRecentOperations(
 }
 
 const recentCards = (page: Page) => page.locator("#m-recent > li[data-signature]")
+const recentSignatures = (page: Page) =>
+  recentCards(page).evaluateAll((cards) => cards.map((card) => card.getAttribute("data-signature")))
+const poolResponse = (page: Page) => page.waitForResponse("**/api/v3/inventory?**")
+const historyResponse = (page: Page, number: number) =>
+  page.waitForResponse(`**/api/v3/events?page=${number}&**`)
+
+const unopenedRecent = {
+  requestId: "0".repeat(32),
+  signature: "4".repeat(88),
+  ticket: "6".repeat(44),
+  paid: price,
+  lastValidBlockHeight: 2000,
+  confirmed: true as const,
+}
 
 async function expectNoPrivatePaint(page: Page, signature: string) {
   return page.evaluateHandle((signature) => {
@@ -1496,6 +1557,301 @@ async function monitorRecentOperations(page: Page) {
 }
 
 for (const width of [1440, 390]) {
+  for (const exit of ["switch", "sign out", "failed continuation"] as const) {
+    test(`wallet restoration fills recent pulls after ${exit} at ${width}px`, async ({ page }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const operations = await monitorRecentOperations(page)
+      const mine = pull("5".repeat(88), 210, 20)
+      const request = admitted(unopenedRecent.signature, 200)
+      const stale = pull("discarded-session-draw", 190, 23)
+      const initial = Promise.withResolvers<void>()
+      const oldRead = Promise.withResolvers<void>()
+      const pages: number[] = []
+      const expected =
+        exit === "switch" ? publicPulls : publicPulls.slice(0, exit === "sign out" ? 3 : 1)
+      let pools = 0
+      await recentAccount(page, fixtureWallet)
+      await savePurchases(page, fixtureWallet, [], [], unopenedRecent)
+      await index(
+        page,
+        () => [],
+        () => ++pools < 3,
+      )
+      await page.route("**/api/v3/events?**", async (route) => {
+        const number = Number(new URL(route.request().url()).searchParams.get("page"))
+        pages.push(number)
+        const reads = pages.length
+        if (reads === 1) {
+          await initial.promise
+          return route.fulfill({ json: { items: [mine, request, ...publicPulls], pages: 1 } })
+        }
+        if (reads === 3) {
+          await oldRead.promise
+          return route.fulfill({ json: { items: [mine, stale, ...publicPulls], pages: 1 } })
+        }
+        if (number === 1)
+          return route.fulfill({ json: { items: [request, publicPulls[0]], pages: 2 } })
+        if (exit === "failed continuation") return route.fulfill({ status: 503, json: {} })
+        // The boundary row can appear on both pages if the index changes between GETs.
+        return route.fulfill({ json: { items: expected, pages: 2 } })
+      })
+      await installPausedClock(page)
+      const firstPool = poolResponse(page)
+      const firstHistory = historyResponse(page, 1)
+      await page.goto("/?lang=en")
+      await expect(page.locator('#menu-account [aria-describedby="account-balance"]')).toHaveCount(
+        1,
+      )
+      const privatePaints = await expectNoPrivatePaint(page, mine.signature)
+      const stalePaints = await expectNoPrivatePaint(page, stale.signature)
+      initial.resolve()
+      expect(await (await firstHistory).finished()).toBeNull()
+      expect(await (await firstPool).finished()).toBeNull()
+      await expect(recentCards(page)).toHaveCount(8)
+      const secondPool = poolResponse(page)
+      await refreshPulls(page)
+      expect(await (await secondPool).finished()).toBeNull()
+      await page.clock.runFor(50)
+      expect(await recentSignatures(page)).toEqual(publicPulls.map(({ signature }) => signature))
+
+      const thirdPool = poolResponse(page)
+      const lateHistory = historyResponse(page, 1)
+      await page.clock.fastForward(10_600)
+      await expect.poll(() => pages).toEqual([1, 1, 1])
+      expect(await (await thirdPool).finished()).toBeNull()
+      const continued = historyResponse(page, 2).catch(() => undefined)
+      await chooseRecentAccount(
+        page,
+        exit === "sign out"
+          ? null
+          : { id: "replacement", address: "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4" },
+      )
+      oldRead.resolve()
+      expect(await (await lateHistory).finished()).toBeNull()
+      await expect.soft.poll(() => pages, { timeout: 1800 }).toEqual([1, 1, 1, 2])
+      if (pages.includes(2)) expect(await (await continued)?.finished()).toBeNull()
+      await notifyRecentSession(page)
+      await expect.soft
+        .poll(() => recentSignatures(page), { timeout: 1200 })
+        .toEqual(expected.map(({ signature }) => signature))
+      expect(pages).toEqual([1, 1, 1, 2])
+      expect(pools).toBe(3)
+      expect(await privatePaints.jsonValue()).toEqual({ paints: 0 })
+      expect(await stalePaints.jsonValue()).toEqual({ paints: 0 })
+      await operations()
+    })
+  }
+
+  test(`new public pulls preserve the ticker and reuse the fresh pool on Market at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    const operations = await monitorRecentOperations(page)
+    const first = Promise.withResolvers<void>()
+    const held = Promise.withResolvers<void>()
+    const pages: number[] = []
+    let pools = 0
+    await page.route("**/api/v3/inventory?**", (route) => {
+      const count = ++pools === 1 ? 61 : pools === 2 ? 60 : 59
+      return route.fulfill({
+        json: {
+          index: {
+            running: pools === 1,
+            indexedAt: 1_797_000_000,
+            pool: {
+              seeded: 100,
+              pending: 0,
+              availableSerials: Array.from({ length: count }, (_, i) => i + 1),
+            },
+          },
+        },
+      })
+    })
+    await page.route("**/api/v3/events?**", async (route) => {
+      const number = Number(new URL(route.request().url()).searchParams.get("page"))
+      const read = pages.push(number)
+      if (read === 1) await first.promise
+      if (number === 2) await held.promise
+      return route.fulfill({
+        json: { pages: 2, items: read === 3 ? publicPulls : [publicPulls[0]] },
+      })
+    })
+    await installPausedClock(page)
+    const firstPool = poolResponse(page)
+    const firstHistory = historyResponse(page, 1)
+    await page.goto("/?lang=en")
+    expect(await (await firstPool).finished()).toBeNull()
+    await expect(page.locator("#m-left")).toHaveText("61/100")
+    await page.clock.fastForward(6_000)
+    first.resolve()
+    expect(await (await firstHistory).finished()).toBeNull()
+    await expect.poll(() => pages).toEqual([1, 2])
+    const secondPool = poolResponse(page)
+    await page.clock.fastForward(4_600)
+    expect(await (await secondPool).finished()).toBeNull()
+    await expect(page.locator("#m-left")).toHaveText("60/100")
+    const history = historyResponse(page, 1)
+    held.resolve()
+    expect(await (await history).finished()).toBeNull()
+    await expect(recentCards(page)).toHaveCount(8)
+    expect(pages).toEqual([1, 2, 1])
+    const before = pools
+    const sameDocument = await markDocument(page)
+    await page.locator('#main-navigation a[data-locale-path="/market"]').click()
+    await expect
+      .poll(async () => {
+        await page.clock.runFor(50)
+        return page.locator("#market-left").textContent()
+      })
+      .toMatch(/^(60|59) of 100 coins left$/)
+    expect(await sameDocument()).toBe(true)
+    await page.clock.runFor(50)
+    console.info("Market pool reads", { width, before, after: pools })
+    expect.soft(pools).toBe(2)
+    await expect(page.locator("#market-left")).toHaveText("60 of 100 coins left", { timeout: 1200 })
+    await operations()
+  })
+
+  for (const scenario of [
+    "restarts an interrupted refresh",
+    "recovers from a 503 on the final refresh",
+    "avoids a duplicate after a 503",
+  ]) {
+    test(`wallet restoration ${scenario} at ${width}px`, async ({ page }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      const fails = !scenario.startsWith("restarts")
+      const nextRefresh = scenario === "avoids a duplicate after a 503"
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      const operations = await monitorRecentOperations(page)
+      const mine = pull("5".repeat(88), 210, 20)
+      const request = admitted(unopenedRecent.signature, 200)
+      const initialRows = [
+        mine,
+        ...Array.from({ length: fails && width === 390 ? 49 : 7 }, (_, i) =>
+          pull(`pending-other-${i}`, fails ? 259 - i : 209 - i, 21 + i),
+        ),
+      ]
+      const stale = pull("discarded-refresh-draw", 199, 29)
+      const held = Promise.withResolvers<void>()
+      const late = Promise.withResolvers<void>()
+      const pages: number[] = []
+      let pools = 0
+      await recentAccount(page, fixtureWallet, true)
+      await savePurchases(page, fixtureWallet, [], [], unopenedRecent)
+      await index(
+        page,
+        () => [],
+        () => ++pools <= (nextRefresh ? 2 : 1),
+      )
+      await page.route("**/api/v3/events?**", async (route) => {
+        const number = Number(new URL(route.request().url()).searchParams.get("page"))
+        const read = pages.push(number)
+        if (read === 1) return route.fulfill({ json: { items: initialRows, pages: 2 } })
+        if (read === 2) {
+          await held.promise
+          return route.fulfill({
+            json: { items: fails ? initialRows : [request, publicPulls[0]], pages: 2 },
+          })
+        }
+        if (!fails && read === 3) {
+          await late.promise
+          return route.fulfill({
+            headers: { "x-fixture-history": "interrupted" },
+            json: { items: [request, stale, ...publicPulls], pages: 1 },
+          })
+        }
+        if (fails && read === 3 && number === 2) return route.fulfill({ status: 503, json: {} })
+        return route.fulfill({
+          headers: { "x-fixture-history": "fresh" },
+          json: {
+            items: fails && number === 1 ? initialRows : [request, ...publicPulls],
+            pages: 2,
+          },
+        })
+      })
+      await installPausedClock(page)
+      const firstPool = poolResponse(page)
+      const firstHistory = historyResponse(page, 1)
+      await page.goto("/?lang=en")
+      expect(await (await firstPool).finished()).toBeNull()
+      expect(await (await firstHistory).finished()).toBeNull()
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+      const privatePaints = await expectNoPrivatePaint(page, mine.signature)
+      const stalePaints = await expectNoPrivatePaint(page, stale.signature)
+      const nextPool = poolResponse(page)
+      const response = historyResponse(page, fails ? 1 : 2)
+      if (fails) {
+        await page.clock.fastForward(10_600)
+        await expect.poll(() => pages).toEqual([1, 1])
+        await restoreRecentAccount(page)
+      } else {
+        await page.clock.fastForward(6_000)
+        await restoreRecentAccount(page)
+        await expect.poll(() => pages).toEqual([1, 2])
+        await page.clock.fastForward(4_600)
+      }
+      expect(await (await nextPool).finished()).toBeNull()
+      const nextHistory = fails
+        ? historyResponse(page, 2)
+        : page.waitForResponse(
+            (response) => response.headers()["x-fixture-history"] === "interrupted",
+          )
+      const resumed = fails
+        ? page
+            .waitForResponse((response) => response.headers()["x-fixture-history"] === "fresh")
+            .catch(() => undefined)
+        : undefined
+      held.resolve()
+      expect(await (await response).finished()).toBeNull()
+      if (fails) {
+        const failed = await nextHistory
+        expect(failed.status()).toBe(503)
+        expect(await failed.finished()).toBeNull()
+        await notifyRecentSession(page)
+        console.info("first 503 and restoration", { width, scenario, pages, pools })
+        await expect
+          .poll(() => recentSignatures(page), { timeout: 1800 })
+          .toEqual(publicPulls.map(({ signature }) => signature))
+        expect(await (await resumed)?.finished()).toBeNull()
+        expect(pages).toEqual([1, 1, 2, 2])
+        if (nextRefresh) {
+          const lastPool = poolResponse(page)
+          const firstPage = historyResponse(page, 1)
+          await page.clock.fastForward(10_600)
+          expect(await (await lastPool).finished()).toBeNull()
+          expect(await (await firstPage).finished()).toBeNull()
+        }
+      } else {
+        await expect.poll(() => pages).toEqual([1, 2, 1])
+        const retried = page
+          .waitForResponse((response) => response.headers()["x-fixture-history"] === "fresh")
+          .catch(() => undefined)
+        await chooseRecentAccount(page, { id: "reader", address: null })
+        await chooseRecentAccount(page, { id: "reader", address: fixtureWallet })
+        await expect.soft.poll(() => pages, { timeout: 1800 }).toEqual([1, 2, 1, 1])
+        if (pages.length === 4) expect(await (await retried)?.finished()).toBeNull()
+        late.resolve()
+        expect(await (await nextHistory).finished()).toBeNull()
+      }
+      await notifyRecentSession(page)
+      await expect.soft
+        .poll(() => recentSignatures(page), { timeout: 1200 })
+        .toEqual(publicPulls.map(({ signature }) => signature))
+      await page.clock.fastForward(65_000)
+      await notifyRecentSession(page)
+      console.info("history page reads", { width, scenario, pages, pools })
+      expect(pages).toEqual(fails ? (nextRefresh ? [1, 1, 2, 2, 1] : [1, 1, 2, 2]) : [1, 2, 1, 1])
+      expect(pools).toBe(nextRefresh ? 3 : 2)
+      expect(await privatePaints.jsonValue()).toEqual({ paints: 0 })
+      expect(await stalePaints.jsonValue()).toEqual({ paints: 0 })
+      await operations()
+    })
+  }
+
   test(`new public pulls preserve the ticker after a refresh during paging at ${width}px`, async ({
     page,
   }) => {

@@ -134,6 +134,20 @@ export const PURCHASE_READ_MS = 15_000
  */
 export const SLOW_PURCHASE_READ_MS = 45_000
 
+// A replacement watch on this page shares the load from reads its predecessor stopped waiting for.
+let timedOutPurchaseReads = 0
+
+const noPurchaseFailures = { count: 0, resultUnavailable: false }
+
+function countPurchaseRead(
+  previous: typeof noPurchaseFailures,
+  unread: boolean | undefined,
+  resultUnavailable: boolean,
+) {
+  const count = previous.resultUnavailable === resultUnavailable ? previous.count : 0
+  return { count: unread ? count + 1 : 0, resultUnavailable }
+}
+
 /**
  * Runs one purchase at a time. The wallet opens only from `draw`, after a read that says the buyer can draw and what
  * it costs. Every other path only reads.
@@ -171,8 +185,9 @@ export function purchaseFlow<Result>({
   // A press makes the answers of reads that began before it stale.
   let turn = 0
   let failures = { pool: 0, intake: 0, cost: 0 }
-  let purchaseFailures = 0
-  let lastResultUnavailable = false
+  let purchaseFailures = noPurchaseFailures
+  // A shorter pause after an old drawing must not cut short the next refund read.
+  let refundReadFailures = noPurchaseFailures
   // `buy` reports how the purchase started; until it does, reading the same purchase could contradict it.
   let buying = false
   let firstWatch = true
@@ -426,8 +441,7 @@ export function purchaseFlow<Result>({
         held: canDraw(next),
       })
     }
-    purchaseFailures = 0
-    lastResultUnavailable = false
+    purchaseFailures = refundReadFailures = noPurchaseFailures
     set({ own: { stage: "sent", paid: price, signature, ticket, unread: outcome === "unknown" } })
     wake()
   }
@@ -477,19 +491,31 @@ export function purchaseFlow<Result>({
   async function watchPurchase(own: OwnPurchase) {
     const returning = own.stage === "refunding"
     let read: PurchaseRead<Result>
+    let pending = false
+    let timedOut = false
     try {
+      const reading = services.readPurchase()
+      pending = true
+      const finished = () => {
+        pending = false
+        if (timedOut) timedOutPurchaseReads--
+      }
+      void reading.then(finished, finished)
       read = await within(
-        own.unread || (returning && purchaseFailures > 1)
+        own.unread || (returning && refundReadFailures.count > 1)
           ? SLOW_PURCHASE_READ_MS
           : PURCHASE_READ_MS,
-        services.readPurchase(),
+        reading,
       )
     } catch {
-      if (lastResultUnavailable) purchaseFailures = 0
-      lastResultUnavailable = false
-      purchaseFailures++
+      if (pending) {
+        timedOut = true
+        timedOutPurchaseReads++
+      }
+      purchaseFailures = countPurchaseRead(purchaseFailures, true, false)
+      refundReadFailures = countPurchaseRead(refundReadFailures, true, false)
       if (returning) return set({ checking: false })
-      const unread = own.unread || purchaseFailures > 1
+      const unread = own.unread || purchaseFailures.count > 1
       return set({ own: { ...own, unread }, checking: false })
     }
     if (signal.aborted) return
@@ -497,20 +523,21 @@ export function purchaseFlow<Result>({
       const { stage, paid = own.paid, signature = own.signature, unread } = read
       // A finalized pending ticket can only be drawing before its deadline. If we
       // have already seen it expire, that snapshot cannot take the purchase back.
-      if (returning && stage === "drawing") return set({ checking: false })
+      if (returning && stage === "drawing") {
+        if (!unread) purchaseFailures = noPurchaseFailures
+        return set({ checking: false })
+      }
       const resultUnavailable = stage === "resultUnavailable"
-      if (resultUnavailable !== lastResultUnavailable) purchaseFailures = 0
-      lastResultUnavailable = resultUnavailable
-      purchaseFailures = unread ? purchaseFailures + 1 : 0
+      purchaseFailures = countPurchaseRead(purchaseFailures, unread, resultUnavailable)
+      refundReadFailures = countPurchaseRead(refundReadFailures, unread, resultUnavailable)
       if (returning && stage !== "refunding") return set({ checking: false })
-      if (resultUnavailable && purchaseFailures === 1) return set({ checking: false })
+      if (resultUnavailable && purchaseFailures.count === 1) return set({ checking: false })
       if (stage === "sent" && !unread && ["drawing", "resultUnavailable"].includes(own.stage))
         return set({ own: { ...own, unread: own.stage === "resultUnavailable" }, checking: false })
       return set({ own: { stage, paid, signature, ticket: own.ticket, unread }, checking: false })
     }
     if (returning && !("delivered" in read || "refunded" in read)) return set({ checking: false })
-    purchaseFailures = 0
-    lastResultUnavailable = false
+    purchaseFailures = refundReadFailures = noPurchaseFailures
     turn++
     if ("refused" in read) return refused("chain", read.close)
     // It never reached the contract, so it neither counts as a refusal nor ends a run of them.
@@ -564,7 +591,12 @@ export function purchaseFlow<Result>({
         }
         await watchConditions()
       }
-      const failed = own ? purchaseFailures : Math.max(...Object.values(failures))
+      // Keep the original backoff while this page has several timed-out reads still running.
+      const purchaseBackoff =
+        own?.stage === "refunding" && timedOutPurchaseReads >= 2
+          ? refundReadFailures
+          : purchaseFailures
+      const failed = own ? purchaseBackoff.count : Math.max(...Object.values(failures))
       const pace = (own ? PURCHASE_MS : POOL_MS) * 2 ** Math.max(0, failed - 1)
       await Promise.race([sleep(Math.min(pace, SLOWEST_MS)), woken])
     }

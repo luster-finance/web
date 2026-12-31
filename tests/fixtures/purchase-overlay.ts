@@ -303,6 +303,7 @@ await mock.module("../../src/edition/pack-opening/audio-context", () => ({
 await mock.module("../../src/v3/api", () => ({
   events: async () => ({ items: [], pages: 1 }),
   indexPoll: () => () => {},
+  invalidateIndex() {},
   inventory: () => new Promise(() => {}),
   latestPool: () => null,
   latestPulls: () => null,

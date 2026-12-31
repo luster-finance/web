@@ -26,7 +26,7 @@ const admitted = (signature: string, slot: number): Row => ({
   kind: "request",
 })
 
-async function index(page: Page, rows: () => Row[]) {
+async function index(page: Page, rows: () => Row[], running = true) {
   await page.route("**/api/v3/events?**", (route) =>
     route.fulfill({ json: { items: rows(), pages: 1 } }),
   )
@@ -34,7 +34,7 @@ async function index(page: Page, rows: () => Row[]) {
     route.fulfill({
       json: {
         index: {
-          running: true,
+          running,
           pool: {
             seeded: 100,
             pending: 0,
@@ -124,8 +124,7 @@ for (const timing of ["index first", "result first", "refund"] as const) {
     } else {
       await expect(page.locator(".operation-toast")).toContainText("SOL returned")
     }
-    console.info("mock operations", { signatures: signed.length, purchases: chain.calls.sent })
-    expect([signed.length, chain.calls.sent]).toEqual([1, 1])
+    recordRecentOperations(control, signed, chain.calls.sent, 1)
   })
 }
 
@@ -1285,3 +1284,286 @@ test("wallet restoration keeps eligible pulls in view after repeated removals an
   expect(await pauseAt(requestSigns[3])).toEqual([])
   expect([signed.length, chain.calls.sent]).toEqual([0, 0])
 })
+
+for (const width of [1440, 390]) {
+  test(`new public pulls preserve the ticker detail opener across motion changes at ${width}px`, async ({
+    page,
+  }) => {
+    const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+    let rows = publicPulls
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await index(page, () => rows)
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    const selected = await tabToPull(page, 7)
+    const name = await selected.locator("b").innerText()
+    const watch = await watchPull(selected)
+    await opensFocusedPull(page, selected, name)
+
+    const view = page.locator(".ticker")
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    await expect(view).toHaveAttribute("data-mode", "run")
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await expect(view).toHaveAttribute("data-mode", "still")
+    rows = [pull("while-motion-changed", 110, 25), ...rows]
+    await refreshPulls(page)
+    await expect(row(page, "while-motion-changed")).toHaveCount(1)
+    await page.keyboard.press("Escape")
+    await expect(page.locator("dialog[open]")).toHaveCount(0)
+    expect.soft(await watch.removal.jsonValue()).toEqual({ removed: false })
+    await opensFocusedPull(page, selected, name)
+    expect(await watch.button.evaluate((button) => button.isConnected)).toBe(true)
+    recordRecentOperations(control, signed, chain.calls.sent)
+  })
+
+  test(`new public pulls preserve the ticker scroll during outside focus at ${width}px`, async ({
+    page,
+  }) => {
+    const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+    const height = width === 390 ? 844 : 900
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await index(page, () => publicPulls)
+    const reads: number[] = []
+    await page.route("**/api/v3/events?**", (route) => {
+      reads.push(Number(new URL(route.request().url()).searchParams.get("page")))
+      return reads.length === 1
+        ? route.fulfill({ json: { items: publicPulls, pages: 1 } })
+        : route.fulfill({ status: 503, json: {} })
+    })
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    const view = page.locator(".ticker")
+    await expect(row(page, publicPulls[0].signature)).toHaveCount(1)
+    const outside =
+      width === 390
+        ? page.locator("#main-navigation a").first()
+        : page.locator(".header-controls button").first()
+    await outside.focus()
+    await expect(outside).toBeFocused()
+    expect(await outside.evaluate((link) => link.matches(":focus-visible"))).toBe(true)
+    await view.scrollIntoViewIfNeeded()
+    const before = await view.evaluate((view) => ((view.scrollLeft = 120), view.scrollLeft))
+    expect(before).toBe(120)
+    await page.setViewportSize({ width: width === 390 ? 310 : 1200, height })
+    await recentFrames(page)
+    const after = await view.evaluate((view) => view.scrollLeft)
+    console.info("outside focus resize", { width, before, after })
+    expect.soft(after).toBe(before)
+    await expect(outside).toBeFocused()
+
+    await page.setViewportSize({ width, height })
+    const selected = await tabToPull(page, 7)
+    const watch = await watchPull(selected)
+    expect((await watch.position()).fullyVisible).toBe(true)
+    await page.setViewportSize({ width: width === 390 ? 310 : 1200, height })
+    await expect.poll(async () => (await watch.position()).fullyVisible).toBe(true)
+    await expect(selected).toBeFocused()
+    await refreshPulls(page)
+    await recentFrames(page)
+    await expect(recentCards(page)).toHaveCount(8)
+    await expect(selected).toBeFocused()
+    console.info("history page reads", { width, scenario: "failed refresh", pages: reads })
+    expect(reads).toEqual([1, 1])
+    recordRecentOperations(control, signed, chain.calls.sent)
+  })
+}
+
+function recordRecentOperations(
+  control: { asked: Record<string, number> },
+  signed: unknown[],
+  purchases: number,
+  expected = 0,
+) {
+  const operations = {
+    quotes: control.asked.quote ?? 0,
+    signatures: signed.length,
+    sends: control.asked.sendTransaction ?? 0,
+    purchases,
+  }
+  console.info("mock operations", operations)
+  expect(operations).toEqual({
+    quotes: expected,
+    signatures: expected,
+    sends: expected,
+    purchases: expected,
+  })
+}
+
+const recentCards = (page: Page) => page.locator("#m-recent > li[data-signature]")
+
+async function expectNoPrivatePaint(page: Page, signature: string) {
+  return page.evaluateHandle((signature) => {
+    const state = { paints: 0 }
+    const selector = `#m-recent [data-signature="${CSS.escape(signature)}"]`
+    state.paints += document.querySelectorAll(selector).length
+    const track = document.querySelector("#m-recent")!
+    const privateCard = `[data-signature="${CSS.escape(signature)}"]`
+    new MutationObserver((records) => {
+      state.paints += records
+        .flatMap(({ addedNodes }) => Array.from(addedNodes))
+        .filter(
+          (node) =>
+            node instanceof Element &&
+            (node.matches(privateCard) || node.querySelector(privateCard)),
+        ).length
+    }).observe(track, { childList: true, subtree: true })
+    return state
+  }, signature)
+}
+
+async function recentFrames(page: Page) {
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+}
+
+for (const width of [1440, 390]) {
+  for (const delayed of [false, true]) {
+    const scenario = delayed
+      ? "continues paging after the session resolves"
+      : "counts only eligible pulls"
+    test(`wallet restoration ${scenario} at ${width}px`, async ({ page }) => {
+      test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+      const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+      const open = await chain.startLegacy(price)
+      const won = await chain.settle()
+      const mine = pull(won.signature, 210, won.position)
+      const request = admitted(open.signature, 200)
+      const later = publicPulls.map((draw, i) => ({ ...draw, slot: 209 - i }))
+      const earlier = publicPulls.map((_, i) => pull(`prior-${i}`, 199 - i, i + 80))
+      const start = Promise.withResolvers<void>()
+      const pages: number[] = []
+      const address = chain.wallet.publicKey.toBase58()
+      control.silent.add("getMultipleAccounts")
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+      await page.emulateMedia({ reducedMotion: "reduce" })
+      await index(page, () => [], false)
+      await page.route("**/api/v3/events?**", async (route) => {
+        const number = Number(new URL(route.request().url()).searchParams.get("page"))
+        pages.push(number)
+        await start.promise
+        let items: Row[] = []
+        if (number === 1) items = [mine, ...later, ...(delayed ? [] : [request, earlier[0]])]
+        if (number === 2) items = delayed ? [request, ...earlier] : earlier.slice(1, 4)
+        if (number === 3) items = earlier.slice(4)
+        await route.fulfill({ json: { items, pages: 5 } })
+      })
+      await recentAccount(page, address, delayed)
+      await savePurchases(page, address, [], [], open)
+      await page.clock.install()
+      const first = page.waitForResponse("**/api/v3/events?**")
+      await page.goto("/?lang=en")
+      await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+      if (!delayed) await expect(accountTrigger(page)).toBeVisible()
+      const privatePaints = await expectNoPrivatePaint(page, mine.signature)
+      start.resolve()
+      await (await first).finished()
+      if (delayed) {
+        await page.clock.fastForward(12_100)
+        await expect(page.locator("#m-recent .pull-note")).toHaveText("Recent pulls unavailable.")
+        expect(pages).toEqual([1])
+        await restoreRecentAccount(page)
+      }
+      await expect.soft(recentCards(page)).toHaveCount(8, { timeout: 1400 })
+      await page.evaluate(() => {
+        for (let i = 0; i < 3; i++) {
+          window.dispatchEvent(new Event("draw-account-test-changed"))
+          window.dispatchEvent(new StorageEvent("storage"))
+        }
+      })
+      await recentFrames(page)
+      console.info("history page reads", { width, scenario, pages })
+      expect.soft(pages).toEqual(delayed ? [1, 2] : [1, 2, 3])
+      expect.soft(await privatePaints.jsonValue()).toEqual({ paints: 0 })
+      expect
+        .soft(
+          await recentCards(page).evaluateAll((cards) =>
+            cards.map((card) => card.getAttribute("data-signature")),
+          ),
+        )
+        .toEqual(earlier.map(({ signature }) => signature))
+      recordRecentOperations(control, signed, chain.calls.sent)
+    })
+  }
+
+  test(`wallet restoration keeps placeholders and rejects an old account response at ${width}px`, async ({
+    page,
+  }) => {
+    test.skip(!process.env.DRAW_ACCOUNT_E2E, "Requires the isolated draw-account fixture")
+    const { chain, control, signed } = await serve(page, undefined, { injectSigner: false })
+    const open = await chain.startLegacy(price)
+    const won = await chain.settle()
+    const buyer = chain.wallet.publicKey.toBase58()
+    const previous = "BkX7XsGjo89w4eD96Vc3d3RCJDKB3NLxkWdYA5soHea4"
+    const mine = pull(won.signature, 110, won.position)
+    const stale = pull("late-from-old-account", 105, 23)
+    const request = admitted(open.signature, 109)
+    const initial = Promise.withResolvers<void>()
+    const late = Promise.withResolvers<void>()
+    const pages: number[] = []
+    control.silent.add("getMultipleAccounts")
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await recentAccount(page, previous, true)
+    await index(page, () => [])
+    await page.route("**/api/v3/events?**", async (route) => {
+      pages.push(Number(new URL(route.request().url()).searchParams.get("page")))
+      const first = pages.length === 1
+      await (first ? initial.promise : late.promise)
+      await route.fulfill({
+        json: {
+          pages: 1,
+          items: first ? [request, ...publicPulls] : [mine, request, stale, ...publicPulls],
+        },
+      })
+    })
+    await page.clock.install()
+    await page.goto("/?lang=en")
+    await expect(page.locator("html")).toHaveAttribute("data-draw-account-started", "true")
+    await expect(page.locator("#m-recent .sk")).toHaveCount(6)
+    initial.resolve()
+    await expect(recentCards(page)).toHaveCount(8)
+    // Another tab writes an unopened purchase while the current wallet is still unknown.
+    await page.evaluate(
+      ({ key, value }) => {
+        localStorage.setItem(key, value)
+        window.dispatchEvent(new StorageEvent("storage", { key, newValue: value }))
+      },
+      {
+        key: purchaseKey(buyer),
+        value: JSON.stringify({ open, results: [], refunds: [] }),
+      },
+    )
+    await expect(recentCards(page)).toHaveCount(0)
+    await expect.soft(page.locator("#m-recent .sk")).toHaveCount(6, { timeout: 400 })
+    await restoreRecentAccount(page)
+    await expect(recentCards(page)).toHaveCount(8)
+    const selected = await tabToPull(page, 1)
+    const previousCard = await selected.elementHandle()
+    await page.clock.fastForward(10_600)
+    await expect.poll(() => pages).toEqual([1, 1])
+    const privatePaints = await expectNoPrivatePaint(page, mine.signature)
+    await page.evaluate((address) => {
+      localStorage.setItem("privy:draw-account-fixture", JSON.stringify({ id: "buyer", address }))
+      window.dispatchEvent(new Event("draw-account-test-changed"))
+    }, buyer)
+    await expect(pack(page)).toBeVisible()
+    expect.soft(await previousCard!.evaluate((card) => card.isConnected)).toBe(false)
+    await expect(recentCards(page)).toHaveCount(8)
+    const lateResponse = page.waitForResponse("**/api/v3/events?**")
+    late.resolve()
+    await (await lateResponse).finished()
+    await recentFrames(page)
+    console.info("history page reads", {
+      width,
+      scenario: "account change with delayed read",
+      pages,
+    })
+    expect.soft(pages).toEqual([1, 1])
+    expect.soft(await privatePaints.jsonValue()).toEqual({ paints: 0 })
+    await expect(row(page, stale.signature)).toHaveCount(0, { timeout: 500 })
+    recordRecentOperations(control, signed, chain.calls.sent)
+  })
+}

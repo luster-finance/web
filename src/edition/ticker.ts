@@ -27,6 +27,7 @@ export function ticker<Draw extends RecentDraw>(
 ) {
   const view = track.parentElement!
   const still = matchMedia("(prefers-reduced-motion: reduce)")
+  const placeholders = track.querySelectorAll(":scope > .sk")
   const draws = new WeakMap<Element, Draw>()
   let selection: PullSelection<Draw> = { visible: [], canShow: () => false }
   let emptyMessage = noPulls
@@ -59,8 +60,7 @@ export function ticker<Draw extends RecentDraw>(
     track.contains(document.activeElement)
       ? document.activeElement?.closest<HTMLElement>("li[data-signature]")
       : undefined
-  const detailCard = () =>
-    detail?.dialog.open && track.contains(detail.card) ? detail.card : undefined
+  const detailCard = () => (detail?.dialog.open ? detail.card : undefined)
   const inView = (cards: HTMLElement[]) => {
     const edge = view.getBoundingClientRect()
     return cards.find((card) => {
@@ -157,14 +157,13 @@ export function ticker<Draw extends RecentDraw>(
     fill()
     if (!track.children.length) note(emptyMessage)
   }
-  const stop = () => {
+  const stopMotion = () => {
     if (fillFrame !== undefined) {
       cancelAnimationFrame(fillFrame)
       fillFrame = undefined
     }
     animation?.cancel()
     animation = null
-    detail = undefined
     leadingSpace = 0
     clearStillPadding()
     for (const li of track.children) resize.unobserve(li)
@@ -195,7 +194,8 @@ export function ticker<Draw extends RecentDraw>(
   const dispose = () => {
     clearInterval(timer)
     resize.disconnect()
-    stop()
+    detail = undefined
+    stopMotion()
   }
   const live = () => {
     if (track.isConnected && !signal.aborted) return true
@@ -218,7 +218,7 @@ export function ticker<Draw extends RecentDraw>(
           animation.currentTime = 0
           fill()
         }
-      } else {
+      } else if (focusedCard()) {
         showFocused(view, selected)
       }
     })
@@ -258,6 +258,7 @@ export function ticker<Draw extends RecentDraw>(
     const known = new Set(selection.visible.map((pull) => pull.signature))
     const joined = recent.visible.some((pull) => !known.has(pull.signature))
     selection = recent
+    if (detail && !selection.canShow(draws.get(detail.card)!)) detail = undefined
     emptyMessage = empty
     if (still.matches) updateStill()
     else if (!animation) {
@@ -274,7 +275,7 @@ export function ticker<Draw extends RecentDraw>(
     const selected = focusedCard() ?? detailCard()
     const stillAlready = view.dataset.mode === "still"
     const left = stillAlready ? selected?.getBoundingClientRect().left : undefined
-    if (!stillAlready) stop()
+    if (!stillAlready) stopMotion()
     else clearStillPadding()
     view.dataset.mode = "still"
 
@@ -285,6 +286,8 @@ export function ticker<Draw extends RecentDraw>(
       if (!draw || !selection.canShow(draw)) continue
       if (card === selected || !available.has(draw.signature)) available.set(draw.signature, card)
     }
+    // If the running row has recycled the opener, put the same button back before the sheet closes.
+    if (selected && !track.contains(selected)) available.set(selected.dataset.signature!, selected)
     const ordered = selection.visible.map((draw) => available.get(draw.signature) ?? makeCard(draw))
     // Keep a safe selected pull even after newer pulls push it out of the latest eight.
     const signature = selected?.dataset.signature
@@ -298,7 +301,7 @@ export function ticker<Draw extends RecentDraw>(
     for (let i = ordered.length - 1; i >= 0; i--) {
       const card = ordered[i]
       card.style.removeProperty("translate")
-      if (card !== selected && (card.parentNode !== track || card.nextSibling !== before))
+      if (card.parentNode !== track || (card !== selected && card.nextSibling !== before))
         track.insertBefore(card, before)
       before = card
     }
@@ -341,11 +344,12 @@ export function ticker<Draw extends RecentDraw>(
     view.scrollLeft = Math.max(0, wanted)
   }
 
-  function clear() {
+  function clear(loading = false) {
     selection = { visible: [], canShow: () => false }
+    detail = undefined
     if (!view.dataset.mode) return
-    stop()
-    track.replaceChildren()
+    stopMotion()
+    track.replaceChildren(...(loading ? placeholders : []))
     focused = false
   }
 
@@ -389,7 +393,7 @@ export function ticker<Draw extends RecentDraw>(
       track.firstElementChild.textContent === text
     )
       return
-    stop()
+    stopMotion()
     track.replaceChildren(h("li", { className: "pull-note" }, text))
   }
   return { show, note, clear }

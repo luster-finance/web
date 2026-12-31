@@ -29,7 +29,7 @@ import {
   events,
   inventory,
   indexPoll,
-  invalidateIndex,
+  invalidateEvents,
   latestPool,
   latestPulls,
 } from "../v3/api.ts"
@@ -247,12 +247,13 @@ export default function market(signal: AbortSignal) {
   type RecentContinuation = {
     page: number
     last: number
-    attemptedFor?: NonNullable<ReturnType<typeof walletScope>>
+    attemptedFor?: ReturnType<typeof walletScope>
   }
   let recentContinuation: RecentContinuation | undefined
-  type RecentRead = { pending?: ReturnType<typeof events> }
+  type RecentRead = { pending?: ReturnType<typeof events>; restartable: boolean }
   let recentRead: RecentRead | undefined
   let recentRefreshPending = false
+  let interruptedRecentRefresh: NonNullable<ReturnType<typeof walletScope>> | undefined
   const supersededRecentReads = new WeakSet<ReturnType<typeof events>>()
   let recentFailed = false
   const recentUnavailable = "Recent pulls unavailable."
@@ -333,26 +334,26 @@ export default function market(signal: AbortSignal) {
   }
 
   // Read independently of the pool. A session decision can continue an already completed read from its next page.
-  async function loadRecent(continuation?: RecentContinuation) {
+  async function loadRecent(continuation?: RecentContinuation, restarted = false) {
     if (signal.aborted) return
     if (recentRead) {
       if (!continuation) recentRefreshPending = true
       return
     }
-    const read: RecentRead = {}
+    const read: RecentRead = { restartable: !continuation && !restarted }
     const current = () => !signal.aborted && recentRead === read
     recentRead = read
     if (!continuation) recentRefreshPending = false
+    let page = continuation?.page ?? 1
     try {
       const answers = new Map(continuation ? recentEvents : undefined)
-      let page = continuation?.page ?? 1
       let last = continuation?.last ?? 1
       while (page <= last) {
         const query = { page, limit: 50 }
         let pending = events(query)
         // The public API can share a promise with a load started before a wallet switch.
         if (supersededRecentReads.has(pending)) {
-          invalidateIndex()
+          invalidateEvents()
           pending = events(query)
         }
         read.pending = pending
@@ -370,7 +371,8 @@ export default function market(signal: AbortSignal) {
       recentContinuation = page <= last ? { page, last } : undefined
       recentFailed = false
     } catch {
-      if (current()) recentFailed = true
+      if (!current()) return
+      recentFailed = true
     } finally {
       if (current()) {
         recentRead = undefined
@@ -380,11 +382,11 @@ export default function market(signal: AbortSignal) {
     }
   }
 
-  function readPendingRecentRefresh() {
-    if (!recentRefreshPending || recentRead) return
-    // An index update arrived during the read. Start from a fresh first page once.
-    invalidateIndex()
-    void loadRecent()
+  function readPendingRecentRefresh(restart = false) {
+    if ((!recentRefreshPending && !restart) || recentRead) return
+    // A new index update or an interrupted refresh calls for a fresh first page.
+    invalidateEvents()
+    void loadRecent(undefined, restart)
   }
 
   function unseenRecent(owner: ReturnType<typeof walletScope>, items: RecentEvents) {
@@ -421,6 +423,16 @@ export default function market(signal: AbortSignal) {
     if (recentRestored && (owner !== recentWallet || user?.id !== recentUser)) {
       const pending = recentRead?.pending
       if (pending) supersededRecentReads.add(pending)
+      if (
+        recentRead?.restartable &&
+        recentEvents &&
+        recentWallet &&
+        authenticated &&
+        !owner &&
+        user?.id === recentUser
+      ) {
+        interruptedRecentRefresh = recentWallet
+      }
       recentRead = undefined
       recentRequest = undefined
       recentDelivery = undefined
@@ -429,7 +441,7 @@ export default function market(signal: AbortSignal) {
       pulls.clear()
       if (pending && !recentEvents) {
         // There is no completed history to show, so replace the shared in-flight read.
-        invalidateIndex()
+        invalidateEvents()
         void loadRecent()
       }
     }
@@ -437,8 +449,11 @@ export default function market(signal: AbortSignal) {
     recentUser = user?.id
     if (!restoring && (!authenticated || owner)) {
       recentRestored = true
-      // A wallet switch may have superseded the read before its completion callback.
-      readPendingRecentRefresh()
+      const interrupted = interruptedRecentRefresh
+      interruptedRecentRefresh = undefined
+      readPendingRecentRefresh(
+        !!owner && interrupted?.address === owner.address && interrupted.user === owner.user,
+      )
     }
     if (
       (restoring || (authenticated && !owner)) &&
@@ -463,8 +478,7 @@ export default function market(signal: AbortSignal) {
     if (
       !recentRead &&
       !restoring &&
-      owner &&
-      unseen &&
+      (!authenticated || owner) &&
       recent.visible.length < recentDrawLimit &&
       continuation &&
       continuation.attemptedFor !== owner

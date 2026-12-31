@@ -2,6 +2,7 @@
 export interface IndexRow {
   key: string
   value: string
+  history_at: string | null
   n: number
   indexed: number
   minted: number

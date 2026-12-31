@@ -244,9 +244,15 @@ export default function market(signal: AbortSignal) {
   const cachedRecent = latestPulls()
   let recentEvents: RecentEvents | undefined =
     cachedRecent && collectRecentEvents(cachedRecent.items)
-  let recentContinuation: { page: number; last: number } | undefined
+  type RecentContinuation = {
+    page: number
+    last: number
+    attemptedFor?: NonNullable<ReturnType<typeof walletScope>>
+  }
+  let recentContinuation: RecentContinuation | undefined
   type RecentRead = { pending?: ReturnType<typeof events> }
   let recentRead: RecentRead | undefined
+  let recentRefreshPending = false
   const supersededRecentReads = new WeakSet<ReturnType<typeof events>>()
   let recentFailed = false
   const recentUnavailable = "Recent pulls unavailable."
@@ -327,20 +333,28 @@ export default function market(signal: AbortSignal) {
   }
 
   // Read independently of the pool. A session decision can continue an already completed read from its next page.
-  async function loadRecent(continuation?: typeof recentContinuation) {
-    if (signal.aborted || recentRead) return
+  async function loadRecent(continuation?: RecentContinuation) {
+    if (signal.aborted) return
+    if (recentRead) {
+      if (!continuation) recentRefreshPending = true
+      return
+    }
     const read: RecentRead = {}
     const current = () => !signal.aborted && recentRead === read
     recentRead = read
-    if (continuation) recentContinuation = undefined
+    if (!continuation) recentRefreshPending = false
     try {
       const answers = new Map(continuation ? recentEvents : undefined)
       let page = continuation?.page ?? 1
       let last = continuation?.last ?? 1
       while (page <= last) {
-        const pending = events({ page, limit: 50 })
+        const query = { page, limit: 50 }
+        let pending = events(query)
         // The public API can share a promise with a load started before a wallet switch.
-        if (supersededRecentReads.has(pending)) return
+        if (supersededRecentReads.has(pending)) {
+          invalidateIndex()
+          pending = events(query)
+        }
         read.pending = pending
         const batch = await pending
         if (!current()) return
@@ -360,9 +374,17 @@ export default function market(signal: AbortSignal) {
     } finally {
       if (current()) {
         recentRead = undefined
+        readPendingRecentRefresh()
         paintRecent()
       }
     }
+  }
+
+  function readPendingRecentRefresh() {
+    if (!recentRefreshPending || recentRead) return
+    // An index update arrived during the read. Start from a fresh first page once.
+    invalidateIndex()
+    void loadRecent()
   }
 
   function unseenRecent(owner: ReturnType<typeof walletScope>, items: RecentEvents) {
@@ -413,7 +435,11 @@ export default function market(signal: AbortSignal) {
     }
     recentWallet = owner
     recentUser = user?.id
-    if (!restoring && (!authenticated || owner)) recentRestored = true
+    if (!restoring && (!authenticated || owner)) {
+      recentRestored = true
+      // A wallet switch may have superseded the read before its completion callback.
+      readPendingRecentRefresh()
+    }
     if (
       (restoring || (authenticated && !owner)) &&
       hasUnopenedPurchases(clusters.devnet.programId)
@@ -433,8 +459,20 @@ export default function market(signal: AbortSignal) {
     const withheld =
       unseen && (!unseen.result || Array.from(recentEvents.values()).some(isSettlement))
     pulls.show(recent, withheld ? recentUnavailable : undefined)
-    if (unseen && recent.visible.length < recentDrawLimit && recentContinuation)
-      void loadRecent(recentContinuation)
+    const continuation = recentContinuation
+    if (
+      !recentRead &&
+      !restoring &&
+      owner &&
+      unseen &&
+      recent.visible.length < recentDrawLimit &&
+      continuation &&
+      continuation.attemptedFor !== owner
+    ) {
+      // Keep the position until a read succeeds. Session notifications alone do not retry a failure.
+      continuation.attemptedFor = owner
+      void loadRecent(continuation)
+    }
   }
 
   // --- The purchase belongs to the current buyer and wallet.

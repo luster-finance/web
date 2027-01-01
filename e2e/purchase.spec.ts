@@ -210,7 +210,7 @@ for (const width of [1440, 390]) {
         }
         try {
           await connectInjected(page)
-          await expect.poll(() => waiting, { message: "first page read", timeout: 4500 }).toBe(true)
+          await expect.poll(() => waiting, { message: "first page read" }).toBe(true)
           await connectInjected(other)
           await atStep(other, "confirming")
           if (scenario === "pages") {
@@ -231,9 +231,7 @@ for (const width of [1440, 390]) {
               }, lockName)
             await expect.poll(pending).toBe(true)
             await other.clock.runFor(SHARE_MS)
-            await expect(action(page)).toHaveAttribute("data-purchase-step", "resultUnknown", {
-              timeout: 3500,
-            })
+            await atStep(page, "resultUnknown")
             const reads = first.control.asked.getSignatureStatuses!
             await page.clock.runFor(2_500)
             await expect.poll(() => first.control.asked.getSignatureStatuses).toBeGreaterThan(reads)
@@ -243,9 +241,7 @@ for (const width of [1440, 390]) {
           } else {
             if (scenario !== "finish") {
               await expect.poll(record.events).toMatchObject({ refused: 1 })
-              await expect(action(page)).toHaveAttribute("data-purchase-step", "resultUnknown", {
-                timeout: 3500,
-              })
+              await atStep(page, "resultUnknown")
               await expect.poll(record.open).toEqual(open)
               await expect.poll(record.events).toMatchObject({ notices: 0, saved: 0 })
               await page.clock.runFor(2_500)

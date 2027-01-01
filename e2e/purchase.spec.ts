@@ -123,8 +123,8 @@ for (const width of [1440, 390]) {
     for (const [index, scenario] of (["pages", "write", "lock", "finish"] as const).entries()) {
       test(`settles a purchase across pages ${index + 1}`, async ({ page, context }) => {
         const other = await context.newPage()
-        const first = await serve(page)
-        const second = await serve(other, first.chain)
+        const first = await serve(page, undefined, { proofFromWorker: true })
+        const second = await serve(other, first.chain, { proofFromWorker: true })
         const buyer = first.chain.buyer.toBase58()
         const saved = savedPurchase(buyer)
         const open = {

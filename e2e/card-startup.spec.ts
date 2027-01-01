@@ -20,12 +20,15 @@ const framePrefix = "card startup frame "
 const clickPrefix = "card startup click "
 
 for (const [name, path, grid, stop] of [
-  ["Market", "/market", ".market-catalog", false],
-  ["Gacha", "/", ".pool", false],
-  ["Market", "/market", ".market-catalog", true],
+  ["Market", "/market", ".market-catalog", null],
+  ["Gacha", "/", ".pool", null],
+  ["Market", "/market", ".market-catalog", "before"],
+  ["Gacha", "/", ".pool", "before"],
+  ["Market", "/market", ".market-catalog", "after"],
+  ["Gacha", "/", ".pool", "after"],
 ] as const) {
   const behavior = stop
-    ? "releases the first coin press when the browser stops before startup"
+    ? `releases the first coin press when the browser stops ${stop} startup`
     : "keeps the first coin press through startup until its detail arrives"
   test(`${name} ${behavior}`, async ({ page, context, isMobile }, info) => {
     const manifest = JSON.parse(readFileSync("dist/client/.vite/manifest.json", "utf8")) as Record<
@@ -42,8 +45,10 @@ for (const [name, path, grid, stop] of [
     const detailRequested = Promise.withResolvers<void>()
     const frames: Frame[] = []
     const clicks: { trusted: boolean; ready: boolean }[] = []
-    const failures: string[] = []
+    const failures: { url: string; reason?: string }[] = []
+    const detailResponses: number[] = []
     let replaced = false
+    let replacedAtStop: boolean | undefined
     page.on("console", (message) => {
       const text = message.text()
       if (text.startsWith(framePrefix)) frames.push(JSON.parse(text.slice(framePrefix.length)))
@@ -51,7 +56,12 @@ for (const [name, path, grid, stop] of [
       if (text === "card startup replaced") replaced = true
     })
     page.on("requestfailed", (request) => {
-      if (request.isNavigationRequest()) failures.push(request.url())
+      if (request.isNavigationRequest())
+        failures.push({ url: request.url(), reason: request.failure()?.errorText })
+    })
+    page.on("response", (response) => {
+      if (response.request().isNavigationRequest() && response.url().endsWith(target))
+        detailResponses.push(response.status())
     })
     await page.route(
       (url) => url.pathname === entry,
@@ -137,25 +147,47 @@ for (const [name, path, grid, stop] of [
         .poll(() => frames.some((frame) => frame.visible && frame.scale === 0.98))
         .toBe(true)
       const pressedAt = frames.findIndex((frame) => frame.visible && frame.scale === 0.98)
+      if (stop !== "before") {
+        startup.resolve()
+        await expect.poll(() => frames.some((frame) => frame.ready)).toBe(true)
+        // Keep the real document response held beyond the 200 ms release transition.
+        const readyAt = frames.find((frame) => frame.ready)!.time
+        await expect.poll(() => (frames.at(-1)?.time ?? 0) - readyAt).toBeGreaterThan(250)
+        expect(page.url()).toBe(new URL(source, page.url()).href)
+      }
       if (stop) {
+        expect(failures).toEqual([])
+        expect(detailResponses).toEqual([])
+        expect(frames.at(-1)?.scale, "the detail is pending when the browser stops").toBe(0.98)
+        replacedAtStop = replaced
         const browser = await context.newCDPSession(page)
         await browser.send("Page.stopLoading")
-        await expect.poll(() => failures).toContain(new URL(target, page.url()).href)
+        await expect
+          .poll(() => failures)
+          .toEqual([{ url: new URL(target, page.url()).href, reason: "net::ERR_ABORTED" }])
         await expect(page).toHaveURL(source)
         await expect(link).toBeVisible()
-        await expect(link).toHaveCSS("transform", "none")
         expect(await sameDocument()).toBe(true)
-        expect(replaced).toBe(false)
+        expect(detailResponses).toEqual([])
+        await expect(link, "the canceled detail restores the card to 1").toHaveCSS(
+          "transform",
+          "none",
+          { timeout: 2000 },
+        )
+        if (stop === "after") {
+          detail.resolve()
+          await label.click()
+          await expect(page).toHaveURL(target)
+          await expect(page.locator('#coin-page[data-serial="51"] h1')).toHaveText(
+            "Arethe Dolphin Nymph",
+          )
+          await page.goBack({ waitUntil: "commit" })
+          await expect(page).toHaveURL(source)
+          await expect(link).toHaveCSS("transform", "none")
+        }
         return
       }
-      startup.resolve()
-      await expect.poll(() => replaced && frames.some((frame) => frame.ready)).toBe(true)
-      // An accidental release eases the card back for 200 ms. Keep drawing the old list
-      // beyond that transition while the real document response is still held.
-      const readyAt = frames.find((frame) => frame.ready)!.time
-      await expect.poll(() => (frames.at(-1)?.time ?? 0) - readyAt).toBeGreaterThan(250)
       expect(failures).toEqual([])
-      expect(page.url()).toBe(new URL(source, page.url()).href)
       detail.resolve()
       await input
       await expect(page).toHaveURL(target)
@@ -171,7 +203,7 @@ for (const [name, path, grid, stop] of [
         pending.filter(({ otherScale }) => Math.abs(otherScale - 1) > 0.0005),
         "only the selected card shrinks",
       ).toEqual([])
-      await page.goBack()
+      await page.goBack({ waitUntil: "commit" })
       await expect(page).toHaveURL(source)
       await expect(link).toBeVisible()
       await expect(link).toHaveCSS("transform", "none")
@@ -180,7 +212,14 @@ for (const [name, path, grid, stop] of [
       detail.resolve()
       await input?.catch(() => {})
       await info.attach("old document card samples", {
-        body: JSON.stringify({ clicks, replaced, failures, frames }),
+        body: JSON.stringify({
+          clicks,
+          replaced,
+          replacedAtStop,
+          failures,
+          detailResponses,
+          frames,
+        }),
         contentType: "application/json",
       })
     }

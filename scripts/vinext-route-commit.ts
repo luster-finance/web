@@ -4,6 +4,9 @@ import type { Plugin } from "vite"
 
 const bridge = fileURLToPath(new URL("../src/route-commit.ts", import.meta.url))
 const leavingImports = fileURLToPath(new URL("../src/leaving-imports.ts", import.meta.url))
+const cardDeparture = fileURLToPath(
+  new URL("../src/edition/market-departure-entry.ts", import.meta.url),
+)
 
 function replaceOnce(code: string, original: string, replacement: string) {
   const first = code.indexOf(original)
@@ -31,6 +34,20 @@ function navigationController(code: string) {
 }
 
 function browserEntry(code: string) {
+  code = replaceOnce(
+    code,
+    "readHistoryState: () => window.history.state,",
+    "readHistoryState: readCardDepartureHistory,",
+  )
+  code = replaceOnce(
+    code,
+    'replaceHistoryState: (state, href, land) => replaceHistoryStateWithoutNotify(state, "", href, land),',
+    `replaceHistoryState: (state, href, land) => {
+      const replace = () => replaceHistoryStateWithoutNotify(state, "", href, land);
+      if (land) replace();
+      else replaceCardDepartureHistory(state, href, replace);
+    },`,
+  )
   // The router's own tests for a payload it would use without asking the server: a settled, fresh prefetch for the
   // same request, or the fresh response of an earlier visit.
   code +=
@@ -161,9 +178,13 @@ export function vinextRouteCommit(): Plugin {
           )
         }
         if (id.endsWith("/shims/navigation.js")) return gateProgrammaticPrefetch(code)
-        const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
+        const controller = id.endsWith("navigation-controller.js")
+        const adapt = controller ? navigationController : browserEntry
         return (
           `import { registerSettledPrefetch, sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          (controller
+            ? ""
+            : `import { readCardDepartureHistory, replaceCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n`) +
           adapt(code)
         )
       },

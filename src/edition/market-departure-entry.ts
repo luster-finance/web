@@ -2,7 +2,17 @@ import { whenDocumentResumes } from "../document-resume"
 
 export const marketCardDepartureResumedEvent = "luster-market-card-departure-resumed"
 
-type MarketCatalogElement = HTMLElement & { stopCardPress?: () => void }
+type CardHistory = {
+  entry: NavigationHistoryEntry
+  revision: number
+  state: unknown
+  publish?: () => void
+}
+
+type MarketCatalogElement = HTMLElement & {
+  stopCardPress?: () => void
+  cardHistory?: CardHistory
+}
 
 // The parser starts this before it inserts the first card. A client-side grid
 // commit takes ownership of the same listeners before loading the grid module.
@@ -103,41 +113,91 @@ function watchCardPress(
   for (const event of ["error", "unhandledrejection"])
     window.addEventListener(event, clear, { signal })
   const navigation = window.navigation
+  const publishHistory = () => {
+    const history = catalog.cardHistory
+    if (!history) return
+    // Publish after the browser finishes canceling the navigation or restoring the document.
+    setTimeout(() => {
+      if (catalog.cardHistory !== history) return
+      delete catalog.cardHistory
+      if (navigation.currentEntry === history.entry) history.publish?.()
+    })
+  }
+  navigation?.addEventListener(
+    "navigate",
+    ({ destination }) => {
+      if (
+        navigator.vendor === "Apple Computer, Inc." ||
+        destination.sameDocument ||
+        destination.url !== pending?.href ||
+        activation?.defaultPrevented ||
+        document.getElementById("main-navigation")?.hasAttribute("data-routed")
+      )
+        return
+      const entry = navigation.currentEntry
+      if (!entry) return
+      const previous = catalog.cardHistory
+      catalog.cardHistory = {
+        entry,
+        revision: pressRevision,
+        state: previous?.entry === entry ? previous.state : window.history.state,
+        publish: previous?.entry === entry ? previous.publish : undefined,
+      }
+    },
+    { signal },
+  )
   navigation?.addEventListener(
     "navigateerror",
+    () => {
+      if (!catalog.cardHistory || catalog.cardHistory.revision === pressRevision) clear()
+      publishHistory()
+    },
+    { signal },
+  )
+  window.addEventListener(
+    "pageshow",
     (event) => {
-      if (!pending) return
-      if (event.error?.name !== "AbortError" || activation?.defaultPrevented) {
-        clear()
-        return
-      }
-      // The startup history replacement reports an abort just before announcing the
-      // replacement in the same task. The browser can still be loading the detail.
-      const revision = pressRevision
-      let replaced = false
-      const checkReplacement = ({ navigationType, destination }: NavigateEvent) => {
-        replaced =
-          navigationType === "replace" &&
-          destination.sameDocument &&
-          destination.url === location.href
-      }
-      navigation.addEventListener("navigate", checkReplacement, { once: true, signal })
-      setTimeout(() => {
-        navigation.removeEventListener("navigate", checkReplacement)
-        if (pressRevision === revision && !replaced) clear()
-      })
+      if (event.persisted) publishHistory()
     },
     { signal },
   )
   catalog.stopCardPress = () => {
     clear()
     lifetime.abort()
+    delete catalog.cardHistory
     delete catalog.stopCardPress
   }
   return catalog.stopCardPress
 }
 
 export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()},${JSON.stringify(marketCardDepartureResumedEvent)});`
+
+function cardHistory() {
+  const pending =
+    document.querySelector<MarketCatalogElement>(".market-catalog, .pool")?.cardHistory
+  return pending?.entry === window.navigation?.currentEntry ? pending : undefined
+}
+
+export function readCardDepartureHistory(): unknown {
+  const pending = cardHistory()
+  return pending ? pending.state : window.history.state
+}
+
+export function replaceCardDepartureHistory(
+  state: unknown,
+  href: string | URL | null | undefined,
+  replace: () => void,
+) {
+  const pending = cardHistory()
+  if (!pending || (href != null && new URL(href, location.href).href !== location.href)) {
+    replace()
+    return
+  }
+  // A same-URL history write makes Chromium discard its pending document
+  // navigation event. Keep the latest metadata available to the router.
+  pending.state = state
+  pending.publish = replace
+}
 
 export function bindMarketDeparture(signal: AbortSignal) {
   const catalog = document.querySelector<MarketCatalogElement>(".market-catalog, .pool")

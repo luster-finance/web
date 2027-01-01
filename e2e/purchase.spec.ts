@@ -1964,7 +1964,7 @@ test("another wallet never sees or continues this wallet's purchase", async ({ p
   expect(signed).toHaveLength(1)
 })
 
-for (const from of ["/market", "/coins/10", "/profile"]) {
+for (const from of ["/market", "/profile"]) {
   test(`Draw now on ${from} goes on to the one approval`, async ({ page }) => {
     const { signed, control } = await serve(page)
     await page.goto(from + "?lang=en&signer=injected")

@@ -8,6 +8,7 @@ import { drawPrice } from "../src/gacha/draw-price"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { SiteLinks } from "../src/site-links"
+import { expectCoinOwnership } from "./coin-ownership"
 import { displayTest } from "./display-worker"
 import { savedPurchase, savePurchases } from "./saved-purchase"
 import { languageRow, openLanguageMenu, openMenu } from "./site-menu"
@@ -667,9 +668,10 @@ displayTest.describe("inventory before the first successful index run", () => {
             }),
           ).toBe(true)
           if (path.includes("coin=")) {
-            await expect(page.locator(".chip-status")).toHaveText("保有者を確認できません")
-            await expect(page.locator("dialog .sheet-actions")).toBeHidden()
-            const gap = await page
+            const dialog = page.getByRole("dialog", { name: "Rialva Mandorla Ducat" })
+            await expectCoinOwnership(dialog, "保有者を確認できません")
+            await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
+            const gap = await dialog
               .locator(".chart-slot")
               .evaluate(
                 (el) =>
@@ -686,6 +688,8 @@ displayTest.describe("inventory before the first successful index run", () => {
 
 test("coin 79's sheet names its kind and its recorded mint in each language", async ({ page }) => {
   const pool = "EUr22n9XtnfKPqJoZCQNj4W1fLQ3TEY5QHpWQ3t9svsr"
+  const signature =
+    "61pbatrStEuuvaxo6G7fnUtz1Krt5pYDLGFyoAGxFjYHk1eK1ueSXUrMgEyNFgN3DQAFLAn9WWBWtGcZFmpZEgAQ"
   await page.route("**/api/v3/assets/79", (route) =>
     route.fulfill({
       json: {
@@ -705,8 +709,7 @@ test("coin 79's sheet names its kind and its recorded mint in each language", as
             to: pool,
             slot: 531159634,
             blockTime: 1796813605,
-            signature:
-              "61pbatrStEuuvaxo6G7fnUtz1Krt5pYDLGFyoAGxFjYHk1eK1ueSXUrMgEyNFgN3DQAFLAn9WWBWtGcZFmpZEgAQ",
+            signature,
           },
         ],
       },
@@ -717,17 +720,32 @@ test("coin 79's sheet names its kind and its recorded mint in each language", as
     ["ja", "金 ドゥカート", "発行", "プール"],
     ["zh-CN", "金 杜卡特", "铸造", "奖池"],
     ["ko", "금 두카트", "발행", "풀"],
-  ]) {
-    await page.goto("/?coin=79&lang=" + locale)
-    // The text itself is "Ducat" in English. CSS shows it in lower case, which only innerText reads.
-    await expect(page.locator("dialog .coin-kind")).toHaveText(coin, { useInnerText: true })
-    await expect(page.locator("dialog .sheet-actions button")).toBeEnabled()
-    await page.getByRole("tab").nth(2).click()
-    const row = page.getByRole("tabpanel").getByRole("rowgroup").getByRole("row")
-    await expect(row.getByText(kind, { exact: true })).toBeVisible()
-    await expect(row.getByRole("link", { name: new RegExp(`^${recipient}`) })).toHaveAttribute(
-      "href",
-      `https://explorer.solana.com/address/${pool}?cluster=devnet`,
-    )
+  ] as const) {
+    await test.step(locale, async () => {
+      const path = `/?coin=79&lang=${locale}`
+      await page.goto(path)
+      await expect(page).toHaveURL(path)
+      const dialog = page.getByRole("dialog", { name: "Rialva Mandorla Ducat" })
+      await expectCoinOwnership(dialog, message("In the pool", locale))
+      // The text itself is "Ducat" in English. CSS lowercases it, which only innerText reads.
+      await expect(dialog.locator(".coin-kind")).toHaveText(coin, { useInnerText: true })
+      await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
+      const draw = { name: message("Draw now", locale), exact: true, includeHidden: true }
+      await expect(dialog.getByRole("button", draw)).toHaveCount(0)
+      await expect(dialog.getByRole("link", draw)).toHaveCount(0)
+      const activity = dialog.getByRole("tab", { name: message("Activity", locale), exact: true })
+      await activity.click()
+      await expect(activity).toHaveAttribute("aria-selected", "true")
+      await expect(page).toHaveURL(path)
+      const row = dialog.getByRole("tabpanel").getByRole("rowgroup").getByRole("row")
+      await expect(row.getByText(kind, { exact: true })).toBeVisible()
+      await expect(row.getByRole("link", { name: new RegExp(`^${recipient}`) })).toHaveAttribute(
+        "href",
+        `https://explorer.solana.com/address/${pool}?cluster=devnet`,
+      )
+      await expect(
+        row.getByRole("link", { name: message("activity.transaction", locale), exact: true }),
+      ).toHaveAttribute("href", `https://explorer.solana.com/tx/${signature}?cluster=devnet`)
+    })
   }
 })

@@ -341,7 +341,7 @@ export default function profile(signal: AbortSignal) {
   }
 
   function openDetail(serial: number, opener: HTMLButtonElement) {
-    historySheet = openCoin(serial, undefined, undefined, signal, opener)
+    historySheet = openCoin(serial, { signal, opener })
   }
 
   function showPulls({ open, results, refunds }: PurchaseRecord) {

@@ -25,13 +25,6 @@ const locations = [
     unit: "#p-wallet",
     height: 144,
   },
-  {
-    path: "/coins/51",
-    row: "#coin-draw-cost",
-    button: ".pack-link a",
-    unit: ".pack-link",
-    height: 90,
-  },
 ] as const
 const rentMethod = "getMinimumBalanceForRentExemption"
 const price = sol(drawPrice()!)
@@ -127,12 +120,6 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
             })
             if (point.path !== "/profile" || !mobile)
               expect((await box.boundingBox())!.height).toBe(point.height)
-            if (point.path === "/coins/51" && mobile) {
-              const bar = await page.locator("#main-navigation").boundingBox()
-              const bounds = await button.boundingBox()
-              expect(bounds!.y + bounds!.height).toBeLessThan(bar!.y)
-              await button.click({ trial: true })
-            }
 
             reply.resolve()
             await expect(fee).toHaveText(localizedAmount)
@@ -213,35 +200,29 @@ for (const [lang, width, lines] of [
       textFits: true,
     }
     try {
-      for (const { path, row, unit, button } of [locations[1], locations[3]])
-        for (const fee of ["loading", "unavailable", "ready"]) {
-          const query = `lang=${lang}&purchase=ready&rent=returned${fee === "ready" ? "" : `&fee=${fee}`}`
-          // The page counts as loaded only after its fonts.
-          await page.goto(`${origin}${path}?${query}`, { waitUntil: "commit" })
-          const shown = page.locator(`${row} .draw-cost-fee`)
-          if (fee === "loading") await expect(shown.locator(".sk")).toBeVisible()
-          else
-            await expect(settled(shown)).toHaveText(fee === "ready" ? message(amount, lang) : "—")
-          const measure = async () => ({
-            card: (await page.locator(unit).boundingBox())!.height,
-            ...(await geometry(page.locator(row))),
-          })
-          const state = `${path} ${fee}`
-          await expect(page.locator(`${row} > .sr-only`)).toHaveCSS(
-            "position",
-            lines === 2 ? "static" : "absolute",
-          )
-          if (fee === "loading" && path === "/market")
-            expect((await measure()).card, "before the fonts arrive").toBe(expected.card)
-          fonts.resolve()
-          await page.evaluate(() => document.fonts.ready)
-          expect(await measure(), state).toEqual(expected)
-          if (path === "/coins/51" && lines === 2) {
-            const bar = await page.locator("#main-navigation").boundingBox()
-            const bounds = await page.locator(button).boundingBox()
-            expect(bounds!.y + bounds!.height, state).toBeLessThan(bar!.y)
-          }
-        }
+      const { path, row, unit } = locations[1]
+      for (const fee of ["loading", "unavailable", "ready"]) {
+        const query = `lang=${lang}&purchase=ready&rent=returned${fee === "ready" ? "" : `&fee=${fee}`}`
+        // The page counts as loaded only after its fonts.
+        await page.goto(`${origin}${path}?${query}`, { waitUntil: "commit" })
+        const shown = page.locator(`${row} .draw-cost-fee`)
+        if (fee === "loading") await expect(shown.locator(".sk")).toBeVisible()
+        else await expect(settled(shown)).toHaveText(fee === "ready" ? message(amount, lang) : "—")
+        const measure = async () => ({
+          card: (await page.locator(unit).boundingBox())!.height,
+          ...(await geometry(page.locator(row))),
+        })
+        const state = `${path} ${fee}`
+        await expect(page.locator(`${row} > .sr-only`)).toHaveCSS(
+          "position",
+          lines === 2 ? "static" : "absolute",
+        )
+        if (fee === "loading")
+          expect((await measure()).card, "before the fonts arrive").toBe(expected.card)
+        fonts.resolve()
+        await page.evaluate(() => document.fonts.ready)
+        expect(await measure(), state).toEqual(expected)
+      }
     } finally {
       fonts.resolve()
       await context.close()
@@ -249,8 +230,7 @@ for (const [lang, width, lines] of [
   })
 
 for (const [width, side] of [
-  [320, 224],
-  [322, 224],
+  [320, 240],
   [323, 240],
 ] as const)
   test(`the Japanese coin photo takes ${side}px at ${width}px when it fails, while it loads and when it shows`, async ({
@@ -333,7 +313,7 @@ for (const { path, row } of locations.slice(1))
       rentReads++
       if (limit && rentReads === 1)
         return route.fulfill({ status: 429, headers: { "Retry-After": "45" } })
-      if (rentReads === 1 || (path === "/coins/51" && rentReads === 2))
+      if (rentReads === 1 || (path === "/market" && rentReads === 2))
         return route.fulfill({ status: 503 })
       return route.fulfill({
         json: { jsonrpc: "2.0", id, result: (Number(params[0]) + 128) * rentPerByte },
@@ -357,7 +337,7 @@ for (const { path, row } of locations.slice(1))
     await show(false)
     await expect.poll(() => rentReads).toBe(2)
     const button = page.locator(`[aria-describedby="${row.slice(1)}"]`)
-    if (path === "/coins/51") {
+    if (path === "/market") {
       await expect(fee).toHaveText("—")
       await expect(button).not.toHaveAttribute("aria-disabled")
       // The second wait is twice the first.
@@ -369,6 +349,6 @@ for (const { path, row } of locations.slice(1))
     await expect(fee).toHaveText(amount)
     await expect(button).not.toHaveAttribute("aria-disabled")
     await page.clock.fastForward(60_000)
-    expect(rentReads).toBe(path === "/coins/51" ? 3 : 2)
+    expect(rentReads).toBe(path === "/market" ? 3 : 2)
     expect((await page.locator(row).boundingBox())!.height).toBe(height)
   })

@@ -156,21 +156,9 @@ export function purchaseRecord(
       return next !== null
     })
 
-  function history(open: OpenPurchase, saved: Partial<PurchaseRecord>) {
-    const results = list(saved.results)
-    const refunds = list(saved.refunds)
-    const sameSignature = (entry: { purchaseSignature?: string }) =>
-      entry?.purchaseSignature === open.signature
-    return {
-      result: results.find((entry) => entry?.ticket === open.ticket && entry.buyer === buyer),
-      confirmed: results.some(sameSignature) || refunds.some(sameSignature),
-    }
-  }
-
   return {
     key,
     read,
-    history,
     hasOpen: (ticket: string) => read().open?.ticket === ticket,
     /** Rejects when no update can run now. Writes nothing. */
     ready: () => update(() => null),
@@ -183,38 +171,6 @@ export function purchaseRecord(
           ? { ...saved, open: { ...saved.open, confirmed: true } }
           : null,
       ),
-    async closeUnreceived(purchase: OpenPurchase, still: () => boolean) {
-      let alreadyClosed = false
-      const wrote = await alone(key + ":update", () => {
-        const raw = storage.getItem(key)
-        const saved: Partial<PurchaseRecord> = raw === null ? {} : JSON.parse(raw)
-        if (
-          !saved ||
-          typeof saved !== "object" ||
-          Array.isArray(saved) ||
-          (saved.open !== undefined && !isOpen(saved.open)) ||
-          !still()
-        )
-          return false
-        const { open } = saved
-        if (
-          open &&
-          (open.ticket !== purchase.ticket ||
-            open.signature !== purchase.signature ||
-            open.confirmed)
-        )
-          return false
-        const { result, confirmed } = history(purchase, saved)
-        if (result || confirmed) return false
-        if (!open) {
-          alreadyClosed = true
-          return false
-        }
-        storage.setItem(key, JSON.stringify({ ...saved, open: undefined }))
-        return true
-      })
-      return wrote || alreadyClosed
-    },
     /** If shown, save the verified result and clear its open record in the same write. */
     deliver: (ticket: string, result: SavedPurchase, shown = false) =>
       update(({ open, results, refunds }) => {

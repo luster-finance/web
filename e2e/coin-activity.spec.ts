@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test"
 
+import { expectCoinOwnership } from "./coin-ownership"
 import { markDocument } from "./same-document"
 import { test } from "./test"
 
@@ -94,6 +95,7 @@ test("long coin Activity scrolls under its fixed heading without a footer action
   )
   await page.goto("/?coin=52&lang=en")
   const dialog = page.getByRole("dialog", { name: "Nerissa Dolphin Nymph" })
+  await expectCoinOwnership(dialog, "In the pool")
   const rows = dialog.getByRole("rowgroup").getByRole("row")
   await dialog.getByRole("tab", { name: "Activity" }).click()
   await expect(rows).toHaveCount(10)

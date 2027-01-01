@@ -4,6 +4,7 @@ import { clusters } from "../src/clusters"
 import { drawAccountKey, drawIntentKey, tabAccountKey } from "../src/edition/draw-intent"
 import { UPDATE_WAIT_MS } from "../src/gacha/purchase-record"
 import { testChain } from "../tests/purchase-fixture"
+import { expectCoinOwnership } from "./coin-ownership"
 import { price, serve } from "./draw-chain"
 import type { FixtureAccount } from "./fixtures/draw-account/provider"
 import { markDocument } from "./same-document"
@@ -115,7 +116,7 @@ for (const owned of [false, true])
       await expect(page).toHaveURL("/coins/10?lang=en")
       const detail = page.locator("#coin-page")
       await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl")
-      await expect(detail.locator(".chip-status")).toHaveText(owned ? "Yours" : "In the pool")
+      await expectCoinOwnership(detail, owned ? "Yours" : "In the pool")
       await expect(detail.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(
         0,
       )

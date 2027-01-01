@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Request, type Route } from "@play
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
 import { metadata } from "../src/inventory/v3"
+import { expectCoinOwnership } from "./coin-ownership"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { markDocument } from "./same-document"
 import { test } from "./test"
@@ -251,7 +252,7 @@ for (const [locale, errorMessage] of readFailures) {
       })
       if (locale === "ko") await expectWholeLastWord(coin.getByRole("alert"))
       await coin.getByRole("button", { name: message("Try again", locale) }).click()
-      await expect(coin.locator(".chip-status")).toHaveText(message("In the pool", locale))
+      await expectCoinOwnership(coin, message("In the pool", locale))
       expect(pending.requests()).toBe(2)
     } finally {
       pending.release()

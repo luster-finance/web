@@ -7,6 +7,7 @@ import type { Manifest } from "vite"
 
 import { clusters } from "../src/clusters"
 import { message } from "../src/i18n/messages"
+import { expectCoinOwnership } from "./coin-ownership"
 import { serve } from "./draw-chain"
 import type { Paint, Recording } from "./fade-paint"
 import { captureFadePaints, readFadeEnd } from "./fade-pixels"
@@ -2430,6 +2431,7 @@ for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
     const main = page.getByRole("main")
     const detail = page.locator("#coin-page")
     await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+    await expectCoinOwnership(detail, message("In the pool", lang))
     await expect(detail.getByRole("figure")).toBeVisible()
     const drawName = message("Draw now", lang)
     await expect(detail.getByRole("link", { name: drawName, includeHidden: true })).toHaveCount(0, {
@@ -2643,6 +2645,8 @@ for (const hydrated of [false, true]) {
       const main = page.getByRole("main")
       await expect(main.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
       await expect(main.locator(".coin-price b")).toHaveText(/\d/)
+      // The document case deliberately keeps all scripts held to check the first painted HTML.
+      if (hydrated) await expectCoinOwnership(main.locator("#coin-page"), "In the pool")
       await expect(main.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
       await main.getByRole("link", { name: "← Market" }).click({ noWaitAfter: true })
       await expect(page).toHaveURL("/market?lang=en")
@@ -2687,6 +2691,7 @@ test("the whole Market card opens its coin through one named link", async ({
     const detail = page.locator('#coin-page[data-serial="51"]')
     await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
     await expect(detail.locator(".coin-price b")).toHaveText(referencePrice)
+    await expectCoinOwnership(detail, "In the pool")
     await expect(detail.locator("[data-free-draw]")).toHaveCount(0)
     await page.goBack()
   }

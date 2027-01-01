@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { chromium, expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
+import { expectCoinOwnership } from "./coin-ownership"
 import { answerRent } from "./rent"
 import { test } from "./test"
 
@@ -325,7 +326,7 @@ test("closing a legacy coin sheet leaves the Gacha action available", async ({ p
   )
   await page.goto("/?coin=12&lang=en")
   const dialog = page.getByRole("dialog", { name: "Castorin Laureate" })
-  await expect(dialog.locator(".chip-status")).toHaveText("In the pool")
+  await expectCoinOwnership(dialog, "In the pool")
   await expect(dialog.getByRole("button", { name: "Draw now", includeHidden: true })).toHaveCount(0)
   await expect(dialog.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
   await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter")

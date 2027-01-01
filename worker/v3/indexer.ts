@@ -431,6 +431,8 @@ const linkOwners = (db: IndexDb, pool: string, slot: number) =>
     )
     .bind(pool, slot)
 
+let lastRunAddresses: Awaited<ReturnType<typeof addresses>> | undefined
+
 export async function runIndex({
   db,
   rpc,
@@ -459,10 +461,13 @@ export async function runIndex({
       .run()
   try {
     await migrateWriter(db, lease)
-    const addr = await addresses(config)
+    const { programId } = config
+    const addr =
+      lastRunAddresses?.program === programId ? lastRunAddresses : await addresses({ programId })
+    lastRunAddresses = addr
     // 1. State first: current owner of all 100 assets in one getMultipleAccounts call, plus the pool.
     const [assets, pool] = (await rpc.batch([
-      ["getMultipleAccounts", [addr.assets, { encoding: "base64", commitment: "confirmed" }]],
+      ["getMultipleAccounts", [[...addr.assets], { encoding: "base64", commitment: "confirmed" }]],
       ["getAccountInfo", [addr.pool, { encoding: "base64", commitment: "confirmed" }]],
     ])) as [ContextValue<(AccountData | null)[]>, ContextValue<AccountData | null>]
     const stateSlot = assets.context.slot

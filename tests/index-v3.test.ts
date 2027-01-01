@@ -18,7 +18,13 @@ import {
   eventKind,
   readTransaction,
 } from "../worker/v3/decode.ts"
-import { addedTables, missingColumns, rpcClient, runIndex } from "../worker/v3/indexer.ts"
+import {
+  addedTables,
+  addresses,
+  missingColumns,
+  rpcClient,
+  runIndex,
+} from "../worker/v3/indexer.ts"
 import { d1FromSqlite } from "../worker/v3/sqlite-d1.ts"
 import type {
   AccountData,
@@ -1430,17 +1436,59 @@ describe("index runs", () => {
     await run()
     chain.noise(650) // more than 3 pages of 200 per run
     const sig = chain.settle(9)
+    const requested: unknown[] = []
+    const batch = chain.rpc.batch
+    chain.rpc.batch = (calls) => {
+      for (const [method, [signature]] of calls)
+        if (method === "getTransaction") requested.push(signature)
+      return batch(calls)
+    }
     let r = await run()
     expect(r.scanning).toBe(true)
     expect(r.events).toBe(0) // nothing is processed until the scan has reached the old cursor
     for (let i = 0; i < 200 && (r.scanning || r.backlog); i++) r = await run()
     expect(r).toMatchObject({ scanning: false, backlog: 0 })
+    expect(requested).toEqual(chain.txs.slice(1).map(({ signature }) => signature))
     expect((await db.prepare("SELECT COUNT(*) AS n FROM v3_events").first())?.n).toBe(1 + 650 + 1)
     const t = await db
       .prepare("SELECT from_owner, to_owner FROM v3_transfers WHERE signature = ?")
       .bind(sig)
       .first()
     expect(t).toMatchObject({ from_owner: addr.pool, to_owner: buyer })
+  })
+  test("index runs read their configured program even when RPC mutates the request", async () => {
+    for (const programId of [config.programId, config.programId, stranger, config.programId]) {
+      const { chain, db } = setup()
+      const configured = { programId }
+      const expected = await addresses(configured)
+      const requested: unknown[] = []
+      const batch = chain.rpc.batch
+      chain.rpc.batch = (calls) => {
+        const [method, [assetIds]] = calls[0]
+        if (method === "getMultipleAccounts" && Array.isArray(assetIds)) {
+          requested.push(structuredClone(calls))
+          assetIds.reverse()
+        }
+        return batch(calls)
+      }
+      const history = spyOn(chain.rpc, "call")
+      await runIndex({ db, rpc: chain.rpc, config: configured, fetchMetadata })
+      expect(requested).toEqual([
+        [
+          [
+            "getMultipleAccounts",
+            [expected.assets, { encoding: "base64", commitment: "confirmed" }],
+          ],
+          ["getAccountInfo", [expected.pool, { encoding: "base64", commitment: "confirmed" }]],
+        ],
+      ])
+      expect(history.mock.calls.map(([, [address]]) => address)).toEqual([
+        expected.pool,
+        expected.collection,
+      ])
+      const first = await db.prepare("SELECT id FROM v3_assets WHERE serial = 1").first()
+      expect(first?.id).toBe(expected.assets[0])
+    }
   })
   test("a transaction the RPC never returns is skipped after a bounded number of runs, not forever", async () => {
     const { chain, run, env } = setup()

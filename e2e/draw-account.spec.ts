@@ -745,7 +745,7 @@ for (const [width, height] of [
       await addSol.evaluate((row) =>
         Promise.allSettled(
           row
-            .closest("#site-menu-panel")!
+            .closest("#account-menu-panel")!
             .getAnimations()
             .map((motion) => motion.finished),
         ),

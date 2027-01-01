@@ -751,7 +751,7 @@ for (const opener of ["Account", "Menu"] as const) {
       const menu = headerMenu(page)
       const firstItem = (name: typeof opener) =>
         menu.getByRole("menuitem", {
-          name: name === "Menu" && !isMobile ? /^Docs/ : /^Copy address$/,
+          name: name === "Menu" ? /^Docs/ : /^Copy address$/,
         })
       const keys = input !== "press"
       const press = (control: Locator) => (isMobile ? control.tap() : control.click())
@@ -762,7 +762,7 @@ for (const opener of ["Account", "Menu"] as const) {
       } else await press(trigger)
       await expect(menu).toBeVisible()
       await expect(trigger).toHaveAttribute("aria-expanded", "true")
-      await expect(other).toHaveAttribute("aria-expanded", String(isMobile))
+      await expect(other).toHaveAttribute("aria-expanded", "false")
       expect(await focusState(firstItem(opener))).toMatchObject({ focused: true, visible: keys })
       await page.keyboard.press("Escape")
       await expect(menu).toHaveCount(0)
@@ -777,13 +777,9 @@ for (const opener of ["Account", "Menu"] as const) {
       await press(trigger)
       await press(other)
       await expect(trigger).toHaveAttribute("aria-expanded", "false")
-      if (isMobile) {
-        await expect(menu).toHaveCount(0)
-        expect(await focusState(other)).toMatchObject({ visible: false })
-      } else {
-        await expect(menu).toHaveCount(1)
-        await expect(firstItem(opener === "Menu" ? "Account" : "Menu")).toBeFocused()
-      }
+      await expect(other).toHaveAttribute("aria-expanded", "true")
+      await expect(menu).toHaveCount(1)
+      await expect(firstItem(opener === "Menu" ? "Account" : "Menu")).toBeFocused()
     })
   }
 }
@@ -812,14 +808,13 @@ for (const [change, event] of [
 ] as const)
   test(`design review an open menu keeps nothing of the wallet before when the visitor ${change} elsewhere`, async ({
     page,
-    isMobile,
   }) => {
     test.skip(!reviewURL, "Requires the design-review Worker")
     const leaves = change === "signs out"
     await page.goto(new URL(`/?review=${leaves ? "funded" : "result"}&lang=en`, reviewURL).href)
     if (!leaves) await closeButton(page.locator("dialog.sheet:modal")).click()
     await expect(page.locator("dialog:modal")).toHaveCount(0)
-    const panel = page.locator("#site-menu-panel")
+    const panel = page.locator("#account-menu-panel")
     const identity = panel.locator("#menu-account .data").first()
     await page.locator(".account-trigger").click()
     await expect(panel).toContainText("0.4200 SOL")
@@ -831,8 +826,8 @@ for (const [change, event] of [
     if (leaves) {
       await expect(panel.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0)
       await expect(panel.locator("#menu-account")).toBeEmpty()
-      if (isMobile) await expect(panel.getByRole("menuitem", { name: /^Docs/ })).toBeFocused()
-      else await expect(page.locator(".account > button")).toBeFocused()
+      await expect(panel).toBeHidden()
+      await expect(page.locator(".account > button")).toBeFocused()
     } else {
       await expect(identity).not.toHaveText(address)
       await expect(panel.getByRole("menuitem", { name: "Copy address" })).toBeFocused()
@@ -909,45 +904,40 @@ for (const preference of ["no-preference", "reduce"] as const) {
   })
 }
 
-for (const opener of ["Account", "Menu"] as const)
-  test(`design review Add SOL from ${opener} returns desktop keyboard focus to its row and otherwise to the opener`, async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!reviewURL, "Requires the design-review Worker")
-    test.skip(opener === "Menu" && !isMobile, "The desktop site menu has no Add SOL entry")
-    await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
-    const trigger = page.getByRole("button", { name: opener, exact: true })
-    const menu = headerMenu(page)
-    const add = menu.getByRole("menuitem", { name: "Add SOL", exact: true })
-    const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
-    for (const input of ["keyboard", isMobile ? "touch" : "mouse"] as const) {
-      const keys = input === "keyboard"
-      await open(page, trigger, input)
-      if (keys) {
-        await page.keyboard.press("ArrowDown")
-        await expect(add).toBeFocused()
-        await page.keyboard.press("Enter")
-      } else await (isMobile ? add.tap() : add.click())
-      await expect(deposit).toBeVisible()
-      await expect(menu).toHaveCount(0)
-      expect(await sheetFocus(deposit)).toEqual({ inside: true, ring: keys })
-      if (keys) await page.keyboard.press("Escape")
-      else await (isMobile ? closeButton(deposit).tap() : closeButton(deposit).click())
-      await expect(page.locator("dialog:modal")).toHaveCount(0)
-      await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
-      if (keys && !isMobile) {
-        await expect(add).toBeFocused()
-        expect(await focusState(add)).toMatchObject({ visible: true })
-        await page.keyboard.press("Escape")
-        await expect(trigger).toBeFocused()
-      } else {
-        const focus = await focusState(trigger)
-        if (keys) expect(focus).toMatchObject({ focused: true, visible: true })
-        else expect(focus).toMatchObject({ visible: false })
-      }
+test("design review Add SOL returns keyboard focus to its row and pointer focus to Account", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!reviewURL, "Requires the design-review Worker")
+  await page.goto(new URL("/?review=signed-in&lang=en", reviewURL).href)
+  const trigger = page.getByRole("button", { name: "Account", exact: true })
+  const menu = headerMenu(page)
+  const add = menu.getByRole("menuitem", { name: "Add SOL", exact: true })
+  const deposit = page.getByRole("dialog", { name: "Add SOL", exact: true })
+  for (const input of ["keyboard", isMobile ? "touch" : "mouse"] as const) {
+    const keys = input === "keyboard"
+    await open(page, trigger, input)
+    if (keys) {
+      await page.keyboard.press("ArrowDown")
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Enter")
+    } else await (isMobile ? add.tap() : add.click())
+    await expect(deposit).toBeVisible()
+    await expect(menu).toHaveCount(0)
+    expect(await sheetFocus(deposit)).toEqual({ inside: true, ring: keys })
+    if (keys) await page.keyboard.press("Escape")
+    else await (isMobile ? closeButton(deposit).tap() : closeButton(deposit).click())
+    await expect(page.locator("dialog:modal")).toHaveCount(0)
+    await expect(page.locator("html")).not.toHaveCSS("overflow-y", "hidden")
+    if (keys) {
+      await expect(add).toBeFocused()
+      expect(await focusState(add)).toMatchObject({ visible: true })
+      await page.keyboard.press("Escape")
     }
-  })
+    await expect(trigger).toBeFocused()
+    expect(await focusState(trigger)).toMatchObject({ visible: keys })
+  }
+})
 
 for (const preference of ["no-preference", "reduce"] as const) {
   test(`design review Account avatar opens Wallet once during ${preference} Add SOL exit`, async ({
@@ -1224,7 +1214,7 @@ test("design review a finger that outlasts Add SOL's exit on the avatar opens Wa
   await expect(deposit).toHaveCount(1)
   const openings = await page.evaluateHandle(() => {
     const count = { value: 0 }
-    const panel = document.getElementById("site-menu-panel")!
+    const panel = document.getElementById("account-menu-panel")!
     new MutationObserver(() => {
       if (panel.hasAttribute("data-open")) count.value++
     }).observe(panel, { attributeFilter: ["data-open"] })
@@ -1349,7 +1339,7 @@ test.describe("desktop mouse handoff", () => {
           events,
           sample,
           paints: new Promise<void>((resolve) => {
-            const panel = document.getElementById("site-menu-panel")!
+            const panel = document.getElementById("account-menu-panel")!
             const observer = new MutationObserver(() => {
               if (!panel.hasAttribute("data-open")) return
               observer.disconnect()

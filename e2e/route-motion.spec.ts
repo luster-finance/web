@@ -2745,7 +2745,7 @@ test("switching to English refills the recent pulls ticker without a ResizeObser
   expect(beforeCount).toBeGreaterThan(1)
 
   const trigger = page.locator(".menu-trigger")
-  const panel = page.locator(".site-menu-panel")
+  const panel = page.locator("#site-menu-panel")
   await expect(trigger).toBeEnabled()
   const before = await readMenuPosition(page, "Japanese")
   await pressVisibleMenuControl(page, ".menu-trigger", hasTouch)

@@ -366,6 +366,8 @@ test.describe("Add SOL on a touch viewport", () => {
       await expect(backToPage).toHaveCSS("outline-style", "solid")
       await page.keyboard.press("Enter")
       await expect(sheet).toBeHidden()
+      await expect(add).toBeFocused()
+      await page.keyboard.press("Escape")
       await expect(trigger).toBeFocused()
 
       const draw = page.locator("#draw-bar").getByRole("button", { name: "Draw now" })

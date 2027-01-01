@@ -452,6 +452,14 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
   try {
     await page.goto("/?coin=01&lang=en", { waitUntil: "domcontentloaded" })
     const dialog = page.getByRole("dialog", { name: "Theron Owl" })
+    const expectChartGap = (phase: string) =>
+      test.step(`price-to-chart gap ${phase}`, async () => {
+        const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
+          const price = chart.parentElement!.querySelector(".coin-price")!
+          return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
+        })
+        expect(gap).toBeLessThanOrEqual(16)
+      })
     await expect(dialog).toBeVisible()
     await requested.promise
     await test.step("the old text assertion passes while the ownership response is held", async () => {
@@ -462,15 +470,12 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     const scope = "dialog[open]:has(.coin-photo)"
     const first = await coinGeometry(page, scope)
     await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
+    await expectChartGap("while the ownership response is held")
     ownership.resolve()
     await test.step("ownership settles before checking the loaded layout", () =>
       expectCoinOwnership(dialog, "In the pool"))
     await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
-    const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
-      const price = chart.parentElement!.querySelector(".coin-price")!
-      return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
-    })
-    expect(gap).toBeLessThanOrEqual(16)
+    await expectChartGap("after ownership settles")
     const pending = await coinGeometry(page, scope)
     photo.resolve()
     const image = dialog.getByRole("img", {

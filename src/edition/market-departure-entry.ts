@@ -173,9 +173,11 @@ function watchCardPress(
 export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()},${JSON.stringify(marketCardDepartureResumedEvent)});`
 
 function cardHistory() {
+  const entry = window.navigation?.currentEntry
+  if (!entry) return
   const pending =
     document.querySelector<MarketCatalogElement>(".market-catalog, .pool")?.cardHistory
-  return pending?.entry === window.navigation?.currentEntry ? pending : undefined
+  return pending?.entry === entry ? pending : undefined
 }
 
 export function readCardDepartureHistory(): unknown {

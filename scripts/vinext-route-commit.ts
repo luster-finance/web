@@ -142,6 +142,19 @@ function gateProgrammaticPrefetch(code: string) {
   return code
 }
 
+function navigationShims(code: string) {
+  // Save the scroll position alongside the startup metadata for the entry being left.
+  code = replaceOnce(
+    code,
+    "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...window.history.state ?? {},",
+    "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...readCardDepartureHistory() ?? {},",
+  )
+  return (
+    `import { readCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n` +
+    gateProgrammaticPrefetch(code)
+  )
+}
+
 export function vinextRouteCommit(): Plugin {
   return {
     name: "luster:vinext-route-commit",
@@ -177,7 +190,7 @@ export function vinextRouteCommit(): Plugin {
             `target.focus({ preventScroll: consumed.hash === null && target.matches('a.back-link[data-locale-path="/market"]') });`,
           )
         }
-        if (id.endsWith("/shims/navigation.js")) return gateProgrammaticPrefetch(code)
+        if (id.endsWith("/shims/navigation.js")) return navigationShims(code)
         const controller = id.endsWith("navigation-controller.js")
         const adapt = controller ? navigationController : browserEntry
         return (

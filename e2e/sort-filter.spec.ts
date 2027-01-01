@@ -551,7 +551,7 @@ test("real links navigate Gacha, Market, coin and Profile with Back and Forward"
   const coinPath = (await coin.getAttribute("href"))!
   await coin.click()
   await expect(page).toHaveURL(new URL(coinPath, page.url()).href)
-  await page.getByRole("link", { name: "Draw now" }).click({ trial: true })
+  await page.getByRole("main").getByRole("link", { name: "← Market" }).click({ trial: true })
   await expect(page.locator("html")).not.toHaveAttribute("data-route-transition")
   await recordedRoute(page, "Profile")
   await expect(page).toHaveURL(/\/profile\?lang=en$/)

@@ -67,7 +67,7 @@ async function stays() {
   await imageLoads()
 }
 
-// A press on a coin's draw link, still waiting for Gacha. It is kept for the tab and for the document.
+// A draw press still waiting for Gacha is kept for the tab and for the document.
 function pressDraw() {
   const press = { id: "press", account: null } as LinkedDraw
   sessionStorage.setItem(drawIntentKey, JSON.stringify(press))

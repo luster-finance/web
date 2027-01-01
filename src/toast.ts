@@ -19,7 +19,7 @@ type Toast = {
   stays?: boolean
   onVisibility?: (visibility: ToastVisibility) => void
   /** Lets the caller update the visible detail without announcing the notice again. */
-  onDetail?: (update: (detail: string) => void) => void
+  onDetail?: (update: (detail: string, keepPhrases?: boolean) => void) => void
 }
 
 type Entry = {
@@ -309,7 +309,10 @@ export function showToast({
     announcement.append(textNode(title))
     if (description && detail !== undefined) {
       announcement.append(" ", textNode(detail))
-      onDetail?.((value) => setText(description, value))
+      onDetail?.((value, keepPhrases = false) => {
+        setText(description, value)
+        description.toggleAttribute("data-keep-phrases", keepPhrases)
+      })
     }
   }
   ready = true

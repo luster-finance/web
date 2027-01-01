@@ -108,7 +108,13 @@ function show(notice: PurchaseNotice, state: PurchaseState, check?: () => void) 
     detail,
     stays,
     action: actionOf(notice, state, check),
-    ...(notice.detailWithoutRetry && { onDetail: (update) => (next.updateDetail = update) }),
+    ...(notice.detailWithoutRetry && {
+      onDetail(update) {
+        const retryableFailure = "The purchase didn’t go through. You can draw again."
+        next.updateDetail = (value) => update(value, value === retryableFailure)
+        if (detail === retryableFailure) next.updateDetail(detail)
+      },
+    }),
     link: signature ? txLink(signature, "Transaction") : undefined,
     onVisibility(visibility) {
       if (visibility === "dismissed") next.closed = true

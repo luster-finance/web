@@ -31,7 +31,11 @@ type PublishedProof =
   | { kind: "missing" }
   | { kind: "unavailable" }
 
-export type ReadPublished = (ticket: string, signature: string) => Promise<PublishedProof>
+export type ReadPublished = (
+  ticket: string,
+  signature: string,
+  signal?: AbortSignal,
+) => Promise<PublishedProof>
 
 async function drawAccountsClosed(
   connection: Connection,
@@ -52,12 +56,13 @@ async function drawAccountsClosed(
   return context.slot >= minContextSlot && closed(draw) && closed(record)
 }
 
-export const fetchPublishedProof: ReadPublished = async (ticket, signature) => {
+export const fetchPublishedProof: ReadPublished = async (ticket, signature, watchSignal) => {
   const { genesisHash, programId } = clusters.devnet
   const key = [genesisHash, programId, ticket, signature].map(encodeURIComponent).join("/")
   try {
+    const timeout = AbortSignal.timeout(4_000)
     const response = await fetch(`/ecvrf-proofs/${key}.json`, {
-      signal: AbortSignal.timeout(4_000),
+      signal: watchSignal ? AbortSignal.any([watchSignal, timeout]) : timeout,
     })
     const type = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase()
     if (
@@ -162,6 +167,8 @@ export async function readDraw(
   open: OpenPurchase,
   buyer: string,
   readPublished: ReadPublished,
+  watchConnection: (signal: AbortSignal) => Connection,
+  signal?: AbortSignal,
 ) {
   const { signature, ticket, lastValidBlockHeight, confirmed } = open
   const address = new PublicKey(ticket)
@@ -193,7 +200,8 @@ export async function readDraw(
   }
 
   const recover = async (known: boolean, absentAfterExpiry = false) => {
-    const copy = await readPublished(ticket, signature).catch(() => undefined)
+    const copy = await readPublished(ticket, signature, signal).catch(() => undefined)
+    signal?.throwIfAborted()
     // Read the copy after checking the accounts. The settler publishes before closing.
     if (absentAfterExpiry && copy?.kind === "missing") return { kind: "notReceived" } as const
     const proof = copy?.kind === "found" ? matchingCopy(open, buyer, copy.proof) : undefined
@@ -221,14 +229,22 @@ export async function readDraw(
           kind: "publishedRefund",
           paid: Number(proof.admission.amount),
           // The proof names the transaction that decided the refund, which is not the one that paid it.
-          signature: await within(
-            PAYOUT_READ_MS,
-            readRefundPayout(connection, address, buyer, outcome.slot),
-          ).catch(() => undefined),
+          signature: await refundLink(outcome.slot),
         } as const
     }
     // A matching copy shows that the settler saw the purchase. Displaying a result still requires verification.
     return known || proof ? ({ kind: "unavailable" } as const) : ({ kind: "incomplete" } as const)
+  }
+  function refundLink(slot: number) {
+    const limit = new AbortController()
+    const linkSignal = signal ? AbortSignal.any([signal, limit.signal]) : limit.signal
+    return within(
+      PAYOUT_READ_MS,
+      readRefundPayout(watchConnection(linkSignal), address, buyer, slot),
+    ).catch((error: unknown) => {
+      limit.abort(error)
+      return undefined
+    })
   }
   const recoverConfirmed = async (slot: number) =>
     (await accountsAreAbsent(slot)) ? recover(true) : ({ kind: "sent" } as const)

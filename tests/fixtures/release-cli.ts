@@ -93,6 +93,8 @@ if (cli === "git") {
     if (commit < 0 || tip < 0 || commit < tip) fail()
   } else if (args.includes("rev-parse"))
     console.log(readFileSync(join(root, "checkout-sha"), "utf8"))
+  else if (args.includes("diff") && scenario === "drifted-migrations")
+    console.log("migrations/9999_changed.sql")
   else if (!args.some((arg) => ["fetch", "diff", "remove"].includes(arg))) fail()
 } else if (cli === "gh") {
   const target = args.at(-1)!
@@ -147,6 +149,11 @@ if (cli === "git") {
 } else if (cli === "wrangler") {
   const key = args.slice(0, 2).join(" ")
   if (key === "deployments status") {
+    const after = readFileSync(join(root, "events"), "utf8").includes("check restored-pages\n")
+    if (scenario === `manual-kill-${after ? "after" : "before"}-checks`) {
+      writeFileSync(join(root, "manual-paused"), "")
+      await resumed()
+    }
     const outage = join(root, "failing-reads")
     if (existsSync(outage)) {
       const left = Number(readFileSync(outage, "utf8"))
@@ -154,9 +161,22 @@ if (cli === "git") {
       else unlinkSync(outage)
       fail()
     }
-    json({ versions: [{ version_id: readFileSync(livePath, "utf8"), percentage: 100 }] })
+    const serving = readFileSync(livePath, "utf8")
+    json({
+      id:
+        scenario === "missing-deployment-id"
+          ? undefined
+          : id(after && scenario === "changed-deployment" ? 101 : 100),
+      versions:
+        scenario === "split"
+          ? [
+              { version_id: serving, percentage: 99 },
+              { version_id: id(3), percentage: 1 },
+            ]
+          : [{ version_id: serving, percentage: 100 }],
+    })
   } else if (key === "versions list") {
-    const latest = Number(readFileSync(latestPath, "utf8"))
+    const latest = scenario === "untracked-upload" ? 5 : Number(readFileSync(latestPath, "utf8"))
     json([{ id: id(latest), number: latest }])
   } else if (key === "versions view") {
     const n = Number(args[2].slice(-12))
@@ -173,6 +193,12 @@ if (cli === "git") {
         : scenario === "live-buyers"
           ? { ...config, vars: { ...config.vars, QUOTE_BUYERS: "fixture-private-buyer" } }
           : config
+    if (
+      n === 2 &&
+      (scenario === "changed-settings" ||
+        (scenario === "changed-settings-after" && existsSync(join(root, "settings-changed"))))
+    )
+      settings.vars.QUOTE_BUYERS = "fixture-private-drift"
     json({
       id: args[2],
       number: n,
@@ -180,6 +206,9 @@ if (cli === "git") {
       resources: {
         bindings: [
           { name: "ASSETS", type: "assets" },
+          ...(n === 4 && scenario === "changed-secret-names"
+            ? [{ name: "NEW_SECRET", type: "secret_text" }]
+            : []),
           ...Object.entries(settings.vars).map(([name, text]) => ({
             name,
             type: "plain_text",
@@ -281,7 +310,7 @@ if (cli === "git") {
       const assets = join("dist", "client/_next/static", "00000000-0000-4000-8000-000000000001")
       mkdirSync(assets, { recursive: true })
       writeFileSync(join(assets, "_buildManifest.js"), "new")
-    } else {
+    } else if (scenario !== "revert-tree") {
       // Every commit builds its own chunk.
       const sha = readFileSync(join(root, "checkout-sha"), "utf8")
       writeFileSync(join(chunks, `${sha.slice(0, 8)}.js`), sha)
@@ -313,6 +342,33 @@ if (cli === "git") {
       event(`queue ${check}`)
     }
     event(`check ${check}`)
+    if (check === "restored-edge" && process.env.FAKE_MANUAL) {
+      const comparison = JSON.parse(readFileSync(args[3], "utf8"))
+      const points = JSON.parse(process.env.LUSTER_RELEASE_OBSERVERS!)
+      if (
+        points.length !== 2 ||
+        !["chunks/oldchunk.js", "chunks/aaaaaaaa.js"].every((file) => file in comparison.retained)
+      )
+        fail()
+    }
+    if (scenario === `manual-kill-${check}`) {
+      writeFileSync(join(root, "manual-paused"), "")
+      await resumed()
+    }
+    if (check === "restored-pages") {
+      if (scenario === "changed-settings-after") writeFileSync(join(root, "settings-changed"), "")
+      if (scenario === "changed-holds") writeFileSync(join(root, "store", "holds.json"), "\n")
+      if (scenario === "changed-record") {
+        const runs = join(root, "store", "runs")
+        const rollout = JSON.parse(process.env.LUSTER_RELEASE_BRIDGE!).rollout
+        appendFileSync(join(runs, rollout, "release.json"), "\n")
+      }
+    }
+    if (scenario === "check-dry-bridge" && check === "local") {
+      const manifest = JSON.parse(readFileSync(join(args[2], "assets.json"), "utf8"))
+      if (!["chunks/oldchunk.js", "chunks/aaaaaaaa.js"].every((file) => file in manifest.previous))
+        fail()
+    }
     if (scenario === "restore-static-failure" && check === "restored-pages") {
       console.log(
         "LUSTER_RELEASE_CHECKS " +
@@ -401,6 +457,7 @@ if (cli === "git") {
       mustRestore,
     })
     let failures: PageFailure[] = []
+    if (scenario === "one-page-failed" && check === "restored-pages") failures = [failure("new")]
     if (["known-failure", "new-failure", "more-failures"].includes(scenario ?? "")) {
       if (["baseline", "production", "restored-pages"].includes(check))
         failures = [failure("old"), failure("old")]
@@ -410,7 +467,13 @@ if (cli === "git") {
     if (check === "baseline" && scenario === "baseline-fails") failures = [failure("broken", true)]
     if (check === "baseline") failures = mergeFailures([failures, failures.slice(1)])
     const passed =
-      check === "baseline" ? failures.every(({ mustRestore }) => !mustRestore) : !failures.length
+      check === "baseline"
+        ? failures.every(({ mustRestore }) => !mustRestore)
+        : !failures.length &&
+          !(
+            check === "restored-edge" &&
+            ["one-observer-failed", "one-file-failed"].includes(scenario ?? "")
+          )
     const expiry = monotonicMs()
     const promotion =
       check === "bridge" && scenario !== "promotion-missing"

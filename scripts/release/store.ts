@@ -3,20 +3,23 @@ import { randomUUID } from "node:crypto"
 import {
   closeSync,
   existsSync,
+  linkSync,
   mkdirSync,
   openSync,
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs"
 import { isAbsolute, join } from "node:path"
 
-import { atomicJSON, readArchive, saveArchive, syncFile } from "./artifacts"
+import { atomicJSON, readArchive, saveArchive, sha256, syncFile } from "./artifacts"
 import type { Allocation } from "./cloud"
 import type { PageFailure } from "./page-failures"
-import { fullSHA, parseJSON, requireCheck, versionID, type Stage } from "./process"
+import { fullSHA, parseJSON, ReleaseError, requireCheck, versionID, type Stage } from "./process"
 
 export type Hold = { id: string; reason: string; by: string; createdAt: string }
 type HoldState = { revision: string; entries: Hold[] }
@@ -62,16 +65,27 @@ export type ReleaseRecord = {
   nextWriteStartedAt?: string | null
   /** The version confirmed when this release or restore completed. */
   servingVersion?: string
+  manualRecovery?: {
+    by: string
+    reason: string
+    at: string
+    deploymentId: string
+    originalSHA256: string
+  }
   failure?: string
 }
 
 type Lock = "release" | "traffic" | "waiter"
+type ManualSnapshot = { record: Buffer; holds: Buffer | undefined }
 export type StoreLock = { descriptor: number; release(): void }
 export interface ReleaseStore {
   lock(name: Lock): StoreLock | undefined
   pending(): ReleaseRecord | undefined
   latestTraffic(): ReleaseRecord | undefined
   save(record: ReleaseRecord): void
+  manualSnapshot(id: string): ManualSnapshot
+  assertManualRecovery(record: ReleaseRecord): void
+  saveManualRecovery(record: ReleaseRecord, original: ManualSnapshot): void
   archives: {
     read(version: string): ReturnType<typeof readArchive>
     save(data: Parameters<typeof saveArchive>[1], source: string): void
@@ -118,6 +132,13 @@ export function localStore(path: string): ReleaseStore {
   }
   const read = <T>(file: string) =>
     existsSync(file) ? parseJSON<T>("保管記録", readFileSync(file, "utf8")) : undefined
+  const readOptional = (file: string) => (existsSync(file) ? readFileSync(file) : undefined)
+  const backupPath = (dir: string) => join(dir, "release.before-manual-restore.json")
+  const manualSnapshot = (id: string) => {
+    const record = readOptional(join(runDirectory(id), "release.json"))
+    requireCheck(record, "指定したIDの公開記録がありません。")
+    return { record, holds: readOptional(holds) }
+  }
   const readRuns = () =>
     readdirSync(runs)
       .filter((id) => rolloutID.test(id))
@@ -172,6 +193,67 @@ export function localStore(path: string): ReleaseStore {
       const dir = runDirectory(record.id)
       if (mkdirSync(dir, { recursive: true, mode: 0o700 })) syncFile(runs)
       atomicJSON(join(dir, "release.json"), record)
+    },
+    manualSnapshot,
+    assertManualRecovery(record) {
+      const dir = runDirectory(record.id)
+      const backup = readOptional(backupPath(dir))
+      requireCheck(
+        backup && sha256(backup) === record.manualRecovery?.originalSHA256,
+        "手動切り戻しの元の記録を照合できません。",
+      )
+      syncFile(dir)
+    },
+    saveManualRecovery(record, original) {
+      const dir = runDirectory(record.id)
+      const current = manualSnapshot(record.id)
+      requireCheck(
+        current.record.equals(original.record) &&
+          (original.holds ? current.holds?.equals(original.holds) : current.holds === undefined),
+        "確認中に公開記録または停止の印が変わりました。",
+      )
+      const backup = backupPath(dir)
+      const replacement = join(dir, ".manual-restore-replacement")
+      const copy = join(dir, ".manual-restore-original")
+      const cleanup = () => {
+        for (const path of [replacement, copy]) if (existsSync(path)) unlinkSync(path)
+      }
+      let linked = false
+      let replaced = false
+      try {
+        cleanup()
+        writeFileSync(replacement, JSON.stringify(record, null, 2) + "\n", {
+          mode: 0o600,
+          flag: "wx",
+        })
+        syncFile(replacement)
+        const saved = readOptional(backup)
+        if (saved) requireCheck(saved.equals(original.record), "元の公開記録の控えが一致しません。")
+        else {
+          writeFileSync(copy, original.record, { mode: 0o400, flag: "wx" })
+          syncFile(copy)
+          linkSync(copy, backup)
+          linked = true
+          unlinkSync(copy)
+        }
+        syncFile(dir)
+        renameSync(replacement, join(dir, "release.json"))
+        replaced = true
+        syncFile(dir)
+      } catch (error) {
+        if (linked && !replaced) {
+          unlinkSync(backup)
+          syncFile(dir)
+        }
+        if (error instanceof ReleaseError) throw error
+        throw new ReleaseError(
+          replaced
+            ? "手動切り戻しの記録をディスクに確定できたか確認できません。再実行して照合してください。"
+            : "手動切り戻しの記録を保存できませんでした。",
+        )
+      } finally {
+        cleanup()
+      }
     },
     runDirectory,
     prune(live, currentRun) {

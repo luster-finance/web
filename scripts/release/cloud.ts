@@ -8,6 +8,7 @@ import { requireTrafficDeadline, TrafficWriteNotStarted } from "./clock"
 import { command, parseJSON, origin, requireCheck, versionID, worker } from "./process"
 
 export type Allocation = { version_id: string; percentage: number }[]
+type Deployment = { id?: string; versions: Allocation }
 type Binding = { name: string; type: string } & Record<string, unknown>
 export type Version = {
   id: string
@@ -38,8 +39,8 @@ export class Cloud {
     })
   }
 
-  async allocation(): Promise<Allocation> {
-    const { versions } = parseJSON<{ versions: Allocation }>(
+  async deployment(): Promise<Deployment> {
+    const { id, versions } = parseJSON<Deployment>(
       "配分",
       await this.run("配分の読み取り", ["deployments", "status", "--json"]),
     )
@@ -51,7 +52,14 @@ export class Cloud {
         ),
       "配分の応答が不正です。",
     )
-    return versions.map(({ version_id, percentage }) => ({ version_id, percentage }))
+    return {
+      id,
+      versions: versions.map(({ version_id, percentage }) => ({ version_id, percentage })),
+    }
+  }
+
+  async allocation(): Promise<Allocation> {
+    return (await this.deployment()).versions
   }
 
   async latest() {

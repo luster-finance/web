@@ -133,6 +133,49 @@ export function recoveryArchives(
   return { archive, before }
 }
 
+export function verifyArchivedBridge(
+  previous: ArchivedDist,
+  bridge: ArchivedDist,
+  next: ArchivedDist,
+) {
+  const workerCode = (archive: ArchivedDist) =>
+    Object.fromEntries(
+      Object.entries(archive.files).filter(
+        ([path]) =>
+          path.startsWith("server/") &&
+          path !== "server/wrangler.json" &&
+          path !== "server/static-bridge.js",
+      ),
+    )
+  const previousSettings = config(configPath(previous.dist))
+  const bridgeSettings = config(configPath(bridge.dist))
+  const nextSettings = config(configPath(next.dist))
+  requireCheck(
+    previous.stage !== "stop" &&
+      bridge.commit === previous.commit &&
+      isDeepStrictEqual(workerCode(bridge), workerCode(previous)) &&
+      bridge.files["server/static-bridge.js"] &&
+      isDeepStrictEqual(bridge.activeStatic, previous.activeStatic),
+    "bridgeのコード・commit・現行の静的ファイルが保管した前の版と一致しません。",
+  )
+  const retained = staticHashes(bridge.dist)
+  const prior = staticHashes(previous.dist)
+  const upcoming = staticHashes(next.dist)
+  requireCheck(
+    isDeepStrictEqual(retained, upcoming) &&
+      Object.entries(prior).every(([path, hash]) => retained[path] === hash),
+    "切り戻し先のbridgeに両版の静的ファイルがそろっていません。",
+  )
+  requireCheck(
+    isDeepStrictEqual(bridgeSettings, {
+      ...previousSettings,
+      main: "static-bridge.js",
+      vars: { ...previousSettings.vars, ...measurementValues(nextSettings, "next") },
+    }),
+    "bridgeの設定が保管した前の版と一致しません。",
+  )
+}
+
 const archivePath = (store: string, id: string) => join(store, "versions", id)
 
 function checkArchive(data: Archive, dist: string) {

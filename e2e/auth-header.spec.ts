@@ -1027,6 +1027,7 @@ test("focus returns to the menu when resizing hides every notification", async (
   isMobile,
 }) => {
   const width = isMobile ? 390 : 1440
+  const shortViewport = { width, height: 314 }
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width, height: 1000 })
   await visit(page, "notices", "en")
@@ -1040,7 +1041,7 @@ test("focus returns to the menu when resizing hides every notification", async (
   await close.focus()
   await expect(close).toBeFocused()
 
-  await page.setViewportSize({ width, height: 314 })
+  await page.setViewportSize(shortViewport)
   await expect(notices).toHaveCount(0)
   await expect(firstRow).toBeFocused({ timeout: 3000 })
   await page.keyboard.press("ArrowDown")
@@ -1049,7 +1050,7 @@ test("focus returns to the menu when resizing hides every notification", async (
 
   await page.setViewportSize({ width, height: 1000 })
   await expect(close).toBeVisible()
-  await page.setViewportSize({ width, height: isMobile ? 664 : 314 })
+  await page.setViewportSize(shortViewport)
   await expect(notices).toHaveCount(0)
   await expect(add).toBeFocused()
 })

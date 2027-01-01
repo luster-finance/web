@@ -14,9 +14,7 @@ import { MenuIcon } from "../menu-icon"
 import { asPagePath, metadataFor, type PagePath } from "../routes"
 import {
   closeSiteMenu,
-  desktopMenuQuery,
   focusMenuRow,
-  headerMenuView,
   leaveSiteMenu,
   menuRows,
   openedSiteMenu,
@@ -78,7 +76,7 @@ const triggers = ".menu-trigger, .account-trigger"
 const triggerOf = (target: EventTarget) =>
   target instanceof Element ? target.closest<HTMLElement>(triggers) : null
 
-/** The controls at the right end of the header, and the panel that hangs from the header itself. */
+/** The right end of the header and its account and site panels. */
 export function SiteMenu({
   initial,
   account,
@@ -95,23 +93,23 @@ export function SiteMenu({
     () => initial.locale,
   )
   const opened = useSiteMenu()
-  const open = !!opened
-  // Keep the current content and anchor through the closing animation.
-  const [view, setView] = useState(opened?.view ?? "combined")
-  if (opened && opened.view !== view) setView(opened.view)
+  const accountOpen = opened?.view === "account"
+  const siteOpen = opened?.view === "site"
   const [languagesFor, setLanguagesFor] = useState<typeof opened>(null)
-  const languages = open && languagesFor === opened
+  const languages = siteOpen && languagesFor === opened
   const choices = locales.filter((choice) => choice !== locale)
   const interactive = useSyncExternalStore(
     subscribeToHydration,
     () => true,
     () => false,
   )
-  const menu = useRef<HTMLDivElement>(null)
+  const sitePanel = useRef<HTMLDivElement>(null)
+  const accountPanel = useRef<HTMLDivElement>(null)
+  const activePanel = accountOpen ? accountPanel : sitePanel
   const languageList = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     document.dispatchEvent(new Event("luster-header-menu"))
-    const panel = menu.current
+    const panel = activePanel.current
     if (!opened || !panel) return
     // A closed panel keeps its scroll position.
     panel.scrollTop = 0
@@ -131,17 +129,17 @@ export function SiteMenu({
       })
     })
     return () => cancelAnimationFrame(frame)
-  }, [opened])
+  }, [opened, activePanel])
   useEffect(() => {
-    if (!open) return
+    if (!opened) return
     // Focus that has moved on to something else stays there.
     const close = (event?: MouseEvent | KeyboardEvent) => {
       const focus = document.activeElement
       if (
         focus === document.body ||
-        focus === opened?.opener ||
+        focus === opened.opener ||
         focus?.id === "content" ||
-        menu.current?.contains(focus)
+        activePanel.current?.contains(focus)
       )
         closeSiteMenu(event)
       else leaveSiteMenu()
@@ -149,7 +147,7 @@ export function SiteMenu({
     const outside = (event: MouseEvent) => {
       if (!(event.target instanceof Element)) return
       if (triggerOf(event.target) || event.target.closest(".operation-toast")) return
-      if (menu.current?.contains(event.target)) return
+      if (activePanel.current?.contains(event.target)) return
       // A sheet can close synchronously and reopen the menu before this click reaches the document.
       const fromClosedSheet = event
         .composedPath()
@@ -162,24 +160,20 @@ export function SiteMenu({
       event.preventDefault()
       close(event)
     }
-    const desktop = matchMedia(desktopMenuQuery)
-    const resize = () => close()
-    desktop.addEventListener("change", resize)
     document.addEventListener("click", outside)
     document.addEventListener("keydown", escape)
     window.addEventListener("pagehide", leaveSiteMenu)
     // Back and Forward. `luster-route` would also close a menu opened just as the page arrives.
     window.addEventListener("popstate", leaveSiteMenu)
     return () => {
-      desktop.removeEventListener("change", resize)
       document.removeEventListener("click", outside)
       document.removeEventListener("keydown", escape)
       window.removeEventListener("pagehide", leaveSiteMenu)
       window.removeEventListener("popstate", leaveSiteMenu)
     }
-  }, [open, opened])
+  }, [opened, activePanel])
   useEffect(() => {
-    const panel = menu.current
+    const panel = sitePanel.current
     const list = languageList.current
     if (!languages || !panel || !list) return
     // On a low screen the panel scrolls along as the languages open, so all three end up in view.
@@ -233,16 +227,15 @@ export function SiteMenu({
         onClick={(event) => {
           const trigger = triggerOf(event.target)
           if (!trigger) return
-          if (openedSiteMenu()?.view === headerMenuView(trigger))
-            closeSiteMenu(event.nativeEvent, trigger)
+          if (openedSiteMenu()?.opener === trigger) closeSiteMenu(event.nativeEvent)
           else openSiteMenu(trigger, event.nativeEvent)
         }}
         onKeyDown={(event) => {
           const trigger = triggerOf(event.target)
           if (!trigger || event.key !== "ArrowDown") return
           event.preventDefault()
-          if (openedSiteMenu()?.view === headerMenuView(trigger) && menu.current)
-            focusMenuRow(menu.current, menuRows(menu.current)[0])
+          const panel = activePanel.current
+          if (openedSiteMenu()?.opener === trigger && panel) focusMenuRow(panel, menuRows(panel)[0])
           else openSiteMenu(trigger, event.nativeEvent)
         }}
       >
@@ -253,7 +246,7 @@ export function SiteMenu({
           disabled={!interactive}
           aria-label={message("Menu", locale)}
           aria-haspopup="menu"
-          aria-expanded={open && opened.view !== "account"}
+          aria-expanded={siteOpen}
           aria-controls="site-menu-panel"
         >
           <span aria-hidden="true" />
@@ -262,14 +255,14 @@ export function SiteMenu({
         </button>
       </div>
       <div
-        ref={menu}
-        id="site-menu-panel"
+        ref={accountPanel}
+        id="account-menu-panel"
         className="site-menu-panel"
-        data-open={open ? "" : undefined}
-        data-view={view}
-        inert={!open}
+        data-open={accountOpen ? "" : undefined}
+        data-switch={accountOpen && opened.switching ? "" : undefined}
+        inert={!accountOpen}
         role="menu"
-        aria-label={message(view === "account" ? "Account" : "Menu", locale)}
+        aria-label={message("Account", locale)}
         onKeyDown={onMenuKeyDown}
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("a"))
@@ -283,7 +276,6 @@ export function SiteMenu({
           role="group"
           aria-label={message("Account", locale)}
           aria-busy="true"
-          hidden={view === "site"}
         >
           {["address", "deposit", "coins"].map((row) => (
             <div key={row} className="menu-row" aria-hidden="true">
@@ -292,10 +284,27 @@ export function SiteMenu({
             </div>
           ))}
         </div>
-        <div className="menu-group" role="group" hidden={view === "account"}>
+        <div id="menu-sign-out" className="menu-group" role="group" />
+      </div>
+      <div
+        ref={sitePanel}
+        id="site-menu-panel"
+        className="site-menu-panel"
+        data-open={siteOpen ? "" : undefined}
+        data-switch={siteOpen && opened.switching ? "" : undefined}
+        inert={!siteOpen}
+        role="menu"
+        aria-label={message("Menu", locale)}
+        onKeyDown={onMenuKeyDown}
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a"))
+            closeSiteMenu(event.nativeEvent)
+        }}
+      >
+        <div className="menu-group" role="group">
           {children}
         </div>
-        <div className="menu-group" role="group" hidden={view === "account"}>
+        <div className="menu-group" role="group">
           <button
             type="button"
             role="menuitem"
@@ -337,7 +346,6 @@ export function SiteMenu({
             </div>
           </div>
         </div>
-        <div id="menu-sign-out" className="menu-group" role="group" hidden={view === "site"} />
       </div>
     </>
   )

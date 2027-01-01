@@ -45,7 +45,7 @@ async function openDeposit(page: Page, lang: Locale, input: "pointer" | "keyboar
     else await trigger(page).click()
     // Playwright scrolls the page when it clicks a row that is still moving.
     await page
-      .locator("#site-menu-panel")
+      .locator("#account-menu-panel")
       .evaluate((menu) => Promise.all(menu.getAnimations().map((motion) => motion.finished)))
     if (touch) await add.tap()
     else await add.click()
@@ -267,7 +267,7 @@ for (const lang of locales) {
     await openDeposit(page, lang, "pointer", isMobile)
     await closeDeposit(page, lang)
     await openDeposit(page, lang, "keyboard")
-    await closeDeposit(page, lang, !isMobile)
+    await closeDeposit(page, lang, true)
   })
 }
 
@@ -343,10 +343,7 @@ for (const lang of ["en", "ja"] as const) {
     }
   })
 
-  test(`operation failures show once and can be retried in ${lang}`, async ({
-    context,
-    isMobile,
-  }) => {
+  test(`operation failures show once and can be retried in ${lang}`, async ({ context }) => {
     const newPage = fixturePages(context)
     let page = await newPage()
     const toast = () => page.locator(".operation-toast")
@@ -366,7 +363,7 @@ for (const lang of ["en", "ja"] as const) {
     await expect(trigger(page)).toBeVisible()
     await expect(toast()).toHaveCount(0)
     await openDeposit(page, lang, "keyboard")
-    await closeDeposit(page, lang, !isMobile)
+    await closeDeposit(page, lang, true)
 
     page = await newPage()
     await visit(page, "logout-error", lang)
@@ -390,12 +387,12 @@ for (const action of ["Retry", "Close"] as const)
   test(`${action} on a failed sign-out works while the menu is still closing`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await visit(page, "logout-error", "en")
-    await openMenu(page)
-    const panel = page.locator("#site-menu-panel")
+    await trigger(page).click()
+    const panel = page.locator("#account-menu-panel")
     await expect(panel).toHaveCSS("transform", "none")
     // Hold the exit where it starts, so the press lands inside it at any machine speed.
     await page.evaluate(() => {
-      const panel = document.getElementById("site-menu-panel")!
+      const panel = document.getElementById("account-menu-panel")!
       const hold = () => {
         if (panel.hasAttribute("data-open")) return requestAnimationFrame(hold)
         for (const motion of panel.getAnimations()) motion.pause()
@@ -648,8 +645,8 @@ test("the signed-in avatar stays the same across routes and a reload", async ({
   const avatar = trigger(page).locator(".account-avatar")
   const icon = avatar.locator(":scope > div")
   await expect(avatar).toHaveCSS("width", "40px")
-  await expect(icon).toHaveCSS("width", "33px")
-  await expect(icon).toHaveCSS("height", "33px")
+  await expect(icon).toHaveCSS("width", "30px")
+  await expect(icon).toHaveCSS("height", "30px")
   const renderedGraphic = () =>
     avatar.evaluate((slot) => {
       const svg = slot.querySelector(":scope > div > svg")
@@ -705,7 +702,7 @@ test("the menu takes focus from both of its buttons and closes without moving th
 
     for (const opener of [menu, account]) {
       const first = panel.getByRole("menuitem", {
-        name: !isMobile && opener === menu ? /^Docs/ : /^Copy address$/,
+        name: opener === menu ? /^Docs/ : /^Copy address$/,
       })
       await opener.evaluate((button) => button.focus({ preventScroll: true }))
       await page.keyboard.press("ArrowDown")
@@ -879,7 +876,7 @@ test("notices stay below the open menu, and those without room wait for it to cl
   }
 
   // Too low for any notice under the menu: they all wait, and their time stands still.
-  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: isMobile ? 664 : 366 })
+  await page.setViewportSize({ width: isMobile ? 390 : 1440, height: isMobile ? 314 : 366 })
   await openMenu(page)
   await expect(menu).toBeVisible()
   await expect(notices).toHaveCount(0)
@@ -1010,7 +1007,7 @@ test("a pending address copy leaves a reopened menu alone", async ({ page }) => 
   await page.keyboard.press("Enter")
   expect(await clipboard.evaluate(({ writes }) => writes)).toHaveLength(1)
   await page.keyboard.press("Escape")
-  await expect(page.locator("#site-menu-panel")).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect(account).toBeFocused()
   await page.keyboard.press("Enter")
   await expect(copy).toBeFocused()
@@ -1030,6 +1027,7 @@ test("focus returns to the menu when resizing hides every notification", async (
   isMobile,
 }) => {
   const width = isMobile ? 390 : 1440
+  const shortViewport = { width, height: 314 }
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.setViewportSize({ width, height: 1000 })
   await visit(page, "notices", "en")
@@ -1043,7 +1041,7 @@ test("focus returns to the menu when resizing hides every notification", async (
   await close.focus()
   await expect(close).toBeFocused()
 
-  await page.setViewportSize({ width, height: isMobile ? 664 : 314 })
+  await page.setViewportSize(shortViewport)
   await expect(notices).toHaveCount(0)
   await expect(firstRow).toBeFocused({ timeout: 3000 })
   await page.keyboard.press("ArrowDown")
@@ -1052,7 +1050,7 @@ test("focus returns to the menu when resizing hides every notification", async (
 
   await page.setViewportSize({ width, height: 1000 })
   await expect(close).toBeVisible()
-  await page.setViewportSize({ width, height: isMobile ? 664 : 314 })
+  await page.setViewportSize(shortViewport)
   await expect(notices).toHaveCount(0)
   await expect(add).toBeFocused()
 })

@@ -102,7 +102,33 @@ function watchCardPress(
     )
   for (const event of ["error", "unhandledrejection"])
     window.addEventListener(event, clear, { signal })
-  window.navigation?.addEventListener("navigateerror", clear, { signal })
+  const navigation = window.navigation
+  navigation?.addEventListener(
+    "navigateerror",
+    (event) => {
+      if (!pending) return
+      if (event.error?.name !== "AbortError" || activation?.defaultPrevented) {
+        clear()
+        return
+      }
+      // The startup history replacement reports an abort just before announcing the
+      // replacement in the same task. The browser can still be loading the detail.
+      const revision = pressRevision
+      let replaced = false
+      const checkReplacement = ({ navigationType, destination }: NavigateEvent) => {
+        replaced =
+          navigationType === "replace" &&
+          destination.sameDocument &&
+          destination.url === location.href
+      }
+      navigation.addEventListener("navigate", checkReplacement, { once: true, signal })
+      setTimeout(() => {
+        navigation.removeEventListener("navigate", checkReplacement)
+        if (pressRevision === revision && !replaced) clear()
+      })
+    },
+    { signal },
+  )
   catalog.stopCardPress = () => {
     clear()
     lifetime.abort()

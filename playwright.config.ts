@@ -59,6 +59,7 @@ export default defineConfig({
     {
       name: "mobile-chromium",
       testMatch: [
+        "card-startup.spec.ts",
         "sort-filter.spec.ts",
         "localized-errors.spec.ts",
         "opening.spec.ts",

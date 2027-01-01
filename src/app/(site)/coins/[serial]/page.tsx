@@ -1,15 +1,13 @@
 import { notFound } from "next/navigation"
 
-import { DrawCost } from "../../../../draw-cost"
 import { coinDetails, coinTabs } from "../../../../edition/coin-details"
 import { coinPhotoProps } from "../../../../edition/coin-photo"
 import photoEntry from "../../../../edition/coin-photo-entry.ts?raw"
 import { prizeOf } from "../../../../gacha/prizes"
-import { requestRentReturn } from "../../../../gacha/rent-return.server"
 import { labels } from "../../../../i18n/labels"
 import { fiat } from "../../../../i18n/preferences"
 import { requestDisplay } from "../../../../i18n/server"
-import { asset, coinDisplayName, PACK_NAME, SIZE } from "../../../../inventory/v3"
+import { asset, coinDisplayName, SIZE } from "../../../../inventory/v3"
 import { metadataFor } from "../../../../routes"
 import { Screen } from "../../../../site"
 
@@ -63,20 +61,6 @@ export default async function Page(props: Props) {
               <b data-jpy={prize.valueJpy}>{fiat(prize.valueJpy, "JPY", d, d.rates)}</b>
               {copy("gacha value, demo")}
             </p>
-            <div className="pack-link">
-              <DrawCost id="coin-draw-cost" display={d} rentReturns={await requestRentReturn()} />
-              <img src="/gacha/pack.webp" width={36} height={48} alt="" />
-              <b>{PACK_NAME}</b>
-              <a
-                className="btn btn-primary"
-                href={d.linkedLocale ? "/?lang=" + d.locale : "/"}
-                data-locale-path="/"
-                data-free-draw=""
-                aria-describedby="coin-draw-cost"
-              >
-                {copy("Draw now")}
-              </a>
-            </div>
             <div className="chart-slot">
               <div className="chart sk" aria-hidden="true" />
             </div>

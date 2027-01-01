@@ -6,6 +6,8 @@ import {
   type TestInfo,
 } from "@playwright/test"
 
+import { message } from "../src/i18n/messages"
+import { expectCoinOwnership } from "./coin-ownership"
 import { markDocument } from "./same-document"
 import { headerMenu, openLanguageMenu } from "./site-menu"
 import { test } from "./test"
@@ -548,8 +550,7 @@ for (const input of ["mouse", "touch"] as const) {
     await open(page, trigger, input)
     await expect(dialog).toBeVisible()
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
-    // Inventory can add a Draw now control to the dialog after first paint.
-    await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
+    await expectCoinOwnership(dialog, "In the pool")
     const close = closeButton(dialog)
     await expect(close).toBeFocused()
     await tabInside(page, dialog, "Shift+Tab")
@@ -1813,14 +1814,13 @@ for (const { sheet, review, ...target } of openableSheets) {
   }
 }
 
-for (const query of ["coin=62&lang=ja", "coin=62&lang=en"]) {
-  test(`a coin link /?${query} opens without a focus ring until a key moves focus`, async ({
+for (const locale of ["ja", "en"] as const) {
+  test(`a coin link /?coin=62&lang=${locale} opens without a focus ring until a key moves focus`, async ({
     page,
   }) => {
-    await page.goto(`/?${query}`)
+    await page.goto(`/?coin=62&lang=${locale}`)
     const dialog = page.locator("dialog.sheet:modal")
-    await expect(dialog).toBeVisible()
-    await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
+    await expectCoinOwnership(dialog, message("In the pool", locale))
     expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: false })
     await tabInside(page, dialog, "Shift+Tab")
     expect(await sheetFocus(dialog)).toEqual({ inside: true, ring: true })

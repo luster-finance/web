@@ -746,8 +746,7 @@ test("the visible Market coin opens even when new detail requests stop respondin
       timeout: 3_000,
     })
     await expect(detail.locator(".coin-price b")).toHaveText("￥300")
-    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=ja")
-    await detail.locator("a[data-free-draw]").click({ trial: true })
+    await page.getByRole("main").getByRole("link", { name: "← マーケット" }).click({ trial: true })
   } finally {
     held.resolve()
   }

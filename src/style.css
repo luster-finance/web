@@ -271,7 +271,7 @@ dialog.sheet[data-settling]:not([data-closing]) { transition-duration: 200ms }
 .sheet-close { position: sticky; top: 12px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; margin: 12px 12px -48px auto; border: 0; border-radius: var(--r-full); background: var(--neutral); font-size: 22px; line-height: 1; cursor: pointer }
 .sheet-body { display: grid; gap: 16px; padding: 24px }
 .sheet-body > h2:first-child { padding-right: 40px }
-/* Coin detail: image and its ten serials on one side; identity, value, action, chart and tabs on the other. */
+/* Coin detail: image on one side; identity, value, chart and tabs on the other. */
 dialog.sheet:has(.coin-view) { width: min(960px, calc(100vw - 32px)); inset-block: max(6svh, calc((100svh - 780px) / 2)) auto; margin: 0 auto }
 dialog.sheet.narrow { width: min(420px, calc(100vw - 32px)) }
 dialog.sheet.framed-sheet[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden }
@@ -752,15 +752,11 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .draw-bar {display:none}
 .back-link {display:inline-block;margin-bottom:16px;font-size:14px;color:var(--secondary)}
 #coin-page .coin-view {gap:32px}
-/* At 40px a two-word coin name wraps on a phone and pushes Draw now under the tab bar. */
 @media (max-width: 767px) {
   #coin-page h1 {font:var(--headline-sm)}
   .back-link:has(+ #coin-page) {margin-bottom:8px}
   #coin-page .coin-view {gap:16px}
 }
-/* The Japanese page is a line taller above its pack card. A smaller photo keeps Draw now clear of the tab bar at 320 by
-   664px, where the card is in two lines. */
-@media (width <= 322px) {html:lang(ja)[data-rent-returns="1"] #coin-page .coin-photo img {width:224px}}
 #coin-page .coin-media {top:calc(var(--header) + 20px)}
 
 .deposit-body {display:grid;gap:12px}
@@ -936,13 +932,9 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-footer {padding-bottom:calc(16px + env(safe-area-inset-bottom))}
   .sort-filter-content label {min-height:44px}
 }
-#coin-page .pack-link {margin-block:12px}
-#coin-page .pack-link > a.btn {-webkit-tap-highlight-color:transparent}
-@media (max-width: 767px) { #coin-page .pack-link {margin-top:8px} }
 @media (max-width: 374px) {
   .back-link:has(+ #coin-page) {margin-bottom:4px}
   #coin-page .coin-view {gap:8px}
-  #coin-page .pack-link {margin-top:4px}
 }
 .btn-draw[data-look=draw]::before,.draw-bar > [data-look=draw]::before {content:"";display:inline-block;width:16px;height:16px;flex:none;background:currentColor;mask:url("/brand/mark-ink.svg") center / contain no-repeat}
 #m-action .btn-draw:lang(ja,zh,ko) {font-family:var(--cjk,sans-serif)}

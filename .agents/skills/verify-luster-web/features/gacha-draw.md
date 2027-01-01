@@ -11,7 +11,7 @@ Gacha (`/`) shows the Luster Coin Pack, its price and network cost, drop rates, 
 
 ## How to get to it (user POV)
 
-Open **Gacha** in the navigation. Choose **Draw now** in the panel or, on a phone, scroll down and use the fixed bar. **Draw now** on Market or a coin leads here and opens sign-in at once.
+Open **Gacha** in the navigation. Choose **Draw now** in the panel or, on a phone, scroll down and use the fixed bar. **Draw now** on Market leads here and opens sign-in at once.
 
 ## Driving it with verify.ts
 

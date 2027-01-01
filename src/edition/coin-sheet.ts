@@ -2,7 +2,7 @@ import { emit } from "../analytics/browser"
 import { prizeOf } from "../gacha/prizes.ts"
 import { proofLimits } from "../gacha/purchase-view"
 // The coin detail. Hierarchy, top to bottom: the coin itself (large image), what it is (tier, name), what it is
-// worth and who holds it, one action, the price chart, then everything else behind three tabs. It opens as a
+// worth and who holds it, the price chart, then everything else behind three tabs. It opens as a
 // sheet from Recent pulls, Profile and legacy `/?coin=NN` links. `/coins/NN` renders the same detail inline.
 //
 // What is known without a request (name, tier, traits, demo price) renders at once. What the index must answer
@@ -24,15 +24,9 @@ import { openSheet } from "./sheet.ts"
 type Tab = (typeof coinTabs)[number]
 const sk = (text: string) => h("span", { className: "sk" }, text)
 
-/**
- * `onDraw` takes the visitor to the draw button on the Gacha page. Elsewhere the action links there.
- */
 export function openCoin(
   serial: number,
-  onDraw?: () => void,
-  root?: HTMLElement,
-  signal?: AbortSignal,
-  opener?: HTMLElement,
+  { root, signal, opener }: { root?: HTMLElement; signal?: AbortSignal; opener?: HTMLElement },
 ) {
   const coin = asset(serial)
   const name = coinDisplayName(coin)
@@ -42,14 +36,11 @@ export function openCoin(
     import.meta.env.MODE === "design-review" && new URLSearchParams(location.search).has("activity")
       ? "Activity"
       : "Details"
-  let drawAfterClose = false
   const activityFilters: ActivityFilters = { oldestFirst: false, kinds: [] }
   let disposeActivity: (() => void) | undefined
   let chartLife = new AbortController()
   const info =
     root?.querySelector<HTMLElement>(".coin-info") ?? h("div", { className: "coin-info" })
-
-  const actions = h("div")
 
   function render() {
     disposeActivity?.()
@@ -63,7 +54,6 @@ export function openCoin(
     const status = info.querySelector(".chip-status") ?? h("p", { className: "chip-status" })
     status.className = "chip-status"
     status.replaceChildren(sk("In the pool"))
-    actions.replaceChildren()
     const chart = info.querySelector(".chart-slot") ?? h("div", { className: "chart-slot" })
     chart.replaceChildren(chartSkeleton())
     const panel =
@@ -186,23 +176,6 @@ export function openCoin(
         const state = known ? holder(data, me) : { text: "Ownership unavailable", tone: "warn" }
         status.className = "chip-status " + state.tone
         setText(status, state.text)
-        if (!root && known && data.asset.inEscrow)
-          actions.replaceChildren(
-            onDraw
-              ? h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "btn btn-primary",
-                    onclick: () => {
-                      drawAfterClose = true
-                      sheet?.close()
-                    },
-                  },
-                  "Draw now",
-                )
-              : h("a", { className: "btn btn-primary", href: "/" }, "Draw now"),
-          )
         show(tab)
       })
       .catch((error: unknown) => {
@@ -210,7 +183,6 @@ export function openCoin(
         failure = error instanceof IndexError && error.status === 404 ? "not-found" : "unavailable"
         status.className = "chip-status warn"
         setText(status, "Holder unavailable")
-        actions.replaceChildren()
         show(tab)
       })
   }
@@ -237,13 +209,11 @@ export function openCoin(
     )
     sheet = openSheet(name, view, {
       title: name,
-      actions,
       opener,
       onClose() {
         start()
         disposeActivity?.()
         chartLife.abort()
-        if (drawAfterClose && !signal?.aborted) onDraw?.()
       },
     })
   }

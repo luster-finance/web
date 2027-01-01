@@ -298,6 +298,43 @@ test(
   releaseWait,
 )
 
+for (const phase of ["page", "edge"] as const) {
+  test(
+    `record-restore names the failed ${phase} without publishing private diagnostics`,
+    async () => {
+      const f = await manualRecovery()
+      const { code, err, out } = await f.run(`diagnostic-${phase}`, ...f.args)
+      expect(code).toBe(11)
+      if (phase === "page") {
+        expect(err).toContain("chromium pc market console.error Failed to fetch")
+        expect(err).toContain("chromium pc profile http HTTP 503")
+        expect(f.checks()).toEqual(["check restored-edge", "check restored-pages"])
+      } else {
+        expect(err).toContain("test 1件")
+        expect(err).toContain("other 7件")
+        for (const path of ["/profile", ...[1, 2, 3, 4].map((n) => `/chunks/0${n}.js`)])
+          expect(err).toContain(path)
+        expect(err).not.toContain("/chunks/05.js")
+        expect(f.checks()).toEqual(["check restored-edge"])
+      }
+      for (const value of [
+        fixtureAccount,
+        "fixture-private-setting",
+        "fixture-private-bucket",
+        "fixture-observer.example.invalid",
+        "fixture-query",
+      ])
+        expect(err + out).not.toContain(value)
+      expect(readFileSync(f.path)).toEqual(f.original)
+      expect(existsSync(f.backup)).toBe(false)
+      expect(
+        readdirSync(f.root).filter((name) => name.startsWith("luster-manual-restore-")),
+      ).toEqual([])
+    },
+    releaseWait,
+  )
+}
+
 test(
   "record-restore stops when the archived config cannot require a cron comparison",
   async () => {

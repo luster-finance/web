@@ -466,6 +466,50 @@ if (cli === "git") {
     })
     let failures: PageFailure[] = []
     if (scenario === "one-page-failed" && check === "restored-pages") failures = [failure("new")]
+    const diagnosticPage = scenario === "diagnostic-page" && check === "restored-pages"
+    const diagnosticEdge = scenario === "diagnostic-edge" && check === "restored-edge"
+    const privateDetails = `${config.account_id} fixture-private-setting fixture-private-bucket fixture-observer.example.invalid`
+    if (diagnosticPage) {
+      failures = [
+        {
+          ...failure(
+            `Failed to fetch https://fixture-observer.example.invalid/home?token=fixture-query ${privateDetails}`,
+          ),
+          target: "fixture-observer.example.invalid/home",
+        },
+        { ...failure("HTTP 503"), kind: "http", step: "profile" },
+      ]
+    }
+    const rows = diagnosticEdge
+      ? [
+          {
+            passed: false,
+            propagation: { name: "other", passed: true, failedPaths: [] },
+            difference: {
+              name: "other",
+              passed: false,
+              failedPaths: [
+                "/_next/static/chunks/01.js?token=fixture-query",
+                ...[2, 3, 4, 5, 6].map((n) => `/_next/static/chunks/0${n}.js`),
+                "ssh://fixture-observer.example.invalid/private",
+              ],
+            },
+          },
+          {
+            passed: false,
+            propagation: { name: "test", passed: false, failedPaths: ["/profile"] },
+          },
+          {
+            passed: false,
+            propagation: {
+              name: "fixture-observer.example.invalid",
+              passed: false,
+              failedPaths: ["/profile"],
+            },
+          },
+        ]
+      : undefined
+    if (diagnosticPage || diagnosticEdge) console.error(privateDetails)
     if (["known-failure", "new-failure", "more-failures"].includes(scenario ?? "")) {
       if (["baseline", "production", "restored-pages"].includes(check))
         failures = [failure("old"), failure("old")]
@@ -512,10 +556,16 @@ if (cli === "git") {
     console.log(
       "LUSTER_RELEASE_CHECKS " +
         JSON.stringify({
-          passed: scenario === "diagnostics-failure" ? false : passed,
+          passed: scenario === "diagnostics-failure" || diagnosticEdge ? false : passed,
           failures,
+          rows,
           promotion,
-          summary: scenario?.startsWith("diagnostics-") ? config.account_id : "fixture",
+          summary:
+            diagnosticPage || diagnosticEdge
+              ? privateDetails
+              : scenario?.startsWith("diagnostics-")
+                ? config.account_id
+                : "fixture",
         }),
     )
   } else if (args[0].endsWith("stage-deploy.ts")) {

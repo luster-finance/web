@@ -24,6 +24,7 @@ import {
   type ArchivedDist,
   type StaticManifest,
 } from "./release/artifacts"
+import type { checkEdge } from "./release/assets-check"
 import {
   bridgeDeadline,
   monotonicMs,
@@ -39,7 +40,13 @@ import {
   type Allocation,
   type Version,
 } from "./release/cloud"
-import { failuresText, failureText, judgeFailures, type PageFailure } from "./release/page-failures"
+import {
+  failuresText,
+  failureText,
+  judgeFailures,
+  publicPageFailuresText,
+  type PageFailure,
+} from "./release/page-failures"
 import {
   command,
   fullSHA,
@@ -199,10 +206,39 @@ type Checks = {
   passed: boolean
   summary?: string
   failures?: PageFailure[]
+  rows?: unknown
   promotion?: { passed: boolean; expiresAt?: number }
 }
 type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal; output?: string }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
+
+function manualCheckDetails(record: ReleaseRecord, phase: string, checks: Checks | undefined) {
+  if (phase === "restored-pages" && Array.isArray(checks?.failures))
+    return publicPageFailuresText(checks.failures)
+  if (phase !== "restored-edge" || !Array.isArray(checks?.rows)) return ""
+  const rows = checks.rows as Awaited<ReturnType<typeof checkEdge>>["rows"]
+  // failedPaths contains the public probes still missing after checkAt's retries.
+  const failed = rows.flatMap((row) =>
+    [row?.propagation, row?.difference].filter(
+      (result) => result?.passed === false && Array.isArray(result.failedPaths),
+    ),
+  )
+  let remainingPaths = 5
+  return record.observers
+    .flatMap(({ name }) => {
+      const misses = failed.filter((result) => result?.name === name)
+      const paths = misses.flatMap((result) => result?.failedPaths ?? [])
+      if (!paths.length) return []
+      const samples = paths
+        .filter((path) => typeof path === "string")
+        .map((path) => path.split(/[?#]/, 1)[0])
+        .filter((path) => /^\/(?!\/)[\w./~-]*$/.test(path))
+        .slice(0, remainingPaths)
+      remainingPaths -= samples.length
+      return [[name, `${paths.length}件`, ...samples].join(" ")]
+    })
+    .join(" / ")
+}
 
 function beforeTraffic(record: ReleaseRecord) {
   return (
@@ -358,10 +394,12 @@ class Release {
       async (timing, attempt) => {
         const checks = await this.runChecks(record, phase, args, options, timing, attempt)
         if (!options.output) timing.checks = checks
-        requireCheck(
-          checks?.passed === true,
-          `${phase}の確認に失敗しました。${!options.output && checks?.summary ? ` ${checks.summary}` : ""}`,
-        )
+        if (checks?.passed !== true) {
+          const details = options.output
+            ? manualCheckDetails(record, phase, checks)
+            : checks?.summary
+          throw new ReleaseError(`${phase}の確認に失敗しました。${details ? ` ${details}` : ""}`)
+        }
         return checks
       },
       options.output ? "transient" : recovery,

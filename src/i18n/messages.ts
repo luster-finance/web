@@ -584,11 +584,11 @@ const messages = {
   "Couldn’t sign in.": ["ログインできませんでした", "无法登录。", "로그인할 수 없습니다."],
   "Couldn’t sign out.": ["ログアウトできませんでした", "无法退出登录。", "로그아웃할 수 없습니다."],
   "Sign out": ["ログアウト", "退出", "로그아웃"],
-  "Sign in to Luster": ["Lusterにログイン", "Sign in to Luster", "Sign in to Luster"],
+  "Sign in to Luster": ["Lusterにログイン", "登录 Luster", "Luster에 로그인"],
   "Devnet demo. Test tokens only.": [
     "Devnetデモ。テスト用トークンのみ。",
-    "Devnet demo. Test tokens only.",
-    "Devnet demo. Test tokens only.",
+    "Devnet 演示。仅使用测试代币。",
+    "Devnet 데모입니다. 테스트 토큰만 사용합니다.",
   ],
   "Sign in to see your coins": [
     "ログインすると、自分のコインが表示されます",

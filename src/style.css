@@ -571,8 +571,9 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
 .site-menu-panel { --row-inset: 16px; position: absolute; z-index: 2; top: calc(100% - 1px); inset-inline-end: max(var(--margin), calc((100% - var(--max)) / 2)); width: 320px; max-height: calc(100dvh - 100% + 1px - var(--tab-bar, 0px)); overflow-y: auto; overscroll-behavior: contain; background: var(--neutral); border: solid var(--outline); border-width: 0 1px 1px; --menu-offset: translateY(-4px) }
 .site-menu-panel { opacity: 1; transform: none; transition: opacity 200ms var(--quick), transform 200ms var(--quick), display 200ms allow-discrete }
 .site-menu-panel:not([data-open]) { display: none; opacity: 0; transform: var(--menu-offset); pointer-events: none }
-/* Switching panels replaces the rows in place, like switching views did on desktop. */
-.site-header:has(.site-menu-panel[data-switch]) .site-menu-panel { transition: none !important }
+/* Switch in place and stop an unfinished exit when the other panel opens. */
+.site-header:has(.site-menu-panel[data-switch]) .site-menu-panel,
+.site-header:has(.site-menu-panel[data-open]) .site-menu-panel:not([data-open]) { transition: none !important }
 @starting-style {
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }

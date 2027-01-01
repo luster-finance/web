@@ -239,6 +239,52 @@ test("each menu stays open across the breakpoint and returns focus to its own tr
   }
 })
 
+for (const name of ["Account", "Menu"] as const)
+  test(`opening the other menu hides a closing ${name} panel`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" })
+    const { account, menu } = await headerSample(page)
+    const [first, next] = name === "Account" ? [account, menu] : [menu, account]
+    const closing = page.locator(`#${await first.getAttribute("aria-controls")}`)
+    const opening = page.locator(`#${await next.getAttribute("aria-controls")}`)
+    await first.click()
+    await expect(closing).toHaveCSS("opacity", "1")
+
+    // Keep the exit in progress even if the browser pauses between the two presses.
+    const duringExit = await first.evaluate(async (button) => {
+      const trigger = button as HTMLButtonElement
+      const panel = document.getElementById(trigger.getAttribute("aria-controls")!)!
+      await new Promise<void>((resolve) => {
+        function pauseExit(event: TransitionEvent) {
+          if (event.target !== panel || event.propertyName !== "opacity") return
+          panel.removeEventListener("transitionrun", pauseExit)
+          for (const motion of panel.getAnimations()) {
+            motion.pause()
+            motion.currentTime = 80
+          }
+          resolve()
+        }
+        panel.addEventListener("transitionrun", pauseExit)
+        trigger.click()
+      })
+      const style = getComputedStyle(panel)
+      return { opacity: Number(style.opacity), display: style.display, inert: panel.inert }
+    })
+    expect(duringExit.opacity).toBeGreaterThan(0)
+    expect(duringExit.opacity).toBeLessThan(1)
+    expect(duringExit.display).not.toBe("none")
+    expect(duringExit.inert).toBe(true)
+
+    await next.click()
+    await expect(next).toHaveAttribute("aria-expanded", "true")
+    await expect(first).toHaveAttribute("aria-expanded", "false")
+    await expect(closing).toHaveCSS("display", "none", { timeout: 1500 })
+    await expect(
+      opening.getByRole("menuitem", { name: name === "Account" ? /^Docs/ : "Copy address" }),
+    ).toBeFocused()
+    await page.keyboard.press("Escape")
+    await expect(next).toBeFocused()
+  })
+
 for (const width of [390, 1440]) {
   test(`Add SOL returns to the account path at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })

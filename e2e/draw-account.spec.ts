@@ -84,7 +84,56 @@ async function changeWallet(page: Page, next: FixtureAccount | null) {
 
 const drawLink = (page: Page) => page.locator("#content a[data-free-draw]").first()
 
-for (const from of ["/market", "/profile", "/coins/10"]) {
+for (const owned of [false, true])
+  test(`a signed-in visitor sees ${owned ? "their coin" : "a coin in the pool"} without a draw action`, async ({
+    page,
+    isMobile,
+  }) => {
+    const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
+    const calls = await installSession(page, alice, null)
+    const resolveOwner = Promise.withResolvers<void>()
+    await page.route("**/api/v3/assets/10", async (route) => {
+      await resolveOwner.promise
+      await route.fulfill({
+        json: {
+          pool: "pool",
+          index: { indexedAt: 1 },
+          asset: { serial: 10, id: "coin", minted: true, inEscrow: !owned, owner: alice.address },
+          history: [],
+        },
+      })
+    })
+    try {
+      await page.goto(owned ? "/coins/10?lang=en" : "/market?lang=en")
+      await expect(account(page)).toBeVisible()
+      resolveOwner.resolve()
+      if (!owned) {
+        const card = page.locator('.market-catalog a.prize[data-serial="10"]')
+        if (isMobile) await card.tap()
+        else await card.click()
+      }
+      await expect(page).toHaveURL("/coins/10?lang=en")
+      const detail = page.locator("#coin-page")
+      await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl")
+      await expect(detail.locator(".chip-status")).toHaveText(owned ? "Yours" : "In the pool")
+      await expect(detail.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(
+        0,
+      )
+      await expect(
+        detail.getByRole("button", { name: "Draw now", includeHidden: true }),
+      ).toHaveCount(0)
+      await page.getByRole("main").getByRole("link", { name: "← Market" }).click()
+      await expect(page).toHaveURL("/market?lang=en")
+      await expect(drawLink(page)).toBeVisible()
+      expect(control.quoted).toHaveLength(0)
+      expect(calls.signatures).toHaveLength(0)
+      expect(chain.calls.sent).toBe(0)
+    } finally {
+      resolveOwner.resolve()
+    }
+  })
+
+for (const from of ["/market", "/profile"]) {
   for (const change of ["sign-out", "sign-in-b", "change-wallet", "sign-in-a", "stay"] as const)
     test(`a press from ${from} uses the session at the press (${change})`, async ({ page }) => {
       const next = change === "sign-in-b" ? bob : change === "sign-in-a" ? alice : null
@@ -166,7 +215,7 @@ async function setLoading(page: Page, loading: boolean) {
   }, loading)
 }
 
-for (const from of ["/market", "/profile", "/coins/10"])
+for (const from of ["/market", "/profile"])
   for (const [number, { next, signOut, reload }] of [
     { next: bob },
     { next: bob, signOut: true },
@@ -225,7 +274,7 @@ for (const from of ["/market", "/profile", "/coins/10"])
     })
   }
 
-for (const from of ["/", "/market", "/coins/10"]) {
+for (const from of ["/", "/market"]) {
   for (const sameUser of [true, false])
     test(`a press from ${from} waits for its first wallet (${sameUser ? "same user" : "new user"})`, async ({
       page,
@@ -481,11 +530,11 @@ async function holdGachaScript(page: Page) {
 
 for (const { from, signedIn, leave, back, early } of [
   { from: "/market", signedIn: true, leave: "the menu", back: "the menu" },
-  { from: "/coins/10", signedIn: false, leave: "Back", back: "Forward" },
+  { from: "/market", signedIn: false, leave: "Back", back: "Forward" },
   { from: "/profile", signedIn: true, leave: "Back", back: "the menu" },
   { from: "/market", signedIn: false, leave: "a coin", back: "the menu" },
   // Pressed before the page's scripts run, so Gacha opens as a new document.
-  { from: "/coins/10", signedIn: true, leave: "the menu", back: "the menu", early: true },
+  { from: "/profile", signedIn: true, leave: "the menu", back: "the menu", early: true },
 ])
   test(`Gacha waits for a new press after leaving by ${leave} and returning by ${back} (${early ? "early press" : "press"} from ${from}, signed ${signedIn ? "in" : "out"})`, async ({
     page,
@@ -549,7 +598,7 @@ test("a menu press while an early draw press is on its way opens that menu page 
   const calls = await installSession(page, alice, null)
   const { hold, release } = await holdGachaScript(page)
   release()
-  await page.goto("/coins/10?lang=en")
+  await page.goto("/profile?lang=en")
   await expect(account(page)).toBeVisible()
   const shell = Promise.withResolvers<void>()
   hold.shell = shell
@@ -586,7 +635,7 @@ test("a later menu press ends a draw before Gacha is ready", async ({ page }) =>
   const calls = await installSession(page, alice, null)
   const { hold, release } = await holdGachaScript(page)
   const scripts = Promise.withResolvers<void>()
-  await page.goto("/coins/10?lang=en")
+  await page.goto("/profile?lang=en")
   await expect(account(page)).toBeVisible()
   hold.shell = scripts
   try {
@@ -786,7 +835,7 @@ for (const [width, height] of [
   })
 }
 
-for (const entry of ["/", "/market", "/coins/10", "/profile"]) {
+for (const entry of ["/", "/market", "/profile"]) {
   test(`deposit handoff from ${entry}: the first available draw works once`, async ({ page }) => {
     const { chain, control } = await serve(page, testChain({ buyer: a }), { injectSigner: false })
     const calls = await installSession(page, alice, null)
@@ -924,7 +973,7 @@ for (const surface of ["page button", "fixed bar"] as const) {
 
 for (const [entry, dismiss] of [
   ["/market", "Close"],
-  ["/coins/10", "Escape"],
+  ["/market", "Escape"],
   ["/profile", "Back to page"],
   ["/profile", "Browser Back"],
 ] as const) {
@@ -1460,7 +1509,7 @@ for (const [index, { from, external, initial, next, confirmation, shift, clickOn
   { from: "/profile", initial: alice, next: bob },
   { from: "/profile", initial: alice, next: changedWallet, external: true },
   { from: "/market", initial: alice, next: bob, external: true },
-  { from: "/coins/10", initial: alice, next: changedWallet, clickOnly: true },
+  { from: "/market", initial: alice, next: changedWallet, clickOnly: true },
   { from: "/", initial: alice, next: bob },
   { from: "/", initial: alice, next: changedWallet, external: true },
   { from: "/profile", next: alice, confirmation: "shown" },
@@ -1690,7 +1739,7 @@ test("handles sign-in updates (23)", async ({ page }) => {
   expect(chain.calls.sent).toBe(0)
 })
 
-const newTabs = ["/market", "/coins/10", "/profile"].flatMap((path) =>
+const newTabs = ["/market", "/profile"].flatMap((path) =>
   [false, true].flatMap((early) => [false, true].map((change) => ({ path, early, change }))),
 )
 
@@ -1894,14 +1943,7 @@ async function holdFee(page: Page) {
 }
 
 // At 320px a pack card shows its cost in two lines.
-for (const [from, width] of [
-  ["/"],
-  ["/market"],
-  ["/profile"],
-  ["/coins/10"],
-  ["/market", 320],
-  ["/coins/10", 320],
-] as const)
+for (const [from, width] of [["/"], ["/market"], ["/profile"], ["/market", 320]] as const)
   for (const seen of [true, false])
     test(`a press from ${from}${width ? ` at ${width}px` : ""} ${seen ? "beside its fee skips" : "before its fee keeps"} the confirmation`, async ({
       page,
@@ -2007,7 +2049,6 @@ for (const { from, path, early, pack } of [
     early: false,
     pack: ".pack-link",
   },
-  { from: "a coin before its scripts", path: "/coins/10", early: true, pack: ".pack-link" },
 ] as const)
   test(`a press on ${from} draws once and keeps the confirmation`, async ({ page }) => {
     const { control } = await serve(page, testChain({ buyer: a }))
@@ -2244,7 +2285,7 @@ test("a Market press beside a fee half under the header keeps the confirmation",
   expect(control.quoted).toEqual([BigInt(price)])
 })
 
-for (const from of ["/market", "/profile", "/coins/10"])
+for (const from of ["/market", "/profile"])
   test(`a press from ${from} beside a dash for its fee goes to Gacha and asks to confirm once`, async ({
     page,
   }) => {
@@ -2292,7 +2333,7 @@ test("a Market press whose fee stays unreadable starts nothing and says so at Ga
   await expect.poll(() => calls.signatures).toHaveLength(1)
 })
 
-for (const from of ["/market", "/profile", "/coins/10"]) {
+for (const from of ["/market", "/profile"]) {
   for (const navigation of ["router", "document"] as const)
     test(`a press from ${from} survives a state-only replacement (${navigation})`, async ({
       page,

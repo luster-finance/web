@@ -228,11 +228,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
-  // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
-  await coin.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/(\?lang=en)?$/)
-  await expect(page.locator("#privy-modal-content")).toBeVisible()
-  await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
+  await expect(coin.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
 
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
@@ -455,14 +451,15 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
     await expect(dialog).toBeVisible()
     const scope = "dialog[open]:has(.coin-photo)"
     const first = await coinGeometry(page, scope)
-    await expect(dialog.getByRole("button", { name: "Draw now" })).toHaveCount(0)
+    await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
     const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
       const price = chart.parentElement!.querySelector(".coin-price")!
       return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
     })
     expect(gap).toBeLessThanOrEqual(16)
     ownership.resolve()
-    await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
+    await expect(dialog.locator(".chip-status")).toHaveText("In the pool")
+    await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
     const pending = await coinGeometry(page, scope)
     photo.resolve()
     const image = dialog.getByRole("img", {
@@ -1020,7 +1017,7 @@ test("deep links open the coin page, and the retired ticket opens Market", async
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
-  await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
+  await expect(coin.getByRole("tabpanel")).toContainText("Metal")
   await page.goto("/pay")
   await expect(page).toHaveURL(/\/market$/)
   await expect(page.getByRole("dialog")).toHaveCount(0)

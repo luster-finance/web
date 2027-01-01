@@ -193,16 +193,7 @@ export default function market(signal: AbortSignal) {
   const live = () => availableIn(index())
   const showCoin = (serial: number, opener?: HTMLButtonElement) => {
     const { signature } = opener?.closest("li")?.dataset ?? {}
-    coinSheet = openCoin(
-      serial,
-      () => {
-        machine.scrollIntoView({ block: "center" })
-        machine.querySelector("button")?.focus({ preventScroll: true })
-      },
-      undefined,
-      signal,
-      opener,
-    )
+    coinSheet = openCoin(serial, { signal, opener })
     // The recent pulls move on under an open sheet, so the pressed card may be gone. The same pull comes round again.
     coinSheet?.dialog.addEventListener("close", () => {
       if (!signature || opener?.isConnected || document.activeElement !== document.body) return

@@ -312,7 +312,7 @@ test("the desktop settings close button stays reachable under the sticky header"
   await expect(settings).toBeHidden({ timeout: 2_000 })
 })
 
-test("Draw now from a legacy coin sheet focuses the Gacha action after exit", async ({ page }) => {
+test("closing a legacy coin sheet leaves the Gacha action available", async ({ page }) => {
   await page.route("**/api/v3/assets/12", (route) =>
     route.fulfill({
       json: {
@@ -325,11 +325,12 @@ test("Draw now from a legacy coin sheet focuses the Gacha action after exit", as
   )
   await page.goto("/?coin=12&lang=en")
   const dialog = page.getByRole("dialog", { name: "Castorin Laureate" })
-  await dialog.getByRole("button", { name: "Draw now" }).click()
+  await expect(dialog.locator(".chip-status")).toHaveText("In the pool")
+  await expect(dialog.getByRole("button", { name: "Draw now", includeHidden: true })).toHaveCount(0)
+  await expect(dialog.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
+  await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter")
   await expect(dialog).toBeHidden({ timeout: 2_000 })
-  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeFocused({
-    timeout: 2_000,
-  })
+  await expect(page.locator("#m-action").getByRole("button", { name: "Draw now" })).toBeEnabled()
 })
 
 for (const { reducedMotion, exit, frame } of [
@@ -631,7 +632,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
     await market.click()
     await expect(page).toHaveURL(new URL(expected!, page.url()).href)
     await expect(page.locator("#coin-page .coin-photo img")).toBeVisible()
-    // A Market push fades the live detail, keeping Draw now reachable during its entrance.
+    // A Market push fades the live detail and keeps the back link reachable during its entrance.
     await expect
       .poll(async () => JSON.parse((await html.getAttribute("data-live-entrance")) ?? "null"))
       .toEqual({
@@ -640,7 +641,7 @@ test("Market and detail use opacity without a moving coin snapshot", async ({ pa
         transform: "none",
         filter: "none",
       })
-    await page.locator("#coin-page a[data-free-draw]").click({ trial: true })
+    await page.getByRole("main").getByRole("link", { name: "← Market" }).click({ trial: true })
     await expect(html).not.toHaveAttribute("data-route-snapshot")
     expect(await page.locator(".account").boundingBox()).toEqual(header)
     // This case measures Back on its own. A Back during the live entrance has its own

@@ -548,7 +548,7 @@ for (const input of ["mouse", "touch"] as const) {
     await open(page, trigger, input)
     await expect(dialog).toBeVisible()
     await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden")
-    // Inventory can add a Draw now control to the dialog after first paint.
+    // Wait for ownership to settle before traversing the sheet.
     await expect(dialog.locator(".chip-status .sk")).toHaveCount(0)
     const close = closeButton(dialog)
     await expect(close).toBeFocused()

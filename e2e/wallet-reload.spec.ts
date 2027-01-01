@@ -506,38 +506,37 @@ async function holdHydration(page: Page) {
   return { held: held.promise, release: released.resolve }
 }
 
-for (const path of ["/profile", "/coins/10"])
-  test(`Draw now pressed on ${path} while React hydrates it asks for one signature`, async ({
-    browser,
-    context,
-    page: earlier,
-  }) => {
-    await setup(earlier)
-    await signIn(earlier)
-    const returning = await browser.newContext({ storageState: await context.storageState() })
-    const page = await returning.newPage()
-    const { control, requests } = await setup(page)
-    const hydration = await holdHydration(page)
-    await page.goto(path + "?lang=en", { waitUntil: "commit" })
-    const link = page.locator("#content a[data-free-draw]")
-    await expect(link).toBeVisible()
-    await hydration.held
-    await page.waitForFunction(() =>
-      Object.keys(document).some((name) => name.startsWith("_reactListening")),
-    )
-    expect(
-      await link.evaluate((node) => Object.keys(node).some((name) => name.startsWith("__react"))),
-    ).toBe(false)
-    await link.click({ noWaitAfter: true })
-    await expect(page).toHaveURL("/?lang=en")
-    hydration.release()
-    await expect.poll(() => requests.signatures).toBe(1)
-    await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
-    expect(requests).toEqual({ connects: 1, signatures: 1 })
-    expect(control.asked.quote).toBe(1)
-    expect(control.asked.sendTransaction).toBeUndefined()
-    await returning.close()
-  })
+test("Draw now pressed on Profile while React hydrates it asks for one signature", async ({
+  browser,
+  context,
+  page: earlier,
+}) => {
+  await setup(earlier)
+  await signIn(earlier)
+  const returning = await browser.newContext({ storageState: await context.storageState() })
+  const page = await returning.newPage()
+  const { control, requests } = await setup(page)
+  const hydration = await holdHydration(page)
+  await page.goto("/profile?lang=en", { waitUntil: "commit" })
+  const link = page.locator("#content a[data-free-draw]")
+  await expect(link).toBeVisible()
+  await hydration.held
+  await page.waitForFunction(() =>
+    Object.keys(document).some((name) => name.startsWith("_reactListening")),
+  )
+  expect(
+    await link.evaluate((node) => Object.keys(node).some((name) => name.startsWith("__react"))),
+  ).toBe(false)
+  await link.click({ noWaitAfter: true })
+  await expect(page).toHaveURL("/?lang=en")
+  hydration.release()
+  await expect.poll(() => requests.signatures).toBe(1)
+  await expect(action(page)).toHaveAttribute("data-purchase-step", "wallet")
+  expect(requests).toEqual({ connects: 1, signatures: 1 })
+  expect(control.asked.quote).toBe(1)
+  expect(control.asked.sendTransaction).toBeUndefined()
+  await returning.close()
+})
 
 for (const width of [1440, 390]) {
   /** Opens Profile, which stays unfinished until `finish`, and moves the pointer onto its Draw now. */
@@ -1340,7 +1339,7 @@ for (const [index, { path, selected }] of [
     expect(control.asked.sendTransaction).toBeUndefined()
   })
 
-for (const [index, path] of ["/market", "/coins/10"].entries())
+for (const [index, path] of ["/market", "/profile"].entries())
   test(`handles sign-in updates (${index + 5})`, async ({ context, page }) => {
     const wallets = [linked(other), linked(buyer)]
     const { control, requests } = await setup(page, wallets, undefined, undefined, other)

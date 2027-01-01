@@ -77,7 +77,9 @@ test("the coin sheet keeps Activity filters operable and clears the overlay when
   await expect(filters).toHaveCount(0)
 })
 
-test("long coin Activity scrolls between the fixed heading and draw action", async ({ page }) => {
+test("long coin Activity scrolls under its fixed heading without a footer action", async ({
+  page,
+}) => {
   await page.route("**/api/v3/assets/52", (route) =>
     route.fulfill({
       json: {
@@ -96,23 +98,22 @@ test("long coin Activity scrolls between the fixed heading and draw action", asy
   await dialog.getByRole("tab", { name: "Activity" }).click()
   await expect(rows).toHaveCount(10)
   const heading = dialog.getByRole("heading", { level: 2, name: "Nerissa Dolphin Nymph" })
-  const draw = dialog.getByRole("button", { name: "Draw now" })
-  await expect(draw).toBeInViewport()
+  await expect(heading).toBeInViewport()
+  await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
   // The viewport check confirms the open sheet has rendered and started any entrance motion.
   await dialog.evaluate(async (sheet) => {
     await Promise.all(sheet.getAnimations().map((animation) => animation.finished))
   })
-  const before = [await heading.boundingBox(), await draw.boundingBox()]
+  const before = await heading.boundingBox()
   const body = dialog.locator(".sheet-body")
   const showMore = dialog.getByRole("button", { name: "Show more" })
   await showMore.scrollIntoViewIfNeeded()
   await expect.poll(() => body.evaluate((node) => node.scrollTop)).toBeGreaterThan(0)
   await expect(heading).toBeInViewport()
-  await expect(draw).toBeInViewport()
-  expect([await heading.boundingBox(), await draw.boundingBox()]).toEqual(before)
+  expect(await heading.boundingBox()).toEqual(before)
   await showMore.click()
   await expect(rows).toHaveCount(12)
-  await draw.click()
+  await page.keyboard.press("Escape")
   await expect(dialog).toBeHidden()
 })
 

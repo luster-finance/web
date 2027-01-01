@@ -6,6 +6,7 @@ import { expect, type Page } from "@playwright/test"
 import type { Manifest } from "vite"
 
 import { clusters } from "../src/clusters"
+import { message } from "../src/i18n/messages"
 import { serve } from "./draw-chain"
 import type { Paint, Recording } from "./fade-paint"
 import { captureFadePaints, readFadeEnd } from "./fade-pixels"
@@ -2420,7 +2421,48 @@ for (const traversal of ["Back", "Forward", "coin Back"] as const) {
   })
 }
 
-test("a visible Gacha coin opens with its name, price and live action while fresh detail requests wait", async ({
+for (const lang of ["en", "ja", "zh-CN", "ko"] as const)
+  test(`a direct coin link opens its details and history without a draw action (${lang})`, async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto(`/coins/51?lang=${lang}`)
+    const main = page.getByRole("main")
+    const detail = page.locator("#coin-page")
+    await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+    await expect(detail.getByRole("figure")).toBeVisible()
+    const drawName = message("Draw now", lang)
+    await expect(detail.getByRole("link", { name: drawName, includeHidden: true })).toHaveCount(0, {
+      timeout: 1_000,
+    })
+    await expect(detail.getByRole("button", { name: drawName, includeHidden: true })).toHaveCount(0)
+    await expect(detail.locator(".pack-link, #coin-draw-cost, [data-free-draw]")).toHaveCount(0)
+    await expect(main.getByRole("tabpanel")).toContainText(message("Metal", lang))
+
+    const back = main.getByRole("link", { name: `← ${message("Market", lang)}` })
+    const firstRange = detail.getByRole("figure").getByRole("button", {
+      name: message("7D", lang),
+      exact: true,
+    })
+    await expect(firstRange).toBeEnabled()
+    await back.focus()
+    await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab")
+    await expect(firstRange).toBeFocused()
+    const history = detail.getByRole("tab", { name: message("Activity", lang), exact: true })
+    await history.press("Enter")
+    await expect(history).toBeFocused()
+    await expect(history).toHaveAttribute("aria-selected", "true")
+    await expect(main.getByRole("tabpanel").locator(".coin-activity")).toBeVisible()
+
+    await back.press("Enter")
+    await expect(page).toHaveURL(`/market?lang=${lang}`)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(message("Market", lang))
+    await expect(
+      page.getByRole("main").getByRole("link", { name: drawName, exact: true }),
+    ).toBeVisible()
+  })
+
+test("a visible Gacha coin opens with its name, price and back link while fresh detail requests wait", async ({
   page,
 }) => {
   await answerRent(page)
@@ -2451,7 +2493,7 @@ test("a visible Gacha coin opens with its name, price and live action while fres
     const detail = page.locator('#coin-page[data-serial="51"]')
     await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
     await expect(detail.locator(".coin-price b")).toHaveText(price)
-    await detail.locator("a[data-free-draw]").click({ trial: true })
+    await page.getByRole("main").getByRole("link", { name: "← Market" }).click({ trial: true })
     await page.goBack()
     await expect(card).toBeInViewport()
   } finally {
@@ -2566,116 +2608,64 @@ for (const motion of ["no-preference", "reduce"] as const) {
   })
 }
 
-for (const from of ["/market", "/coins/10"])
-  test(`Draw now from ${from} opens Gacha at the top with the pack in view`, async ({ page }) => {
-    await answerRent(page)
-    await page.goto(from + "?lang=en")
-    await page.locator("#content a[data-free-draw]").first().click()
-    await expect(page).toHaveURL((url) => url.pathname === "/")
-    const pack = page.locator("#m-stage")
-    await expect(pack).toBeVisible()
-    // Seeing the pack in view takes a drawn frame, which WebKit on Linux can hold back for seconds. So the position is
-    // read after it, and without waiting for more frames.
-    await expect(pack).toBeInViewport({ ratio: 0.9 })
-    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(0)
-  })
+test("Draw now from Market opens Gacha at the top with the pack in view", async ({ page }) => {
+  await answerRent(page)
+  await page.goto("/market?lang=en")
+  await page.locator("#content a[data-free-draw]").first().click()
+  await expect(page).toHaveURL((url) => url.pathname === "/")
+  const pack = page.locator("#m-stage")
+  await expect(pack).toBeVisible()
+  // Seeing the pack in view takes a drawn frame, which WebKit on Linux can hold back for seconds. So the position is
+  // read after it, and without waiting for more frames.
+  await expect(pack).toBeInViewport({ ratio: 0.9 })
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 3000 }).toBe(0)
+})
 
 for (const hydrated of [false, true]) {
-  test(`the first visible Market coin accepts Draw now and sends one intent (${hydrated ? "router" : "document"})`, async ({
+  test(`a Market coin shows its details and an operable back link (${hydrated ? "router" : "document"})`, async ({
     page,
     isMobile,
   }) => {
-    await answerRent(page)
     const release = Promise.withResolvers<void>()
     if (!hydrated) {
       await page.route(/\.js(?:\?|$)/, async (route) => {
-        if (new URL(page.url()).pathname !== "/") await release.promise
+        await release.promise
         await route.continue().catch(() => {})
       })
     }
     try {
-      await page.addInitScript(() => {
-        const { value: remove } = Object.getOwnPropertyDescriptor(
-          Storage.prototype,
-          "removeItem",
-        ) as { value: (this: Storage, key: string) => void }
-        Storage.prototype.removeItem = function (key) {
-          if (this === sessionStorage && key === "luster-open-free" && this.getItem(key))
-            this.setItem("draw-starts", String(Number(this.getItem("draw-starts")) + 1))
-          remove.call(this, key)
-        }
-        const { value: write } = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem") as {
-          value: (this: Storage, key: string, value: string) => void
-        }
-        Storage.prototype.setItem = function (key, value) {
-          if (this === sessionStorage && key === "luster-open-free") {
-            const ids = JSON.parse(this.getItem("draw-ids") ?? "[]") as string[]
-            const { id } = JSON.parse(value) as { id: string }
-            write.call(this, "draw-ids", JSON.stringify([...new Set([...ids, id])]))
-            write.call(this, "draw-request", value)
-          }
-          write.call(this, key, value)
-        }
-        const firstFrame = () => {
-          const coin = document.querySelector('#coin-page[data-serial="51"]')
-          const link = coin?.querySelector<HTMLAnchorElement>("a[data-free-draw]")
-          const box = link?.getBoundingClientRect()
-          if (
-            !link ||
-            !box?.width ||
-            !coin?.querySelector(".coin-price b")?.textContent ||
-            !coin.querySelector("h1")?.textContent
-          ) {
-            requestAnimationFrame(firstFrame)
-            return
-          }
-          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
-          sessionStorage.setItem("first-draw-hit", String(link.contains(hit)))
-        }
-        requestAnimationFrame(firstFrame)
-      })
       await page.goto("/market?lang=en", { waitUntil: "commit" })
       if (hydrated) await expect(page.locator("#market-sort-filter")).toBeEnabled()
-      await page.locator('a.prize[data-serial="51"] .prize-name').click({ noWaitAfter: true })
-      const draw = page.locator("#coin-page a[data-free-draw]")
-      await draw.waitFor({ state: "visible" })
-      await page.waitForFunction(() => sessionStorage.getItem("first-draw-hit") !== null)
-      const hit = await page.evaluate(() => sessionStorage.getItem("first-draw-hit"))
-      const box = (await draw.boundingBox())!
-      if (isMobile) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-      else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-      expect.soft(hit, "the readable price and CTA share the first interactive frame").toBe("true")
-      await expect(page).toHaveURL(/\/\?lang=en$/, { timeout: 3000 })
-      release.resolve()
-      const intent = await page.evaluate(() => ({
-        ids: JSON.parse(sessionStorage.getItem("draw-ids") ?? "[]"),
-        request: JSON.parse(sessionStorage.getItem("draw-request") ?? "null"),
-      }))
-      expect(intent).toMatchObject({
-        ids: [expect.any(String)],
-        request: {
-          id: expect.any(String),
-          source: new URL("/coins/51?lang=en", page.url()).href,
-          target: page.url(),
-        },
-      })
-      expect(intent.request.id).toBe(intent.ids[0])
-      // The press goes on where it stopped: a visitor signs in first.
-      await expect(page.locator("#privy-modal-content")).toBeVisible()
-      expect(await page.evaluate(() => sessionStorage.getItem("draw-starts"))).toBe("1")
+      const card = page.locator('a.prize[data-serial="51"] .prize-name')
+      if (isMobile) await card.tap({ noWaitAfter: true })
+      else await card.click({ noWaitAfter: true })
+      await expect(page).toHaveURL("/coins/51?lang=en")
+      const main = page.getByRole("main")
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
+      await expect(main.locator(".coin-price b")).toHaveText(/\d/)
+      await expect(main.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
+      await main.getByRole("link", { name: "← Market" }).click({ noWaitAfter: true })
+      await expect(page).toHaveURL("/market?lang=en")
+      await expect(main.getByRole("heading", { level: 1 })).toHaveText("Market")
     } finally {
       release.resolve()
     }
   })
 }
 
-test("the whole Market card opens its coin through one named link", async ({ page, isMobile }) => {
+test("the whole Market card opens its coin through one named link", async ({
+  page,
+  isMobile,
+  browserName,
+}) => {
   await page.goto("/coins/51?lang=en")
   const referencePrice = await page.locator("#coin-page .coin-price b").innerText()
   expect(referencePrice).toMatch(/\d/)
   await page.goto("/market?lang=en")
   const card = page.locator('.market-catalog a.prize[data-serial="51"]')
   await expect(card).toHaveAccessibleName(/Arethe Dolphin Nymph/)
+  if (isMobile && browserName === "chromium")
+    await expect(card).toHaveCSS("-webkit-tap-highlight-color", "rgba(0, 0, 0, 0)")
   await expect(card.locator("a, button, input, select, textarea, [tabindex]")).toHaveCount(0)
   for (const area of ["img", ".prize-name", ".prize-left", "padding", "keyboard"]) {
     await expect(page.locator("#market-sort-filter")).toBeEnabled()
@@ -2697,7 +2687,7 @@ test("the whole Market card opens its coin through one named link", async ({ pag
     const detail = page.locator('#coin-page[data-serial="51"]')
     await expect(detail.getByRole("heading", { level: 1 })).toHaveText("Arethe Dolphin Nymph")
     await expect(detail.locator(".coin-price b")).toHaveText(referencePrice)
-    await expect(detail.locator("a[data-free-draw]")).toHaveAttribute("href", "/?lang=en")
+    await expect(detail.locator("[data-free-draw]")).toHaveCount(0)
     await page.goBack()
   }
 })

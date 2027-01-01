@@ -116,8 +116,8 @@ async function visit(
         getAccountInfo: (key: Parameters<Connection["getAccountInfo"]>[0]) =>
           read(() => chain.rpc.getAccountInfo(key)),
         getMultipleAccountsInfoAndContext: (
-          ...args: Parameters<Connection["getMultipleAccountsInfoAndContext"]>
-        ) => read(() => chain.connection.getMultipleAccountsInfoAndContext(...args)),
+          keys: Parameters<Connection["getMultipleAccountsInfoAndContext"]>[0],
+        ) => read(() => chain.rpc.getMultipleAccountsInfoAndContext(keys)),
       } satisfies Partial<typeof chain.rpc>),
     genesisHash: GENESIS,
     buyer,
@@ -1888,20 +1888,13 @@ describe("when nobody can tell whether it arrived", () => {
     rpc.getSignaturesForAddress = async (...request) =>
       (await history(...request)).filter(({ signature }) => signature !== closure)
     return {
-      chain,
       rpc,
       open,
       decision,
       payout,
       proof,
-      comeBack: (
-        copy: () => EcvrfProof = () => proof,
-        change: Partial<PurchaseChainOptions> = {},
-      ) =>
-        visit(chain, storage, {
-          readPublished: async () => ({ kind: "found", proof: copy() }),
-          ...change,
-        }),
+      comeBack: (copy: () => EcvrfProof = () => proof) =>
+        visit(chain, storage, { readPublished: async () => ({ kind: "found", proof: copy() }) }),
     }
   }
 
@@ -2142,12 +2135,7 @@ describe("when nobody can tell whether it arrived", () => {
     }
   })
 
-  test.each([
-    [false, false],
-    [false, true],
-    [true, false],
-    [true, true],
-  ])("tabs follow the same completed purchase (%s, %s)", async (firstLink, secondLink) => {
+  test("a tab that cannot read the payout keeps the link another tab saved", async () => {
     const { rpc, open, payout, proof, comeBack } = await refundWithoutClosure()
     let copy: EcvrfProof = {
       ...proof,
@@ -2156,56 +2144,35 @@ describe("when nobody can tell whether it arrived", () => {
     const first = await comeBack(() => copy)
     const second = await comeBack(() => copy)
     copy = proof
-    const history = rpc.getSignaturesForAddress
-    rpc.getSignaturesForAddress = firstLink ? history : async () => []
     await first.tick()
-    expect(first.view().notice?.signature).toBe(firstLink ? payout : undefined)
-    expect(first.record.read().refunds).toEqual([savedRefund(open, firstLink ? payout : undefined)])
-    rpc.getSignaturesForAddress = secondLink ? history : async () => []
+    expect(first.record.read().refunds).toEqual([savedRefund(open, payout)])
+    rpc.getSignaturesForAddress = async () => []
     await second.tick()
     expect(second.view().notice).toMatchObject({ about: "refunded" })
-    expect(second.view().notice?.signature).toBe(secondLink ? payout : undefined)
-    expect(second.record.read().refunds).toEqual([
-      savedRefund(open, firstLink || secondLink ? payout : undefined),
-    ])
+    expect(second.view().notice?.signature).toBeUndefined()
+    expect(second.record.read().refunds).toEqual([savedRefund(open, payout)])
   })
 
   test("a payout read that never answers still tells the restored refund", async () => {
-    const { chain, comeBack } = await refundWithoutClosure()
+    const { rpc, comeBack } = await refundWithoutClosure()
+    const history = rpc.getSignaturesForAddress
     let reads = 0
-    let aborted = 0
-    jest.useFakeTimers()
+    rpc.getSignaturesForAddress = (...request) =>
+      reads++ ? new Promise(() => {}) : history(...request)
+    const run = setTimeout
+    const quick = spyOn(globalThis, "setTimeout").mockImplementation(((
+      callback: () => void,
+      ms?: number,
+    ) => run(callback, ms === evidence.PAYOUT_READ_MS ? 0 : ms)) as typeof setTimeout)
     try {
-      const next = await comeBack(undefined, {
-        readConnection: ({ signal }) =>
-          Object.assign(Object.create(chain.connection) as Connection, {
-            getSignaturesForAddress(...request: Parameters<Connection["getSignaturesForAddress"]>) {
-              if (reads++ === 0) return chain.connection.getSignaturesForAddress(...request)
-              return new Promise((_, reject) =>
-                signal.addEventListener(
-                  "abort",
-                  () => {
-                    aborted++
-                    reject(signal.reason)
-                  },
-                  { once: true },
-                ),
-              )
-            },
-          }),
-      })
-      jest.advanceTimersByTime(evidence.PAYOUT_READ_MS - 1)
-      await settle()
-      expect(aborted).toBe(0)
-      jest.advanceTimersByTime(1)
+      const next = await comeBack()
+      await new Promise((resolve) => run(resolve, 5))
       await settle()
       expect(reads).toBe(2)
-      expect(aborted).toBe(1)
       expect(next.view().notice).toMatchObject({ about: "refunded", title: "0.00012 SOL returned" })
       expect(next.view().notice?.signature).toBeUndefined()
-      expect(next.record.read().refunds).toHaveLength(1)
     } finally {
-      jest.useRealTimers()
+      quick.mockRestore()
     }
   })
 

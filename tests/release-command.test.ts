@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -7,10 +8,13 @@ import {
   readdirSync,
   renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+
+import { localStore, type ReleaseRecord } from "../scripts/release/store"
 
 const sha = "a".repeat(40)
 const newerSha = "b".repeat(40)
@@ -22,6 +26,7 @@ const clock = new URL("./fixtures/release-clock.ts", import.meta.url).pathname
 const roots: string[] = []
 const running = new Set<ReturnType<typeof Bun.spawn>>()
 const releaseWait = 15_000
+const fixtureAccount = "d123456789abcdef0123456789abcdef"
 afterEach(async () => {
   await Promise.all(
     [...running].map(async (child) => {
@@ -34,7 +39,7 @@ afterEach(async () => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
 })
 
-function fixture() {
+function fixture(twoObservers = false, bucket = false) {
   const root = mkdtempSync(join(tmpdir(), "luster-release-test-"))
   roots.push(root)
   const store = join(root, "store")
@@ -57,6 +62,9 @@ function fixture() {
       vars: { QUOTE_BUYERS: "*" },
       ratelimits: [{ name: "QUOTE_LIMIT", namespace_id: "1", simple: { limit: 3, period: 60 } }],
       routes: [{ pattern: "testnet.luster.finance", custom_domain: true }],
+      triggers: { crons: [] },
+      ...(twoObservers && { account_id: fixtureAccount }),
+      ...(bucket && { r2_buckets: [{ binding: "FILES", bucket_name: "fixture-private-bucket" }] }),
     }),
     "client/_next/static/chunks/oldchunk.js": "old",
   }
@@ -104,11 +112,16 @@ exec "$@"
       env: {
         ...process.env,
         PATH: bin,
+        TMPDIR: root,
         FAKE_ROOT: root,
         FAKE_SCENARIO: scenario,
         FAKE_RESTORE: args.includes("--restore") ? "1" : "",
+        FAKE_MANUAL: args.includes("--record-restore") ? "1" : "",
         LUSTER_RELEASE_STORE: store,
-        LUSTER_RELEASE_OBSERVERS: JSON.stringify([{ name: "test", colo: "TST" }]),
+        LUSTER_RELEASE_OBSERVERS: JSON.stringify([
+          { name: "test", colo: "TST" },
+          ...(twoObservers ? [{ name: "other", colo: "OTH" }] : []),
+        ]),
         LUSTER_RELEASE_HEAVY: scenario === "queue-env" ? wrapper : "",
         FAKE_CLOCK: String(speed),
         VITE_RELEASE_FIXTURE: "must not reach the release build",
@@ -138,6 +151,7 @@ exec "$@"
   return {
     run,
     start,
+    root,
     source,
     table,
     store,
@@ -167,12 +181,460 @@ exec "$@"
   }
 }
 
-async function prepared() {
-  const f = fixture()
+async function prepared(twoObservers = false, bucket = false) {
+  const f = fixture(twoObservers, bucket)
   expect(await f.run("", "--import", id(1), "c".repeat(40), f.source, f.table)).toMatchObject({
     code: 0,
   })
   return f
+}
+
+const manualArgs = (id: string) => [
+  "--record-restore",
+  id,
+  "--by",
+  "operator",
+  "--reason",
+  "manual",
+]
+
+async function manualRecovery(bucket = false) {
+  const f = await prepared(true, bucket)
+  expect(await f.run("")).toMatchObject({ code: 0 })
+  const record: ReleaseRecord = f.record()
+  const run = join(f.store, "runs", record.id)
+  const path = join(run, "release.json")
+  const original = readFileSync(path)
+  f.liveVersion(record.versions.bridge!)
+  const events = f.events().length
+  return {
+    ...f,
+    path,
+    original,
+    released: record,
+    runDirectory: run,
+    backup: join(run, "release.before-manual-restore.json"),
+    args: manualArgs(record.id),
+    checks: () =>
+      f
+        .events()
+        .slice(events)
+        .filter((event) => event.startsWith("check restored-")),
+    writes: () =>
+      f
+        .events()
+        .slice(events)
+        .filter((event) => /^(deploy|upload|maps)/.test(event)),
+  }
+}
+
+test(
+  "record-restore leaves no copy of the settings after SIGKILL",
+  async () => {
+    const f = await manualRecovery()
+    const filesWithAccount = () =>
+      readdirSync(f.root, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .filter((path) => readFileSync(path).includes(fixtureAccount))
+        .sort()
+    const before = filesWithAccount()
+    expect(before.length).toBeGreaterThan(0)
+    const paused = f.start("manual-kill-restored-edge", ...f.args)
+    await eventually(() => existsSync(join(f.root, "manual-paused")))
+    paused.child.kill("SIGKILL")
+    f.resume()
+    expect([137, null]).toContain((await paused.result).code)
+    expect(filesWithAccount()).toEqual(before)
+    expect(readFileSync(f.path)).toEqual(f.original)
+  },
+  releaseWait,
+)
+
+test(
+  "record-restore reports an R2 read failure without the bucket name",
+  async () => {
+    const f = await manualRecovery(true)
+    const { code, out, err } = await f.run("manual-bucket-missing", ...f.args)
+    expect(code).toBe(11)
+    expect(err).toContain("R2バケット")
+    expect(out + err).not.toContain("fixture-private-bucket")
+    expect(readFileSync(f.path)).toEqual(f.original)
+    expect(existsSync(f.backup)).toBe(false)
+  },
+  releaseWait,
+)
+
+for (const wasRecorded of [false, true]) {
+  test(
+    `record-restore rejects a writable original on ${wasRecorded ? "recheck" : "reuse"}`,
+    async () => {
+      const f = await manualRecovery()
+      if (wasRecorded) {
+        expect(await f.run("", ...f.args)).toMatchObject({ code: 10 })
+        chmodSync(f.backup, 0o600)
+      } else writeFileSync(f.backup, f.original, { mode: 0o600 })
+      const before = readFileSync(f.path)
+      expect(await f.run("", ...f.args)).toMatchObject({ code: 11 })
+      expect(readFileSync(f.path)).toEqual(before)
+      expect(readFileSync(f.backup)).toEqual(f.original)
+      expect(statSync(f.backup).mode & 0o777).toBe(0o600)
+    },
+    releaseWait,
+  )
+}
+
+test(
+  "record-restore leaves check diagnostics out of the record and logs",
+  async () => {
+    const f = await manualRecovery()
+    const failed = await f.run("diagnostics-failure", ...f.args)
+    expect(failed.code).toBe(11)
+    expect(failed.err).not.toContain(fixtureAccount)
+    expect(readFileSync(f.path)).toEqual(f.original)
+    expect(await f.run("diagnostics-success", ...f.args)).toMatchObject({ code: 10 })
+    expect(readFileSync(f.path, "utf8")).not.toContain(fixtureAccount)
+  },
+  releaseWait,
+)
+
+for (const phase of ["page", "edge"] as const) {
+  test(
+    `record-restore names the failed ${phase} without publishing private diagnostics`,
+    async () => {
+      const f = await manualRecovery()
+      const { code, err, out } = await f.run(`diagnostic-${phase}`, ...f.args)
+      expect(code).toBe(11)
+      if (phase === "page") {
+        expect(err).toContain("chromium pc market console.error Failed to fetch")
+        expect(err).toContain("chromium pc profile http HTTP 503")
+        expect(f.checks()).toEqual(["check restored-edge", "check restored-pages"])
+      } else {
+        expect(err).toContain("test 1件")
+        expect(err).toContain("other 7件")
+        for (const path of ["/profile", ...[1, 2, 3, 4].map((n) => `/chunks/0${n}.js`)])
+          expect(err).toContain(path)
+        expect(err).not.toContain("/chunks/05.js")
+        expect(f.checks()).toEqual(["check restored-edge"])
+      }
+      for (const value of [
+        fixtureAccount,
+        "fixture-private-setting",
+        "fixture-private-bucket",
+        "fixture-observer.example.invalid",
+        "fixture-query",
+      ])
+        expect(err + out).not.toContain(value)
+      expect(readFileSync(f.path)).toEqual(f.original)
+      expect(existsSync(f.backup)).toBe(false)
+      expect(
+        readdirSync(f.root).filter((name) => name.startsWith("luster-manual-restore-")),
+      ).toEqual([])
+    },
+    releaseWait,
+  )
+}
+
+test(
+  "record-restore stops when the archived config cannot require a cron comparison",
+  async () => {
+    const f = await manualRecovery()
+    const next = join(f.store, "versions", f.released.versions.next!)
+    const file = "server/wrangler.json"
+    const settingsPath = join(next, "dist", file)
+    const settings = JSON.parse(readFileSync(settingsPath, "utf8"))
+    delete settings.triggers
+    const source = JSON.stringify(settings)
+    const archivePath = join(next, "archive.json")
+    const archive = JSON.parse(readFileSync(archivePath, "utf8"))
+    archive.files[file] = Bun.SHA256.hash(source, "hex")
+    writeFileSync(settingsPath, source)
+    writeFileSync(archivePath, JSON.stringify(archive))
+    expect(await f.run("", ...f.args)).toMatchObject({
+      code: 11,
+      err: expect.stringContaining("cron設定"),
+    })
+    expect(readFileSync(f.path)).toEqual(f.original)
+    expect(existsSync(f.backup)).toBe(false)
+  },
+  releaseWait,
+)
+
+test(
+  "record-restore saves the verified bridge and preserves holds, original bytes and restore compatibility",
+  async () => {
+    const f = await manualRecovery()
+    for (const reason of ["first hold", "second hold"])
+      expect(await f.run("", "--hold", "--by", "operator", "--reason", reason)).toMatchObject({
+        code: 0,
+      })
+    const holds = readFileSync(join(f.store, "holds.json"))
+    expect(await f.run("", ...f.args)).toMatchObject({ code: 10 })
+    const saved = readFileSync(f.path)
+    const restored = f.record()
+    expect(restored).toMatchObject({
+      id: f.released.id,
+      result: "restored",
+      servingVersion: f.released.versions.bridge,
+      manualRecovery: {
+        by: "operator",
+        reason: "manual",
+        at: restored.completedAt,
+        deploymentId: id(100),
+        originalSHA256: Bun.SHA256.hash(f.original, "hex"),
+      },
+    })
+    expect(readFileSync(f.backup)).toEqual(f.original)
+    expect(statSync(f.backup).mode & 0o222).toBe(0)
+    expect(readFileSync(join(f.store, "holds.json"))).toEqual(holds)
+    expect(await f.run("", ...f.args)).toMatchObject({
+      code: 10,
+      err: expect.stringContaining("記録済み"),
+    })
+    expect(readFileSync(f.path)).toEqual(saved)
+    expect(f.checks()).toEqual(["check restored-edge", "check restored-pages"])
+    expect(await f.run("", "--restore")).toMatchObject({ code: 10 })
+    expect(readFileSync(f.backup)).toEqual(f.original)
+    f.history({ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live)
+    expect(await f.run("check-dry-bridge", "--dry-run", newerSha)).toMatchObject({ code: 0 })
+    expect(f.record()).toMatchObject({ previous: f.released.versions.bridge, published: [2, 3] })
+    expect(f.writes()).toEqual([])
+  },
+  releaseWait,
+)
+
+const withdrawnChunk = "client/_next/static/chunks/aaaaaaaa.js"
+
+function carriedChunks(store: string, record: ReleaseRecord) {
+  return [record.versions.bridge!, record.versions.next!].map((version) => {
+    const chunk = join(store, "versions", version, "dist", withdrawnChunk)
+    return existsSync(chunk) ? readFileSync(chunk, "utf8") : null
+  })
+}
+
+for (const serving of ["bridge", "previous"] as const) {
+  test(
+    `record-restore staging a revert from ${serving} demonstrates which chunks survive`,
+    async () => {
+      const f = await manualRecovery()
+      expect(await f.run("", ...f.args)).toMatchObject({ code: 10 })
+      const revert = { sha: newerSha, pr: 3 }
+      if (serving === "previous") {
+        const record: ReleaseRecord = f.record()
+        f.liveVersion(record.previous)
+        localStore(f.store).save({
+          ...record,
+          servingVersion: record.previous,
+          allocation: [{ version_id: record.previous, percentage: 100 }],
+        })
+      }
+      f.history(revert, { sha, pr: 2 }, live)
+      expect(await f.run("revert-tree", revert.sha)).toMatchObject({ code: 0 })
+      const reverted: ReleaseRecord = f.record()
+      expect(reverted.previous).toBe(
+        serving === "bridge" ? f.released.versions.bridge! : f.released.previous,
+      )
+      expect(carriedChunks(f.store, reverted)).toEqual(
+        serving === "bridge" ? [sha, sha] : [null, null],
+      )
+      const archive = localStore(f.store).archives.read(reverted.versions.next!)
+      expect(Object.keys(archive.activeStatic)).toEqual(["chunks/oldchunk.js"])
+      if (serving === "bridge") {
+        const later = { sha: "d".repeat(40), pr: 4 }
+        f.history(later, revert, { sha, pr: 2 }, live)
+        expect(await f.run("", later.sha)).toMatchObject({ code: 0 })
+        expect(carriedChunks(f.store, f.record())).toEqual([sha, sha])
+      }
+    },
+    releaseWait,
+  )
+}
+
+for (const [scenario, version] of [
+  ["next", id(3)],
+  ["previous", id(1)],
+  ["unknown", id(9)],
+  ["split", id(2)],
+  ["missing-deployment-id", id(2)],
+] as const) {
+  test(
+    `record-restore rejects ${scenario} live without writing`,
+    async () => {
+      const f = await manualRecovery()
+      f.liveVersion(version)
+      expect(await f.run(scenario, ...f.args)).toMatchObject({ code: 11 })
+      expect(readFileSync(f.path)).toEqual(f.original)
+      expect(existsSync(f.backup)).toBe(false)
+      expect(f.checks()).toEqual([])
+      expect(f.writes()).toEqual([])
+    },
+    releaseWait,
+  )
+}
+
+for (const scenario of [
+  "changed-deployment",
+  "changed-settings-after",
+  "changed-holds",
+  "changed-record",
+  "changed-settings",
+  "changed-secret-names",
+  "drifted-migrations",
+  "untracked-upload",
+  "one-observer-failed",
+  "one-page-failed",
+  "one-file-failed",
+  "manual-save-fails",
+]) {
+  test(
+    `record-restore stops on ${scenario}`,
+    async () => {
+      const f = await manualRecovery()
+      if (scenario === "changed-holds")
+        expect(await f.run("", "--hold", "--by", "operator", "--reason", "hold")).toMatchObject({
+          code: 0,
+        })
+      const holds =
+        scenario === "changed-holds" ? readFileSync(join(f.store, "holds.json")) : undefined
+      expect(await f.run(scenario, ...f.args)).toMatchObject({ code: 11 })
+      expect(readFileSync(f.path)).toEqual(
+        scenario === "changed-record" ? Buffer.concat([f.original, Buffer.from("\n")]) : f.original,
+      )
+      expect(existsSync(f.backup)).toBe(false)
+      if (holds)
+        expect(readFileSync(join(f.store, "holds.json"))).toEqual(
+          Buffer.concat([holds, Buffer.from("\n")]),
+        )
+      expect(f.writes()).toEqual([])
+    },
+    releaseWait,
+  )
+}
+
+for (const scenario of [
+  "older",
+  "unfinished",
+  "wrong-code",
+  "wrong-entry",
+  "extra-module",
+  "missing-static",
+  "wrong-static",
+  "bad-next-time",
+]) {
+  test(
+    `record-restore rejects ${scenario} stored evidence`,
+    async () => {
+      const f = await manualRecovery()
+      if (scenario === "older" || scenario === "unfinished") {
+        const store = localStore(f.store)
+        store.save({
+          ...f.released,
+          id: `web-${sha.slice(0, 12)}-${id(88)}`,
+          startedAt: "2030-01-01T00:00:00Z",
+          result: scenario === "older" ? "released" : "preparing",
+        })
+      }
+      if (
+        ["wrong-code", "wrong-entry", "extra-module", "missing-static", "wrong-static"].includes(
+          scenario,
+        )
+      ) {
+        const bridge = join(f.store, "versions", f.released.versions.bridge!)
+        const file =
+          scenario === "wrong-code"
+            ? "server/index.js"
+            : scenario === "wrong-entry"
+              ? "server/static-bridge.js"
+              : scenario === "extra-module"
+                ? "worker-entry.js"
+                : withdrawnChunk
+        const archivePath = join(bridge, "archive.json")
+        const archive = JSON.parse(readFileSync(archivePath, "utf8"))
+        if (scenario === "missing-static") {
+          rmSync(join(bridge, "dist", file))
+          delete archive.files[file]
+        } else {
+          const source =
+            scenario === "wrong-entry"
+              ? 'export default { fetch() { return new Response("ok") } }'
+              : "changed bytes"
+          writeFileSync(join(bridge, "dist", file), source)
+          archive.files[file] = Bun.SHA256.hash(source, "hex")
+        }
+        writeFileSync(archivePath, JSON.stringify(archive))
+      }
+      if (scenario === "bad-next-time")
+        writeFileSync(f.path, JSON.stringify({ ...f.released, nextWriteStartedAt: "" }))
+      const before = readFileSync(f.path)
+      expect(await f.run("", ...f.args)).toMatchObject({ code: 11 })
+      expect(readFileSync(f.path)).toEqual(before)
+      expect(existsSync(f.backup)).toBe(false)
+      expect(f.checks()).toEqual([])
+      expect(f.writes()).toEqual([])
+    },
+    releaseWait,
+  )
+}
+
+for (const name of ["release", "traffic"] as const) {
+  test(
+    `record-restore stops while the ${name} lock is held`,
+    async () => {
+      const f = await manualRecovery()
+      const held = localStore(f.store).lock(name)!
+      try {
+        expect(await f.run("", ...f.args)).toMatchObject({
+          code: 9,
+          err: expect.stringContaining("別の公開処理"),
+        })
+        expect(readFileSync(f.path)).toEqual(f.original)
+        expect(existsSync(f.backup)).toBe(false)
+        expect(f.writes()).toEqual([])
+      } finally {
+        held.release()
+      }
+    },
+    releaseWait,
+  )
+}
+
+for (const stage of [
+  "before-checks",
+  "restored-edge",
+  "restored-pages",
+  "after-checks",
+  "before-backup",
+  "before-replace",
+  "after-replace",
+]) {
+  test(
+    `record-restore can be rerun after interruption at ${stage}`,
+    async () => {
+      const f = await manualRecovery()
+      const interrupted = f.start(`manual-kill-${stage}`, ...f.args)
+      if (!["before-backup", "before-replace", "after-replace"].includes(stage)) {
+        await eventually(() => existsSync(join(f.root, "manual-paused")))
+        interrupted.child.kill(stage === "restored-edge" ? "SIGTERM" : "SIGKILL")
+        f.resume()
+      }
+      expect([11, 137, null]).toContain((await interrupted.result).code)
+      if (stage !== "after-replace") expect(readFileSync(f.path)).toEqual(f.original)
+      else expect(f.record().result).toBe("restored")
+      if (stage === "before-replace" || stage === "after-replace")
+        expect(readFileSync(f.backup)).toEqual(f.original)
+      else expect(existsSync(f.backup)).toBe(false)
+      expect(await f.run("", ...f.args)).toMatchObject({ code: 10 })
+      expect(readFileSync(f.backup)).toEqual(f.original)
+      expect(
+        readdirSync(f.runDirectory).filter((name) => name.includes("before-manual-restore")),
+      ).toEqual(["release.before-manual-restore.json"])
+      expect(readdirSync(f.runDirectory).some((name) => name.startsWith(".manual-restore-"))).toBe(
+        false,
+      )
+      expect(f.writes()).toEqual([])
+    },
+    releaseWait,
+  )
 }
 
 test("import requires the live version's message to identify the supplied commit", async () => {
@@ -846,7 +1308,7 @@ test("binding changes require approval by name before any writes", async () => {
 
 test.each([
   ["live-buyers", "vars", "QUOTE_BUYERS"],
-  ["bucket-missing", "R2バケット", "fixture-proofs"],
+  ["bucket-missing", "R2バケット", "失敗 1件"],
 ])(
   "%s stops releases and dry runs before any writes",
   async (scenario, label, name) => {
@@ -858,6 +1320,7 @@ test.each([
       expect(err).toContain(name)
       expect(err).not.toContain("fixture-private-buyer")
       expect(err).not.toContain("fixture-maps")
+      expect(err).not.toContain("fixture-proofs")
     }
     expect(f.events()).toEqual(["check observers", "check observers"])
     expect(f.live()).toBe(id(1))

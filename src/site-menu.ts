@@ -3,16 +3,14 @@ import { useSyncExternalStore } from "react"
 import { restoreSheetFocus } from "./edition/sheet"
 
 type Press = MouseEvent | KeyboardEvent
-type MenuView = "combined" | "account" | "site"
-type Opened = { view: MenuView; opener: HTMLElement; byKey: boolean; returnTo?: HTMLElement }
-
-export const desktopMenuQuery = "(min-width: 768px)"
-export function headerMenuView(opener: HTMLElement): MenuView {
-  if (!matchMedia(desktopMenuQuery).matches) return "combined"
-  return opener.matches(".account-trigger") ? "account" : "site"
+type Opened = {
+  view: "account" | "site"
+  opener: HTMLElement
+  byKey: boolean
+  switching: boolean
+  returnTo?: HTMLElement
 }
 
-// One panel can be open at a time. It shows the account, site, or both.
 let opened: Opened | null = null
 const listeners = new Set<() => void>()
 
@@ -30,17 +28,18 @@ export const useSiteMenu = () => useSyncExternalStore(onSiteMenu, openedSiteMenu
 
 export function openSiteMenu(opener: HTMLElement, event?: Press, returnTo?: HTMLElement) {
   set({
-    view: headerMenuView(opener),
+    view: opener.matches(".account-trigger") ? "account" : "site",
     opener,
     byKey: !(event instanceof MouseEvent && event.detail > 0),
+    switching: !!opened && opened.opener !== opener,
     returnTo,
   })
 }
 
-/** Closes the menu and gives the focus back to what opened it, or to the control that was pressed to close it. */
-export function closeSiteMenu(event?: Press, pressed?: HTMLElement) {
+/** Closes the menu and gives the focus back to what opened it. */
+export function closeSiteMenu(event?: Press) {
   if (!opened) return
-  const opener = pressed ?? opened.opener
+  const { opener } = opened
   // Signing in or out replaces the account's button.
   restoreSheetFocus(
     opener.isConnected

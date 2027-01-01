@@ -577,7 +577,8 @@ html:not(:lang(en)) :is(h1,h2,h3) { letter-spacing: 0 }
   .site-menu-panel[data-open] { opacity: 0; transform: var(--menu-offset) }
 }
 .menu-group:empty, html:not([data-session-hint=in]) .menu-group[aria-busy=true] { display: none }
-.site-menu-panel .menu-group + .menu-group { padding-block-start: 4px; border-block-start: 1px solid var(--outline) }
+#menu-account:has(+ #menu-sign-out:not(:empty)) { padding-block-end: 4px; border-block-end: 1px solid var(--outline) }
+#site-menu-panel .menu-group + .menu-group { padding-block-start: 4px; border-block-start: 1px solid var(--outline) }
 .menu-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 var(--row-inset); border: 0; background: transparent; color: var(--primary); font: 400 16px/1 var(--sans); text-align: start; white-space: nowrap }
 .menu-row + .menu-row::before, .menu-languages .menu-row::before { content: ""; position: absolute; inset: 0 0 auto calc(var(--row-inset) + 32px); height: 1px; background: var(--outline) }
 .menu-row > svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }

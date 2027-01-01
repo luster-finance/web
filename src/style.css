@@ -729,6 +729,7 @@ dialog.demo-confirm { border-radius: var(--r-lg) }
 .prizes li[hidden],.draw-bar[hidden] {display:none}
 .market-catalog {display:grid;gap:16px}
 .market-catalog .prize {grid-template-columns:minmax(0,1fr);align-content:start}
+.market-catalog a.prize {-webkit-tap-highlight-color:transparent}
 :is(.market-catalog,.pool) .prize {transition:border-color 200ms var(--ease),transform 200ms var(--quick)}
 :is(.market-catalog,.pool) .prize[data-opening]:not([data-tier=grail]) {border-color:var(--primary)}
 @media (prefers-reduced-motion:no-preference) {
@@ -936,6 +937,7 @@ dialog.sheet.sort-filter[open] {display:grid;grid-template-rows:auto minmax(0,1f
   .sort-filter-content label {min-height:44px}
 }
 #coin-page .pack-link {margin-block:12px}
+#coin-page .pack-link > a.btn {-webkit-tap-highlight-color:transparent}
 @media (max-width: 767px) { #coin-page .pack-link {margin-top:8px} }
 @media (max-width: 374px) {
   .back-link:has(+ #coin-page) {margin-bottom:4px}

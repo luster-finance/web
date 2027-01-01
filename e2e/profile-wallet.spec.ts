@@ -79,7 +79,7 @@ test("the display while the wallet is being decided", async ({ page }) => {
 
 async function openAccountCopy(page: Page, name: string) {
   const avatar = page.locator(".account-trigger")
-  const menu = page.locator("#site-menu-panel")
+  const menu = page.locator("#account-menu-panel")
   const copy = menu.getByRole("menuitem", { name, exact: true })
   await expect(avatar).toBeVisible()
   await avatar.focus()

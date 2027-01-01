@@ -142,7 +142,7 @@ for (const [engine, browserType, profile] of [
       if (await trigger.count()) {
         await page.evaluate(() => scrollTo(0, 0))
         await trigger.click()
-        const menu = page.locator("#site-menu-panel")
+        const menu = page.locator("#account-menu-panel")
         await menu.waitFor()
         await page.waitForTimeout(450)
         await page.screenshot({ path: prefix + "-menu.png", scale: "css" })

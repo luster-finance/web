@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from "@playwright/test"
 import { clusters } from "../src/clusters"
 import pageNumber from "../src/edition/profile-pagination-label.json" with { type: "json" }
 import { useTestWallet } from "./read-only-wallet"
+import { openLanguageMenu } from "./site-menu"
 import { test } from "./test"
 
 async function press(page: Page, button: Locator, touch: boolean) {
@@ -41,11 +42,12 @@ test("Profile readers can press Next and Previous beside the page number", async
   )
   if (!preview) await page.locator(".account .sign-in").click()
 
-  const pager = page.getByRole("navigation", { name: "Coin pages" })
+  const pager = page.locator("#p-coins").getByRole("navigation")
   const number = pager.locator("span")
   const previous = pager.getByRole("button", { name: "Previous" })
   const next = pager.getByRole("button", { name: "Next" })
   const cards = page.locator("#p-coins button.prize")
+  await expect(pager).toHaveAccessibleName("Coin pages")
   await expect(number).toHaveJSProperty("textContent", `1${pageNumber.separator}2`)
   await expect(cards).toHaveCount(20)
   await expect(previous).toBeDisabled()
@@ -56,4 +58,15 @@ test("Profile readers can press Next and Previous beside the page number", async
   await press(page, previous, hasTouch)
   await expect(number).toHaveJSProperty("textContent", `1${pageNumber.separator}2`)
   await expect(cards).toHaveCount(20)
+
+  for (const [locale, language, name] of [
+    ["ja", "日本語", "コイン一覧のページ送り"],
+    ["zh-CN", "简体中文", "硬币列表分页"],
+    ["ko", "한국어", "코인 목록 페이지 이동"],
+  ] as const) {
+    await openLanguageMenu(page)
+    await page.getByRole("menuitem", { name: language, exact: true }).click()
+    await expect(page.locator("html")).toHaveAttribute("lang", locale)
+    await expect(pager).toHaveAccessibleName(name)
+  }
 })

@@ -8,26 +8,25 @@ https://testnet.luster.finance (Solana Devnet). The interface supports English, 
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `/`         | **Gacha**: the machine (expected value, drop rates, the price of a draw and its network cost, one "Draw now" button, the reveal), the prize pool and a ticker of recent pulls. |
 | `/market`   | Individual coins with indexed pool status and metadata filters.                                                                                                                |
-| `/coins/NN` | The published coin’s serial, holder, traits and history, with a link to the draw.                                                                                              |
+| `/coins/NN` | The published coin’s serial, holder, traits, reference price, price chart and activity.                                                                                        |
 | `/profile`  | **Profile**: the signed-in wallet, the coins it holds and the pulls made in this browser.                                                                                      |
 
 From the Market prize pool, open `/trade-demo` to list and buy coin #79 as two fictional collectors. The listing and sale history stay in the browser tab. A demo purchase requires no wallet and does not add a coin to Profile.
 
 Gacha and Profile use sheets for coin details and for a draw's result with its proof.
 
-**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). In reading order, the selected NFT's image is followed by its tier and holder, name, gacha value, one action, the price chart, then Details, Proof and Activity behind tabs. A coin still in the pool offers "Draw for a chance". The action appears when the index confirms that the coin is in the prize pool.
+**Coin detail** (`src/edition/coin-sheet.ts`, LUS-48). The coin's image is followed by its tier and holder, name, reference price, price chart, then Details, Proof and Activity behind tabs. The standalone page links back to Market. Existing `/?coin=NN` links open the details as a sheet on Gacha.
 
 **Price chart** (`src/edition/price-chart.ts`): a step line with 7D / 30D / All, the gacha's declared value as a dashed reference, and a crosshair that reads out the price under the pointer. It draws whatever `priceHistory(serial)` in `src/market/prices.ts` returns (`PriceHistory`: currency, source, declared value, points oldest first). Today that is a generated demo series, labelled "Demo data, not real sales" in the chart; when the index serves sales history (LUS-47), only the body of `priceHistory` changes.
 
 Retired addresses answer `301` (`redirectTarget` in `src/routes.ts`, applied in `src/proxy.ts`):
 
-| Old address                                 | Now                                                                                                                                          |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/draw`, `/coins`, `/activity`              | `/`                                                                                                                                          |
-| `/pay`                                      | `/market`                                                                                                                                    |
-| `/coins/NN`                                 | `/?coin=NN` (Market with that coin's sheet open). `/coins/NN` is the `external_url` of the published V3 metadata, so it must keep resolving. |
-| `/portfolio`                                | `/profile`                                                                                                                                   |
-| `/shop`, `/shop/<design>`, `/demo` (V1, V2) | `/`. The V1 and V2 pages were removed.                                                                                                       |
+| Old address                                 | Now                                    |
+| ------------------------------------------- | -------------------------------------- |
+| `/draw`, `/coins`, `/activity`              | `/`                                    |
+| `/pay`                                      | `/market`                              |
+| `/portfolio`                                | `/profile`                             |
+| `/shop`, `/shop/<design>`, `/demo` (V1, V2) | `/`. The V1 and V2 pages were removed. |
 
 Both pages are indexable, each with its own title, description, canonical URL and social card; the sitemap lists the two of them. Crawlers are excluded from the API. The Worker sends quote and index responses with `Cache-Control: no-store`.
 
@@ -64,6 +63,7 @@ bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: v
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run db:prepare --remote  # migrate the index database and check it, before any version upload
 bun run release [<40-digit-sha>]  # publish the newest release commit that passed check
+bun run release --record-restore <rollout-id> --by '<operator>' --reason '<reason>'  # record a verified manual rollback to the bridge
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 

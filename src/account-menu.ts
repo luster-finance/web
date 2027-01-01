@@ -7,7 +7,6 @@ import { onSession, signIn, signOut } from "./privy"
 import {
   closeSiteMenu,
   focusMenuRow,
-  headerMenuView,
   leaveSiteMenu,
   menuRows,
   onSiteMenu,
@@ -49,7 +48,7 @@ function avatar(wallet: ReturnType<typeof walletScope>, signal: AbortSignal) {
         const seed = Array.from(
           new TextEncoder().encode(wallet.address.normalize("NFKC").toLowerCase()),
         )
-        slot.replaceChildren(jazzicon(33, seed))
+        slot.replaceChildren(jazzicon(30, seed))
       })
       .catch(() => {
         // Keep the person icon if the chunk cannot load or the image cannot be drawn.
@@ -61,7 +60,7 @@ const menuItem = { role: "menuitem", tabIndex: -1, className: "menu-row" }
 
 /** Fills in who is here: the header's button, and the menu's rows for the account and for signing out. */
 export function mountAccountMenu(account: Element, signal: AbortSignal) {
-  const panel = document.getElementById("site-menu-panel")
+  const panel = document.getElementById("account-menu-panel")
   const accountRows = document.getElementById("menu-account")
   const signOutRow = document.getElementById("menu-sign-out")
   if (!panel || !accountRows || !signOutRow) return
@@ -98,9 +97,9 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         ariaDescribedby: openedFor ? "account-balance" : undefined,
         onclick: (event: MouseEvent) => {
           const opened = openedSiteMenu()
-          if (!opened) return
-          const { opener: from, view } = opened
-          const resumeItem = view === "account" && event.detail === 0
+          if (opened?.view !== "account") return
+          const { opener: from } = opened
+          const resumeItem = event.detail === 0
           const current = () => !signal.aborted && walletScope() === openedFor && from.isConnected
           leaveSiteMenu()
           openDeposit(event, {
@@ -111,7 +110,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
             },
             restoreFocus: resumeItem
               ? (press) => {
-                  if (!current() || headerMenuView(from) !== "account") return false
+                  if (!current() || !add.isConnected) return false
                   openSiteMenu(from, press, add)
                   return true
                 }
@@ -163,7 +162,7 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
 
   const syncMenu = () => {
     const opened = openedSiteMenu()
-    const showAccount = !!opened && opened.view !== "site"
+    const showAccount = opened?.view === "account"
     trigger?.setAttribute("aria-expanded", String(showAccount))
     if (showAccount && scope) {
       paintBalance()
@@ -209,14 +208,14 @@ export function mountAccountMenu(account: Element, signal: AbortSignal) {
         className: "btn account-trigger",
         ariaLabel: "Account",
         ariaHaspopup: "menu",
-        ariaControls: "site-menu-panel",
+        ariaControls: "account-menu-panel",
       })
       trigger.replaceChildren(avatar(scope, signal))
       if (!trigger.isConnected) account.replaceChildren(trigger)
     }
     if (next !== "member" && openedSiteMenu()?.view === "account") closeSiteMenu()
     syncMenu()
-    if (restoreRow && openedSiteMenu()) focusMenuRow(panel, menuRows(panel)[0])
+    if (restoreRow && openedSiteMenu()?.view === "account") focusMenuRow(panel, menuRows(panel)[0])
   })
   signal.addEventListener(
     "abort",

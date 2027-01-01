@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, type Route } from "@playwright/test"
 
 import { fixtureWallet, pool } from "../scripts/design-review/data"
 import { message } from "../src/i18n/messages"
+import { expectCoinOwnership } from "./coin-ownership"
 import { firstWallet, useTestWallet } from "./read-only-wallet"
 import { test } from "./test"
 
@@ -165,7 +166,7 @@ for (const [locale, failureCopy, notFoundCopy] of copy) {
 
         await alert.getByRole("button", { name: message("Try again", locale) }).click()
         if (coin)
-          await expect(page.locator(".chip-status")).toHaveText(message("In the pool", locale))
+          await expectCoinOwnership(page.locator("#coin-page"), message("In the pool", locale))
         else await expect(panel.locator(".prize-name")).toHaveText("Rialva Mandorla Ducat")
         await expect(alert).toHaveCount(0)
         expect(requests()).toBe(2)

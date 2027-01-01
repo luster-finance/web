@@ -3,8 +3,7 @@ import { expect, mock, test } from "bun:test"
 import type { ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 
-import { drawPrice } from "../../src/gacha/draw-price"
-import { sol } from "../../src/gacha/purchase-view"
+import { message } from "../../src/i18n/messages"
 import { currencyFor, locales, type Locale } from "../../src/i18n/preferences"
 import { assets } from "../../src/inventory/v3"
 
@@ -20,30 +19,21 @@ await mock.module("../../src/i18n/server", () => ({
     linkedLocale,
   }),
 }))
-let rentReturns = false
-await mock.module("../../src/gacha/rent-return.server", () => ({
-  requestRentReturn: async () => rentReturns,
-}))
 await mock.module("../../src/site", () => ({
   Screen: ({ children }: { children: ReactNode }) => children,
 }))
 const { default: Page } = await import("../../src/app/(site)/coins/[serial]/page")
 
-test("the coin's own page shows the price and network cost before its draw link", async () => {
-  for (const [returned, name] of [
-    [false, "+ 費用(返金なし)"],
-    [true, "+ 費用(一部は戻る)"],
-  ] as const) {
-    rentReturns = returned
+test("the coin's first HTML shows a reference price and Market back link without a draw control", async () => {
+  const prices = { en: "¥300", ja: "￥300", "zh-CN": "JP¥300", ko: "JP¥300" }
+  for (locale of locales) {
     const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ serial: "10" }) }))
-    const row = html.indexOf('id="coin-draw-cost"')
-    const link = html.indexOf('aria-describedby="coin-draw-cost"')
-    expect(row).toBeGreaterThan(-1)
-    expect(link).toBeGreaterThan(row)
-    const shown = html.slice(row, link)
-    expect(shown).toContain(sol(drawPrice()!))
-    expect(shown).toContain(name)
-    expect(shown).toContain('class="draw-cost-fee"')
+    expect(html, locale).toContain(`<b data-jpy="300">${prices[locale]}</b>`)
+    expect(html, locale).toContain(message("gacha value, demo", locale))
+    expect(html, locale).toContain(`href="/market?lang=${locale}">← `)
+    expect(html, locale).toContain(message("Market", locale))
+    expect(html, locale).not.toContain(message("Draw now", locale))
+    expect(html, locale).not.toMatch(/coin-draw-cost|data-free-draw|class="pack-link"/)
   }
 })
 

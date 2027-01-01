@@ -9,7 +9,10 @@ test.skip(!origin, "Requires the isolated PR preview")
 async function openFromMenu(page: Page, label: string) {
   const opener = page.locator(".account-trigger")
   await opener.click()
-  await page.locator("#site-menu-panel").getByRole("menuitem", { name: label, exact: true }).click()
+  await page
+    .locator("#account-menu-panel")
+    .getByRole("menuitem", { name: label, exact: true })
+    .click()
   return opener
 }
 

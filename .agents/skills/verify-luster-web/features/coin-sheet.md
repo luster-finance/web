@@ -6,7 +6,7 @@ A coin has a standalone page at `/coins/NN`. The existing `/?coin=NN` link opens
 
 - A coin's page uses the coin name as its heading and in the tab title.
 - **Activity** shows indexed events and lets visitors filter them.
-- The price and network cost stay beside the page's **Draw now**, which leads to Gacha.
+- The page and sheet keep the coin's details, proof and activity together. The page's back link returns to Market.
 - The chart switches between **7D**, **30D** and **All**.
 
 ## How to get to it (user POV)

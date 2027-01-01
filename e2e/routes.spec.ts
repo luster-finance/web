@@ -12,6 +12,7 @@ import { solAmount } from "../src/gacha/purchase-view"
 import { message } from "../src/i18n/messages"
 import { locales, type Locale, type Rates } from "../src/i18n/preferences"
 import { metadata } from "../src/inventory/v3"
+import { expectCoinOwnership } from "./coin-ownership"
 import { installRecorder, record, type Recorder } from "./motion-recorder"
 import { answer } from "./outside"
 import { answerRent } from "./rent"
@@ -219,6 +220,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   const coin = page.locator("#coin-page")
   await expect(page).toHaveURL(/\/coins\/10/)
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Korvia Owl")
+  await expectCoinOwnership(coin, "In the pool")
   const chart = coin.getByRole("figure")
   await expect(chart).toHaveAttribute("aria-label", /Price history, 30D: latest [$¥][\d,.]+/)
   await expect(chart).toContainText("Demo data, not real sales")
@@ -228,11 +230,7 @@ test("Gacha shows the prize pool, the odds, the price with its network cost and 
   await expect(coin.getByRole("tab")).toHaveText(["Details", "Proof", "Activity"])
   await coin.getByRole("tab", { name: "Proof" }).click()
   await expect(coin.getByRole("tabpanel")).toContainText("Prize pool")
-  // Signed out, Draw now on a coin goes to the draw and opens Privy at once: no guide in between.
-  await coin.getByRole("link", { name: "Draw now" }).click()
-  await expect(page).toHaveURL(/\/(\?lang=en)?$/)
-  await expect(page.locator("#privy-modal-content")).toBeVisible()
-  await expect(page.getByRole("dialog", { name: "How Luster works" })).toHaveCount(0)
+  await expect(coin.getByRole("link", { name: "Draw now", includeHidden: true })).toHaveCount(0)
 
   const inventory = await request.get("/api/v3/inventory?limit=1")
   expect(inventory.status()).toBe(200)
@@ -432,8 +430,10 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   const ownership = Promise.withResolvers<void>()
+  const requested = Promise.withResolvers<void>()
   const photo = Promise.withResolvers<void>()
   await page.route("**/api/v3/assets/1", async (route) => {
+    requested.resolve()
     await ownership.promise
     await route.fulfill({
       json: {
@@ -452,17 +452,30 @@ test("coin detail sheet keeps its geometry through ownership and a failed image"
   try {
     await page.goto("/?coin=01&lang=en", { waitUntil: "domcontentloaded" })
     const dialog = page.getByRole("dialog", { name: "Theron Owl" })
+    const expectChartGap = (phase: string) =>
+      test.step(`price-to-chart gap ${phase}`, async () => {
+        const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
+          const price = chart.parentElement!.querySelector(".coin-price")!
+          return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
+        })
+        expect(gap).toBeLessThanOrEqual(16)
+      })
     await expect(dialog).toBeVisible()
+    await requested.promise
+    await test.step("the old text assertion passes while the ownership response is held", async () => {
+      const status = dialog.locator(".chip-status")
+      await expect(status).toHaveText("In the pool")
+      await expect(status.locator(".sk")).toBeVisible()
+    })
     const scope = "dialog[open]:has(.coin-photo)"
     const first = await coinGeometry(page, scope)
-    await expect(dialog.getByRole("button", { name: "Draw now" })).toHaveCount(0)
-    const gap = await dialog.locator(".chart-slot").evaluate((chart) => {
-      const price = chart.parentElement!.querySelector(".coin-price")!
-      return chart.getBoundingClientRect().top - price.getBoundingClientRect().bottom
-    })
-    expect(gap).toBeLessThanOrEqual(16)
+    await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
+    await expectChartGap("while the ownership response is held")
     ownership.resolve()
-    await expect(dialog.getByRole("button", { name: "Draw now" })).toBeVisible()
+    await test.step("ownership settles before checking the loaded layout", () =>
+      expectCoinOwnership(dialog, "In the pool"))
+    await expect(dialog.locator(".sheet-actions")).toHaveCount(0)
+    await expectChartGap("after ownership settles")
     const pending = await coinGeometry(page, scope)
     photo.resolve()
     const image = dialog.getByRole("img", {
@@ -1020,7 +1033,7 @@ test("deep links open the coin page, and the retired ticket opens Market", async
   await expect(page).toHaveURL(/\/coins\/12$/)
   const coin = page.locator("#coin-page")
   await expect(coin.getByRole("heading", { level: 1 })).toHaveText("Castorin Laureate")
-  await expect(coin.getByRole("link", { name: "Draw now" })).toBeVisible()
+  await expect(coin.getByRole("tabpanel")).toContainText("Metal")
   await page.goto("/pay")
   await expect(page).toHaveURL(/\/market$/)
   await expect(page.getByRole("dialog")).toHaveCount(0)

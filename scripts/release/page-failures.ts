@@ -164,3 +164,55 @@ export const failureText = (failure: PageFailure) => {
 }
 
 export const failuresText = (failures: PageFailure[]) => failures.map(failureText).join(" / ")
+
+// Browser exceptions and console messages can include configuration values. Keep only known reasons.
+const publicReasons = [
+  /^HTTP [45]\d{2}\b/,
+  /^(?:Failed to load resource|Failed to fetch|Load failed|Cannot load)\b/i,
+  /^(?:Uncaught )?(?:TypeError|ReferenceError|SyntaxError)\b/,
+  /^ブラウザーを起動できません。/,
+  /^ブラウザー操作に失敗しました。/,
+  /^ページが\/cdn-cgi\/へ移動しました。/,
+  /^ページのHTTP応答に失敗しました。/,
+  /^本文・横幅・originを確認できません。/,
+  /^再読み込みのHTTP応答に失敗しました。/,
+  /^ログインのメール入力を確認できません。/,
+  /^画面の応答を待つ上限に達しました。/,
+]
+const manualSteps = new Set([
+  "browser",
+  "gacha",
+  "market",
+  "coin",
+  "back",
+  "profile",
+  "profile-reload",
+  "trade-demo",
+  "login",
+])
+
+export function publicPageFailuresText(failures: PageFailure[]) {
+  return failuresText(
+    failures
+      .filter(
+        (failure) =>
+          failure &&
+          (failure.engine === "chromium" || failure.engine === "webkit") &&
+          ["", "pc", "sp"].includes(failure.screen) &&
+          manualSteps.has(failure.step) &&
+          ["display", "http", "console.error", "pageerror"].includes(failure.kind),
+      )
+      .map(({ engine, screen, step, kind, message, mustRestore }) => ({
+        engine,
+        screen,
+        step,
+        kind,
+        message:
+          (typeof message === "string" &&
+            publicReasons.find((reason) => reason.test(message))?.exec(message)?.[0]) ||
+          "詳細を表示できません。",
+        target: "",
+        mustRestore,
+      })),
+  )
+}

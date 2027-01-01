@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
-import { existsSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isDeepStrictEqual } from "node:util"
@@ -17,11 +18,13 @@ import {
   recoveryArchives,
   sha256,
   stageDist,
+  verifyArchivedBridge,
   verifyMeasurement,
   verifyStaging,
   type ArchivedDist,
   type StaticManifest,
 } from "./release/artifacts"
+import type { checkEdge } from "./release/assets-check"
 import {
   bridgeDeadline,
   monotonicMs,
@@ -37,7 +40,13 @@ import {
   type Allocation,
   type Version,
 } from "./release/cloud"
-import { failuresText, failureText, judgeFailures, type PageFailure } from "./release/page-failures"
+import {
+  failuresText,
+  failureText,
+  judgeFailures,
+  publicPageFailuresText,
+  type PageFailure,
+} from "./release/page-failures"
 import {
   command,
   fullSHA,
@@ -61,7 +70,7 @@ import {
   type StoreLock,
 } from "./release/store"
 import { confirmTarget, selectTarget, type Selection, type Target } from "./release/target"
-import { wrapBridge } from "./stage-deploy"
+import { wrapBridge, writeBridge } from "./stage-deploy"
 
 const settingsPath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url))
 const checksPath = fileURLToPath(new URL("./release/checks.ts", import.meta.url))
@@ -197,10 +206,39 @@ type Checks = {
   passed: boolean
   summary?: string
   failures?: PageFailure[]
+  rows?: unknown
   promotion?: { passed: boolean; expiresAt?: number }
 }
-type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal }
+type CheckOptions = { heavy?: boolean; cwd?: string; signal?: AbortSignal; output?: string }
 type ReleaseOptions = { sha?: string; dryRun: boolean; approvals: string[]; pages: string[] }
+
+function manualCheckDetails(record: ReleaseRecord, phase: string, checks: Checks | undefined) {
+  if (phase === "restored-pages" && Array.isArray(checks?.failures))
+    return publicPageFailuresText(checks.failures)
+  if (phase !== "restored-edge" || !Array.isArray(checks?.rows)) return ""
+  const rows = checks.rows as Awaited<ReturnType<typeof checkEdge>>["rows"]
+  // failedPaths contains the public probes still missing after checkAt's retries.
+  const failed = rows.flatMap((row) =>
+    [row?.propagation, row?.difference].filter(
+      (result) => result?.passed === false && Array.isArray(result.failedPaths),
+    ),
+  )
+  let remainingPaths = 5
+  return record.observers
+    .flatMap(({ name }) => {
+      const misses = failed.filter((result) => result?.name === name)
+      const paths = misses.flatMap((result) => result?.failedPaths ?? [])
+      if (!paths.length) return []
+      const samples = paths
+        .filter((path) => typeof path === "string")
+        .map((path) => path.split(/[?#]/, 1)[0])
+        .filter((path) => /^\/(?!\/)[\w./~-]*$/.test(path))
+        .slice(0, remainingPaths)
+      remainingPaths -= samples.length
+      return [[name, `${paths.length}件`, ...samples].join(" ")]
+    })
+    .join(" / ")
+}
 
 function beforeTraffic(record: ReleaseRecord) {
   return (
@@ -280,9 +318,9 @@ class Release {
     record: ReleaseRecord,
     name: string,
     action: (timing: Step, attempt: string) => Promise<T>,
-    recovery = false,
+    recovery: boolean | "transient" = false,
   ) {
-    if (!recovery) checkInterrupted()
+    if (recovery !== true) checkInterrupted()
     const timing: ReleaseRecord["steps"][string] = { startedAt: now() }
     let attempt = name
     for (let retry = 2; record.steps[attempt]; retry++) attempt = `${name}-${retry}`
@@ -295,12 +333,12 @@ class Release {
     } catch (error) {
       timing.ok = false
       timing.endedAt = now()
-      this.trySave(record)
+      if (recovery !== "transient") this.trySave(record)
       throw error
     }
     timing.endedAt = now()
-    if (recovery) this.trySave(record)
-    else this.store.save(record)
+    if (recovery === true) this.trySave(record)
+    else if (!recovery) this.store.save(record)
     return value
   }
 
@@ -316,7 +354,7 @@ class Release {
     record: ReleaseRecord,
     phase: string,
     args: string[],
-    { heavy, cwd, signal }: CheckOptions,
+    { heavy, cwd, signal, output }: CheckOptions,
     timing: Step,
     attempt: string,
   ) {
@@ -331,7 +369,7 @@ class Release {
           timing.ranAt = now()
         },
         env: {
-          LUSTER_RELEASE_CHECK_DIR: this.store.runDirectory(record.id),
+          LUSTER_RELEASE_CHECK_DIR: output ?? this.store.runDirectory(record.id),
           LUSTER_RELEASE_CHECK_ATTEMPT: attempt,
           LUSTER_RELEASE_BRIDGE: record.versions.bridge
             ? JSON.stringify({ rollout: record.id, version: record.versions.bridge })
@@ -355,14 +393,16 @@ class Release {
       phase,
       async (timing, attempt) => {
         const checks = await this.runChecks(record, phase, args, options, timing, attempt)
-        timing.checks = checks
-        requireCheck(
-          checks?.passed === true,
-          `${phase}の確認に失敗しました。${checks?.summary ? ` ${checks.summary}` : ""}`,
-        )
+        if (!options.output) timing.checks = checks
+        if (checks?.passed !== true) {
+          const details = options.output
+            ? manualCheckDetails(record, phase, checks)
+            : checks?.summary
+          throw new ReleaseError(`${phase}の確認に失敗しました。${details ? ` ${details}` : ""}`)
+        }
         return checks
       },
-      recovery,
+      options.output ? "transient" : recovery,
     )
   }
 
@@ -542,10 +582,36 @@ class Release {
     previous: ArchivedDist,
     before: ReturnType<typeof hashes> | undefined,
     retained?: StaticManifest["next"],
+    output = this.store.runDirectory(record.id),
   ) {
-    const path = join(this.store.runDirectory(record.id), "restored-files.json")
+    const path = join(output, "restored-files.json")
     writeFileSync(path, JSON.stringify({ active: previous.activeStatic, before, retained }))
     return path
+  }
+
+  private async verifyRestored(
+    record: ReleaseRecord,
+    { archive, before }: { archive: ArchivedDist; before?: ArchivedDist },
+    output?: string,
+  ) {
+    const points = observers()
+    requireCheck(
+      isDeepStrictEqual(record.observers, publicObservers(points)),
+      "切り戻しに必要な観測地点が公開記録と一致しません。",
+    )
+    if (output) requireCheck(points.length === 2, "手動切り戻しの記録には2つの観測地点が必要です。")
+    const retained = archive.version === record.versions.bridge ? before?.activeStatic : undefined
+    const comparison = this.comparison(
+      record,
+      archive,
+      before?.files,
+      output ? { ...archive.activeStatic, ...retained } : retained,
+      output,
+    )
+    const options = output ? { output, signal: preparation.signal } : { recovery: true }
+    await this.verify(record, "restored-edge", [archive.dist, comparison], options)
+    if (output) await this.verify(record, "restored-pages", [], options)
+    else await this.verifyPages(record, "restored-pages", [], true)
   }
 
   private async restore(
@@ -571,26 +637,7 @@ class Release {
         },
         true,
       )
-      const points = observers()
-      requireCheck(
-        isDeepStrictEqual(record.observers, publicObservers(points)),
-        "切り戻しに必要な観測地点が公開記録と一致しません。",
-      )
-      await this.verify(
-        record,
-        "restored-edge",
-        [
-          archive.dist,
-          this.comparison(
-            record,
-            archive,
-            before?.files,
-            target === record.versions.bridge ? before?.activeStatic : undefined,
-          ),
-        ],
-        { recovery: true },
-      )
-      await this.verifyPages(record, "restored-pages", [], true)
+      await this.verifyRestored(record, { archive, before })
       finalAllocation = await this.retryAllocation(record, performance.now() + restoreLimit)
       requireCheck(onlyVersion(finalAllocation) === target, "切り戻し先の版が100%ではありません。")
       this.finish(record, unswitched ? "not-started" : "restored", reason)
@@ -821,7 +868,7 @@ class Release {
           ["bun", join(checkout, "scripts/stage-deploy.ts"), previous.dist, rollout],
           { cwd: checkout, timeout: 180_000 },
         )
-        wrapBridge(stageDist(rollout, "bridge"), record.id)
+        writeBridge(stageDist(rollout, "bridge"), record.id)
         const manifest = verifyStaging(rollout, previous)
         writeFileSync(
           join(rollout, "previous.json"),
@@ -1217,6 +1264,165 @@ class Release {
     }
   }
 
+  private async manualBridge(record: ReleaseRecord) {
+    const { bridge, next, stop } = record.versions
+    requireCheck(
+      bridge &&
+        next &&
+        stop &&
+        new Set([record.previous, bridge, next, stop]).size === 4 &&
+        confirmedServingVersion(record) === next &&
+        onlyVersion(record.allocation ?? []) === next &&
+        record.steps["switch-next"]?.ok === true &&
+        (record.nextWriteStartedAt === undefined ||
+          Number.isFinite(Date.parse(record.nextWriteStartedAt ?? ""))),
+      "公開記録からnextへの切り替えを確認できません。",
+    )
+    const read = (id: string) => this.store.archives.read(id)
+    const { archive, before } = recoveryArchives(record, read)
+    const previous = read(record.previous)
+    const stopped = read(stop)
+    requireCheck(
+      archive.version === bridge &&
+        before?.version === next &&
+        before.commit === record.sha &&
+        stopped.stage === "stop" &&
+        stopped.commit === record.sha,
+      "保管版のID・commit・段が公開記録と一致しません。",
+    )
+    verifyArchivedBridge(previous, archive, before)
+    requireCheck(
+      archive.files["server/static-bridge.js"] === sha256(wrapBridge(record.id)),
+      "保管したbridgeの入口が公開記録の入口と一致しません。",
+    )
+    const [base, uploadedBridge, uploadedNext, uploadedStop] = await Promise.all(
+      [record.previous, bridge, next, stop].map((id) => this.cloud.version(id)),
+    )
+    const secrets = uploadedStop.resources.bindings
+      .filter(({ type }) => type.startsWith("secret"))
+      .map(({ name }) => name)
+    const nextConfig = configPath(before.dist)
+    const message = `${record.id} ${record.sha}`
+    for (const [stage, version, saved] of [
+      ["bridge", uploadedBridge, archive],
+      ["next", uploadedNext, before],
+      ["stop", uploadedStop, stopped],
+    ] as const) {
+      verifyUploaded(
+        version,
+        base,
+        config(configPath(saved.dist)),
+        secrets,
+        `${record.id}-${stage}`,
+        message,
+        [],
+        stage === "stop" ? uploadedNext : undefined,
+      )
+    }
+    await guardChanges(base, secrets, previous, record.sha, nextConfig, process.cwd(), [])
+    await this.cloud.triggers(nextConfig)
+    await this.cloud.buckets(nextConfig)
+    requireCheck(
+      (await this.cloud.latest()) === stop,
+      "最後に登録された版が公開記録と一致しません。",
+    )
+    return { archive, before, previous, stopped }
+  }
+
+  async recordRestore(id: string, by: string, reason: string) {
+    const serial = this.store.lock("release")
+    requireCheck(serial, "別の公開処理が公開ロックを使用中です。")
+    try {
+      const traffic = this.store.lock("traffic")
+      requireCheck(traffic, "別の公開処理が配分ロックを使用中です。")
+      let output: string | undefined
+      try {
+        checkInterrupted()
+        const original = this.store.manualSnapshot(id)
+        const record = parseJSON<ReleaseRecord>("公開の保管記録", original.record.toString("utf8"))
+        requireCheck(record.id === id, "指定したIDの公開記録を照合できません。")
+        if (record.result === "restored" && record.manualRecovery) {
+          this.store.assertManualRecovery(record)
+          console.error("切り戻し確認済み (終了10) 手動切り戻しは記録済みです。")
+          return exits.restored
+        }
+        const requireLatest = () => {
+          const pending = this.store.pending()
+          requireCheck(!pending, pending ? pendingText(pending) : "")
+          requireCheck(
+            record.result === "released" && this.store.latestTraffic()?.id === id,
+            "最後に配分を変更した公開済みの記録を指定してください。",
+          )
+        }
+        const readDeployment = async () => {
+          checkInterrupted()
+          const deployment = await this.cloud.deployment()
+          this.lastAllocation = deployment.versions
+          requireCheck(
+            deployment.id &&
+              versionID.test(deployment.id) &&
+              record.versions.bridge &&
+              onlyVersion(deployment.versions) === record.versions.bridge,
+            "公開記録のbridgeが100%のデプロイを確認できません。",
+          )
+          return { id: deployment.id, versions: deployment.versions }
+        }
+        requireLatest()
+        const start = await readDeployment()
+        output = mkdtempSync(join(tmpdir(), "luster-manual-restore-"))
+        const evidence = await this.manualBridge(record)
+        await this.verifyRestored(record, evidence, output)
+        requireCheck(
+          isDeepStrictEqual(await this.manualBridge(record), evidence),
+          "確認中に保管した版が変わりました。",
+        )
+        const deployment = await readDeployment()
+        requireCheck(deployment.id === start.id, "確認中にデプロイが変わりました。")
+        requireLatest()
+        checkInterrupted()
+        const at = now()
+        requireCheck(
+          Date.parse(at) >= Date.parse(record.completedAt ?? ""),
+          "現在時刻が公開完了時刻より前か、公開完了時刻を読めません。",
+        )
+        this.store.saveManualRecovery(
+          {
+            ...record,
+            allocation: deployment.versions,
+            completedAt: at,
+            result: "restored",
+            servingVersion: evidence.archive.version,
+            failure: undefined,
+            elapsedFromMergeSeconds: record.mergedAt
+              ? Math.max(0, Math.round((Date.parse(at) - Date.parse(record.mergedAt)) / 1_000))
+              : undefined,
+            manualRecovery: {
+              by,
+              reason,
+              at,
+              deploymentId: deployment.id,
+              originalSHA256: sha256(original.record),
+            },
+          },
+          original,
+        )
+        return this.summary(exits.restored, "手動切り戻しを記録しました。", deployment.versions)
+      } catch (error) {
+        return this.summary(exits.unverified, safeMessage(error), this.lastAllocation)
+      } finally {
+        try {
+          if (output) rmSync(output, { recursive: true, force: true })
+        } catch {
+          console.error("一時成果物の片付けに失敗しました。")
+        } finally {
+          traffic.release()
+        }
+      }
+    } finally {
+      serial.release()
+    }
+  }
+
   /** Someone decided that the failures of an undecided release are acceptable. */
   async accept(id: string, by: string, reason: string) {
     const serial = await lock(this.store, "release")
@@ -1289,6 +1495,7 @@ async function main() {
     options: {
       "dry-run": { type: "boolean" },
       restore: { type: "boolean" },
+      "record-restore": { type: "string" },
       import: { type: "boolean" },
       accept: { type: "string" },
       approve: { type: "string", multiple: true },
@@ -1302,7 +1509,17 @@ async function main() {
     },
   })
   const mode = Object.keys(values).filter((key) =>
-    ["dry-run", "restore", "import", "hold", "unhold", "holds", "target", "accept"].includes(key),
+    [
+      "dry-run",
+      "restore",
+      "record-restore",
+      "import",
+      "hold",
+      "unhold",
+      "holds",
+      "target",
+      "accept",
+    ].includes(key),
   )
   requireCheck(mode.length <= 1, "モードは1つだけ指定してください。")
   if (values.target) {
@@ -1366,12 +1583,22 @@ async function main() {
     }
   }
   requireCheck(
-    values.accept !== undefined || (values.reason === undefined && values.by === undefined),
-    "--reasonと--byは--holdか--acceptで指定してください。",
+    values.accept !== undefined ||
+      values["record-restore"] !== undefined ||
+      (values.reason === undefined && values.by === undefined),
+    "--reasonと--byは--hold、--accept、--record-restoreで指定してください。",
   )
   const wrangler = Bun.which("wrangler")
   requireCheck(wrangler, "依存をインストールしてWranglerを使えるようにしてください。")
   const release = new Release(store, new Cloud(wrangler, settingsPath))
+  if (values["record-restore"] !== undefined) {
+    const { by, reason } = signature(values)
+    requireCheck(
+      !positionals.length && !values.page && !values.approve,
+      "bun run release --record-restore <公開の記録のID> --by <名前> --reason <理由>",
+    )
+    return release.recordRestore(values["record-restore"], by, reason)
+  }
   if (values.accept !== undefined) {
     const { by, reason } = signature(values)
     requireCheck(

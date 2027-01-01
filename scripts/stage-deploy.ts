@@ -22,16 +22,8 @@ const staticPath = "client/_next/static"
 const buildAsset =
   /^(?:(?:chunks\/[\w-]{8}|workers\/[\w-]+-[\w-]{8})\.js|css\/[\w-]{8}\.css|media\/[\w-]+\.[\w-]{8}\.m4a|[\da-f-]{36}\/_\w+Manifest\.js)$/
 
-export function wrapBridge(dist: string, rollout?: string) {
-  const configPath = join(dist, "server/wrangler.json")
-  const config = JSON.parse(readFileSync(configPath, "utf8"))
-  const main = "static-bridge.js"
-  // An archived bridge already wraps index.js. Replace the wrapper without nesting it.
-  if (config.main !== "index.js" && config.main !== main)
-    throw Error(`Unknown previous Worker entry: ${config.main}`)
-  writeFileSync(
-    join(dist, "server", main),
-    `import previous from "./index.js"
+export function wrapBridge(rollout?: string) {
+  return `import previous from "./index.js"
 export * from "./index.js"
 export default {
   ...previous,
@@ -55,8 +47,17 @@ export default {
     return previous.fetch(request, env, ctx)
   },
 }
-`,
-  )
+`
+}
+
+export function writeBridge(dist: string, rollout?: string) {
+  const configPath = join(dist, "server/wrangler.json")
+  const config = JSON.parse(readFileSync(configPath, "utf8"))
+  const main = "static-bridge.js"
+  // An archived bridge already wraps index.js. Replace the wrapper without nesting it.
+  if (config.main !== "index.js" && config.main !== main)
+    throw Error(`Unknown previous Worker entry: ${config.main}`)
+  writeFileSync(join(dist, "server", main), wrapBridge(rollout))
   config.main = main
   writeFileSync(configPath, JSON.stringify(config, null, 2) + "\n")
 }
@@ -106,7 +107,7 @@ export function stageDeploy(
       if (previous.has(path) && previous.get(path) !== hash)
         throw Error(`Different content at /_next/static/${path}`)
     }
-    wrapBridge(bridge)
+    writeBridge(bridge)
     for (const [source, target, sourceFiles, targetFiles] of [
       [bridge, candidate, previous, next],
       [candidate, bridge, next, previous],

@@ -63,6 +63,7 @@ bun e2e/capture-motion.ts http://localhost:4173 <label>  # record page motion: v
 bun run maps:upload --remote  # register private maps from the current build before a fixed preview
 bun run db:prepare --remote  # migrate the index database and check it, before any version upload
 bun run release [<40-digit-sha>]  # publish the newest release commit that passed check
+bun run release --record-restore <rollout-id> --by '<operator>' --reason '<reason>'  # record a verified manual rollback to the bridge
 bun run deploy <previous-deployed-dist> <rollout-dir>  # prepare bridge and next locally
 ```
 

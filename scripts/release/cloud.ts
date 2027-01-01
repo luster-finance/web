@@ -90,7 +90,7 @@ export class Cloud {
     return version
   }
 
-  async triggers(settings: string, projection: string) {
+  async triggers(settings: string, projection?: string) {
     const candidate = config(settings)
     const routes = candidate.routes as { pattern?: string; custom_domain?: boolean }[] | undefined
     requireCheck(
@@ -99,23 +99,32 @@ export class Cloud {
     )
     // The source config delegates assets.directory to the Vite plugin. The
     // triggers command only needs the Cloudflare routing and schedule fields.
-    writeFileSync(
-      projection,
-      JSON.stringify({
-        name: candidate.name,
-        account_id: candidate.account_id,
-        compatibility_date: candidate.compatibility_date,
-        workers_dev: candidate.workers_dev,
-        preview_urls: candidate.preview_urls,
-        routes,
-        triggers: candidate.triggers ?? { crons: [] },
-      }),
-    )
+    if (projection) {
+      writeFileSync(
+        projection,
+        JSON.stringify({
+          name: candidate.name,
+          account_id: candidate.account_id,
+          compatibility_date: candidate.compatibility_date,
+          workers_dev: candidate.workers_dev,
+          preview_urls: candidate.preview_urls,
+          routes,
+          triggers: candidate.triggers ?? { crons: [] },
+        }),
+      )
+    } else {
+      // cronsの省略時、Wranglerは配信中のスケジュールをそのまま使って差分を出さない。
+      const triggers = candidate.triggers as { crons?: string[] } | undefined
+      requireCheck(
+        Array.isArray(triggers?.crons) && triggers.crons.every((cron) => typeof cron === "string"),
+        "保管した版に照合できるcron設定がありません。",
+      )
+    }
     const reply = await this.run(
       "route・cronの照合",
       ["triggers", "deploy", "--dry-run", "--show-diff"],
       45_000,
-      projection,
+      projection ?? settings,
     )
     requireCheck(
       reply
@@ -149,8 +158,8 @@ export class Cloud {
         ),
       ),
     )
-    const missing = names.filter((_, index) => !found[index])
-    requireCheck(!missing.length, `R2バケットがないか、読み取れません。${missing.join(" ")}`)
+    const missing = found.filter((ok) => !ok).length
+    requireCheck(!missing, `R2バケットがないか、読み取れません。失敗 ${missing}件`)
   }
 
   async upload(settings: string, tag: string, message: string, signal: AbortSignal) {

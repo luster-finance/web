@@ -63,7 +63,7 @@ import {
   type StoreLock,
 } from "./release/store"
 import { confirmTarget, selectTarget, type Selection, type Target } from "./release/target"
-import { wrapBridge } from "./stage-deploy"
+import { wrapBridge, writeBridge } from "./stage-deploy"
 
 const settingsPath = fileURLToPath(new URL("../wrangler.jsonc", import.meta.url))
 const checksPath = fileURLToPath(new URL("./release/checks.ts", import.meta.url))
@@ -357,10 +357,10 @@ class Release {
       phase,
       async (timing, attempt) => {
         const checks = await this.runChecks(record, phase, args, options, timing, attempt)
-        timing.checks = checks
+        if (!options.output) timing.checks = checks
         requireCheck(
           checks?.passed === true,
-          `${phase}の確認に失敗しました。${checks?.summary ? ` ${checks.summary}` : ""}`,
+          `${phase}の確認に失敗しました。${!options.output && checks?.summary ? ` ${checks.summary}` : ""}`,
         )
         return checks
       },
@@ -830,7 +830,7 @@ class Release {
           ["bun", join(checkout, "scripts/stage-deploy.ts"), previous.dist, rollout],
           { cwd: checkout, timeout: 180_000 },
         )
-        wrapBridge(stageDist(rollout, "bridge"), record.id)
+        writeBridge(stageDist(rollout, "bridge"), record.id)
         const manifest = verifyStaging(rollout, previous)
         writeFileSync(
           join(rollout, "previous.json"),
@@ -1226,7 +1226,7 @@ class Release {
     }
   }
 
-  private async manualBridge(record: ReleaseRecord, output: string) {
+  private async manualBridge(record: ReleaseRecord) {
     const { bridge, next, stop } = record.versions
     requireCheck(
       bridge &&
@@ -1253,6 +1253,10 @@ class Release {
       "保管版のID・commit・段が公開記録と一致しません。",
     )
     verifyArchivedBridge(previous, archive, before)
+    requireCheck(
+      archive.files["server/static-bridge.js"] === sha256(wrapBridge(record.id)),
+      "保管したbridgeの入口が公開記録の入口と一致しません。",
+    )
     const [base, uploadedBridge, uploadedNext, uploadedStop] = await Promise.all(
       [record.previous, bridge, next, stop].map((id) => this.cloud.version(id)),
     )
@@ -1278,7 +1282,7 @@ class Release {
       )
     }
     await guardChanges(base, secrets, previous, record.sha, nextConfig, process.cwd(), [])
-    await this.cloud.triggers(nextConfig, join(output, "triggers.json"))
+    await this.cloud.triggers(nextConfig)
     await this.cloud.buckets(nextConfig)
     requireCheck(
       (await this.cloud.latest()) === stop,
@@ -1328,10 +1332,10 @@ class Release {
         requireLatest()
         const start = await readDeployment()
         output = mkdtempSync(join(tmpdir(), "luster-manual-restore-"))
-        const evidence = await this.manualBridge(record, output)
+        const evidence = await this.manualBridge(record)
         await this.verifyRestored(record, evidence, output)
         requireCheck(
-          isDeepStrictEqual(await this.manualBridge(record, output), evidence),
+          isDeepStrictEqual(await this.manualBridge(record), evidence),
           "確認中に保管した版が変わりました。",
         )
         const deployment = await readDeployment()

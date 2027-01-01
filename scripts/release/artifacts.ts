@@ -138,11 +138,11 @@ export function verifyArchivedBridge(
   bridge: ArchivedDist,
   next: ArchivedDist,
 ) {
-  const workerCode = (archive: ArchivedDist) =>
+  const retainedFiles = (archive: ArchivedDist) =>
     Object.fromEntries(
       Object.entries(archive.files).filter(
         ([path]) =>
-          path.startsWith("server/") &&
+          !path.startsWith("client/_next/static/") &&
           path !== "server/wrangler.json" &&
           path !== "server/static-bridge.js",
       ),
@@ -152,9 +152,9 @@ export function verifyArchivedBridge(
   const nextSettings = config(configPath(next.dist))
   requireCheck(
     previous.stage !== "stop" &&
+      ["index.js", "static-bridge.js"].includes(previousSettings.main) &&
       bridge.commit === previous.commit &&
-      isDeepStrictEqual(workerCode(bridge), workerCode(previous)) &&
-      bridge.files["server/static-bridge.js"] &&
+      isDeepStrictEqual(retainedFiles(bridge), retainedFiles(previous)) &&
       isDeepStrictEqual(bridge.activeStatic, previous.activeStatic),
     "bridgeのコード・commit・現行の静的ファイルが保管した前の版と一致しません。",
   )

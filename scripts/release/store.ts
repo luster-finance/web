@@ -4,6 +4,7 @@ import {
   closeSync,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -134,6 +135,15 @@ export function localStore(path: string): ReleaseStore {
     existsSync(file) ? parseJSON<T>("保管記録", readFileSync(file, "utf8")) : undefined
   const readOptional = (file: string) => (existsSync(file) ? readFileSync(file) : undefined)
   const backupPath = (dir: string) => join(dir, "release.before-manual-restore.json")
+  const readBackup = (path: string) => {
+    const metadata = lstatSync(path, { throwIfNoEntry: false })
+    if (!metadata) return undefined
+    requireCheck(
+      metadata.isFile() && !(metadata.mode & 0o222),
+      "手動切り戻しの控えは書き込み権限のない通常ファイルである必要があります。",
+    )
+    return readFileSync(path)
+  }
   const manualSnapshot = (id: string) => {
     const record = readOptional(join(runDirectory(id), "release.json"))
     requireCheck(record, "指定したIDの公開記録がありません。")
@@ -197,7 +207,7 @@ export function localStore(path: string): ReleaseStore {
     manualSnapshot,
     assertManualRecovery(record) {
       const dir = runDirectory(record.id)
-      const backup = readOptional(backupPath(dir))
+      const backup = readBackup(backupPath(dir))
       requireCheck(
         backup && sha256(backup) === record.manualRecovery?.originalSHA256,
         "手動切り戻しの元の記録を照合できません。",
@@ -227,7 +237,7 @@ export function localStore(path: string): ReleaseStore {
           flag: "wx",
         })
         syncFile(replacement)
-        const saved = readOptional(backup)
+        const saved = readBackup(backup)
         if (saved) requireCheck(saved.equals(original.record), "元の公開記録の控えが一致しません。")
         else {
           writeFileSync(copy, original.record, { mode: 0o400, flag: "wx" })

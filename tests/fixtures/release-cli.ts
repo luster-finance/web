@@ -206,6 +206,13 @@ if (cli === "git") {
       resources: {
         bindings: [
           { name: "ASSETS", type: "assets" },
+          ...(settings.r2_buckets ?? []).map(
+            ({ binding, bucket_name }: { binding: string; bucket_name: string }) => ({
+              name: binding,
+              bucket_name,
+              type: "r2_bucket",
+            }),
+          ),
           ...(n === 4 && scenario === "changed-secret-names"
             ? [{ name: "NEW_SECRET", type: "secret_text" }]
             : []),
@@ -232,6 +239,7 @@ if (cli === "git") {
     })
   } else if (key === "r2 bucket") {
     if (scenario === "bucket-missing" && args[3] === "fixture-proofs") fail()
+    if (scenario === "manual-bucket-missing" && args[3] === "fixture-private-bucket") fail()
     json({ name: args[3] })
   } else if (key === "triggers deploy") {
     if (!args.includes("--dry-run")) fail()
@@ -357,7 +365,7 @@ if (cli === "git") {
     }
     if (check === "restored-pages") {
       if (scenario === "changed-settings-after") writeFileSync(join(root, "settings-changed"), "")
-      if (scenario === "changed-holds") writeFileSync(join(root, "store", "holds.json"), "\n")
+      if (scenario === "changed-holds") appendFileSync(join(root, "store", "holds.json"), "\n")
       if (scenario === "changed-record") {
         const runs = join(root, "store", "runs")
         const rollout = JSON.parse(process.env.LUSTER_RELEASE_BRIDGE!).rollout
@@ -503,7 +511,12 @@ if (cli === "git") {
         : undefined
     console.log(
       "LUSTER_RELEASE_CHECKS " +
-        JSON.stringify({ passed, failures, promotion, summary: "fixture" }),
+        JSON.stringify({
+          passed: scenario === "diagnostics-failure" ? false : passed,
+          failures,
+          promotion,
+          summary: scenario?.startsWith("diagnostics-") ? config.account_id : "fixture",
+        }),
     )
   } else if (args[0].endsWith("stage-deploy.ts")) {
     const { stageDeploy } = await import("../../scripts/stage-deploy")

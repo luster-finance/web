@@ -1090,7 +1090,6 @@ test.describe("submitted pack opening", () => {
 
   test("a wallet switch closes a direct review result without stealing draw focus", async ({
     page,
-    isMobile,
   }) => {
     await page.addInitScript(() => {
       document.addEventListener("focusin", (event) => {
@@ -1114,7 +1113,7 @@ test.describe("submitted pack opening", () => {
     await expect(page.locator("#m-action button")).toBeEnabled()
     await expect(page.locator("body")).not.toHaveAttribute("data-draw-received-focus", "true")
     await page.getByRole("button", { name: "Account" }).click()
-    const menu = page.getByRole("menu", { name: isMobile ? "Menu" : "Account", exact: true })
+    const menu = page.getByRole("menu", { name: "Account", exact: true })
     await expect(menu.getByText(/cGf/)).toBeVisible()
   })
 

@@ -81,8 +81,13 @@ for (const width of [390, 767, 768, 1440]) {
       await expect(panel).toHaveCSS("transform", "none")
       const opener = (await trigger.boundingBox())!
       const bounds = (await panel.boundingBox())!
-      if (width < 768) expect(bounds).toMatchObject({ x: 0, width })
-      else expect(bounds.x + bounds.width).toBeCloseTo(opener.x + opener.width, 0)
+      if (width < 768) {
+        expect(bounds).toMatchObject({ x: 0, width })
+      } else {
+        expect(bounds.x).toBeGreaterThanOrEqual(0)
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width)
+        expect(bounds.x + bounds.width).toBeCloseTo(opener.x + opener.width, 0)
+      }
       expect(await heading.boundingBox()).toEqual(content)
       await expect.poll(() => account.boundingBox()).toEqual(hitTarget)
       await expect.poll(() => artwork.boundingBox()).toEqual(image)
@@ -196,6 +201,18 @@ for (const width of [390, 767, 768, 1440]) {
     await expect(site.getByRole("menuitem")).toHaveCount(5)
   })
 }
+
+test("a first Market visit at 390px offers Sign in and the site menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { menu } = await headerSample(page, false)
+  const panel = page.getByRole("menu", { name: "Menu", exact: true })
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible()
+  await menu.tap()
+  await expect(panel.getByRole("menuitem")).toHaveCount(5)
+  await page.keyboard.press("Escape")
+  await expect(panel).toBeHidden()
+  await expect(menu).toBeFocused()
+})
 
 test("each menu stays open across the breakpoint and returns focus to its own trigger", async ({
   page,

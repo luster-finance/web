@@ -12,9 +12,7 @@ void ("http://example.test" satisfies (typeof publicSiteLinks)[number]["href"])
 test("an empty public link list adds nothing to the footer or the menu", () => {
   for (const placement of ["footer", "menu"] as const)
     expect(
-      renderToStaticMarkup(
-        <SiteLinks links={publicSiteLinks} display={display} placement={placement} />,
-      ),
+      renderToStaticMarkup(<SiteLinks links={[]} display={display} placement={placement} />),
     ).toBe("")
 })
 

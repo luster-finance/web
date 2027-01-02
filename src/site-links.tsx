@@ -11,8 +11,11 @@ type PublicSiteLink = {
   icon?: ReactNode
 }
 
-// Add a link here once its destination is published. Both surfaces use this list.
-export const publicSiteLinks: readonly PublicSiteLink[] = []
+// Both surfaces use this list.
+export const publicSiteLinks: readonly PublicSiteLink[] = [
+  { label: "Terms", href: "https://luster.finance/terms" },
+  { label: "Privacy", href: "https://luster.finance/privacy" },
+]
 
 /** The menu's own links, above the public ones. i18n/messages.ts gives an address its Japanese page. */
 export const guideLinks: readonly PublicSiteLink[] = [

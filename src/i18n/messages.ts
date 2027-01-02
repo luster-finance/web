@@ -546,6 +546,18 @@ const messages = {
   Drawn: ["抽選済み", "已抽取", "추첨됨"],
   Transaction: ["取引", "交易", "거래"],
   "(opens in a new tab)": ["（新しいタブで開く）", "（在新标签页中打开）", "(새 탭에서 열기)"],
+  Terms: ["利用規約", "使用条款", "이용약관"],
+  Privacy: ["プライバシー", "隐私政策", "개인정보 처리방침"],
+  "https://luster.finance/terms": [
+    "https://luster.finance/ja/terms",
+    "https://luster.finance/terms",
+    "https://luster.finance/terms",
+  ],
+  "https://luster.finance/privacy": [
+    "https://luster.finance/ja/privacy",
+    "https://luster.finance/privacy",
+    "https://luster.finance/privacy",
+  ],
   Market: ["マーケット", "市场", "마켓"],
   Profile: ["マイページ", "个人主页", "프로필"],
   "https://docs.luster.finance": [

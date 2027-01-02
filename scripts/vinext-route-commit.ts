@@ -149,6 +149,12 @@ function navigationShims(code: string) {
     "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...window.history.state ?? {},",
     "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...readCardDepartureHistory() ?? {},",
   )
+  // A language change replaces the current entry before deferred startup metadata can be published.
+  code = replaceOnce(
+    code,
+    "\t\t\tconst previousHistoryState = window.history.state;\n\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, window.history.state), unused, url);",
+    "\t\t\tconst previousHistoryState = readCardDepartureHistory();\n\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, previousHistoryState), unused, url);",
+  )
   return (
     `import { readCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n` +
     gateProgrammaticPrefetch(code)

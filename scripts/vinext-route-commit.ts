@@ -4,6 +4,9 @@ import type { Plugin } from "vite"
 
 const bridge = fileURLToPath(new URL("../src/route-commit.ts", import.meta.url))
 const leavingImports = fileURLToPath(new URL("../src/leaving-imports.ts", import.meta.url))
+const cardDeparture = fileURLToPath(
+  new URL("../src/edition/market-departure-entry.ts", import.meta.url),
+)
 
 function replaceOnce(code: string, original: string, replacement: string) {
   const first = code.indexOf(original)
@@ -31,6 +34,20 @@ function navigationController(code: string) {
 }
 
 function browserEntry(code: string) {
+  code = replaceOnce(
+    code,
+    "readHistoryState: () => window.history.state,",
+    "readHistoryState: readCardDepartureHistory,",
+  )
+  code = replaceOnce(
+    code,
+    'replaceHistoryState: (state, href, land) => replaceHistoryStateWithoutNotify(state, "", href, land),',
+    `replaceHistoryState: (state, href, land) => {
+      const replace = () => replaceHistoryStateWithoutNotify(state, "", href, land);
+      if (land) replace();
+      else replaceCardDepartureHistory(state, href, replace);
+    },`,
+  )
   // The router's own tests for a payload it would use without asking the server: a settled, fresh prefetch for the
   // same request, or the fresh response of an earlier visit.
   code +=
@@ -125,6 +142,31 @@ function gateProgrammaticPrefetch(code: string) {
   return code
 }
 
+function navigationShims(code: string) {
+  // Save the scroll position alongside the startup metadata for the entry being left.
+  code = replaceOnce(
+    code,
+    "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...window.history.state ?? {},",
+    "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...readCardDepartureHistory() ?? {},",
+  )
+  // Keep the deferred metadata through both writes: replacing the language URL and claiming its tree.
+  code = replaceOnce(
+    code,
+    `\t\t\tconst previousHistoryState = window.history.state;
+\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, window.history.state), unused, url);
+\t\t\tgetNavigationRuntime()?.functions.claimCurrentHistoryTreeSnapshot?.("replace", previousHistoryState);`,
+    `\t\t\tconst previousHistoryState = readCardDepartureHistory();
+\t\t\treplaceExternalCardDepartureHistory(url, () => {
+\t\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, previousHistoryState), unused, url);
+\t\t\t\tgetNavigationRuntime()?.functions.claimCurrentHistoryTreeSnapshot?.("replace", previousHistoryState);
+\t\t\t});`,
+  )
+  return (
+    `import { readCardDepartureHistory, replaceExternalCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n` +
+    gateProgrammaticPrefetch(code)
+  )
+}
+
 export function vinextRouteCommit(): Plugin {
   return {
     name: "luster:vinext-route-commit",
@@ -160,10 +202,14 @@ export function vinextRouteCommit(): Plugin {
             `target.focus({ preventScroll: consumed.hash === null && target.matches('a.back-link[data-locale-path="/market"]') });`,
           )
         }
-        if (id.endsWith("/shims/navigation.js")) return gateProgrammaticPrefetch(code)
-        const adapt = id.endsWith("navigation-controller.js") ? navigationController : browserEntry
+        if (id.endsWith("/shims/navigation.js")) return navigationShims(code)
+        const controller = id.endsWith("navigation-controller.js")
+        const adapt = controller ? navigationController : browserEntry
         return (
           `import { registerSettledPrefetch, sameRouteLocale, siteRouteTransition } from ${JSON.stringify(bridge)};\n` +
+          (controller
+            ? ""
+            : `import { readCardDepartureHistory, replaceCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n`) +
           adapt(code)
         )
       },

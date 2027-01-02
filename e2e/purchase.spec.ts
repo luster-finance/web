@@ -17,9 +17,10 @@ import { purchaseRecord, SHARE_MS } from "../src/gacha/purchase-record"
 import { aboutSol, sol } from "../src/gacha/purchase-view"
 import { assertWalletLamports, testChain } from "../tests/purchase-fixture"
 import { price, RENT_PER_BYTE, serve } from "./draw-chain"
+import { installPausedClock } from "./paused-clock"
 import { servePrivy } from "./phantom"
 import { markDocument } from "./same-document"
-import { savedPurchase, savePurchases } from "./saved-purchase"
+import { purchaseKey, savedPurchase, savePurchases } from "./saved-purchase"
 import { test } from "./test"
 
 const action = (page: Page) => page.locator("#m-action")
@@ -35,11 +36,231 @@ const pack = (page: Page) => page.getByRole("dialog", { name: "Open your pack" }
 /** Presses at once. The page also reads on its own, and may already have the answer the press would bring. */
 const press = (page: Page) => button(page).dispatchEvent("click")
 
-async function connect(page: Page, hash = "") {
+async function connectInjected(page: Page, hash = "") {
   await page.goto("/?lang=en&signer=injected" + hash)
   await page.locator(".account button").click()
+}
+
+async function connect(page: Page, hash = "") {
+  await connectInjected(page, hash)
   await expect(page.locator(".account-trigger")).toBeVisible()
   await expect(action(page).locator(".network-cost .sk")).toHaveCount(0)
+}
+
+type PageRecordEvents = {
+  requested: number
+  refused: number
+  saved: number
+  notices: number
+  starts: number
+}
+
+async function observeRecord(page: Page, key: string, fault: "write" | "lock" | null) {
+  await page.addInitScript(
+    ({ key, fault }) => {
+      const events: PageRecordEvents = { requested: 0, refused: 0, saved: 0, notices: 0, starts: 0 }
+      Object.defineProperty(window, "recordEvents", { value: events })
+      const set = Object.getOwnPropertyDescriptor(Storage.prototype, "setItem")!.value as (
+        this: Storage,
+        name: string,
+        value: string,
+      ) => void
+      Storage.prototype.setItem = function (name, value) {
+        if (this !== localStorage || name !== key || JSON.parse(value).open)
+          return set.call(this, name, value)
+        if (fault === "write") {
+          fault = null
+          events.refused++
+          throw new DOMException("Storage fixture", "QuotaExceededError")
+        }
+        set.call(this, name, value)
+        events.saved++
+      }
+      const locks = navigator.locks
+      const request = locks.request.bind(locks)
+      locks.request = ((...args: unknown[]) => {
+        if (args[0] === key + ":update") {
+          events.requested++
+          if (fault === "lock") {
+            fault = null
+            events.refused++
+            return Promise.reject(new DOMException("Lock fixture", "AbortError"))
+          }
+        }
+        return Reflect.apply(request, locks, args)
+      }) as typeof locks.request
+      let showedNotice = false
+      let started = false
+      new MutationObserver(() => {
+        const notice = Array.from(document.querySelectorAll(".operation-toast")).some((toast) =>
+          toast.textContent?.includes("You weren’t charged for the draw"),
+        )
+        if (notice && !showedNotice) events.notices++
+        showedNotice = notice
+        const step = document.querySelector("#m-action")?.getAttribute("data-purchase-step")
+        const starting = step === "preparing" || step === "wallet"
+        if (starting && !started) events.starts++
+        started = starting
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      })
+    },
+    { key, fault },
+  )
+  return {
+    events: () => page.evaluate(() => Reflect.get(window, "recordEvents") as PageRecordEvents),
+    open: () =>
+      page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "{}").open ?? null, key),
+  }
+}
+
+for (const width of [1440, 390]) {
+  test.describe(`purchase tracking at ${width}px`, () => {
+    test.use({ viewport: { width, height: 900 } })
+    for (const [index, scenario] of (["pages", "write", "lock", "finish"] as const).entries()) {
+      test(`settles a purchase across pages ${index + 1}`, async ({ page, context }) => {
+        const other = await context.newPage()
+        const first = await serve(page, undefined, { proofFromWorker: true })
+        const second = await serve(other, first.chain, { proofFromWorker: true })
+        const buyer = first.chain.buyer.toBase58()
+        const saved = savedPurchase(buyer)
+        const open = {
+          requestId: "7".repeat(32),
+          ticket: saved.ticket,
+          signature: saved.signature,
+          lastValidBlockHeight: 899,
+          paid: price,
+        }
+        const key = purchaseKey(buyer)
+        const record = await observeRecord(
+          page,
+          key,
+          scenario === "write" || scenario === "lock" ? scenario : null,
+        )
+        const following = await observeRecord(other, key, null)
+        await savePurchases(page, buyer, [], [], open)
+        await Promise.all([installPausedClock(page), installPausedClock(other)])
+        const firstCopy = Promise.withResolvers<void>()
+        let waiting = false
+        await page.route("**/ecvrf-proofs/**", async (route) => {
+          waiting = true
+          await firstCopy.promise
+          await route.fallback()
+        })
+        const proofReads = () => second.control.asked.proof ?? 0
+        await other.route(clusters.devnet.rpc + "**", (route) => {
+          const { method, id, params } = route.request().postDataJSON()
+          const slot = first.chain.slot()
+          if (
+            scenario === "pages" &&
+            method === "getSignatureStatuses" &&
+            params[0][0] === open.signature
+          ) {
+            return route.fulfill({
+              json: {
+                jsonrpc: "2.0",
+                id,
+                result: {
+                  context: { slot },
+                  value: [
+                    { slot, confirmations: null, err: null, confirmationStatus: "finalized" },
+                  ],
+                },
+              },
+            })
+          }
+          if (scenario !== "pages" && method === "getEpochInfo") {
+            return route.fulfill({
+              json: {
+                jsonrpc: "2.0",
+                id,
+                result: {
+                  blockHeight: 899,
+                  absoluteSlot: slot,
+                  epoch: 1,
+                  slotIndex: 1,
+                  slotsInEpoch: 432_000,
+                },
+              },
+            })
+          }
+          return route.fallback()
+        })
+        const attempts = { quote: 0, signature: 0, send: 0 }
+        for (const [tab, fixture] of [
+          [page, first],
+          [other, second],
+        ] as const) {
+          fixture.control.signing = async () => {
+            attempts.signature++
+            throw new Error("Signature fixture")
+          }
+          await tab.route("**/api/gacha/quote", (route) => {
+            attempts.quote++
+            return route.abort()
+          })
+          await tab.route(clusters.devnet.rpc + "**", (route) => {
+            if (route.request().postDataJSON().method !== "sendTransaction") return route.fallback()
+            attempts.send++
+            return route.abort()
+          })
+        }
+        try {
+          await connectInjected(page)
+          await expect.poll(() => waiting, { message: "first page read" }).toBe(true)
+          await connectInjected(other)
+          await atStep(other, "confirming")
+          if (scenario === "pages") {
+            await expect.poll(proofReads).toBe(1)
+            await expect.poll(record.open).toEqual({ ...open, confirmed: true })
+            await expect.poll(() => following.events().then(({ requested }) => requested)).toBe(1)
+          }
+          firstCopy.resolve()
+          if (scenario === "pages") {
+            const lockName = key + ":update"
+            const pending = () =>
+              page.evaluate(async (name) => {
+                const state = await navigator.locks.query()
+                return (
+                  state.held?.some((lock) => lock.name === name) &&
+                  state.pending?.some((lock) => lock.name === name)
+                )
+              }, lockName)
+            await expect.poll(pending).toBe(true)
+            await other.clock.runFor(SHARE_MS)
+            await atStep(page, "resultUnknown")
+            const reads = first.control.asked.getSignatureStatuses!
+            await page.clock.runFor(2_500)
+            await expect.poll(() => first.control.asked.getSignatureStatuses).toBeGreaterThan(reads)
+            await expect.poll(record.open).toEqual({ ...open, confirmed: true })
+            await expect.poll(record.events).toMatchObject({ notices: 0, saved: 0 })
+            expect(await following.events()).toMatchObject({ notices: 0, saved: 0 })
+          } else {
+            if (scenario !== "finish") {
+              await expect.poll(record.events).toMatchObject({ refused: 1 })
+              await atStep(page, "resultUnknown")
+              await expect.poll(record.open).toEqual(open)
+              await expect.poll(record.events).toMatchObject({ notices: 0, saved: 0 })
+              await page.clock.runFor(2_500)
+            }
+            await expect(toast(page)).toContainText("The purchase didn’t go through.")
+            await expect.poll(record.open).toBeNull()
+            await page.clock.runFor(SHARE_MS + 2_500)
+            await expect.poll(record.events).toMatchObject({ notices: 1, saved: 1 })
+          }
+        } finally {
+          firstCopy.resolve()
+          expect(attempts).toEqual({ quote: 0, signature: 0, send: 0 })
+          expect(first.chain.calls.sent).toBe(0)
+          if (!page.isClosed() && !other.isClosed())
+            expect((await record.events()).starts + (await following.events()).starts).toBe(0)
+        }
+      })
+    }
+  })
 }
 
 async function closeWaitingPack(page: Page) {

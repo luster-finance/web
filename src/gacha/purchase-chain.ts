@@ -309,7 +309,6 @@ export function purchaseChain({
   const buyer = new PublicKey(address)
   // Outlives the saved record: another tab may have ended the same purchase already.
   let current = record.read().open
-  let retryEnd: string | undefined
   // Reported once per purchase, however often saving it fails.
   let unsavedConfirmation: string | undefined
 
@@ -554,7 +553,7 @@ export function purchaseChain({
     })
   }
 
-  async function readPurchase(timeout?: AbortSignal): Promise<PurchaseRead<SavedPurchase>> {
+  async function readPurchase(): Promise<PurchaseRead<SavedPurchase>> {
     if (!current) throw new Error("There is no open purchase to read")
     const open = current
     const delivery = (delivered: SavedPurchase) => ({
@@ -598,29 +597,17 @@ export function purchaseChain({
       }
     }
     const saved = record.read()
-    const sameOpen = saved.open?.ticket === open.ticket && saved.open.signature === open.signature
-    if (retryEnd === open.signature && saved.open && !sameOpen) {
-      current = saved.open
-      retryEnd = undefined
-      const { ticket, signature, paid } = current
-      return { stage: "sent", ticket, signature, paid }
-    }
-    const history = record.history(open, saved)
-    if (history.result) return delivery(history.result)
-    const confirmedInStorage =
-      saved.open?.signature === open.signature && saved.open.confirmed === true
-    if (confirmedInStorage || history.confirmed) open.confirmed = true
-    const signal = sameOpen && confirmedInStorage ? timeout : undefined
-    const watchConnection = (signal: AbortSignal) =>
-      readConnection({ signal, read: (run) => run() })
-    const read = await readDraw(
-      signal ? watchConnection(signal) : connection,
-      open,
-      address,
-      readPublished,
-      watchConnection,
-      signal,
+    const shown = saved.results.find(
+      (result) => result.ticket === open.ticket && result.buyer === address,
     )
+    if (shown) return delivery(shown)
+    if (
+      (saved.open?.signature === open.signature && saved.open.confirmed === true) ||
+      saved.results.some((result) => result?.purchaseSignature === open.signature) ||
+      saved.refunds.some((result) => result?.purchaseSignature === open.signature)
+    )
+      open.confirmed = true
+    const read = await readDraw(connection, open, address, readPublished)
     if (read.kind === "unavailable") {
       confirm(open)
       return { stage: "resultUnavailable", signature: open.signature, unread: true }
@@ -636,29 +623,10 @@ export function purchaseChain({
     }
     if (read.kind === "sent" || read.kind === "incomplete")
       return { stage: "sent", signature: open.signature, unread: read.kind === "incomplete" }
-    if (read.kind === "refused")
-      return { refused: true, close: (still) => end(open.ticket, { still }) }
-    if (read.kind === "notReceived")
-      return {
-        notReceived: true,
-        async close(here) {
-          try {
-            const closed = await record.closeUnreceived(
-              open,
-              () => here() && current === open && !open.confirmed,
-            )
-            if (closed) {
-              if (current === open) current = undefined
-              retryEnd = undefined
-              return
-            }
-          } catch (error) {
-            reportError(error)
-          }
-          retryEnd = open.signature
-          return false
-        },
-      }
+    if (read.kind === "refused" || read.kind === "notReceived") {
+      const close = (still: () => boolean) => end(open.ticket, { still })
+      return read.kind === "refused" ? { refused: true, close } : { notReceived: true, close }
+    }
     const { data, finalized } = read.snapshot
     const paid = Number(data.payment.amount)
     if (

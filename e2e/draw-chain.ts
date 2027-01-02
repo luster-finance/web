@@ -20,11 +20,9 @@ export async function serve(
   chain = testChain(),
   {
     injectSigner = true,
-    proofFromWorker = false,
     augment,
   }: {
     injectSigner?: boolean
-    proofFromWorker?: boolean
     augment?: (transaction: Transaction) => void
   } = {},
 ) {
@@ -231,7 +229,6 @@ export async function serve(
   })
   await page.route("**/ecvrf-proofs/**", (route) => {
     count("proof")
-    if (proofFromWorker) return route.continue()
     const headers = { "cache-control": "no-store", "access-control-allow-origin": "*" }
     return control.proof
       ? route.fulfill({ headers, json: control.proof })

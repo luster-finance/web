@@ -3,7 +3,7 @@
 import { copyButton } from "../copy-button.ts"
 import { drawPrice } from "../gacha/draw-price"
 import { prizeOf } from "../gacha/prizes.ts"
-import type { PurchaseRecord, SavedPurchase } from "../gacha/purchase-record"
+import type { OpenPurchase, PurchaseRecord, SavedPurchase } from "../gacha/purchase-record"
 import { sol } from "../gacha/purchase-view"
 import { display, displayYen as yen, relabelLinks, setText } from "../i18n/browser"
 import { message } from "../i18n/messages"
@@ -58,7 +58,7 @@ function coinCard(item: Asset, open: (serial: number, opener: HTMLButtonElement)
     prize = prizeOf(item.serial)
   return h(
     "li",
-    {},
+    { dataset: { serial: String(item.serial) } },
     h(
       "button",
       {
@@ -140,7 +140,13 @@ export default function profile(signal: AbortSignal) {
     list: "loading",
   }
   /** The purchase this wallet has not opened, and the list of coins that starts with it. */
-  let unopened: { ticket: string; list: HTMLUListElement } | undefined
+  let unopened:
+    | { open: OpenPurchase; list: HTMLUListElement; serial?: number; emptyLastAt?: number | null }
+    | undefined
+  const coinsTab = document.querySelector<HTMLInputElement>("input[value=coins]")
+  let pageFocus = false
+  let lastPage: { key: string; answer: Promise<Inventory> } | undefined
+  let ticketRead: AbortController | undefined
   let scope: ReturnType<typeof walletScope> = null
   let polling: AbortController | undefined
   let schedule: ReturnType<typeof indexPoll> | undefined
@@ -168,10 +174,16 @@ export default function profile(signal: AbortSignal) {
   }
   document.addEventListener("luster-balance", paintBalance, { signal })
   const start = loads()
-  const go = (to: number): void => {
+  const go = (to: number, readsLeft?: number): void => {
+    if (readsLeft !== undefined) invalidateOwnedInventory()
+    if (coinsBox.querySelector(".pager button:focus")) {
+      pageFocus = true
+      coinsTab?.focus({ preventScroll: true })
+    }
     page = to
-    lock(coinsBox)
-    void load()
+    if (unopened) showCoins(page)
+    else lock(coinsBox)
+    void load(readsLeft)
   }
 
   async function reconnect() {
@@ -388,23 +400,37 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function setUnopened(ticket: string | undefined) {
-    unopened = ticket ? { ticket, list: h("ul", { className: "prizes" }, packCard()) } : undefined
+  function setUnopened({ open, results }: PurchaseRecord) {
+    if (open?.ticket !== unopened?.open.ticket)
+      unopened = open && { open, list: h("ul", { className: "prizes" }, packCard()) }
+    const saved = results.find(
+      (result) => result.ticket === open?.ticket && result.buyer === scope?.address,
+    )
+    if (unopened && saved) unopened.serial = saved.serial
+  }
+
+  function withhold(serial: number | undefined) {
+    if (typeof serial === "number") coinsBox!.querySelector(`li[data-serial="${serial}"]`)?.remove()
   }
 
   /** Another tab can open the pack, or buy one, while this page is on screen or kept for Back. */
   function recheckUnopened(restored = false) {
     if (signal.aborted || !scope || scope !== walletScope()) return
     const record = savedPurchases(scope.address)
-    const ticket = record.open?.ticket
-    const changed = ticket !== unopened?.ticket
-    if (changed) {
-      if (unopened) invalidateOwnedInventory()
-      setUnopened(ticket)
-      showCoins()
+    const previous = unopened?.open.ticket
+    const serial = unopened?.serial
+    const changed = record.open?.ticket !== previous
+    setUnopened(record)
+    const redraw = changed || serial !== unopened?.serial
+    if (redraw) {
+      if (changed) {
+        if (previous) invalidateOwnedInventory()
+        showCoins(page)
+      } else withhold(unopened?.serial)
       void load()
     }
     if (changed || restored) showPulls(record)
+    return redraw
   }
   window.addEventListener("storage", () => recheckUnopened(), { signal })
   window.addEventListener("pageshow", ({ persisted }) => persisted && recheckUnopened(true), {
@@ -439,7 +465,8 @@ export default function profile(signal: AbortSignal) {
     )
   }
 
-  function showCoins() {
+  function showCoins(loadingPage?: number) {
+    if (loadingPage !== undefined) coins = { page: loadingPage, list: "loading" }
     const { page, list } = coins
     let cards: Node[] = []
     let below: Node | string = ""
@@ -450,12 +477,13 @@ export default function profile(signal: AbortSignal) {
         return copy
       })
       below = h("p", { className: "sr-only", role: "status" }, "Loading…")
-    } else if (list === "unreadable") below = errorBox(load)
+    } else if (list === "unreadable") below = errorBox(() => void load())
     else {
-      cards = list.items.map((item) => coinCard(item, openDetail))
+      for (const item of list.items)
+        if (item.serial !== unopened?.serial) cards.push(coinCard(item, openDetail))
       if (list.pages > 1) below = pager(list, page)
     }
-    const pack = page === 1 ? unopened?.list : undefined
+    const pack = page === 1 || typeof list === "string" ? unopened?.list : undefined
     if (pack) {
       // The pack takes the place of the first placeholder and stays in the document: a press on it while the coins
       // arrive would lose its click.
@@ -470,24 +498,98 @@ export default function profile(signal: AbortSignal) {
     if (cards.length)
       content = h("ul", { className: "prizes", ariaHidden: list === "loading" || null }, cards)
     else if (list !== "unreadable") content = empty("No coins yet", toMarket())
+    const packFocused = document.activeElement?.matches("#p-coins .prize-pack")
     coinsBox!.replaceChildren(content, below)
+    if (packFocused) coinsTab?.focus()
   }
 
-  async function load(): Promise<void> {
+  async function load(readsLeft = 4, retried = false): Promise<void> {
     // Bound to the wallet and page it was started for; a sign-out, wallet switch or newer page drops it.
     const current = start()
     const requestScope = scope
     if (!requestScope || signal.aborted || !coinsBox!.isConnected) return
+    ticketRead?.abort()
+    const active = () => !signal.aborted && current() && requestScope === walletScope()
+    let data: Inventory | undefined
+    let checkingLast = retried
     try {
-      const data = await inventory({ owner: requestScope.address, page, limit: 20 })
-      if (signal.aborted || !current() || requestScope !== walletScope()) return
-      // A transfer can remove the current page; show the last page that still exists rather than "No coins yet".
-      if (data.total && page > data.pages) return go(data.pages)
+      data = await inventory({ owner: requestScope.address, page, limit: 20 })
+      readsLeft--
+      if (!active() || recheckUnopened()) return
+      const pending = page <= data.pages ? unopened : undefined
+      if (pending && pending.serial === undefined) {
+        ticketRead = new AbortController()
+        const lifetime = AbortSignal.any([ticketRead.signal, signal])
+        const { unopenedCoin } = await import("./profile-ticket")
+        const serial = await unopenedCoin(
+          pending.open,
+          requestScope.address,
+          data.index.indexedSlot,
+          lifetime,
+        )
+        if (!active() || recheckUnopened()) return
+        pending.serial = serial ?? undefined
+        withhold(pending.serial)
+      }
+      const slot = data.index.indexedSlot ?? null
+      const singleLast = data.total > 20 && data.total % 20 === 1
+      if (singleLast && pending?.serial !== undefined && pending.emptyLastAt !== slot) {
+        checkingLast = true
+        const key = `${requestScope.address}/${pending.open.ticket}/${slot}/${data.total}`
+        if (page < data.pages && lastPage?.key !== key) {
+          if (!readsLeft) throw new Error("Ownership changed while checking the last page")
+          readsLeft--
+          lastPage = { key, answer: inventory({ owner: requestScope.address, page: data.pages }) }
+        }
+        const last = page === data.pages ? data : await lastPage!.answer
+        if (!active() || recheckUnopened()) return
+        if (last.index.indexedSlot !== slot || last.total !== data.total) {
+          if (retried || !readsLeft)
+            throw new Error("Ownership changed while checking the last page")
+          lastPage = undefined
+          invalidateOwnedInventory()
+          return load(readsLeft, true)
+        }
+        if (last.items.length === 1 && last.items[0].serial === pending.serial)
+          pending.emptyLastAt = slot
+      }
+      if (pending?.emptyLastAt === slot && singleLast) data = { ...data, pages: data.pages - 1 }
+      if (page > data.pages) {
+        if (retried || !readsLeft) throw new Error("Ownership changed while checking the last page")
+        return go(data.pages, readsLeft)
+      }
       schedule?.(data.index)
+      const key = ({ items, pages }: Inventory) =>
+        [pages, items.map(({ serial }) => serial).filter((id) => id !== pending?.serial)].join()
+      if (pending && typeof coins.list !== "string" && key(coins.list) === key(data)) return
+      const focused = document.activeElement?.closest<HTMLElement>("#p-coins li[data-serial]")
+        ?.dataset.serial
       coins = { page, list: data }
       showCoins()
+      if (focused) {
+        const card =
+          coinsBox!.querySelector<HTMLButtonElement>(`li[data-serial="${focused}"] .prize`) ??
+          coinsTab
+        card?.focus({ preventScroll: true })
+      }
+      if (pageFocus && document.activeElement === coinsTab) {
+        const control =
+          coinsBox!.querySelector<HTMLButtonElement>(".pager button:enabled") ?? coinsTab
+        if (control) {
+          control.focus({ preventScroll: true })
+          const { top, bottom } = control.getBoundingClientRect()
+          if (top < 0 || bottom > window.innerHeight) control.scrollIntoView({ block: "nearest" })
+        }
+      }
+      pageFocus = false
     } catch {
-      if (signal.aborted || !current() || requestScope !== walletScope()) return
+      if (!active() || recheckUnopened()) return
+      pageFocus = false
+      if (lastPage) invalidateOwnedInventory()
+      lastPage = undefined
+      if (checkingLast && typeof coins.list !== "string")
+        return schedule?.({ ...coins.list.index, refreshing: true })
+      if (data) schedule?.({ ...data.index, running: false, refreshing: false })
       coins = { page, list: "unreadable" }
       showCoins()
     }
@@ -511,6 +613,7 @@ export default function profile(signal: AbortSignal) {
       historySheet?.dispose()
       historySheet = null
       polling?.abort()
+      ticketRead?.abort()
       schedule = undefined
       unopened = undefined
       coins = { page: 1, list: "loading" }
@@ -568,7 +671,7 @@ export default function profile(signal: AbortSignal) {
     showWallet(next, AbortSignal.any([signal, polling.signal]))
     showAccountReconnect(s.wallet)
     const record = savedPurchases(next.address)
-    setUnopened(record.open?.ticket)
+    setUnopened(record)
     showCoins()
     showPulls(record)
     void load()

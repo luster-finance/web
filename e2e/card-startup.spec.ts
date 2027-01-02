@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 
-import { type CDPSession, expect } from "@playwright/test"
+import { type CDPSession, expect, type Request } from "@playwright/test"
 
 import { markDocument } from "./same-document"
 import { test } from "./test"
@@ -399,15 +399,20 @@ for (const [destinationName, target, link, heading] of [
   })
 }
 
-for (const changeLanguage of [true, false]) {
+for (const [changeLanguage, completion] of [
+  [true, "history"],
+  [false, "history"],
+  [true, "arrival"],
+  [true, "stop"],
+] as const) {
   const choice = changeLanguage
     ? "selecting Japanese"
     : "closing the language menu without a choice"
-  test(`Market restores its startup history after ${choice}`, async ({
-    page,
-    context,
-    isMobile,
-  }, info) => {
+  const name =
+    completion === "history"
+      ? `Market restores its startup history after ${choice}`
+      : `Market keeps the coin pressed after selecting Japanese until ${completion}`
+  test(name, async ({ page, context, isMobile }, info) => {
     const entry = browserEntryPath()
     const first = "/coins/51?lang=en"
     const source = "/market?lang=en"
@@ -433,6 +438,9 @@ for (const changeLanguage of [true, false]) {
       points: Partial<Record<Control, { x: number; y: number }>>
       panelOpen: boolean
       scale: string | null
+      otherScale: string | null
+      opening: boolean
+      time: number
     }
     const startup = Promise.withResolvers<void>()
     const startupRequested = Promise.withResolvers<void>()
@@ -443,15 +451,22 @@ for (const changeLanguage of [true, false]) {
     const checkpoints: { label: string; sample?: Sample; documentResult: (number | string)[] }[] =
       []
     let latest: Sample | undefined
+    const afterLanguage: Sample[] = []
+    const navigationEvents: object[] = []
     const prefix = "card language startup "
+    const languageDepartureKey = "luster-test-card-after-language-pagehide"
     page.on("console", (message) => {
       if (!message.text().startsWith(prefix)) return
       const observation = JSON.parse(message.text().slice(prefix.length))
-      if (observation.sample) latest = observation.sample
+      if (observation.sample) {
+        latest = observation.sample
+        if (completion !== "history" && latest?.lang === "ja" && latest.scale !== null)
+          afterLanguage.push(latest)
+      } else if (observation.navigation) navigationEvents.push(observation.navigation)
       else clicked.push(observation.click)
     })
     await page.addInitScript(
-      ({ controls, prefix }) => {
+      ({ controls, prefix, recordPress, languageDepartureKey }) => {
         const ready = () => !!document.querySelector("#main-navigation[data-routed]")
         const metadata = (state: History["state"]) => ({
           index: state?.__vinext_historyIndex ?? null,
@@ -460,6 +475,26 @@ for (const changeLanguage of [true, false]) {
         })
         const emit = (observation: object) => console.debug(prefix + JSON.stringify(observation))
         const targets = Object.entries(controls)
+        if (recordPress) {
+          navigation.addEventListener("navigateerror", (event) =>
+            emit({
+              navigation: {
+                event: "navigateerror",
+                name: event.error?.name,
+                time: performance.now(),
+              },
+            }),
+          )
+          navigation.addEventListener("currententrychange", (event) =>
+            emit({
+              navigation: {
+                event: "currententrychange",
+                type: event.navigationType,
+                time: performance.now(),
+              },
+            }),
+          )
+        }
         window.addEventListener(
           "click",
           (event) => {
@@ -474,7 +509,7 @@ for (const changeLanguage of [true, false]) {
         // A native navigation is still pending. Read the old document from inside it so a
         // Playwright locator does not wait for the new document before it can click the menu.
         let previous = ""
-        setInterval(() => {
+        const sampleDocument = (leaving = false) => {
           const card = document.querySelector(controls.card)?.closest("a")
           const catalog = card?.closest(".market-catalog") as
             | (Element & {
@@ -482,6 +517,7 @@ for (const changeLanguage of [true, false]) {
               })
             | null
           const pending = catalog?.cardHistory
+          const other = catalog?.querySelector('a.prize[data-serial]:not([data-serial="51"])')
           const heading = document.querySelector<HTMLElement>("#content h1")
           const points = Object.fromEntries(
             targets.flatMap(([control, selector]) => {
@@ -508,14 +544,20 @@ for (const changeLanguage of [true, false]) {
             points,
             panelOpen: !!document.querySelector("#site-menu-panel[data-open]"),
             scale: card ? getComputedStyle(card).transform : null,
+            otherScale: other ? getComputedStyle(other).transform : null,
+            opening: !!card?.hasAttribute("data-opening"),
           }
           const current = JSON.stringify(sample)
-          if (current === previous) return
+          if (!recordPress && current === previous) return
           previous = current
-          emit({ sample })
-        }, 50)
+          const observation = { ...sample, time: performance.now() }
+          if (leaving) sessionStorage.setItem(languageDepartureKey, JSON.stringify(observation))
+          emit({ sample: observation })
+        }
+        setInterval(sampleDocument, 50)
+        if (recordPress) window.addEventListener("pagehide", () => sampleDocument(true))
       },
-      { controls, prefix },
+      { controls, prefix, recordPress: completion !== "history", languageDepartureKey },
     )
     await page.route(
       (url) => url.pathname === entry,
@@ -525,15 +567,17 @@ for (const changeLanguage of [true, false]) {
         await route.continue()
       },
     )
-    const isFirstDocument = (request: import("@playwright/test").Request) =>
+    const isFirstDocument = (request: Request) =>
       request.resourceType() === "document" &&
       request.isNavigationRequest() &&
       request.method() === "GET" &&
       request.url().endsWith(first)
+    let firstDocument: Request | undefined
     await page.route(
       (url) => url.pathname + url.search === first,
       async (route) => {
         if (isFirstDocument(route.request())) {
+          firstDocument ??= route.request()
           held.resolve()
           await release.promise
         }
@@ -541,10 +585,10 @@ for (const changeLanguage of [true, false]) {
       },
     )
     page.on("response", (response) => {
-      if (isFirstDocument(response.request())) documentResult.push(response.status())
+      if (response.request() === firstDocument) documentResult.push(response.status())
     })
     page.on("requestfailed", (request) => {
-      if (isFirstDocument(request)) documentResult.push(request.failure()!.errorText)
+      if (request === firstDocument) documentResult.push(request.failure()!.errorText)
     })
 
     const cdp = await context.newCDPSession(page)
@@ -615,6 +659,69 @@ for (const changeLanguage of [true, false]) {
         expect(afterChoice.pending).toMatchObject({ index: 0, tree: initialTree, sameEntry: true })
       }
 
+      if (completion !== "history") {
+        const stillPressed = (sample: Sample) =>
+          sample.opening &&
+          sample.scale === "matrix(0.98, 0, 0, 0.98, 0, 0)" &&
+          (sample.otherScale === "none" || sample.otherScale === "matrix(1, 0, 0, 1, 0, 0)")
+        // Keep the native GET pending well beyond the 200ms release transition.
+        const later = await observe(
+          "the Japanese Market remains visible 450ms after selection",
+          (s) => atMarket(s) && s.time - afterChoice.time >= 450,
+        )
+        expect(documentResult).toEqual([])
+        expect(afterLanguage.length).toBeGreaterThan(4)
+        expect(
+          afterLanguage.filter((s) => !stillPressed(s)),
+          "only coin 51 stays pressed while its native GET is held",
+        ).toEqual([])
+        if (completion === "arrival") {
+          release.resolve()
+          await page.waitForURL(first, { waitUntil: "commit" })
+          await expect(page.locator('#coin-page[data-serial="51"] h1')).toHaveText(
+            "Arethe Dolphin Nymph",
+          )
+          await expect.poll(() => documentResult).toEqual([200])
+          const pagehide: Sample | null = await page.evaluate(
+            (key) => JSON.parse(sessionStorage.getItem(key) ?? "null"),
+            languageDepartureKey,
+          )
+          expect(pagehide).not.toBeNull()
+          checkpoints.push({
+            label: "the Japanese Market at document departure",
+            sample: pagehide!,
+            documentResult: [...documentResult],
+          })
+          expect(atMarket(pagehide!) && stillPressed(pagehide!)).toBe(true)
+          expect(afterLanguage.filter((s) => !stillPressed(s))).toEqual([])
+        } else {
+          await cdp.send("Page.stopLoading")
+          await expect.poll(() => documentResult).toEqual(["net::ERR_ABORTED"])
+          const stopped = await observe(
+            "a real stop releases the press without another input",
+            (s) => atMarket(s) && !s.opening && s.scale === "none",
+          )
+          expect(stopped.time).toBeGreaterThan(later.time)
+          expect(await sameDocument()).toBe(true)
+          expect(stopped.y).toBe(140)
+          await tap("menu", true)
+          await observe(
+            "the stopped Market can open the site menu",
+            (s) => atMarket(s) && s.panelOpen,
+          )
+          await tap("menu", true)
+          await observe("the stopped Market can close the menu", (s) => atMarket(s) && !s.panelOpen)
+          await tap("card", true)
+          await expect(page).toHaveURL("/coins/51?lang=ja")
+          await expect(page.locator("html")).toHaveAttribute("lang", "ja")
+          await expect(page.locator('#coin-page[data-serial="51"] h1')).toHaveText(
+            "Arethe Dolphin Nymph",
+          )
+          expect(documentResult).toEqual(["net::ERR_ABORTED"])
+        }
+        return
+      }
+
       await tap("gacha", true)
       await observe("Gacha is visible while the first detail is held", atGacha)
       expect(documentResult).toEqual([])
@@ -645,7 +752,14 @@ for (const changeLanguage of [true, false]) {
       startup.resolve()
       release.resolve()
       await info.attach("card language history", {
-        body: JSON.stringify({ clicked, documentResult, checkpoints, latest }),
+        body: JSON.stringify({
+          clicked,
+          documentResult,
+          checkpoints,
+          latest,
+          afterLanguage,
+          navigationEvents,
+        }),
         contentType: "application/json",
       })
     }

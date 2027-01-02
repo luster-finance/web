@@ -149,14 +149,20 @@ function navigationShims(code: string) {
     "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...window.history.state ?? {},",
     "function saveScrollPosition() {\n\treplaceHistoryStateWithoutNotify({\n\t\t...readCardDepartureHistory() ?? {},",
   )
-  // A language change replaces the current entry before deferred startup metadata can be published.
+  // Keep the deferred metadata through both writes: replacing the language URL and claiming its tree.
   code = replaceOnce(
     code,
-    "\t\t\tconst previousHistoryState = window.history.state;\n\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, window.history.state), unused, url);",
-    "\t\t\tconst previousHistoryState = readCardDepartureHistory();\n\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, previousHistoryState), unused, url);",
+    `\t\t\tconst previousHistoryState = window.history.state;
+\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, window.history.state), unused, url);
+\t\t\tgetNavigationRuntime()?.functions.claimCurrentHistoryTreeSnapshot?.("replace", previousHistoryState);`,
+    `\t\t\tconst previousHistoryState = readCardDepartureHistory();
+\t\t\treplaceExternalCardDepartureHistory(url, () => {
+\t\t\t\tstate.originalReplaceState.call(window.history, createExternalHistoryStatePreservingMetadata(data, previousHistoryState), unused, url);
+\t\t\t\tgetNavigationRuntime()?.functions.claimCurrentHistoryTreeSnapshot?.("replace", previousHistoryState);
+\t\t\t});`,
   )
   return (
-    `import { readCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n` +
+    `import { readCardDepartureHistory, replaceExternalCardDepartureHistory } from ${JSON.stringify(cardDeparture)};\n` +
     gateProgrammaticPrefetch(code)
   )
 }

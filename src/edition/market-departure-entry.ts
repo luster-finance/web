@@ -12,6 +12,7 @@ type CardHistory = {
 type MarketCatalogElement = HTMLElement & {
   stopCardPress?: () => void
   cardHistory?: CardHistory
+  replaceLanguageDuringCardDeparture?: (href: string, replace: () => void) => void
 }
 
 // The parser starts this before it inserts the first card. A client-side grid
@@ -24,13 +25,20 @@ function watchCardPress(
   if (catalog.stopCardPress) return catalog.stopCardPress
   const lifetime = new AbortController()
   const { signal } = lifetime
+  const navigation = window.navigation
   let pending: HTMLAnchorElement | null = null
   let activation: MouseEvent | null = null
   let contextMenu = false
   let pressRevision = 0
+  let departureKey: string | undefined
+  let languageReplacement: { href: string; awaitingReplacement: boolean } | undefined
+  let finishLanguageNavigation: (() => void) | undefined
   const clear = () => {
     window.removeEventListener("beforeunload", beforeUnload)
     activation = null
+    departureKey = undefined
+    finishLanguageNavigation?.()
+    finishLanguageNavigation = undefined
     pending?.removeAttribute("data-opening")
     pending = null
   }
@@ -112,7 +120,6 @@ function watchCardPress(
     )
   for (const event of ["error", "unhandledrejection"])
     window.addEventListener(event, clear, { signal })
-  const navigation = window.navigation
   const publishHistory = () => {
     const history = catalog.cardHistory
     if (!history) return
@@ -123,9 +130,44 @@ function watchCardPress(
       if (navigation.currentEntry === history.entry) history.publish?.()
     })
   }
+  const navigationFailed = () => {
+    if (!catalog.cardHistory || catalog.cardHistory.revision === pressRevision) clear()
+    publishHistory()
+  }
+  catalog.replaceLanguageDuringCardDeparture = (href, replace) => {
+    if (departureKey === undefined || departureKey !== navigation.currentEntry?.key) {
+      replace()
+      return
+    }
+    const replacement = { href, awaitingReplacement: false }
+    languageReplacement = replacement
+    try {
+      replace()
+    } finally {
+      languageReplacement = undefined
+      if (replacement.awaitingReplacement) navigationFailed()
+    }
+  }
   navigation?.addEventListener(
     "navigate",
-    ({ destination }) => {
+    (event) => {
+      const { destination } = event
+      if (
+        languageReplacement?.href === destination.url &&
+        destination.sameDocument &&
+        event.navigationType === "replace" &&
+        event.canIntercept
+      ) {
+        // The replacement commits now, but Chromium discards the original navigate event
+        // while the coin document is still loading. Keep the replacement's event available
+        // for a browser stop until the card press ends.
+        const { promise, resolve } = Promise.withResolvers<void>()
+        event.intercept({ handler: () => promise, focusReset: "manual", scroll: "manual" })
+        languageReplacement.awaitingReplacement = false
+        finishLanguageNavigation?.()
+        finishLanguageNavigation = resolve
+        return
+      }
       if (
         navigator.vendor === "Apple Computer, Inc." ||
         destination.sameDocument ||
@@ -136,6 +178,7 @@ function watchCardPress(
         return
       const entry = navigation.currentEntry
       if (!entry) return
+      departureKey = entry.key
       const previous = catalog.cardHistory
       catalog.cardHistory = {
         entry,
@@ -148,9 +191,12 @@ function watchCardPress(
   )
   navigation?.addEventListener(
     "navigateerror",
-    () => {
-      if (!catalog.cardHistory || catalog.cardHistory.revision === pressRevision) clear()
-      publishHistory()
+    (event) => {
+      if (languageReplacement && event.error?.name === "AbortError") {
+        languageReplacement.awaitingReplacement = true
+        return
+      }
+      navigationFailed()
     },
     { signal },
   )
@@ -165,6 +211,7 @@ function watchCardPress(
     clear()
     lifetime.abort()
     delete catalog.cardHistory
+    delete catalog.replaceLanguageDuringCardDeparture
     delete catalog.stopCardPress
   }
   return catalog.stopCardPress
@@ -172,17 +219,42 @@ function watchCardPress(
 
 export const marketDepartureScript = `(${watchCardPress.toString()})(document.currentScript.parentElement,${whenDocumentResumes.toString()},${JSON.stringify(marketCardDepartureResumedEvent)});`
 
+function departureCatalog() {
+  return document.querySelector<MarketCatalogElement>(".market-catalog, .pool")
+}
+
 function cardHistory() {
   const entry = window.navigation?.currentEntry
   if (!entry) return
-  const pending =
-    document.querySelector<MarketCatalogElement>(".market-catalog, .pool")?.cardHistory
+  const pending = departureCatalog()?.cardHistory
   return pending?.entry === entry ? pending : undefined
 }
 
 export function readCardDepartureHistory(): unknown {
   const pending = cardHistory()
   return pending ? pending.state : window.history.state
+}
+
+export function replaceExternalCardDepartureHistory(
+  href: string | URL | null | undefined,
+  replace: () => void,
+) {
+  const replaceLanguage = departureCatalog()?.replaceLanguageDuringCardDeparture
+  if (replaceLanguage && href != null) {
+    const current = new URL(location.href)
+    const target = new URL(href, current)
+    const targetHref = target.href
+    const changesLanguage =
+      target.searchParams.has("lang") &&
+      target.searchParams.get("lang") !== current.searchParams.get("lang")
+    current.searchParams.delete("lang")
+    target.searchParams.delete("lang")
+    if (changesLanguage && target.href === current.href) {
+      replaceLanguage(targetHref, replace)
+      return
+    }
+  }
+  replace()
 }
 
 export function replaceCardDepartureHistory(
@@ -202,7 +274,7 @@ export function replaceCardDepartureHistory(
 }
 
 export function bindMarketDeparture(signal: AbortSignal) {
-  const catalog = document.querySelector<MarketCatalogElement>(".market-catalog, .pool")
+  const catalog = departureCatalog()
   if (catalog)
     signal.addEventListener(
       "abort",

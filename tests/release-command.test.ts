@@ -107,7 +107,10 @@ exec "$@"
   )
   let speed = 1
   function start(scenario: string, ...args: string[]) {
-    const child = Bun.spawn([process.execPath, "run", "--preload", clock, script, ...args], {
+    return startWithClock(clock, scenario, ...args)
+  }
+  function startWithClock(preload: string, scenario: string, ...args: string[]) {
+    const child = Bun.spawn([process.execPath, "run", "--preload", preload, script, ...args], {
       cwd: root,
       env: {
         ...process.env,
@@ -151,6 +154,7 @@ exec "$@"
   return {
     run,
     start,
+    startWithClock,
     root,
     source,
     table,
@@ -819,26 +823,75 @@ test("a restore gives up after its time limit and reports the last known allocat
 
 test("a write that never succeeds ends the restore at its time limit", async () => {
   const f = await prepared()
-  f.clock(150)
-  const result = await f.run("restore-fails", sha)
-  expect(result).toMatchObject({ code: 11, err: expect.stringContaining(`${id(2)}@100%`) })
+  const preload = join(f.root, "restore-clock.ts")
+  writeFileSync(
+    preload,
+    `
+let now = 0
+const checkpoints = [100_000, 200_000, 299_999, 300_000]
+performance.now = () => now
+Bun.sleep = async () => {
+  const next = checkpoints.shift()
+  if (next === undefined) throw new Error("Restore slept past its deadline")
+  now = next
+}
+`,
+  )
+  const result = await f.startWithClock(preload, "restore-fails", sha).result
+  const restoreWrites = written(f).filter((row) => row === `deploy ${id(1)}`)
+  // One write at time zero and one at each checkpoint before five minutes.
+  expect(restoreWrites).toHaveLength(4)
+  expect(result.code).toBe(11)
+  expect(result.err).toContain("切り戻し後の100%を確認できません。")
+  expect(result.err).toContain(`${id(2)}@100%`)
   expect(f.live()).toBe(id(2))
-  expect(written(f).filter((row) => row === `deploy ${id(1)}`).length).toBeGreaterThan(3)
 }, 25_000)
 
 test("a queued release outlasts one that takes over an hour, then selects again", async () => {
   const f = await prepared()
-  const first = f.start("pause-local")
-  await eventually(() => f.events().includes("check local"))
-  // More than an hour passes for the second release while the first one runs.
-  f.clock(1_000)
-  const second = f.start("")
-  expect(await Promise.race([second.result, Bun.sleep(4_500)])).toBeUndefined()
-  f.history({ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live)
+  const preload = join(f.root, "queue-clock.ts")
+  const waited = join(f.root, "waited-over-an-hour")
+  writeFileSync(
+    preload,
+    `
+import { existsSync, writeFileSync } from "node:fs"
+
+const waited = ${JSON.stringify(waited)}
+const sleep = Bun.sleep
+let now = 0
+performance.now = () => now
+Bun.sleep = async () => {
+  if (now === 0) {
+    now = 61 * 60_000
+    return
+  }
+  if (!existsSync(waited)) writeFileSync(waited, "")
+  await sleep(10)
+}
+`,
+  )
+  const first = f.start("pause-bridge")
+  await eventually(() => f.events().includes("check bridge"))
+  const second = f.startWithClock(preload, "")
+  // The second release still finds the lock held on its next poll, 61 minutes later.
+  await eventually(() => existsSync(waited) || second.child.exitCode !== null)
+  expect(existsSync(waited)).toBe(true)
+  expect(f.live()).toBe(id(2))
+  const nextHistory = join(f.root, "next-history.json")
+  writeFileSync(nextHistory, JSON.stringify([{ sha: newerSha, pr: 3 }, { sha, pr: 2 }, live]))
+  renameSync(nextHistory, join(f.root, "history.json"))
   f.resume()
   expect(await first.result).toMatchObject({ code: 0 })
-  expect(await second.result).toMatchObject({ code: 0 })
-  expect(f.record()).toMatchObject({ sha: newerSha, published: [3], unpublished: [] })
+  expect(await second.result).toMatchObject({
+    code: 0,
+    out: expect.stringContaining(newerSha.slice(0, 8)),
+  })
+  expect(f.record()).toMatchObject({
+    sha: newerSha,
+    previous: id(3),
+    published: [3],
+    unpublished: [],
+  })
 }, 25_000)
 
 test("restore recovers after a killed switch and blocks another release meanwhile", async () => {
